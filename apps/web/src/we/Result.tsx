@@ -4,6 +4,7 @@ import { Hills, RoleArt } from "./Art.tsx";
 import type { Net } from "./net.ts";
 import { haptic } from "../feel/index.ts";
 import { calm, Claws, Confetti, Howl, Parade, Tally } from "./Scenes.tsx";
+import { Btn } from "./Btn.tsx";
 import { cue } from "./sfx.ts";
 
 const WHY: Record<WeOutcome["reason"], string> = {
@@ -52,6 +53,6 @@ export function Result({ net, snap: s, party, host }: { net: Net; snap: WeSnapsh
       {asks.length > 0 && <details><summary>翻看 {asks.length} 个回答</summary><ol className="we-feed">{asks.map((l) => <li key={l.n} data-kind="ask"><div><b>{name(l.by)}</b><span>{l.text || "（开口问的）"}</span><i className="we-chip" data-token={l.answer!}>{WE_TOKEN_NAMES[l.answer!]}{l.changed && "（改）"}</i></div></li>)}</ol></details>}
     </div>}
     <div className="we-room-tools" hidden={step < 2} />
-    {step > 1 && <footer className="we-foot">{party ? <p>马上回到房间</p> : <>{host ? <button className="we-btn main" data-testid="we-again" onClick={async () => setMsg((await net.act({ type: "RESTART" })) ?? "")}>再来一局</button> : <p>等房主再开一局</p>}<a className="we-btn" href="/">回大厅</a></>}{msg && <p className="we-error" role="alert">{msg}</p>}</footer>}
+    {step > 1 && <footer className="we-foot">{party ? <p>马上回到房间</p> : <>{host ? <Btn className="we-btn main" data-testid="we-again" onTap={async () => setMsg((await net.act({ type: "RESTART" })) ?? "")}>再来一局</Btn> : <p>等房主再开一局</p>}<a className="we-btn" href="/">回大厅</a></>}{msg && <p className="we-error" role="alert">{msg}</p>}</footer>}
   </div>;
 }

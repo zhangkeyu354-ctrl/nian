@@ -8,7 +8,7 @@
 .we-app :where(em,i),.we-sheet :where(em,i){font-style:normal}
 .we-app :where(b),.we-sheet :where(b){font-weight:700}
 .we-app button,.we-sheet button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.we-app button:disabled,.we-sheet button:disabled{cursor:default}
+.we-app button:is(:disabled,[aria-disabled=true]),.we-sheet button:is(:disabled,[aria-disabled=true]){cursor:default}
 .we-app :focus-visible,.we-sheet :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .we-app :is(input,textarea),.we-sheet textarea{width:100%;min-height:46px;padding:9px 13px;border:0;border-radius:12px;background:#fffaf0;color:var(--ink);font:inherit;font-size:16px;box-shadow:inset 0 0 0 1.5px var(--line)}
 .we-app input::placeholder{color:#8b7d66}
@@ -19,12 +19,12 @@
 .we-code{letter-spacing:.12em;font-size:19px}
 
 .we-app .we-btn,.we-sheet .we-btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:7px 16px;border-radius:13px;background:#fffaf0;color:var(--ink);font-weight:700;line-height:1.2;text-align:center;text-decoration:none;box-shadow:0 3px 0 #cfb482;transition:transform .09s,box-shadow .09s}
-.we-app .we-btn:active:not(:disabled),.we-sheet .we-btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 #cfb482}
+.we-app .we-btn:active:not(:disabled,[aria-disabled=true]),.we-sheet .we-btn:active:not(:disabled,[aria-disabled=true]){transform:translateY(3px);box-shadow:0 0 0 #cfb482}
 .we-app .we-btn.main,.we-sheet .we-btn.main{min-height:52px;background:var(--red);color:#fff8e8;font-size:18px;box-shadow:0 4px 0 var(--red-d)}
 .we-app .we-btn.good{background:var(--green);color:#fff8e8;box-shadow:0 4px 0 var(--green-d)}
 .we-sheet .we-btn.danger{color:#9a2c18}
 .we-app .we-btn.small,.we-sheet .we-btn.small{min-height:38px;padding:4px 12px;font-size:14px;border-radius:10px}
-.we-app .we-btn:disabled,.we-sheet .we-btn:disabled{background:#d9cba9;color:#6d6252;box-shadow:none}
+.we-app .we-btn:is(:disabled,[aria-disabled=true]),.we-sheet .we-btn:is(:disabled,[aria-disabled=true]){background:#d9cba9;color:#6d6252;box-shadow:none}
 .we-app .we-btn.wide{width:100%}
 .we-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .we-room-tools:empty{display:none}
@@ -66,7 +66,7 @@
 .we-deck{font-size:15px}
 .we-roles{display:grid;gap:8px}
 .we-app .we-roles button{display:grid;grid-template-columns:52px 1fr 26px;gap:11px;align-items:center;text-align:left;padding:7px;border-radius:14px;background:#efdfb8;transition:background .15s,transform .1s}
-.we-app .we-roles button:active:not(:disabled){transform:scale(.985)}
+.we-app .we-roles button:active:not(:disabled,[aria-disabled=true]){transform:scale(.985)}
 .we-roles .we-art{width:52px;height:52px;border-radius:10px;filter:saturate(.25) opacity(.65);transition:filter .2s}
 .we-roles b{display:block;font-size:16px}.we-roles small{display:block;font-size:13px;line-height:1.4;color:#5a5041}
 .we-roles button::after{content:"";width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 2px #b79f6c}
@@ -76,7 +76,7 @@
 .we-choice{display:grid;gap:5px;font-size:14px}.we-choice>div{display:flex;flex-wrap:wrap;gap:6px}
 .we-app .we-choice button{flex:1 1 auto;min-height:42px;padding:4px 10px;border-radius:10px;background:#efdfb8;font-weight:700;font-size:15px}
 .we-app .we-choice button[aria-pressed=true]{background:var(--ink);color:var(--cream)}
-.we-app .we-choice button:disabled:not([aria-pressed=true]){opacity:.55}
+.we-app .we-choice button:is(:disabled,[aria-disabled=true]):not([aria-pressed=true]){opacity:.55}
 .we-app .we-foot{position:sticky;bottom:0;z-index:5;width:100%;max-width:560px;margin-top:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:12px 0 max(14px,env(safe-area-inset-bottom));background:var(--near);color:var(--sign)}
 .we-foot .main{flex:1}
 
@@ -184,8 +184,8 @@ span.we-me{padding:4px 12px}
 .we-app .we-tokens button:is([data-token=yes],[data-token=no]){grid-column:span 3;min-height:58px;font-size:22px}
 .we-app .we-tokens button:nth-child(3){grid-column:1/span 2}
 .we-app .we-tokens button[data-token=far]{grid-column:span 2}.we-app .we-tokens button[data-token=correct]{grid-column:1/-1}
-.we-app .we-tokens button:active:not(:disabled){transform:translateY(4px);box-shadow:0 0 0 var(--deep)}
-.we-app .we-tokens button:disabled{opacity:.38}
+.we-app .we-tokens button:active:not(:disabled,[aria-disabled=true]){transform:translateY(4px);box-shadow:0 0 0 var(--deep)}
+.we-app .we-tokens button:is(:disabled,[aria-disabled=true]){opacity:.38}
 .we-table[data-phase=vote]{grid-template-rows:auto auto minmax(0,1fr) auto}
 .we-table[data-phase=hunt]{grid-template-rows:minmax(0,1fr) auto auto auto}
 .we-table[data-phase=hunt] .we-village{display:grid;align-items:center}
@@ -233,6 +233,33 @@ span.we-me{padding:4px 12px}
 .we-mask b[data-open]{background:var(--gold);box-shadow:none}
 .we-result[data-step="2"] h1[data-long]{font-size:clamp(30px,8.500vw,48px);overflow-wrap:anywhere}
 .we-all [data-win] b::after{content:"赢";margin-left:6px;padding:0 6px;border-radius:6px;background:var(--green);color:#fff8e8;font-size:13px}
+/* 选中和按钮的反馈 */
+.we-app .we-village li button:is([aria-disabled=true]){cursor:pointer}
+.we-app .we-village li button:active .pop{transform:scale(1.03,.92)}
+.we-app .we-village [data-on]::before,.we-app .we-village [data-mine]::before{content:"";position:absolute;right:-1px;top:-5px;z-index:4;width:26px;height:26px;border-radius:50%;background:var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Cpath d='m7 13.5 4.5 4.5 8-9' fill='none' stroke='%23fff8e8' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain;animation:we-tickin .26s var(--pop)}@keyframes we-tickin{from{transform:scale(0) rotate(-40deg)}}
+.we-app .we-village [data-on]{animation:we-grab .24s var(--pop)}@keyframes we-grab{from{transform:scale(.92)}}
+.we-app .we-village [data-mine]{background:var(--cream);color:var(--ink);box-shadow:inset 0 0 0 3px var(--red);opacity:1}
+.we-village li button{transition:background .2s,opacity .2s}
+.we-table:not([data-phase=day]) .we-village ul:has([data-on]) [data-can]:not([data-on]){opacity:.6}.we-table:not([data-phase=day]) .we-village ul:has([data-on]) [data-can]:not([data-on]) .pop{animation:none}
+[data-crowd] :is([data-on],[data-mine])::before{width:19px!important;height:19px!important;top:0!important}
+.we-app [data-wait]{transform:translateY(3px);box-shadow:none!important;animation:we-wait .8s ease-in-out .18s infinite alternate}@keyframes we-wait{to{opacity:.55}}
+.we-app .we-words button[data-wait],.we-app .we-clues button[data-wait]{background:var(--red);color:#fff8e8}.we-words:has([data-wait]) button:not([data-wait]),.we-clues:has([data-wait]) button:not([data-wait]){opacity:.4}
+.we-app .we-choice button{transition:background .16s,color .16s,transform .1s}.we-app .we-choice button:active:not([aria-disabled=true]){transform:scale(.95)}.we-app .we-choice button[aria-pressed=true]{animation:we-grab .22s var(--pop)}
+.we-app .we-roles button[aria-pressed=true]::after{animation:we-tickin .24s var(--pop)}
+.we-app .we-roles button[aria-disabled=true],.we-app .we-choice button[aria-disabled=true]{cursor:default}
+.we-deck{animation:we-rise .22s var(--out)}
+.we-app .we-btn[data-done]{background:var(--green);color:#fff8e8;box-shadow:0 3px 0 var(--green-d)}
+.we-app .we-btn[aria-expanded=true]{background:var(--ink);color:var(--cream);box-shadow:none;transform:translateY(3px)}
+.we-app .we-me{transition:transform .09s}.we-app button.we-me:active{transform:translateY(3px)}
+.we-app .we-flip:active{transform:scale(.98)}.we-app .we-flip{transition:transform .1s}
+.we-app .we-feed li>button{transition:transform .09s,background .12s}.we-app .we-feed li>button:active{transform:scale(.985);background:#f3e3bd}
+.we-fan summary:active{opacity:.6}
+@media(hover:hover) and (pointer:fine){
+  .we-app :is(.we-btn,.we-tokens button,.we-words button,.we-clues button,.we-quick button,.we-choice button,.we-roles button,.we-feed li>button):hover:not(:active,:disabled,[aria-disabled=true],[data-wait]),.we-sheet .we-btn:hover:not(:active){filter:brightness(1.06)}
+  .we-app :is(.we-words button,.we-clues button):hover:not(:active,[data-wait]){transform:translateY(-3px)}
+  .we-app .we-village [data-can]:not([data-on]):hover{background:#fff8e859;opacity:1!important}.we-app .we-village [data-can]:hover .pop{animation:none;transform:translateY(-4px) scale(1.04)}
+  .we-app .we-flip:hover:not(:active){transform:translateY(-3px)}
+}
 /* 转场：盖住整屏，色块推进推出 */
 .we-scene{position:absolute;inset:0;z-index:30;overflow:clip;display:grid;place-items:center;text-align:center;pointer-events:none;--bg:#161c3e;background:var(--bg);color:#f7e6c0}
 .we-scene .say{position:relative;display:grid;justify-items:center;gap:8px;padding:0 20px;animation:we-slam .45s var(--pop) .22s both}.we-scene[data-kind=dawn] .say{animation-delay:.42s}

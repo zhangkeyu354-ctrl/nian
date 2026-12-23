@@ -1,6 +1,6 @@
 /** 音效全部现场合成，音量压低，跟随全站声音开关。 */
 import { soundOn } from "../drawing/feel.ts";
-type Cue = "night" | "dawn" | "yes" | "no" | "maybe" | "close" | "correct" | "far" | "ask" | "pick" | "vote" | "tick" | "howl" | "flip" | "village" | "wolves" | "knock" | "bite" | "claw" | "miss" | "jester" | "pop" | "dusk";
+type Cue = "night" | "dawn" | "yes" | "no" | "maybe" | "close" | "correct" | "far" | "ask" | "pick" | "vote" | "tick" | "howl" | "flip" | "village" | "wolves" | "knock" | "bite" | "claw" | "miss" | "jester" | "pop" | "dusk" | "tap" | "on" | "off" | "deny" | "stamp";
 let ctx: AudioContext | null = null, out: GainNode | null = null;
 function ready() {
   if (!ctx) {
@@ -36,6 +36,11 @@ export function cue(name: Cue) {
     case "correct": [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.08, 0.5, 0.15, "triangle")); break;
     case "ask": hiss(t, 0.09, 0.22, 1700, 3000); break;
     case "pick": wood(600); break;
+    case "tap": tone(430, t, 0.05, 0.09, "triangle", 300); break;
+    case "on": wood(480); tone(720, t + 0.05, 0.1, 0.12, "triangle", 760); break;
+    case "off": wood(420); tone(330, t + 0.05, 0.1, 0.1, "triangle", 280); break;
+    case "deny": tone(190, t, 0.09, 0.2, "triangle", 160); tone(160, t + 0.1, 0.12, 0.2, "triangle", 130); break;
+    case "stamp": tone(110, t, 0.16, 0.5, "triangle", 60); hiss(t, 0.05, 0.5, 900, 300); break;
     case "knock": wood(170); wood(170, t + 0.16); break;
     case "vote": wood(140); hiss(t, 0.09, 0.4, 400); break;
     case "tick": tone(1250, t, 0.04, 0.09, "square"); break;

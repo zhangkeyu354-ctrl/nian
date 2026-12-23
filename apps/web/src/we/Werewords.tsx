@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { HostKickList } from "../KickButton.tsx";
+import { Btn, deny } from "./Btn.tsx";
+import { cue } from "./sfx.ts";
 import { haptic, toast, useRoomErrorToast } from "../feel/index.ts";
 import { getNickname } from "../nickname.ts";
 import { setSoundOn, soundOn } from "../drawing/feel.ts";
@@ -44,7 +46,7 @@ function Room({ code, token }: { code: string; token?: string }) {
   const host = snap.players.some((p) => p.id === snap.mySeat && p.host);
   const playing = snap.phase !== "lobby" && !!snap.mySeat;
   return <TokenRoomLifecycle socket={net.socket} game="we" code={code} host={!token && host} party={!!token} buttonClass="we-btn small" tokenKey={seatKey(code)} actionTarget=".we-room-tools">
-    <div className={"we-app" + (playing ? " playing" : "")} ref={app} onPointerDown={(e) => { if ((e.target as Element).closest("button:not(:disabled),a.we-btn")) haptic("tap"); }} data-sky={playing ? undefined : "night"} data-testid="we-root">
+    <div className={"we-app" + (playing ? " playing" : "")} ref={app} onClickCapture={(e) => { if ((e.target as Element).closest("button:not(:disabled,[aria-disabled=true]),a.we-btn,summary")) { haptic("tap"); cue("tap"); } }} data-sky={playing ? undefined : "night"} data-testid="we-root">
       {!net.connected && <div className="we-offline" role="status">网络断了，正在重连…</div>}
       {!snap.mySeat ? <Join net={net} snap={snap} /> : playing ? <Table key={snap.match} net={net} snap={snap} party={!!token} host={host} /> : <Lobby net={net} snap={snap} party={!!token} host={host} />}
     </div>
@@ -64,7 +66,7 @@ function Join({ net, snap }: { net: Net; snap: WeSnapshot }) {
     <form className="we-paper" onSubmit={async (e) => { e.preventDefault(); if (!name.trim() || busy) return; setBusy(true); setMsg((await net.claim([...name.trim()].slice(0, 12).join(""))) ?? ""); setBusy(false); }}>
       <p className="we-muted">房间 <b className="we-code">{snap.code}</b>，已有 {snap.players.length} 人</p>
       <label className="we-field"><span>你的昵称</span><input data-testid="we-name" value={name} autoComplete="nickname" placeholder="比如：小张" onChange={(e) => setName(e.target.value)} /></label>
-      <button className="we-btn main" data-testid="we-claim" disabled={!name.trim() || busy || !open}>{busy ? "正在入座…" : open ? name.trim() ? "进村" : "先填昵称" : "这一局已经开始，等下一局"}</button>
+      <Btn type="submit" className="we-btn main" data-testid="we-claim" wait={busy} off={!open ? "这一局已经开始，等下一局" : !name.trim() && "先填昵称"}>{busy ? "正在入座…" : open ? name.trim() ? "进村" : "先填昵称" : "这一局已经开始，等下一局"}</Btn>
       <button type="button" className="we-btn" onClick={() => setRules(true)}>怎么玩</button>
       {(msg || net.error) && <p className="we-error" role="alert">{msg || net.error}</p>}
     </form>
@@ -75,35 +77,39 @@ function Join({ net, snap }: { net: Net; snap: WeSnapshot }) {
 const EXTRA: (keyof WeSettings & WeRole)[] = ["seer", "fortune", "apprentice", "beholder", "mason", "thing", "doppel", "minion"];
 function Lobby({ net, snap, party, host }: { net: Net; snap: WeSnapshot; party: boolean; host: boolean }) {
   const [msg, setMsg] = useState(""), [rules, setRules] = useState(false), [words, setWords] = useState(false);
-  const n = snap.players.length, size = n < WE_MIN ? 3 : n, two = size === 2, st = snap.settings, isHost = host || snap.customWords !== null;
-  const act = async (a: Parameters<Net["act"]>[0]) => setMsg((await net.act(a)) ?? "");
-  const set = (patch: Partial<WeSettings>) => void act({ type: "SETTINGS", settings: { ...st, ...patch } });
+  // 点了立刻变，不等服务器；服务器的新设置到了就以它为准
+  const [draft, setDraft] = useState<WeSettings | null>(null), [copied, setCopied] = useState(false), given = JSON.stringify(snap.settings);
+  useEffect(() => setDraft((d) => d && JSON.stringify(d) === given ? null : d), [given]);
+  const n = snap.players.length, size = n < WE_MIN ? 3 : n, two = size === 2, st = draft ?? snap.settings, isHost = host || snap.customWords !== null;
+  const act = async (a: Parameters<Net["act"]>[0]) => { const e = await net.act(a); setMsg(e ?? ""); if (e) deny(e); return e; };
+  const set = (patch: Partial<WeSettings>) => { const next = { ...st, ...patch }; setDraft(next); void act({ type: "SETTINGS", settings: next }).then(() => setTimeout(() => setDraft((d) => d === next ? null : d), 500)); };
+  const flip = (r: keyof WeSettings) => { cue(st[r] ? "off" : "on"); set({ [r]: !st[r] }); }, guest = !isHost && "只有房主能改";
   const { deck, problem } = buildDeck(size, st);
   const off = snap.players.find((p) => !p.online);
   const block = n < WE_MIN ? `还差 ${WE_MIN - n} 人` : off ? `${off.name}掉线了` : problem ?? (st.custom && snap.customCount < WE_CUSTOM_MIN ? `自己写的词还不够 ${WE_CUSTOM_MIN} 个` : "");
   const count = (r: WeRole) => deck.filter((x) => x === r).length;
   return <Front foot={isHost
-    ? <button className="we-btn main" data-testid="we-start" disabled={!!block} onClick={() => void act({ type: "START" })}>{block || `天黑，开始（${n} 人）`}</button>
+    ? <Btn className="we-btn main" data-testid="we-start" off={block} onTap={() => act({ type: "START" })}>{block || `天黑，开始（${n} 人）`}</Btn>
     : <p>等房主开局</p>}>
     <div className="we-paper" data-testid="we-lobby">
       {!party && <div className="we-invite"><span>房间号 <b className="we-code">{snap.code}</b></span>
-        <button className="we-btn small" onClick={() => void navigator.clipboard?.writeText(location.href).then(() => toast("邀请链接已复制，发给朋友就能加入", "success", 2200), () => toast("复制失败，请手动复制地址栏", "warn"))}>复制邀请链接</button></div>}
+        <button className="we-btn small" onClick={() => void navigator.clipboard?.writeText(location.href).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); haptic("success"); toast("邀请链接已复制，发给朋友就能加入", "success", 2200); }, () => toast("复制失败，请手动复制地址栏", "warn"))} data-done={copied || undefined}>{copied ? "已复制" : "复制邀请链接"}</button></div>}
       <h2>村里 {n} 人 <small>{WE_MIN} 到 {WE_MAX} 人开局</small></h2>
       <ul className="we-neighbours">{snap.players.map((p, i) => <li key={p.id} data-off={!p.online || undefined}><House i={i} mayor={false} /><b>{p.name}</b><small>{!p.online ? "离线" : p.host ? "房主" : p.id === snap.mySeat ? "我" : ""}</small></li>)}</ul>
       {isHost && !party && n > 1 && <HostKickList players={snap.players} me={snap.mySeat} onKick={(id) => void act({ type: "KICK", target: id })} />}
       <h2>这局的身份 <small>{deck.length} 张{two ? "，双人局固定" : isHost ? "，点一下加入或去掉" : "，由房主设置"}</small></h2>
-      <p className="we-deck">{wolfCount(size)} 只狼人{count("villager") > 0 && `、${count("villager")} 名村民`}{[...EXTRA, ...WE_FAN].filter((r) => count(r)).map((r) => `、${WE_ROLE_NAMES[r]}${r === "mason" ? " ×2" : ""}`).join("")}</p>
+      <p className="we-deck" key={deck.join()}>{wolfCount(size)} 只狼人{count("villager") > 0 && `、${count("villager")} 名村民`}{[...EXTRA, ...WE_FAN].filter((r) => count(r)).map((r) => `、${WE_ROLE_NAMES[r]}${r === "mason" ? " ×2" : ""}`).join("")}</p>
       {two && <p className="we-muted">{st.duo === "de" ? "村长一定是好人。猜的人可能是村民，也可能是狼人：狼人要装作猜不出来，还不能被村长看穿。" : "两人各拿一张，剩下一张扣在桌上，谁也不看。"}再来一个人就换回普通玩法，能加更多身份。</p>}
-      {two && <Choice label="双人规则" value={st.duo === "de" ? 1 : 0} disabled={!isHost} options={[[0, "互相找狼"], [1, "一人出题一人猜"]]} onPick={(v) => set({ duo: v ? "de" : "en" })} />}
-      {two && st.duo === "de" ? null : two ? <Choice label="谁知道词" value={st.seer ? 0 : 1} disabled={!isHost} options={[[0, "先知"], [1, "算命师"]]} onPick={(v) => set({ seer: !v, fortune: !!v })} /> : <div className="we-roles">{EXTRA.map((r) => <button key={r} type="button" data-role={r} aria-pressed={st[r]} disabled={!isHost} onClick={() => set({ [r]: !st[r] })}><RoleArt role={r} /><span><b>{WE_ROLE_NAMES[r]}{r === "mason" && "（两名）"}</b><small>{WE_ROLE_TEXT[r]}</small></span></button>)}</div>}
-      {!two && <details className="we-fan" open={WE_FAN.some((r) => st[r])}><summary>民间身份 <small>网友自己加的，不是官方规则</small></summary><div className="we-roles">{WE_FAN.map((r) => <button key={r} type="button" data-role={r} aria-pressed={st[r]} disabled={!isHost} onClick={() => set({ [r]: !st[r] })}><RoleArt role={r} /><span><b>{WE_ROLE_NAMES[r]}</b><small>{WE_ROLE_TEXT[r]}</small></span></button>)}</div></details>}
+      {two && <Choice label="双人规则" value={st.duo === "de" ? 1 : 0} off={guest} options={[[0, "互相找狼"], [1, "一人出题一人猜"]]} onPick={(v) => set({ duo: v ? "de" : "en" })} />}
+      {two && st.duo === "de" ? null : two ? <Choice label="谁知道词" value={st.seer ? 0 : 1} off={guest} options={[[0, "先知"], [1, "算命师"]]} onPick={(v) => set({ seer: !v, fortune: !!v })} /> : <div className="we-roles">{EXTRA.map((r) => <Btn key={r} data-role={r} aria-pressed={st[r]} off={guest} onTap={() => flip(r)}><RoleArt role={r} /><span><b>{WE_ROLE_NAMES[r]}{r === "mason" && "（两名）"}</b><small>{WE_ROLE_TEXT[r]}</small></span></Btn>)}</div>}
+      {!two && <details className="we-fan" open={WE_FAN.some((r) => st[r])}><summary>民间身份 <small>网友自己加的，不是官方规则</small></summary><div className="we-roles">{WE_FAN.map((r) => <Btn key={r} data-role={r} aria-pressed={st[r]} off={guest} onTap={() => flip(r)}><RoleArt role={r} /><span><b>{WE_ROLE_NAMES[r]}</b><small>{WE_ROLE_TEXT[r]}</small></span></Btn>)}</div></details>}
       {problem && <p className="we-error">{problem}</p>}
-      <Choice label="词的难度" value={st.custom ? -1 : st.level} disabled={!isHost} options={[...WE_LEVELS.map((x, i) => [i, x] as const), [-1, "自己写"] as const]} onPick={(v) => { if (v === -1) { set({ custom: true }); setWords(true); } else set({ custom: false, level: v as 0 }); }} />
+      <Choice label="词的难度" value={st.custom ? -1 : st.level} off={guest} options={[...WE_LEVELS.map((x, i) => [i, x] as const), [-1, "自己写"] as const]} onPick={(v) => { if (v === -1) { set({ custom: true }); setWords(true); } else set({ custom: false, level: v as 0 }); }} />
       {st.custom && <p className="we-muted">自己写的词：{snap.customCount} 个{isHost && <button className="we-btn small" data-testid="we-custom" onClick={() => setWords(true)}>编辑</button>}</p>}
-      <Choice label="节奏" value={st.speed ? 1 : 0} disabled={!isHost} options={[[0, "普通"], [1, "极速"]]} onPick={(v) => set({ speed: !!v })} />
+      <Choice label="节奏" value={st.speed ? 1 : 0} off={guest} options={[[0, "普通"], [1, "极速"]]} onPick={(v) => set({ speed: !!v })} />
       {st.speed && <p className="we-muted">时间减半。狼人夜里挑词里的一个字，天亮后公开字数和这个字。只用 3 个字以上的词。</p>}
-      <Choice label="白天时间" value={st.day} disabled={!isHost} options={WE_DAY_CHOICES.map((x) => [x, x / (st.speed ? 120 : 60) + " 分"] as const)} onPick={(day) => set({ day })} />
-      {!two && <Choice label="谁当村长" value={st.mayor === "draw" ? 0 : 1} disabled={!isHost} options={[[0, "抽牌决定"], [1, "轮流当"]]} onPick={(v) => set({ mayor: v ? "rotate" : "draw" })} />}
+      <Choice label="白天时间" value={st.day} off={guest} options={WE_DAY_CHOICES.map((x) => [x, x / (st.speed ? 120 : 60) + " 分"] as const)} onPick={(day) => set({ day })} />
+      {!two && <Choice label="谁当村长" value={st.mayor === "draw" ? 0 : 1} off={guest} options={[[0, "抽牌决定"], [1, "轮流当"]]} onPick={(v) => set({ mayor: v ? "rotate" : "draw" })} />}
       <div className="we-row"><button className="we-btn small" onClick={() => setRules(true)}>怎么玩</button><SoundButton />{!party && <a className="we-btn small" href="/">回大厅</a>}<span className="we-room-tools" /></div>
       {msg && <p className="we-error" role="alert">{msg}</p>}
     </div>
@@ -111,8 +117,8 @@ function Lobby({ net, snap, party, host }: { net: Net; snap: WeSnapshot; party: 
     {words && snap.customWords && <Words initial={snap.customWords} onClose={() => setWords(false)} onSave={(w) => net.act({ type: "CUSTOM", words: w })} />}
   </Front>;
 }
-function Choice({ label, value, options, disabled, onPick }: { label: string; value: number; options: (readonly [number, string])[]; disabled: boolean; onPick: (v: number) => void }) {
-  return <div className="we-choice" role="group" aria-label={label}><span>{label}</span><div>{options.map(([v, text]) => <button key={v} type="button" aria-pressed={v === value} disabled={disabled} onClick={() => v !== value && onPick(v)}>{text}</button>)}</div></div>;
+function Choice({ label, value, options, off, onPick }: { label: string; value: number; options: (readonly [number, string])[]; off: string | false; onPick: (v: number) => void }) {
+  return <div className="we-choice" role="group" aria-label={label}><span>{label}</span><div>{options.map(([v, text]) => <Btn key={v} aria-pressed={v === value} off={v !== value && off} onTap={() => { if (v !== value) { cue("pick"); onPick(v); } }}>{text}</Btn>)}</div></div>;
 }
 function Words({ initial, onSave, onClose }: { initial: string[]; onSave: (w: string) => Promise<string | null>; onClose: () => void }) {
   const [text, setText] = useState(initial.join("\n")), [msg, setMsg] = useState("");
@@ -120,7 +126,7 @@ function Words({ initial, onSave, onClose }: { initial: string[]; onSave: (w: st
     <p>一行一个，或用逗号隔开。至少 {WE_CUSTOM_MIN} 个，每个最多 12 个字。写词的人看得到全部，自己最好别太认真猜。</p>
     <textarea data-testid="we-words" value={text} rows={9} onChange={(e) => setText(e.target.value)} placeholder={"火锅\n早八\n我们班主任"} />
     {msg && <p className="we-error" role="alert">{msg}</p>}
-    <button className="we-btn main" onClick={async () => { const e = await onSave(text); if (e) setMsg(e); else onClose(); }}>保存</button>
+    <Btn className="we-btn main" onTap={async () => { const e = await onSave(text); if (e) { setMsg(e); deny(e); } else { cue("on"); toast("词已保存", "success", 1600); onClose(); } }}>保存</Btn>
   </Sheet>;
 }
 export function SoundButton() {

@@ -218,6 +218,26 @@ await run("演出", async () => {
     await tag(h, "finished").waitFor(); await reel(h, `演出-${mode}-f揭晓`, mode === "猜中" ? [400, 900, 1300, 2400, 3900, 5200] : [900, 2200, 3600, 4700, 5900, 7600]); await tag(h, "winner").waitFor(); await shot(h, `演出-${mode}-g结果`); t.end();
   }
 });
+await run("反馈", async () => {
+  const t = await room(7), { h } = t, says = async (p: Page, text: string) => { await p.getByText(text, { exact: true }).last().waitFor({ timeout: 2500 }); };
+  /** 点不了的按钮也要点得动：说清原因 */
+  const no = async (l: ReturnType<Page["locator"]>, text: string) => { assert.equal(await l.getAttribute("aria-disabled"), "true"); await l.dispatchEvent("click"); await says(h, text); };
+  // 候场：断开回话也要立刻变，说明不是等服务器
+  const seer = h.locator('.we-roles [data-role="fortune"]'), was = await seer.getAttribute("aria-pressed"); await seer.click();
+  await h.waitForFunction((w) => document.querySelector('.we-roles [data-role="fortune"]')!.getAttribute("aria-pressed") !== w, was, { timeout: 300 });
+  await h.getByRole("button", { name: "困难" }).click(); await h.waitForTimeout(700); assert.equal((await read(h)).settings.level, 2); assert.equal((await read(h)).settings.fortune, was !== "true");
+  await shot(h, "反馈-0候场"); await tag(h, "start").click(); await tag(h, "word").waitFor(); await h.waitForTimeout(1700);
+  await mineNight(t, "反馈"); await botsNight(t); await tag(h, "night").waitFor(); await no(tag(h, "ready"), "先点开上面那张牌"); await tag(h, "card").click(); await tag(h, "ready").click(); for (const x of t.bots) await x.act({ type: "READY" });
+  await tag(h, "day").waitFor(); await h.waitForTimeout(1900);
+  const views = await Promise.all(t.bots.map((x) => x.get())), boss = views.findIndex((v) => v.mySeat === v.mayor), plain = views.find((v) => v.mySeat !== v.mayor)!.mySeat!;
+  if (boss < 0) { await no(h.locator('.we-tokens [data-token="yes"]'), "先点提问的那家"); await h.waitForTimeout(500); await seat(h, plain).click(); await shot(h, "反馈-1村长选中"); }
+  else { await no(tag(h, "ask"), "先在上面写个问题"); await tag(h, "input").fill("它是活的吗？"); await tag(h, "ask").click(); await h.locator(".we-pending").waitFor(); await tag(h, "input").fill("能吃吗"); await no(tag(h, "ask"), "先等村长答完上一个"); await shot(h, "反馈-1提问中"); }
+  if (boss >= 0) for (let k = 0; k < 36; k++) await t.bots[boss].act({ type: "ANSWER_VOICE", player: plain, token: "no" });
+  else for (let k = 0; k < 36; k++) { if (k) await seat(h, plain).click(); await h.locator('.we-tokens [data-token="no"]').click(); if (k < 35) await h.waitForFunction((n) => JSON.parse((window as any).render_game_to_text()).stock.yesno === n, 35 - k); }
+  await tag(h, "vote").waitFor(); await h.waitForTimeout(3300); const me = (await read(h)).mySeat!;
+  await no(tag(h, "vote-go"), "先点一栋屋子"); await no(seat(h, me), "不能投自己"); await seat(h, plain).click(); await h.waitForTimeout(400); await shot(h, "反馈-2投票选中");
+  await tag(h, "vote-go").click(); await h.waitForFunction(() => !!JSON.parse((window as any).render_game_to_text()).myPick); assert.equal(await seat(h, plain).getAttribute("data-mine"), "true"); await no(seat(h, plain), "已经投了，不能改"); await h.waitForTimeout(3000); await shot(h, "反馈-3投完"); t.end();
+});
 await run("德文双人", async () => {
   const [h, q] = pp; for (const p of [h, q]) { await p.goto(base); await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); }
   await h.goto(base + "/?game=we"); await tag(h, "claim").click(); await tag(h, "lobby").waitFor(); await q.goto(h.url()); await tag(q, "claim").click(); await tag(q, "lobby").waitFor();

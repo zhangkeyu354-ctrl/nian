@@ -6,6 +6,7 @@ import { Hills, House, RoleArt, TableCard } from "./Art.tsx";
 import type { Net, WeInput } from "./net.ts";
 import { calm, Scene, type SceneKind } from "./Scenes.tsx";
 import { Result } from "./Result.tsx";
+import { Btn, deny, hop } from "./Btn.tsx";
 import { cue } from "./sfx.ts";
 import { Rules, SoundButton, Sheet } from "./Werewords.tsx";
 
@@ -20,7 +21,7 @@ const SCENES: Partial<Record<WeSnapshot["phase"], SceneKind>> = { word: "night",
 
 export function Table({ net, snap: s, party, host }: { net: Net; snap: WeSnapshot; party: boolean; host: boolean }) {
   const [now, setNow] = useState(net.now), [rules, setRules] = useState(false), [peek, setPeek] = useState(false), [menu, setMenu] = useState(false);
-  const [pick, setPick] = useState<string | null>(null), [line, setLine] = useState<number | null>(null), [busy, setBusy] = useState(false);
+  const [pick, setPick] = useState<string | null>(null), [line, setLine] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { const t = setInterval(() => setNow(net.now()), 250); return () => clearInterval(t); }, []);
   useEffect(() => { setPick(null); setLine(null); setPeek(false); }, [s.phase]);
@@ -29,13 +30,21 @@ export function Table({ net, snap: s, party, host }: { net: Net; snap: WeSnapsho
   const lead = s.phase === "day" && left !== null && left > dayMs(s.settings);
   // 转场那几秒不算在倒计时里
   const waiting = left !== null && ((s.phase === "vote" && left > 60_000) || (s.phase === "hunt" && left > (s.wolves.length > 1 ? 30_000 : 20_000)));
-  const act = async (a: WeInput) => {
-    if (busy) return false;
-    setBusy(true);
-    const e = await net.act(a);
-    setBusy(false);
-    if (e) toast(e, "warn", 2200);
-    return !e;
+  // 一次只送一个动作：连点同一个只算一次，点了别的排在后面
+  const sending = useRef<string | null>(null), last = useRef<Promise<unknown>>(Promise.resolve());
+  const act = (a: WeInput): Promise<boolean> => {
+    const key = JSON.stringify(a);
+    if (sending.current === key) return Promise.resolve(false);
+    sending.current = key;
+    const run = last.current.then(() => net.act(a)).then((e) => {
+      if (e) deny(e);
+      else if (a.type === "VOTE" || a.type === "COPY") { cue("stamp"); haptic("success"); }
+      else if (a.type === "HUNT") { cue("claw"); haptic("success"); }
+      else if (a.type === "READY") cue("on");
+      return !e;
+    }).finally(() => { if (sending.current === key) sending.current = null; });
+    last.current = run.catch(() => {});
+    return run;
   };
   // 每次阶段变化：天色换掉，横幅报一声
   const [banner, setBanner] = useState(""), [scene, setScene] = useState<SceneKind | null>(null);
@@ -93,6 +102,8 @@ export function Table({ net, snap: s, party, host }: { net: Net; snap: WeSnapsho
   const sky = s.phase === "word" || s.phase === "night" ? "night" : s.phase === "hunt" ? "blood" : s.phase === "vote" ? "dusk" : left !== null && left < dayMs(s.settings) / 4 ? "gold" : "day";
   const travel = left === null ? 1 : s.phase === "day" ? 1 - Math.min(1, left / dayMs(s.settings)) : 0.7;
   const tap = (id: string) => { cue("pick"); if (s.phase === "day") { const q = queue.find((l) => l.by === id); setLine(q?.n ?? null); setPick(q ? null : id); } else setPick(id === pick ? null : id); };
+  // 点不了的屋子：该选人时说清为什么，平时只是敲敲门
+  const why = (id: string) => s.phase === "vote" && seated && !german(s) ? s.myPick ? "已经投了，不能改" : id === s.mySeat ? "不能投自己" : "" : s.phase === "hunt" && wolf ? s.myPick ? "已经指认了，不能改" : id === s.mySeat ? "不能指认自己" : s.wolves.includes(id) ? "他也是狼人" : "" : peeking && id === s.mySeat ? "不能偷看自己" : "";
   const spots = duel(s) ? [...s.seats, WE_TABLE] : s.seats;
   return <div className="we-table" ref={root} data-sky={sky} data-phase={s.phase} data-testid={"we-" + s.phase} data-hot={(sec > 0 && sec <= 10 && s.phase !== "word" && s.phase !== "night") || undefined} style={{ "--go": travel } as CSSProperties}>
     <header className="we-bar">
@@ -106,16 +117,16 @@ export function Table({ net, snap: s, party, host }: { net: Net; snap: WeSnapsho
         const table = id === WE_TABLE, p = s.players.find((x) => x.id === id), away = !table && !p?.online, bub = bubbles[id], waiting = s.phase === "day" && queue.some((l) => l.by === id), can = canPick(id);
         const lit = s.phase === "night" ? !s.ready.includes(id) : s.phase !== "word" || id === s.mayor;
         const note = table ? "没人拿" : away ? "离线" : s.phase === "hunt" && s.wolves.includes(id) ? "狼人" : id === s.mayor ? s.elders.includes(id) ? "村长、长老" : "村长" : s.elders.includes(id) && s.phase !== "vote" ? "长老" : s.phase === "vote" && s.voted.includes(id) ? "" : s.phase === "night" && s.ready.includes(id) ? "睡了" : id === s.mySeat ? "我" : "";
-        return <li key={id}><button type="button" data-seat={id} data-lit={lit || undefined} data-can={can || undefined} data-on={(pick === id || (s.phase === "day" && mayor && line !== null && s.lines.find((l) => l.n === line)?.by === id)) || undefined} data-wolf={(s.phase === "hunt" && s.wolves.includes(id)) || undefined} data-off={away || undefined} disabled={!can} aria-label={name(id) + (note ? "，" + note : "")} onClick={() => tap(id)}>
+        return <li key={id}><button type="button" data-seat={id} data-lit={lit || undefined} data-can={can || undefined} data-mine={((s.phase === "vote" || s.phase === "hunt") && s.myPick === id) || undefined} data-on={(pick === id || (choosing && s.phase === "day" && line === null && !pick && queue[0]?.by === id) || (s.phase === "day" && mayor && line !== null && s.lines.find((l) => l.n === line)?.by === id)) || undefined} data-wolf={(s.phase === "hunt" && s.wolves.includes(id)) || undefined} data-off={away || undefined} aria-disabled={!can} aria-label={name(id) + (note ? "，" + note : "")} onClick={(e) => { if (can) return tap(id); const no = why(id); if (no) deny(no, e.currentTarget); else { cue("knock"); hop(e.currentTarget.querySelector(".we-house-art")); } }}>
           <span className="pop" data-react={bub?.token} data-key={bub?.key}>{table ? <TableCard /> : <House i={i} mayor={id === s.mayor} />}{says[id] && <q className="we-bubble" key={says[id].n} data-side={i % COLS(spots.length) === 0 ? "l" : i % COLS(spots.length) === COLS(spots.length) - 1 ? "r" : undefined}>{says[id].text}</q>}{bub ? <i className="we-chip" data-token={bub.token} key={bub.key}>{WE_TOKEN_NAMES[bub.token]}</i> : waiting ? <i className="we-hand">提问</i> : s.phase === "vote" && s.voted.includes(id) ? <i className="we-hand voted">投好了</i> : null}</span>
           <b>{name(id)}</b><small>{note}</small>
         </button></li>;
       })}</ul>
       {banner && <div className="we-banner" role="status"><b>{banner}</b></div>}
     </section>
-    {s.phase === "word" || s.phase === "night" ? <Night s={s} name={name} act={act} busy={busy} pick={pick} />
-      : s.phase === "day" ? <Day s={s} name={name} act={act} busy={busy} mayor={mayor} seated={seated} queue={queue} pick={pick} line={line} setLine={(n) => { setLine(n); setPick(null); }} clear={() => { setLine(null); setPick(null); }} />
-        : <Judge s={s} name={name} act={act} busy={busy} mayor={mayor} seated={seated} pick={pick} now={now} />}
+    {s.phase === "word" || s.phase === "night" ? <Night s={s} name={name} act={act} pick={pick} />
+      : s.phase === "day" ? <Day s={s} name={name} act={act} mayor={mayor} seated={seated} queue={queue} pick={pick} line={line} setLine={(n) => { setLine(n); setPick(null); }} clear={() => { setLine(null); setPick(null); }} />
+        : <Judge s={s} name={name} act={act} mayor={mayor} seated={seated} pick={pick} now={now} />}
     {scene && <Scene key={scene} kind={scene} title={scene === "night" ? "天黑了" : scene === "dawn" ? "天亮了" : scene === "hunt" ? "猜中了！" : "没人猜中"} word={scene === "hunt" || scene === "dusk" ? s.word : null} sub={scene === "night" ? `${name(s.mayor)} 是这局的村长` : scene === "dawn" ? "快问村长" : scene === "hunt" ? `${name(s.guesser)} 说出来了` : s.endedBy === "tokens" ? "标记用完了" : "时间到了"} />}
     {peek && s.secret && <Sheet title="我的身份" onClose={() => setPeek(false)}><Secret s={s} name={name} /><button className="we-btn main" onClick={() => setPeek(false)}>收起来</button></Sheet>}
     {/* 菜单一直在页面里：「解散房间」会放进来，关掉就卸载的话它会掉到页面底下 */}
@@ -155,18 +166,18 @@ function Secret({ s, name }: { s: WeSnapshot; name: Names }) {
   </div>;
 }
 
-function Night({ s, name, act, busy, pick }: { s: WeSnapshot; name: Names; act: Act; busy: boolean; pick: string | null }) {
+function Night({ s, name, act, pick }: { s: WeSnapshot; name: Names; act: Act; pick: string | null }) {
   const [open, setOpen] = useState(false);
   const x = s.secret, mayor = s.mySeat === s.mayor;
   if (!x) return <section className="we-stage"><p className="we-status">天还没亮，村里的人正在各自看牌。</p></section>;
   if (s.phase === "word" && x.role === "doppel" && !x.copied) return <section className="we-stage we-peeking">
     <RoleArt role="doppel" />
     <p className="we-status">你是分身怪{mayor && "，也是村长"}。点一栋屋子，偷看他的牌<small>看完你就变成和他一样的身份，不能反悔。{mayor && "看完再选词。"}</small></p>
-    <button className="we-btn main wide" data-testid="we-copy" disabled={!pick || busy} onClick={() => { cue("flip"); void act({ type: "COPY", target: pick! }); }}>{pick ? `偷看 ${name(pick)} 的牌` : "先点一栋屋子"}</button>
+    <Btn className="we-btn main wide" data-testid="we-copy" off={!pick && "先点一栋屋子"} houses onTap={() => act({ type: "COPY", target: pick! })}>{pick ? `偷看 ${name(pick)} 的牌` : "先点一栋屋子"}</Btn>
   </section>;
   if (s.candidates) return <section className="we-stage">
     <p className="we-status">你是村长。选一个词让大家猜，别念出来。<small>你的暗身份：{x.copied ? `分身怪，变成了${WE_ROLE_NAMES[x.copied.role]}` : WE_ROLE_NAMES[x.role]}{x.wolves?.length ? `，${as(s) === "minion" ? "狼人" : "同伴"}是${x.wolves.map(name).join("、")}` : ""}</small></p>
-    <div className="we-words">{s.candidates.map((w, i) => <button key={w} data-testid="we-candidate" disabled={busy} style={{ "--i": i } as CSSProperties} onClick={() => { cue("pick"); void act({ type: "PICK_WORD", index: i }); }}>{w}</button>)}</div>
+    <div className="we-words">{s.candidates.map((w, i) => <Btn key={w} data-testid="we-candidate" style={{ "--i": i } as CSSProperties} onTap={() => { cue("stamp"); return act({ type: "PICK_WORD", index: i }); }}>{w}</Btn>)}</div>
   </section>;
   const thing = s.phase === "word" && x.neighbours && !x.tapped;
   const done = s.phase === "night" && s.myTurnDone;
@@ -176,9 +187,9 @@ function Night({ s, name, act, busy, pick }: { s: WeSnapshot; name: Names; act: 
       <span className="back"><i aria-hidden="true">?</i><b>点开看你的身份</b></span>
       <span className="face">{open && <Secret s={s} name={name} />}</span>
     </button>
-    {thing ? <div className="we-actions two"><button className="we-btn main" disabled={busy} onClick={() => { cue("knock"); void act({ type: "TAP", side: "left" }); }}>拍左边的 {name(x.neighbours!.left)}</button><button className="we-btn main" disabled={busy} onClick={() => { cue("knock"); void act({ type: "TAP", side: "right" }); }}>拍右边的 {name(x.neighbours!.right)}</button></div>
-      : x.mustClue && open ? <div className="we-clues" data-testid="we-clues">{Array.from(x.word!).map((c, i) => c.trim() && <button key={i} disabled={busy} onClick={() => { cue("pick"); void act({ type: "CLUE", index: i }); }}>{c}</button>)}</div>
-      : s.phase === "night" && !done && <div className="we-actions"><button className="we-btn main" data-testid="we-ready" disabled={busy || !open} onClick={() => void act({ type: "READY" })}>{open ? "记住了，等天亮" : "先点开牌看一眼"}</button></div>}
+    {thing ? <div className="we-actions two"><Btn className="we-btn main" onTap={() => { cue("knock"); return act({ type: "TAP", side: "left" }); }}>拍左边的 {name(x.neighbours!.left)}</Btn><Btn className="we-btn main" onTap={() => { cue("knock"); return act({ type: "TAP", side: "right" }); }}>拍右边的 {name(x.neighbours!.right)}</Btn></div>
+      : x.mustClue && open ? <div className="we-clues" data-testid="we-clues">{Array.from(x.word!).map((c, i) => c.trim() && <Btn key={i} onTap={() => { cue("stamp"); return act({ type: "CLUE", index: i }); }}>{c}</Btn>)}</div>
+      : s.phase === "night" && !done && <div className="we-actions"><Btn className="we-btn main" data-testid="we-ready" off={!open && "先点开上面那张牌"} onTap={() => act({ type: "READY" })}>{open ? "记住了，等天亮" : "先点开牌看一眼"}</Btn></div>}
   </section>;
 }
 
@@ -199,14 +210,14 @@ function Stock({ s }: { s: WeSnapshot }) {
   return <p className="we-stock" data-low={s.stock.yesno <= 6 || undefined}><span>是 / 不是 还剩 <b key={s.stock.yesno}>{s.stock.yesno}</b></span><span>可能 <b key={s.stock.maybe}>{s.stock.maybe}</b></span><span>{s.stock.close ? "很接近 1" : "很接近 用过了"}</span></p>;
 }
 
-function Day({ s, name, act, busy, mayor, seated, queue, pick, line, setLine, clear }: { s: WeSnapshot; name: Names; act: Act; busy: boolean; mayor: boolean; seated: boolean; queue: WeLine[]; pick: string | null; line: number | null; setLine: (n: number) => void; clear: () => void }) {
+function Day({ s, name, act, mayor, seated, queue, pick, line, setLine, clear }: { s: WeSnapshot; name: Names; act: Act; mayor: boolean; seated: boolean; queue: WeLine[]; pick: string | null; line: number | null; setLine: (n: number) => void; clear: () => void }) {
   const [sure, setSure] = useState(false);
   const fixed = s.lines.find((l) => l.n === line) ?? null, target = fixed ?? (pick ? null : queue[0] ?? null);
   const who = target?.by ?? pick;
   useEffect(() => setSure(false), [target?.n, pick]);
   const give = async (token: WeToken) => {
     if (!who) return;
-    if (token === "correct" && !sure) return setSure(true);
+    if (token === "correct" && !sure) { setSure(true); return; }
     if (await act(target ? { type: "ANSWER", line: target.n, token } : { type: "ANSWER_VOICE", player: who, token })) clear();
     setSure(false);
   };
@@ -218,37 +229,37 @@ function Day({ s, name, act, busy, mayor, seated, queue, pick, line, setLine, cl
       <Stock s={s} />
       {mayor ? <div className="we-console" data-testid="we-console">
         <p className="we-target">{who ? <><b>{name(who)}</b>{target ? target.text ? `：${target.text}` : "（开口问的）" : " 开口问的"}{target?.answer && <em>改答案</em>}</> : "等人提问。有人开口问，就点他家的屋子"}{queue.length > 1 && !pick && <small>后面还有 {queue.length - 1} 个</small>}{s.secret?.word && <span className="we-keep">词：<b>{s.secret.word}</b></span>}</p>
-        {sure ? <div className="we-actions two"><button className="we-btn" onClick={() => setSure(false)}>点错了</button><button className="we-btn good" data-testid="we-sure" disabled={busy} onClick={() => void give("correct")}>确定，{name(who)} 猜中了</button></div>
+        {sure ? <div className="we-actions two"><button className="we-btn" onClick={() => setSure(false)}>点错了</button><Btn className="we-btn good" data-testid="we-sure" onTap={() => give("correct")}>确定，{name(who)} 猜中了</Btn></div>
           : <div className="we-tokens">
-            <button data-token="yes" disabled={!who || busy || used("yesno")} onClick={() => void give("yes")}>是</button>
-            <button data-token="no" disabled={!who || busy || used("yesno")} onClick={() => void give("no")}>不是</button>
-            <button data-token="maybe" disabled={!who || busy || used("maybe")} onClick={() => void give("maybe")}>可能</button>
-            <button data-token="close" disabled={!who || busy || used("close")} onClick={() => void give("close")}>很接近</button>
-            <button data-token="far" disabled={busy || s.farUsed} onClick={() => void act({ type: "FAR" })}>差远了</button>
-            <button data-token="correct" disabled={!who || busy} onClick={() => void give("correct")}>猜中了</button>
+            <Btn data-token="yes" off={used("yesno") ? "这种标记用完了" : !who && "先点提问的那家"} houses={!who} onTap={() => give("yes")}>是</Btn>
+            <Btn data-token="no" off={used("yesno") ? "这种标记用完了" : !who && "先点提问的那家"} houses={!who} onTap={() => give("no")}>不是</Btn>
+            <Btn data-token="maybe" off={used("maybe") ? "这种标记用完了" : !who && "先点提问的那家"} houses={!who} onTap={() => give("maybe")}>可能</Btn>
+            <Btn data-token="close" off={used("close") ? "这种标记用完了" : !who && "先点提问的那家"} houses={!who} onTap={() => give("close")}>很接近</Btn>
+            <Btn data-token="far" off={s.farUsed && "「差远了」只能用一次"} onTap={() => act({ type: "FAR" })}>差远了</Btn>
+            <Btn data-token="correct" off={!who && "先点猜中的那家"} houses={!who} onTap={() => give("correct")}>猜中了</Btn>
           </div>}
-      </div> : seated ? <Ask s={s} act={act} busy={busy} mine={queue.find((l) => l.by === s.mySeat) ?? null} /> : <p className="we-muted">你在旁观，下一局再加入</p>}
+      </div> : seated ? <Ask s={s} act={act} mine={queue.find((l) => l.by === s.mySeat) ?? null} /> : <p className="we-muted">你在旁观，下一局再加入</p>}
     </footer>
   </>;
 }
-function Ask({ s, act, busy, mine }: { s: WeSnapshot; act: Act; busy: boolean; mine: WeLine | null }) {
+function Ask({ s, act, mine }: { s: WeSnapshot; act: Act; mine: WeLine | null }) {
   const [text, setText] = useState("");
   const [quick, setQuick] = useState(false), whisper = as(s) === "whisperer", asked = s.lines.filter((l) => l.kind === "ask" && l.by === s.mySeat && l.answer).length;
   const send = async (type: "ASK" | "SAY") => { const t = text.trim(); if (t && await act({ type, text: t })) setText(""); };
   return <form className="we-ask" onSubmit={(e: FormEvent) => { e.preventDefault(); void send(mine ? "SAY" : "ASK"); }}>
-    {mine && <p className="we-pending"><span>等村长回答：{mine.text}</span><button type="button" className="we-btn small" disabled={busy} onClick={() => void act({ type: "UNASK" })}>撤回</button></p>}
+    {mine && <p className="we-pending"><span>等村长回答：{mine.text}</span><Btn className="we-btn small" onTap={() => act({ type: "UNASK" })}>撤回</Btn></p>}
     {whisper && <p className="we-status">{asked ? "你已经问过一次，再问你个人就输了" : "你是低语者，只能问一次"}</p>}
-    {quick && <Quick words={DAY_WORDS} busy={busy} onSay={async (text) => { if (await act({ type: "SAY", text })) setQuick(false); }} />}
+    {quick && <Quick words={DAY_WORDS} onSay={async (text) => { if (await act({ type: "SAY", text })) setQuick(false); }} />}
     <div className="we-inline"><input data-testid="we-input" value={text} maxLength={40} enterKeyHint="send" aria-label="提问或说话" placeholder={mine ? "先和大家聊聊" : "它能吃吗？ / 是冰箱吗？"} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && e.nativeEvent.isComposing) e.preventDefault(); }} /><button type="button" className="we-btn small" aria-expanded={quick} data-testid="we-quick" onClick={() => setQuick(!quick)}>短语</button></div>
-    <div className="we-actions two"><button type="button" className="we-btn" data-testid="we-say" disabled={busy || !text.trim()} onClick={() => void send("SAY")}>说给大家听</button><button type="button" className="we-btn main" data-testid="we-ask" disabled={busy || !text.trim() || !!mine} onClick={() => void send("ASK")}>问村长</button></div>
+    <div className="we-actions two"><Btn className="we-btn" data-testid="we-say" off={!text.trim() && "先在上面写一句"} onTap={() => send("SAY")}>说给大家听</Btn><Btn className="we-btn main" data-testid="we-ask" off={mine ? "先等村长答完上一个" : !text.trim() && "先在上面写个问题"} onTap={() => send("ASK")}>问村长</Btn></div>
   </form>;
 }
 
 const DAY_WORDS = ["有道理", "别急", "我有思路了", "方向不对", "先问大类", "快没时间了"], VOTE_WORDS = ["不是我", "问得很怪", "太安静了", "村长答得怪", "我信你", "先别投"];
-function Quick({ words, busy, onSay }: { words: string[]; busy: boolean; onSay: (text: string) => void }) {
-  return <div className="we-quick">{words.map((w) => <button key={w} type="button" disabled={busy} onClick={() => onSay(w)}>{w}</button>)}</div>;
+function Quick({ words, onSay }: { words: string[]; onSay: (text: string) => Promise<void> }) {
+  return <div className="we-quick">{words.map((w) => <Btn key={w} onTap={() => onSay(w)}>{w}</Btn>)}</div>;
 }
-function Judge({ s, name, act, busy, mayor, seated, pick, now }: { s: WeSnapshot; name: Names; act: Act; busy: boolean; mayor: boolean; seated: boolean; pick: string | null; now: number }) {
+function Judge({ s, name, act, mayor, seated, pick, now }: { s: WeSnapshot; name: Names; act: Act; mayor: boolean; seated: boolean; pick: string | null; now: number }) {
   const [quick, setQuick] = useState(false), [text, setText] = useState(""), [late, setLate] = useState(false);
   const hunt = s.phase === "hunt", wolf = !!s.mySeat && s.wolves.includes(s.mySeat), two = duel(s), judge = german(s);
   const wait = useMemo(() => s.seats.filter((id) => !s.voted.includes(id)), [s.voted, s.seats]);
@@ -259,15 +270,15 @@ function Judge({ s, name, act, busy, mayor, seated, pick, now }: { s: WeSnapshot
     <div className="we-verdict"><p>{hunt ? <><b>{name(s.guesser)}</b> 猜中了</> : s.endedBy === "tokens" ? "标记用完了，没人猜中" : "时间到了，没人猜中"}</p><strong data-testid="we-public-word">{s.word}</strong></div>
     {hunt ? <div className="we-hunt"><p>{wolf ? s.myPick ? `你指认了 ${name(s.myPick)}` : two ? `${goal}是对方，还是桌上那张牌？点一个指认` : `最后一次机会：点一栋屋子，指认${goal}` : `狼人是 ${s.wolves.map(name).join("、")}，正在找${goal}。别露出表情`}</p></div> : <Feed s={s} name={name} />}
     <footer className="we-dock">
-      {hunt ? wolf && !s.myPick ? <button className="we-btn main wide" data-testid="we-hunt-go" disabled={!pick || busy} onClick={() => pick && void act({ type: "HUNT", target: pick })}>{pick ? `就是 ${name(pick)}` : two ? "先点一个" : "先点一栋屋子"}</button> : <p className="we-status">{s.huntDone.length ? `${s.huntDone.length}/${s.wolves.length} 只狼人已经指认` : "等狼人指认"}</p>
+      {hunt ? wolf && !s.myPick ? <Btn className="we-btn main wide" data-testid="we-hunt-go" off={!pick && (two ? "先点一个" : "先点一栋屋子")} houses onTap={() => act({ type: "HUNT", target: pick! })}>{pick ? `就是 ${name(pick)}` : two ? "先点一个" : "先点一栋屋子"}</Btn> : <p className="we-status">{s.huntDone.length ? `${s.huntDone.length}/${s.wolves.length} 只狼人已经指认` : "等狼人指认"}</p>
         : <>
           {judge && <p className="we-status">{mayor ? <>{name(s.seats.find((id) => id !== s.mayor)!)} 是真没猜出来，还是装的？<small>可以先盘问几句</small></> : "村长要判断你的身份，别直接说出来"}</p>}
           {two && !judge && seated && !s.myPick && <p className="we-status">狼人是对方，还是桌上那张牌？可以商量，但不能自称{goal}或村民</p>}
-          {quick && <Quick words={VOTE_WORDS} busy={busy} onSay={async (t) => { if (await act({ type: "SAY", text: t })) setQuick(false); }} />}
-          {seated && <form className="we-say" onSubmit={(e) => { e.preventDefault(); void send(); }}><input value={text} maxLength={60} placeholder="说说你怀疑谁" aria-label="说话" onChange={(e) => setText(e.target.value)} /><button className="we-btn small" disabled={busy || !text.trim()}>说</button><button type="button" className="we-btn small" aria-expanded={quick} onClick={() => setQuick(!quick)}>短语</button></form>}
-          {judge ? mayor && <div className="we-actions two"><button className="we-btn main" data-testid="we-accuse" disabled={busy} onClick={() => void act({ type: "VOTE", target: s.seats.find((id) => id !== s.mayor)! })}>他是狼人</button><button className="we-btn good" data-testid="we-trust" disabled={busy} onClick={() => void act({ type: "VOTE", target: WE_TABLE })}>他是村民</button></div>
+          {quick && <Quick words={VOTE_WORDS} onSay={async (t) => { if (await act({ type: "SAY", text: t })) setQuick(false); }} />}
+          {seated && <form className="we-say" onSubmit={(e) => { e.preventDefault(); void send(); }}><input value={text} maxLength={60} placeholder="说说你怀疑谁" aria-label="说话" onChange={(e) => setText(e.target.value)} /><Btn type="submit" className="we-btn small" off={!text.trim() && "先写一句再说"}>说</Btn><button type="button" className="we-btn small" aria-expanded={quick} onClick={() => setQuick(!quick)}>短语</button></form>}
+          {judge ? mayor && <div className="we-actions two"><Btn className="we-btn main" data-testid="we-accuse" onTap={() => act({ type: "VOTE", target: s.seats.find((id) => id !== s.mayor)! })}>他是狼人</Btn><Btn className="we-btn good" data-testid="we-trust" onTap={() => act({ type: "VOTE", target: WE_TABLE })}>他是村民</Btn></div>
             : !seated ? <p className="we-status">等大家投票</p> : s.myPick ? <p className="we-status">你{two ? "指了" : "投了"} {name(s.myPick)}，还在等 {wait.length > 3 ? `${wait.length} 人` : wait.map(name).join("、")}</p>
-            : <button className="we-btn main wide" data-testid="we-vote-go" disabled={!pick || busy} onClick={() => pick && void act({ type: "VOTE", target: pick })}>{pick ? `${two ? "指" : "投给 "}${name(pick)}，${two ? "指" : "投"}了不能改` : two ? "点一个，指你觉得是狼人的" : "点一栋屋子，投你觉得是狼人的人"}</button>}
+            : <Btn className="we-btn main wide" data-testid="we-vote-go" off={!pick && (two ? "先点一个" : "先点一栋屋子")} houses onTap={() => act({ type: "VOTE", target: pick! })}>{pick ? `${two ? "指" : "投给 "}${name(pick)}，${two ? "指" : "投"}了不能改` : two ? "点一个，指你觉得是狼人的" : "点一栋屋子，投你觉得是狼人的人"}</Btn>}
           {canLate && <button className="we-btn small" onClick={() => setLate(true)}>其实时间到之前有人猜中了</button>}
         </>}
     </footer>
