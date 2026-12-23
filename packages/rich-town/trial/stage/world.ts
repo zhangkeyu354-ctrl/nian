@@ -5,12 +5,14 @@ import { MAPS, TILES, type TileId } from "../../src/index.ts";
 import { ART } from "./art.ts";
 import { DECOR, EXTRA, THEME, WASH } from "./decor.ts";
 import { publicHouse } from "./house.ts";
+import { SCENE, SCENERY } from "./yard.ts";
 import { BLU, E, INK, L, O, ORG, PAPER, PUR, RED, S, TEAM, YEL, dark, dot, ink, ln, mv, noise, rnd, seed, sh, wob, type Path, type Pt } from "./pen.ts";
 import { Card, Flat, K, KH, PRE, cut } from "./paper.ts";
 export const U = 3.7;
 export interface Node { p: T.Vector3; d: T.Vector3 }
 export interface Lot { c: T.Vector3; big: boolean; /** 半宽、半深 */ w: number; h: number }
-export interface World { group: T.Group; node: Record<TileId, Node>; lot: Record<TileId, Lot>; center: T.Vector3; size: [number, number]; drift: Card[] }
+export interface World { group: T.Group; node: Record<TileId, Node>; lot: Record<TileId, Lot>; center: T.Vector3; size: [number, number]; drift: Card[]; /** 有房子以后，空地上一级一级添的街景；第 lv 级要摆的全部（含地面） */ scene(t: TileId, lv: number): Bit[] }
+export interface Bit { o: T.Object3D; /** 第几级添的 */ lv: number; free(): void }
 /** 功能格：字和颜色 */
 export const KIND: Record<string, [string, string]> = { bank: ["银行", "#e6a817"], all: ["全员赛", ORG], duel: ["决斗", RED], fate: ["命运", PUR], news: ["新闻", "#2fbdb8"], chance: ["机遇", "#3fb96b"], shop: ["百货", "#ff86b8"], magic: ["魔法", "#6a4fb8"], lotto: ["乐透", "#4aa8d8"], casino: ["娱乐城", "#2f8a5c"], hosp: ["医院", "#ff7d7d"], jail: ["监狱", "#7a8094"], metro: ["地铁", BLU], task: ["任务", "#c98a55"], pool: ["奖金池", "#e0772f"], black: ["黑市", "#5d6275"], oil: ["石油", "#8a6d4a"], site: ["建设", "#f0913a"], tour: ["旅游", "#4fb3a2"], tech: ["电脑", "#5b8def"] };
 const HW = 1.2 / K, EDGE = HW + 15, px = (v: number) => v / K;
@@ -88,13 +90,35 @@ export function buildWorld(id: number): World {
   /* 先把要用的图都画好，再重新定种子，不然第二次进同一张地图摆法会变 */
   const trees = id ? ["palm", "palm", "tree0", "palm", "pine"] : ["tree0", "pine", "tree1", "pine", "tree2"], sea: [string, number, number][] = id ? [["pier", 8.62, 7.0], ["yacht", 9.0, 8.4], ["whale", 9.05, 10.1], ["buoy", 8.75, 11.4], ["sloop", 9.4, 12.7]] : [];
   for (const k of [...THEME[id].flat(), ...EXTRA[id], ...trees, "ducks", "bush", "rock", "grass", "flower0", "flower1", "flower2", ...sea.map((q) => q[0])]) art(k);
+  for (const t of M.props) for (const [k] of SCENE[TILES[t].name]?.add.flat() ?? []) cut("yard:" + k, SCENERY[k]);
   const put = (k: string, x: number, z: number, s = 1) => { const m = new Card(art(k), K * s); m.at(x, 0, z); group.add(m); };
   for (const [k, v] of pubs) { const m = new Card(cut("pub:" + k, () => publicHouse(k)), KH * 0.98); m.at(v.x - 0.15, 0, v.z + 0.7); group.add(m); }
   seed(4100 + id * 57); const taken: [number, number, number][] = [], ok = (x: number, z: number, r: number) => gapAt(x, z) > r && wet(x, z) > r && taken.every(([a, d, q]) => Math.hypot(a - x, (d - z) * 1.3) > q + r), RX = () => rnd(box.min.x - 13, box.max.x + 13), RZ = () => rnd(z0 + 2, box.max.z + (id ? 6 : 10));
+  const props = [...M.props.map((t) => lot[t]), ...pubs.map(([, c]) => ({ c, w: 1.35, h: 1.1 }))];
+  /* 街景的位置先占好：每一级轮流给每块地找地方，免得先来的把空地占光 */
+  const spots: Record<TileId, { k: string; x: number; z: number; s: number; lv: number }[]> = {}, memo = new Map<string, number>(), G = 0.5, gap = (x: number, z: number) => { const a = Math.round(x / G), b = Math.round(z / G), k = a + "," + b; let v = memo.get(k); if (v === undefined) memo.set(k, (v = Math.min(gapAt(a * G, b * G), wet(a * G, b * G) - 0.2))); return v; };
+  const own = (t: TileId, x: number, z: number) => { const c = lot[t].c, d = Math.hypot(c.x - x, c.z - z); return M.props.every((o) => o === t || Math.hypot(lot[o].c.x - x, lot[o].c.z - z) * 1.3 > d); };
+  /* 画面上占的方块：左右、下边、上边；谁挡住谁按这个算 */
+  type Box = [number, number, number, number]; const box2 = (x: number, z: number, w: number, h: number): Box => [x - w, x + w, z * 0.62 - h * 0.79, z * 0.62], over = (a: Box, b: Box) => (Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[2], b[2]))) / ((a[1] - a[0]) * (a[3] - a[2]));
+  const homes = props.map((c) => ({ c, b: box2(c.c.x, c.c.z + c.h * 0.6, c.w * 0.85, "big" in c ? 3 : 2.5) })), set: { z: number; b: Box }[] = [], cross = (l: { c: T.Vector3 }, x: number, z: number) => [0.3, 0.45, 0.6, 0.75, 0.9].some((f) => dRoad(l.c.x + (x - l.c.x) * f, l.c.z + (z - l.c.z) * f) < 1.1);
+  /* 最后两级的招牌最大，先给它们留位 */ for (const [lv, from, to] of [[5, 0, 1], [4, 0, 1], [1, 0, 9], [2, 0, 9], [3, 0, 9], [4, 1, 9], [5, 1, 9]]) for (const t of M.props) { const C = SCENE[TILES[t].name]; if (!C) continue; const l = lot[t], mine = (spots[t] ??= []); for (const [k, s] of C.add[lv - 1].slice(from, to)) { const q = cut("yard:" + k, SCENERY[k]), w = (q.w * K * s) / 2, h = q.h * K * s, off = (0.5 - q.cx) * w * 2; let best = -1e9, at: Pt | null = null;
+    for (let x = l.c.x - 12; x <= l.c.x + 12; x += G) for (let z = l.c.z - 11; z <= l.c.z + 8; z += G) {
+      const X = x + off; if (z < z0 + 1 || !own(t, x, z) || gap(x, z) < 0.2 || gap(X - w * 0.75, z) < 0.05 || gap(X + w * 0.75, z) < 0.05 || cross(l, x, z) || [0.35, 0.7, 1].some((f) => [-0.8, 0, 0.8].some((e) => dRoad(X + e * w, z - h * f * 1.2) < 1.2))) continue;
+      if (taken.some(([a, d, r]) => Math.abs(a - X) < (r + w) * 0.8 && Math.abs(d - z) < 1.5)) continue; const b = box2(X, z, w, h); let v = -Math.hypot(l.c.x - x, l.c.z - z) * (lv < 2 ? 1.9 : 1.1);
+      for (const o of homes) { const f = o.c.c.z + o.c.h * 0.6; if (z > o.c.c.z) v -= over(/* 镜头有透视，远处的会往中间收，两边多留点 */ o.c === l ? o.b : [o.b[0] - 1.1, o.b[1] + 1.1, o.b[2], o.b[3]], o.c === l ? b : box2(X, z, w, h * 1.35)) * (o.c === l ? 150 : 260); else v -= over(b, o.c === l ? box2(l.c.x, f, l.w * 0.85, 4.6) : o.b) * 17; } for (const o of set) v -= z > o.z ? over(o.b, b) * 19 : over(b, o.b) * 19;
+      if (v > best) { best = v; at = [x, z]; } }
+    if (!at || best < -25) { console.warn("街景没地方放", TILES[t].name, lv, k, best.toFixed(1)); continue; } mine.push({ k, x: at[0], z: at[1], s, lv }); set.push({ z: at[1], b: box2(at[0] + off, at[1], w, h) }); taken.push([at[0] + off, at[1], w]); } }
+  /** 街景脚下的地面：店门口一片，每样大件脚下一片，中间连起来；碰到路、水、别人的地就停 */
+  const turf = (t: TileId, lv: number) => { const [col, line, kind] = SCENE[TILES[t].name].ground, l = lot[t], N = 40, free = (x: number, z: number) => dRoad(x, z) > 1.72 && wet(x, z) > 0.5 && !used.some(([u, v, w, h]) => !(u === l.c.x && v === l.c.z) && Math.abs(u - x) < w + 0.1 && Math.abs(v - z) < h + 0.1);
+    const blob = (cx: number, cz: number, R: number, k = 1.3): Pt[] | null => { if (!free(cx, cz)) return null; const r: number[] = []; for (let i = 0; i < N; i++) { const a = (i / N) * 6.283; let q = 0.2; while (q < R && free(cx + Math.cos(a) * q * k, cz + Math.sin(a) * q)) q += 0.15; r.push(q); } const sm = r.map((v, i) => Math.min(v, (r[(i + 1) % N] + r[(i + N - 1) % N] + v) / 3 + 0.2)); return S(Array.from({ length: N / 2 }, (_, i): Pt => { const a = ((i * 2) / N) * 6.283, q = sm[i * 2]; return [px(cx + Math.cos(a) * q * k), px(cz + Math.sin(a) * q)]; }), true, 4); };
+    const at: [number, number, number][] = [[l.c.x, l.c.z, 3 + lv * 0.35]]; for (const q of spots[t] ?? []) { if (q.lv > lv) continue; const w = (cut("yard:" + q.k, SCENERY[q.k]).w * K * q.s) / 2; at.push([q.x, q.z - 0.1, Math.max(1.3, w * 0.95)]); for (const f of [0.35, 0.6, 0.82]) at.push([l.c.x + (q.x - l.c.x) * f, l.c.z + (q.z - l.c.z) * f, 1.25]); }
+    seed(+t.replace(/\D/g, "") * 7 + 3); const f = new Flat(), l2 = at.map((a) => blob(...a)).filter((p): p is Pt[] => !!p); for (const p of l2) f.ink(p as Path, 13, line, { taper: 0 }); for (const p of l2) f.fill(p, col);
+    for (const [x, z, R] of at) if (R > 1.26) for (let i = 0; i < R * 7; i++) { const a = rnd(6.283), q = Math.sqrt(rnd()) * R * 0.85, X = x + Math.cos(a) * q * 1.2, Z = z + Math.sin(a) * q; if (!free(X, Z)) continue; const u = px(X), v = px(Z); if (kind === "petal") f.fill(E(u, v, 9, 5, rnd(3)), "#ff9dbf"); else f.ink(O([u - 16, v], [u + 16, v]), 4.6, line).ink(O([u, v], [u, v + 12]), 4, line); } return f.mesh(2); };
+  const scene = (t: TileId, lv: number): Bit[] => { if (!lv || !SCENE[TILES[t].name]) return []; const g = turf(t, lv); return [{ o: g, lv, free: () => { g.removeFromParent(); g.geometry.dispose(); } }, ...(spots[t] ?? []).filter((q) => q.lv <= lv).map((q) => { const m = new Card(cut("yard:" + q.k, SCENERY[q.k]), K * q.s); m.at(q.x, 0, q.z); return { o: m, lv: q.lv, free: () => m.free() }; })]; };
   /* 装饰物：离自己那条街越近越好，不压路和地块，也不挡住后面的、不被前面的楼挡住 */
   if (!id) put("ducks", pondAt.x + 1.2, pondAt.z + 0.9, 1.1);
   for (const [k, r, c] of sea) { put(k, r * U, c * U, 1.25); taken.push([r * U, c * U, 2.2]); }
-  const BIG: Record<string, number> = { ferris: 1.95, beacon: 1.55, mill: 1.45, pavilion: 1.4, train: 1.4, arch: 1.35 }, props = [...M.props.map((t) => lot[t]), ...pubs.map(([, c]) => ({ c, w: 1.35, h: 1.1 }))];
+  const BIG: Record<string, number> = { ferris: 1.95, beacon: 1.55, mill: 1.45, pavilion: 1.4, train: 1.4, arch: 1.35 };
   for (const n of [0, 1]) THEME[id].forEach((pair, i) => { const k = pair[n], q = art(k), s = BIG[k] ?? (n ? 1.12 : 1.22), w = (q.w * K * s) / 2, h = q.h * K * s, own = zones.filter((o) => o.i === i); let best = -1e9, at: Pt = [0, 0];
     for (let j = 0; j < 700; j++) { const o = own[j % own.length].p, x = o.x + rnd(-11, 11), z = o.z + rnd(-9.5, 9.5); if (z < z0 + 1.6 || !ok(x, z, 0.45) || [-w, -w / 2, 0, w / 2, w].some((e) => gapAt(x + e, z) < 0.3 || wet(x + e, z) < 0.35 || [0.5, 1, 1.5].some((f) => dRoad(x + e, z - h * f) < 1.3)) || taken.some(([a, d, r]) => Math.abs(a - x) < w + r && Math.abs(d - z) < 3.4)) continue;
       let v = -Math.hypot(o.x - x, o.z - z) - (zone(x, z)[0] === i ? 0 : 5); for (const l of props) { const dx = Math.abs(l.c.x - x), dz = z - l.c.z; if (dx < l.w + w && dz > 0 && dz < h * 1.5 + l.h) v -= 7; if (dx < l.w + w * 0.7 && dz < 0 && dz > -6.5) v -= 7; } if (v > best) { best = v; at = [x, z]; } }
@@ -105,6 +129,6 @@ export function buildWorld(id: number): World {
   for (let i = 0, n = 0; i < 1500 && n < 30; i++) { const x = RX(), z = RZ(); if (!ok(x, z, 0.5)) continue; const f = "flower" + (n % 3); put(f, x, z, 1.15); if (n % 2) put("flower" + ((n + 1) % 3), x + 0.55, z + 0.22, 1.05); taken.push([x, z, 3]); n++; }
   for (let i = 0, n = 0; i < 2000 && n < 50; i++) { const x = RX(), z = RZ(); if (!ok(x, z, 0.35)) continue; put("grass", x, z, 1.3); taken.push([x, z, 1.8]); n++; }
 
-  return { group, node, lot, center, size, drift };
+  return { group, node, lot, center, size, drift, scene };
 }
 const PLANE = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);

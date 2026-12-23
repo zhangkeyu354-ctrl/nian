@@ -11,13 +11,13 @@ import { big, board, chainShop, claim, shop, tallOf } from "./house.ts";
 import { E, INK, L, OWNER, PAPER, S, seed, use, wob, type Path, type Pt } from "./pen.ts";
 import { Card, Flat, K, KH, cut, drop, fade } from "./paper.ts";
 import { pt, rect, view } from "../turn.ts";
-import { U, buildWorld, pad, type World } from "./world.ts";
+import { U, buildWorld, pad, type Bit, type World } from "./world.ts";
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), ease = (k: number) => k * k * (3 - 2 * k), out = (k: number) => 1 - (1 - k) ** 3, back = (k: number) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
 /** 镜头：看着哪儿、俯角、多远。方向永远不变，只平移。 */
 interface Shot { at: T.Vector3 | (() => T.Vector3); el: number; dist: number; k?: number }
 interface View { at: T.Vector3; el: number; dist: number; p?: number; map?: boolean }
 interface Pawn { p: T.Vector3; card: Card; ring: Card; who: number; tile: TileId; pose: Pose | ""; until: number; sq: number; size: number; /** 正在演的动作，只管画成什么样，不改人站在哪 */ look: Look | null; show?: object; tag: HTMLElement; pet?: Card; petKey: string; moving: boolean; gone: boolean }
-interface House { key: string; card?: Card; badge?: Card; pad: T.Mesh; tall: number; w: number; dim: number; cutKey: string }
+interface House { key: string; card?: Card; badge?: Card; pad: T.Mesh; tall: number; w: number; dim: number; cutKey: string; yard: Bit[] }
 export const SUPPORT = (() => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2")); } catch { return false; } })();
 const EL = 0.67, FAR = 19, KC = K * 1.02, TOPMOST = 9000;
 const BRIGHT = ["#ff5b4a", "#ffc52e", "#3f8efc", "#3fb96b", "#ff86b8"];
@@ -74,11 +74,11 @@ export class Stage {
   /** 临时开通的近道：细一点的虚线路。 */
   private lane(a: T.Vector3, b: T.Vector3) { seed(9); const f = new Flat(), d = V(b.x - a.x, 0, b.z - a.z), l = d.length(); d.normalize(); const n: Pt = [-d.z, d.x], q = (t: number, w: number): Pt => [(a.x + d.x * t + n[0] * w) / K, (a.z + d.z * t + n[1] * w) / K], p = wob(L(q(1.35, -0.7), q(l - 1.35, -0.7), q(l - 1.35, 0.7), q(1.35, 0.7)), 2); f.fill(p, PAPER).dash(p, 7, INK, 26, 15); for (let t = 2.2; t < l - 1.8; t += 1.6) f.ink(S([q(t, -0.25), q(t + 0.35, 0), q(t, 0.25)], false, 6), 6, "#d3cbbb"); return f.mesh(12); }
   private art(k: string, s = 1) { return new Card(cut("art:" + k, ART[k]), K * s); }
-  private clearLot(t: TileId) { const h = this.houses[t]; if (!h) return; h.card?.free(); h.badge?.free(); this.dyn.remove(h.pad); h.pad.geometry.dispose(); if (h.cutKey[0] === "h") drop(h.cutKey); delete this.houses[t]; }
+  private clearLot(t: TileId) { const h = this.houses[t]; if (!h) return; h.card?.free(); h.badge?.free(); h.yard.forEach((b) => b.free()); this.dyn.remove(h.pad); h.pad.geometry.dispose(); if (h.cutKey[0] === "h") drop(h.cutKey); delete this.houses[t]; }
   private syncLot(s: State, t: TileId) {
     const q = s.props[t], l = this.world!.lot[t], street = TILES[t].street, name = TILES[t].name, key = q ? [q.owner, q.type ?? "", q.lv, q.mort ? 1 : 0, s.seal[street] ? 1 : 0, s.raise[street] ? 1 : 0].join() : "-", old = this.houses[t]; if (old?.key === key) return; const grow = old && old.key.split(",").slice(0, 3).join() !== key.split(",").slice(0, 3).join(); this.clearLot(t);
     const n = +t.replace(/\D/g, "") || 0, g = pad(l, q ? q.owner : -1, n); this.dyn.add(g); let ck: string, draw: () => void, tall = 0; if (!q) { ck = "b:" + t; draw = () => board(name, TILES[t].price); } else if (q.type === "chain") { ck = `h:${t}:chain:${q.owner}`; draw = () => chainShop(name, q.owner); tall = 230; } else if (q.type) { ck = `h:${t}:${q.type}:${q.lv}:${q.owner}`; draw = () => big(q.type!, q.lv, q.owner); tall = q.type === "park" ? 150 : 180 + q.lv * 50; } else if (q.lv) { ck = `h:${t}:${q.lv}:${q.owner}`; draw = () => shop(name, q.lv, q.owner); tall = tallOf(q.lv); } else { ck = `h:${t}:0:${q.owner}`; draw = () => claim(q.owner, name); }
-    const m = new Card(cut(ck, draw), KH); m.at(l.c.x - (tall ? 0.12 : 0), 0, l.c.z + (tall ? l.h * 0.6 : 0.3)); this.dyn.add(m); const h: House = { key, card: m, pad: g, tall: tall * KH, w: l.w, dim: 1, cutKey: ck };
+    const m = new Card(cut(ck, draw), KH); m.at(l.c.x - (tall ? 0.12 : 0), 0, l.c.z + (tall ? l.h * 0.6 : 0.3)); this.dyn.add(m); const h: House = { key, card: m, pad: g, tall: tall * KH, w: l.w, dim: 1, cutKey: ck, yard: q && !q.type ? this.world!.scene(t, q.lv) : [] }; for (const b of h.yard) this.dyn.add(b.o);
     if (q && (q.mort || s.seal[street] || s.raise[street])) { const b = this.art(q.mort || s.seal[street] ? "stop" : "up", 0.95); b.at(l.c.x + l.w * 0.78, 0, l.c.z + l.h * 0.95); this.dyn.add(b); h.badge = b; }
     this.houses[t] = h; if (grow) void this.tween(480, (k) => { const v = Math.max(0.06, back(k)); m.size(2 - Math.min(1.5, v) * 1 > 1.3 ? 1.3 : 2 - Math.min(1.5, v), v); }).then(() => m.size(1, 1));
   }
