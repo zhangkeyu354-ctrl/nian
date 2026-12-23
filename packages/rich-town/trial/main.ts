@@ -9,7 +9,7 @@ import { SUPPORT, Stage, portraits } from "./stage/stage.ts";
 import { dice, pic, seeded, self, shout } from "./doodle.ts";
 import { backdrop } from "./scenes.ts";
 import { cardFace, kindOf } from "./cardart.ts";
-import { brisk, sample, setSound, snd, sound, voice } from "./sound.ts";
+import { brisk, muteAll, rest, sample, setSound, snd, sound, voice, watchSound } from "./sound.ts";
 import { frames } from "./stage/frame.ts";
 import { OWNER, dark } from "./stage/pen.ts";
 import { line, type Cue } from "./stage/acting.ts";
@@ -243,6 +243,9 @@ function more() {
   const d = s.pend, tile = (art: string, b: Btn): Btn => [`${pic(art, 40)}<br>${b[0]}`, b[1], b[2] ?? "", b[3]], [fx, mu] = sounds(more);
   dialog("更多", `<div class="tiles">${[tile("top:chart", ["股票", stocks]), tile("bag", ["谈生意", trade, "", (d?.p !== I && d?.k !== "act") || !!me().out]), tile("top:gold", ["我的资产", () => playerInfo(I)]), tile("top:mic", ["说句话", talk]), tile("watch", [fast ? "正常速度" : "加快", () => { setFast(!fast); close(); draw(); }]), tile("top:horn", fx), tile("top:guitar", mu), tile("bulbOn", [tips.on ? "提示：开" : "提示：关", () => { tips.on = !tips.on; tips.seen = []; keepTips(); more(); }, tips.on ? "alt" : ""]), tile("书", ["玩法说明", help]), tile("die:5", net ? ["房间", () => { close(); net!.menu(); }] : ["重开一局", start])].map(B).join("")}</div>`);
 }
+/** 左下角一直在的声音按钮：选东西、玩小游戏的时候也按得到。 */
+const mute = Object.assign(document.createElement("button"), { id: "mute", type: "button", onclick: () => { muteAll(); if ($("dlg").classList.contains("on") && $("box").querySelector("h3")?.textContent === "更多") more(); } }); $("root").append(mute);
+watchSound(() => { const on = sound.fx || sound.music; mute.setAttribute("aria-label", on ? "关掉声音" : "打开声音"); mute.classList.toggle("no", !on); mute.innerHTML = `<svg viewBox="0 0 34 30" width="30" height="27" fill="none" stroke="#26222c" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.4 9.6 11 17 4.6 17.4 25 9.8 19.4 3.8 19Z" fill="${on ? "#ffc52e" : "#e9e5dc"}"/>${on ? '<path d="M22 10.4q3 4.4.2 9M26.4 6.6q5.6 8 .3 16.6"/>' : '<path d="M23 10.6 30.6 19.2M30.4 10.4 22.8 19.4" stroke="#e8503a" stroke-width="3.2"/>'}</svg>`; });
 const LINES: [string, string][] = [["谢谢老板", "good"], ["手下留情啊", "bad"], ["这块地我要了", "good"], ["不会吧", "wow"], ["下次轮到你", "bad"], ["来决斗", "good"], ["快点快点", "wow"], ["我还能翻盘", "good"]];
 function talk() { dialog("说句话", `<div class="row">${LINES.map(([t, m]) => B([t, () => { close(); if (net) { void net.play(rev, { a: "say", text: t }).then((e) => e && toast(e)); return; } apply(s, I, { a: "say", text: t }); speak(I, t, m); const o = alive(s).filter((i) => i !== I), p = o[ri(o.length)]; if (p) setTimeout(() => speak(p, ["哼", "哈哈哈", "做梦吧", "你先还钱"][ri(4)], "good"), 900); }])).join("")}</div>`); }
 function lastFight() { dialog("绝境挑战", `<div class="sub">你现在排最后，整局能用一次。挑一个小游戏全员一起玩，你拿第一就多得 ${RULES.last.cash} 元和 ${RULES.last.pt} 点券</div><div class="row">${MINIS.filter((m) => m.all && m.id !== "sealed").map((m) => B([m.name, () => { close(); void act(I, { a: "last", game: m.id }); }])).join("")}</div>`); }
@@ -322,12 +325,12 @@ let net: Host | null = null, room: RichSnapshot | null = null, rev = 0, epoch = 
 /** 现在是不是在等自己。 */
 const mine = () => { const d = s?.pend; return !!d && !s.over && I >= 0 && (d.k === "mini" && tb.t ? (tableWaits(tb.t).includes(I) || (!d.who.includes(I) && waiting(s).includes(I))) : d.p < 0 ? waiting(s).includes(I) : d.p === I); };
 function join(h: Host, r: RichSnapshot, f: RichFull) {
-  idleMap = -1; net = h; room = r; I = r.mySeat ?? -1; self.p = Math.max(0, I); const cut = (t: string) => { const l = [...t.replace(/[<>&"'`]/g, "")]; return l.length > 6 ? l.slice(0, 5).join("") + "…" : l.join("") || "玩家"; };
+  idleMap = -1; rest(false); net = h; room = r; I = r.mySeat ?? -1; self.p = Math.max(0, I); const cut = (t: string) => { const l = [...t.replace(/[<>&"'`]/g, "")]; return l.length > 6 ? l.slice(0, 5).join("") + "…" : l.join("") || "玩家"; };
   r.players.forEach((p, i) => (NM[i] = i === I ? "你" : cut(p.name))); $("app").classList.remove("off"); full(f, true);
 }
 let idleMap = -1;
 function idle(map: number) {
-  if (net) { gen++; endMini(); queue = []; pumping = busy = sending = false; net = null; due = 0; epoch = 0; idleMap = -1; clock(); } if (map === idleMap) return; idleMap = map; close(); $("app").classList.add("off"); s = undefined as unknown as State; if (st) { st.load(create(4, 5, { map })); st.title(map); }
+  if (net) { gen++; endMini(); queue = []; pumping = busy = sending = false; net = null; due = 0; epoch = 0; idleMap = -1; clock(); } rest(true); if (map === idleMap) return; idleMap = map; close(); $("app").classList.add("off"); s = undefined as unknown as State; if (st) { st.load(create(4, 5, { map })); st.title(map); }
 }
 /** 换上服务器给的整局：刚进来、重新连上、漏了几步的时候。 */
 function full(f: RichFull, fresh = false) {
