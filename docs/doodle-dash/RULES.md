@@ -27,4 +27,7 @@
 
 ## 测试
 - `npx vitest run packages/doodle-dash`：20 项，含 3–7 人各 200 局整局模拟（共 1000 局）。
+- `packages/doodle-dash/test/doodles.test.ts`：人机的画；`apps/web/test/dd-staged.test.ts`：演出衔接。
 - `scripts/verify-dd-browsers.ts`：两部手机 + 1 人机，界面点击打完 12 轮整局，检查猜词者收到的所有数据里没有答案、画画阶段收不到别人的画。
+
+画面、操作、演出和人机的画见 [画面.md](画面.md)。
