@@ -27,16 +27,42 @@ const swipe = async (p: Page, from: number, to: number) => {
 const sheet = (p: Page) => p.locator(".hall-sheet").count();
 
 try {
+  // 量首次出画的时间，单独先跑，别和下面的页面抢资源
+  await (async () => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 } }), p = await c.newPage();
+    await p.route(/\/assets\/main-.*\.(js|css)/, async r => { await wait(2500); await r.continue(); });
+    await p.goto(base + "/", { waitUntil: "commit" }); await wait(1200);
+    const fcp = await p.evaluate(() => performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0);
+    ok("网慢时开屏不等样式表就画出来", fcp > 0 && fcp < 1200, String(Math.round(fcp)));
+    await p.waitForSelector(".cart");
+    ok("样式表到齐后大厅才露出来", await p.evaluate(() => [...document.styleSheets].some(x => x.href?.includes("/assets/main-"))));
+    await c.close();
+  })();
   await Promise.all([
     (async () => {
-      const c = await browser.newContext({ viewport: { width: 390, height: 844 } }), p = await c.newPage();
-      await p.route(/\/assets\/main-.*\.(js|css)/, async r => { await wait(2500); await r.continue(); });
-      await p.goto(base + "/", { waitUntil: "commit" }); await wait(1200);
-      const fcp = await p.evaluate(() => performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0);
-      ok("网慢时开屏不等样式表就画出来", fcp > 0 && fcp < 1200, String(Math.round(fcp)));
-      await p.waitForSelector(".cart");
-      ok("样式表到齐后大厅才露出来", await p.evaluate(() => [...document.styleSheets].some(x => x.href?.includes("/assets/main-"))));
-      await c.close();
+      const p = await phone();
+      await p.goto(base + "/"); await p.waitForSelector(".cart");
+      ok("没收藏时首页有说明", await p.locator(".hall-favs-empty").isVisible());
+      await p.locator('[data-testid="cart-nm"]').first().click(); await p.click('[data-testid="fav-nm"]');
+      await p.goBack(); await wait(500);
+      ok("收藏后马上出现在首页第一排", await p.locator('.hall-favs [data-testid="cart-nm"]').isVisible());
+      await p.evaluate(() => localStorage.setItem("hall:favs", '["un","avalon","nm","ma","rk","fl"]'));
+      await p.reload(); await p.waitForSelector(".hall-favs .cart"); await wait(600);
+      const row = p.locator(".hall-favs .hall2-recent"), y = await p.evaluate(() => scrollY);
+      const above = await p.evaluate(() => document.querySelector(".hall2-party-entry")!.getBoundingClientRect().bottom <= document.querySelector(".hall-favs")!.getBoundingClientRect().top);
+      ok("收藏排在开房间下面", above);
+      const b = (await row.boundingBox())!;
+      const s = await p.context().newCDPSession(p);
+      const at = (x: number) => [{ x, y: b.y + 40 }];
+      await s.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(330) });
+      for (let x = 320; x >= 90; x -= 10) { await s.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(x) }); await wait(12); }
+      await s.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await wait(400);
+      ok("收藏多了能往右滑，页面不跟着动", await row.evaluate(e => e.scrollLeft) > 100 && await p.evaluate(() => scrollY) === y);
+      ok("滑动不会误开游戏", await sheet(p) === 0);
+      await row.locator(".cart").last().click(); await wait(300);
+      ok("点收藏里的游戏能打开", await sheet(p) === 1);
+      await p.context().close();
     })(),
     (async () => {
       const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), p = await c.newPage();
