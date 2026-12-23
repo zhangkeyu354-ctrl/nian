@@ -1283,7 +1283,7 @@ function allStores() {
     ps: psStore, sk: skStore, nn: nnStore, hd: hdStore, fl: flStore, rr: rrStore, xb: xbStore, dp: dpStore, ll: llStore, ek: ekStore,
     pkm: pkmStore, scout: scoutStore, rt: rtStore, di: diStore, nd: ndStore, cr: crStore, gh: ghStore, uc: ucStore, we: weStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
     sc: scStore, md: mdStore, hw: hwStore, ww: wwStore, kb: kbStore, nm: nmStore, lt: ltStore, wm: wmStore, cb: cbStore, gm: gmStore,
-    sd: sdStore, cz: czStore, un: unStore, lc: lcStore, ba: baStore, bf: bfStore, ta: taStore, cs: csStore, itb: itbStore, wt: wtStore, party: partyStore,
+    ca: caStore, sd: sdStore, cz: czStore, un: unStore, lc: lcStore, ba: baStore, bf: bfStore, ta: taStore, cs: csStore, itb: itbStore, wt: wtStore, party: partyStore,
   };
 }
 /** 每款游戏的房间号对照；有的模块直接就是房间表，有的放在 rooms 里 */
@@ -1327,7 +1327,8 @@ setInterval(() => void stats.save(), 10 * 60_000).unref();
 // 没读回来的对局（存档坏了，或新版本不认旧存档）：把那个房间的人带回房间选游戏
 {
   const stores: Record<string, { has(code: string): boolean } | undefined> = roomMaps();
-  const lost = partyStore.releaseLost((game, code) => stores[game]?.has(code) ?? Object.values(stores).some(rooms => rooms?.has(code)));
+  // 传情画意、伪画家共用绘画派对的房间；没登记在 allStores 里的游戏一律当作还在，宁可不动它
+  const lost = partyStore.releaseLost((game, code) => stores[game === "tp" || game === "fa" ? "dp" : game]?.has(code) ?? true);
   if (lost.length) console.warn("这些对局没能接回，已回到房间：", lost.join("、"));
 }
 if (KEEPS_ROOMS) {

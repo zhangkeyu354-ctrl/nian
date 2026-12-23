@@ -64,6 +64,7 @@ for (let i = 0; i < games.length; i += batch) {
   await down(server); server = await up(root, "bbbbbbb");
   const gap = Date.now() - t0;
   await wait(6500);
+  if (process.env.SMOOTH_LOG) console.log(log);
   const lost = /没能接回[^\n]*/.exec(log)?.[0] ?? "", bad = /无法恢复[^\n]*/g.exec(log)?.[0] ?? "";
   for (const t of tables) {
     const why: string[] = [], after = await text(t.guest);
