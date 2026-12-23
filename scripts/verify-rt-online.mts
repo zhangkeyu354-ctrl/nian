@@ -1,6 +1,6 @@
 // 大富翁联机整局检查：几个手机大小的窗口从开房间一路打到结算，中途刷新一个人，最后核对每个人看到的账是否一样。
 // 用法：先 npm run build 并启动服务器（PORT=3400），然后 npx tsx scripts/verify-rt-online.mts 真人数 电脑数 地图 [截图目录]
-// 环境变量：RELOADS 中途刷新几次，默认 1；ENTRY_TEST_URL 服务器地址；MAX 最多跑多少毫秒；TEAM=1 两人一队；ROLES=1 角色技能；FAST=0 用真实的动画速度；SLOW=1 最后一个人画面慢，别人先比完小游戏。
+// 环境变量：RELOADS 中途刷新几次，默认 1；ENTRY_TEST_URL 服务器地址；MAX 最多跑多少毫秒；TEAM=1 两人一队；ROLES=1 角色技能；FAST=0 用真实的动画速度；CUT=1 最后一个人每次交小游戏成绩时断网 4 秒；SLOW=1 最后一个人画面慢，别人先比完小游戏。
 import {chromium,type Page} from 'playwright';
 import {mkdirSync} from 'node:fs';
 const base=process.env.ENTRY_TEST_URL??'http://127.0.0.1:3400',N=Number(process.argv[2]??2),B=Number(process.argv[3]??0),map=Number(process.argv[4]??0),dir=process.argv[5],MAX=Number(process.env.MAX??420_000),fast=process.env.FAST!=='0',RELOADS=Number(process.env.RELOADS??1);
@@ -10,6 +10,7 @@ const names=['阿明','小红','老王','豆豆','阿珍','大伟','小雨','阿
 const b=await chromium.launch({args:process.platform==='win32'?['--use-angle=d3d11','--ignore-gpu-blocklist','--enable-gpu']:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 const people:{name:string;p:Page}[]=[];
 for(let i=0;i<N;i++){const c=await b.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),p=await c.newPage(),name=names[i]!;await c.addInitScript('window.__name=f=>f');await c.addInitScript(n=>{try{if(!localStorage.getItem('party-nickname'))localStorage.setItem('party-nickname',n)}catch{}},name);
+ if(process.env.CUT&&i===N-1)await c.addInitScript(()=>{const w=window as any,W=WebSocket;w.__cuts=0;w.WebSocket=class extends W{constructor(u:any,q?:any){super(w.__off?'ws://127.0.0.1:1':u,q)}send(d:any){if(typeof d==='string'&&d.includes('"rt:mini"')&&!w.__off&&w.__cuts<4&&!w.__spare){w.__cuts++;w.__off=w.__spare=true;setTimeout(()=>{w.__off=false},4000);setTimeout(()=>{w.__spare=false},15000);this.close();return}super.send(d)}}});
  p.on('pageerror',e=>bad.push(`${name} 页面报错：${(e.stack??e.message).slice(0,300)}`));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::ERR/.test(m.text()))bad.push(`${name} 控制台：${m.text().slice(0,200)}`)});people.push({name,p})}
 const [host,...guests]=people as [{name:string;p:Page},...{name:string;p:Page}[]];
 const shot=async(p:Page,n:string)=>{if(dir)await p.screenshot({path:`${dir}/${n}.png`})};
@@ -45,7 +46,7 @@ for(;;){
  if(again<RELOADS&&h&&!h.over&&h.round>=(again+1)*h.rounds/(RELOADS+2)){again++;const x=people.at(-1)!,seat=l.at(-1)?.I;await x.p.reload();if(!await ready(x.p).then(()=>true,()=>false)){bad.push('刷新后棋盘没出来');await shot(x.p,'刷新后');break}await drive(x.p);const y=await look(x.p);if(y?.I!==seat)bad.push(`刷新后座位变了 ${seat} 到 ${y?.I}`)}
  if(Date.now()-t0>MAX){bad.push(`到时间还没打完，第 ${h?.round} 轮`);break}
 }
-const end=await Promise.all(people.map(x=>look(x.p)));end.forEach((x,i)=>{if(x?.over&&x.book!==end[0]!.book)bad.push(`${people[i]!.name}看到的账和房主不一样`)});end.forEach((x,i)=>x?.wrong.forEach((w:string)=>bad.push(`${people[i]!.name} 小游戏分数对不上：${w}`)));console.log('核对过的成绩：'+end.flatMap(x=>x?.scores??[]).join('；'));const fulls=end.map(x=>x?.fulls??0),cut=end.map(x=>x?.cut??0);console.log(`整局重摆次数 ${fulls.join('、')}，打断小游戏 ${cut.join('、')}`);if(Math.max(...fulls)>3||Math.max(...cut)>0)bad.push('画面老是整局重摆，会打断动画和小游戏');if(seen.has('横向溢出'))bad.push('棋盘横向溢出');
+const end=await Promise.all(people.map(x=>look(x.p)));end.forEach((x,i)=>{if(x?.over&&x.book!==end[0]!.book)bad.push(`${people[i]!.name}看到的账和房主不一样`)});end.forEach((x,i)=>x?.wrong.forEach((w:string)=>bad.push(`${people[i]!.name} 小游戏分数对不上：${w}`)));if(process.env.CUT)console.log('断网次数',await people.at(-1)!.p.evaluate(()=>(window as any).__cuts));console.log('核对过的成绩：'+end.flatMap(x=>x?.scores??[]).join('；'));const fulls=end.map(x=>x?.fulls??0),cut=end.map(x=>x?.cut??0);console.log(`整局重摆次数 ${fulls.join('、')}，打断小游戏 ${cut.join('、')}`);if(!process.env.CUT&&(Math.max(...fulls)>3||Math.max(...cut)>0))bad.push('画面老是整局重摆，会打断动画和小游戏');if(seen.has('横向溢出'))bad.push('棋盘横向溢出');
 await host.p.waitForTimeout(800);await shot(host.p,'结算');
 if(end.every(x=>x?.over)){for(const [i,x] of people.entries()){const f=x.p.frameLocator('.rt-board');if(!await f.locator('#dlg.on').count()){bad.push(`${x.name}的结算弹窗自己关掉了 `+await f.locator('body').evaluate(()=>(window as any).__shut.join('\n')));await shot(x.p,'结算没了-'+i);await f.locator('#pn button',{hasText:'看结算'}).click({timeout:5000}).catch(()=>{})}}await host.p.frameLocator('.rt-board').locator('#box button',{hasText:'再来一局'}).first().click({timeout:5000}).catch(()=>bad.push('点不了再来一局'));await Promise.all(people.map(x=>x.p.getByTestId('rt-lobby').waitFor({timeout:8000}))).catch(()=>bad.push('点再来一局以后没有都回到候场'))}
 await b.close();
