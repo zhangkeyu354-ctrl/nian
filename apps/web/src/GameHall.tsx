@@ -1,8 +1,8 @@
 import { RuleSources } from "./rule-sources/RuleSources.tsx";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Room } from "./PublicLobby.tsx";
 import { ResumeRoom } from "./ResumeRoom.tsx";
-import { coverSrcAt, useCoverImage } from "./cover-loader.ts";
+import { coverSrcAt, savedCoverRoute, useCoverImage } from "./cover-loader.ts";
 import "./game-lobby.css";
 import "./game-hall.css";
 import { ObjectArt } from "./rr/Objects.tsx";
@@ -17,6 +17,10 @@ import { Flip7Cover } from "./fl/cards.tsx";
 import { SixNimmtCover } from "./nm/art.tsx";
 import { LiarsTavernCover } from "./lt/art.tsx";
 import { haptic, rejectFeedback, useHapticSetting } from "./feel/index.ts";
+import { dialogDrag, sheetDrag } from "./feel/sheet-drag.ts";
+import { getSiteSound, setSiteSound } from "./feel/site-sound.ts";
+import { HomeScreenRow } from "./HomeScreen.tsx";
+import { favoriteGame, readPlays } from "./play-log.ts";
 
 /** 新大厅（方案 A：游戏机桌面）。每个游戏一张「卡带」，点开从底部升起详情。 */
 
@@ -200,6 +204,12 @@ const recentIds = (): string[] => {
     return [];
   }
 };
+/** 告诉下一页的开屏（index.html 里的 #boot）要进哪款游戏，好显示它的封面和名字。 */
+const announceGame = (id: string) => {
+  const g = GAMES.find((x) => x.id === id);
+  if (!g) return;
+  try { sessionStorage.setItem("boot-game", JSON.stringify({ title: g.title, cover: coverSrcAt(coverUrl(id + "-card"), savedCoverRoute()), at: Date.now() })); } catch { /* 没有就用站标 */ }
+};
 const remember = (id: string) => store.set("hall:recent", JSON.stringify([id, ...recentIds().filter((x) => x !== id)].slice(0, 4)));
 
 const FAV_KEY = "hall:favs";
@@ -272,8 +282,8 @@ function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (re
   return (
     <button
       type="button"
-      className={`cart tap${small ? " small" : ""}`}
-      style={{ "--i": i } as React.CSSProperties}
+      className={`cart tap${small ? " small" : ""}${!small && i < 6 ? " shine" : ""}`}
+      style={{ "--i": Math.min(i, 8) } as React.CSSProperties}
       onClick={(e) => {
         haptic("tap");
         onOpen(e.currentTarget.getBoundingClientRect());
@@ -298,9 +308,8 @@ function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (re
   );
 }
 
-function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: number; y: number } | null; onClose: () => void; publicRooms: Room[] }) {
+function Detail({ g, origin, closing, onClose, publicRooms }: { g: Game; origin?: { x: number; y: number } | null; closing: boolean; onClose: () => void; publicRooms: Room[] }) {
   const playing = publicRooms.filter(room => room.status === "IN_GAME" && (room.game === g.id || room.game === "cs" && g.id === "crime-scene") && room.occupied < room.capacity);
-  const [closing, setClosing] = useState(false);
   const fav = useFavorites().includes(g.id);
   const [czBusy, setCzBusy] = useState(false);
   const [czError, setCzError] = useState("");
@@ -331,6 +340,7 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
   // still opens the manual entry page and cannot silently spawn a second room.
   const openGame = async (event: React.MouseEvent<HTMLAnchorElement>) => {
     remember(g.id);
+    if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) announceGame(g.id);
     if ((g.id === "uc" || g.id === "ll") && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
       const link = event.currentTarget;
       if (!new URL(link.href).searchParams.has("t")) {
@@ -369,10 +379,7 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
     window.addEventListener("pageshow", reset);
     return () => window.removeEventListener("pageshow", reset);
   }, [g.id]);
-  const close = () => {
-    setClosing(true);
-    setTimeout(onClose, 180);
-  };
+  const close = onClose;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -395,6 +402,7 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
           "--from-y": `${origin?.y ?? 60}px`,
         } as React.CSSProperties}
         onClick={(e) => e.stopPropagation()}
+        {...sheetDrag(close)}
         role="dialog"
         aria-label={g.title}
         data-testid="hall-detail"
@@ -433,25 +441,127 @@ function Detail({ g, origin, onClose, publicRooms }: { g: Game; origin?: { x: nu
   );
 }
 
+type OpenSheet = { g: Game; origin: { x: number; y: number } | null };
+const sheetInHistory = () => GAMES.find((g) => g.id === (history.state as { hallSheet?: string } | null)?.hallSheet);
+/**
+ * 游戏详情卡。打开时往浏览记录里放一格，手机返回键就只关卡片；从游戏里返回时卡片还在。
+ */
+function useGameSheet() {
+  const [open, setOpen] = useState<OpenSheet | null>(() => { const g = sheetInHistory(); return g ? { g, origin: null } : null; });
+  const [closing, setClosing] = useState(false);
+  const timer = useRef(0);
+  const dismiss = () => {
+    setClosing(true);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => { setOpen(null); setClosing(false); }, 180);
+  };
+  useEffect(() => {
+    const pop = () => {
+      const g = sheetInHistory();
+      if (g) { window.clearTimeout(timer.current); setClosing(false); setOpen({ g, origin: null }); } else dismiss();
+    };
+    addEventListener("popstate", pop);
+    return () => { removeEventListener("popstate", pop); window.clearTimeout(timer.current); };
+  }, []);
+  const openCard = (g: Game, rect?: DOMRect) => {
+    window.clearTimeout(timer.current);
+    setClosing(false);
+    setOpen({ g, origin: rect ? { x: Math.round(rect.left + rect.width / 2 - window.innerWidth / 2), y: Math.round(rect.top + rect.height / 2 - window.innerHeight * 0.62) } : null });
+    history.pushState({ ...history.state, hallSheet: g.id }, "");
+  };
+  const close = () => {
+    if (closing) return;
+    dismiss();
+    if (sheetInHistory()) history.back();
+  };
+  return { open, closing, openCard, close };
+}
+
+/** 游戏页的筛选和滚动位置：切页签、进游戏再回来都还在（只在这个浏览器标签里，2 小时内有效）。 */
+const VIEW_KEY = "hall:view";
+type HallView = { query: string; players: number | null; category: string | null; y: number; at: number };
+const loadView = (): HallView => {
+  const empty = { query: "", players: null, category: null, y: 0, at: 0 };
+  try {
+    const v = JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? "null");
+    return v && Date.now() - v.at < 2 * 3_600_000 ? { ...empty, ...v } : empty;
+  } catch { return empty; }
+};
+const saveView = (v: Omit<HallView, "at">) => { try { sessionStorage.setItem(VIEW_KEY, JSON.stringify({ ...v, at: Date.now() })); } catch { /* 记不住就从头看 */ } };
+
+type DialogRef = React.RefObject<HTMLDialogElement | null>;
+/** 加群和更新公告：游戏页顶栏和「我的」页共用。 */
+function GroupDialog({ dialog }: { dialog: DialogRef }) {
+  return (
+    <dialog className="hall-updates hall-group" ref={dialog} aria-labelledby="hall2-group-title" onClick={(e) => e.target === e.currentTarget && dialog.current?.close()} {...dialogDrag()}>
+      <header className="hall-updates-head">
+        <h2 id="hall2-group-title">加入玩家群</h2>
+        <button onClick={() => dialog.current?.close()} aria-label="关闭">
+          ✕
+        </button>
+      </header>
+      <div className="hall-group-body">
+        <>
+            <p>一起约局、提建议、第一时间知道新游戏。群已超过 200 人不能扫码进，<b>先加站长微信</b>，备注「再来一局」，我拉你进群。</p>
+            <img src="/assets/brand/wechat-owner.jpg" alt="站长微信二维码" width={888} height={896} loading="lazy" />
+            <ol>
+              <li>
+                在电脑上看：直接用微信<b>扫一扫</b>
+              </li>
+              <li>
+                在手机上看：<b>长按图片保存</b>，再打开微信「扫一扫」，点右下角从相册选这张图
+              </li>
+            </ol>
+          </>
+      </div>
+    </dialog>
+  );
+}
+function NoticesDialog({ dialog }: { dialog: DialogRef }) {
+  return (
+    <dialog className="hall-updates" ref={dialog} aria-labelledby="hall2-updates-title" onClick={(e) => e.target === e.currentTarget && dialog.current?.close()} {...dialogDrag()}>
+      <header className="hall-updates-head">
+        <h2 id="hall2-updates-title">更新公告</h2>
+        <button onClick={() => dialog.current?.close()} aria-label="关闭">
+          ✕
+        </button>
+      </header>
+      <div className="hall-updates-list">
+        {UPDATE_NOTICES.map((n) => (
+          <article key={n.id}>
+            <p className="hall-updates-meta">
+              <time dateTime={n.date}>{n.date}</time> · {n.game}
+            </p>
+            <h3>{n.title}</h3>
+            <p>{n.text}</p>
+          </article>
+        ))}
+      </div>
+    </dialog>
+  );
+}
+
 export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
-  const [open, setOpen] = useState<{ g: Game; origin: { x: number; y: number } | null } | null>(null);
+  const { open, closing, openCard, close } = useGameSheet();
+  const [saved] = useState(loadView);
   const [hapticOn, setHapticOn] = useHapticSetting();
   const favs = useFavorites();
   const favGames = favs.map((id) => GAMES.find((g) => g.id === id)).filter(Boolean) as Game[];
-  const [query, setQuery] = useState("");
-  const [players, setPlayers] = useState<number | null>(null);
-  const [category, setCategory] = useState<string | null>(null);
+  const [query, setQuery] = useState(saved.query);
+  const [players, setPlayers] = useState<number | null>(saved.players);
+  const [category, setCategory] = useState<string | null>(saved.category);
   const shown = useMemo(() => filterGames(GAMES, players, query, category), [players, query, category]);
   const filtering = players != null || query.trim() !== "" || category != null;
-  const openCard = (g: Game, rect?: DOMRect) => {
-    const origin = rect && typeof window !== "undefined"
-      ? {
-          x: Math.round(rect.left + rect.width / 2 - window.innerWidth / 2),
-          y: Math.round(rect.top + rect.height / 2 - window.innerHeight * 0.62),
-        }
-      : null;
-    setOpen({ g, origin });
-  };
+  const scrollY = useRef(saved.y);
+  useLayoutEffect(() => { if (saved.y > 0) window.scrollTo(0, saved.y); }, [saved]);
+  useEffect(() => {
+    const save = () => saveView({ query, players, category, y: scrollY.current });
+    const onScroll = () => { scrollY.current = window.scrollY; };
+    save();
+    addEventListener("scroll", onScroll, { passive: true });
+    addEventListener("pagehide", save);
+    return () => { removeEventListener("scroll", onScroll); removeEventListener("pagehide", save); save(); };
+  }, [query, players, category]);
   const [fb, setFb] = useState(false);
   const tip = useRef<HTMLDialogElement>(null);
   const roomHelp = useRef<HTMLDialogElement>(null);
@@ -480,7 +590,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
       const result = await response.json();
       const found = result.matches ?? [];
       if (found.length === 1) {
-        if (found[0].game) remember(found[0].game);
+        if (found[0].game) { remember(found[0].game); announceGame(found[0].game); }
         location.assign(found[0].url);
       } else if (found.length > 1) setChoices(found);
       else {
@@ -496,7 +606,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
   };
 
   return (
-    <main className="hall2" data-testid="hall2">
+    <main className={"hall2" + (saved.y > 0 ? " restored" : "")} data-testid="hall2">
       <header className="hall2-top">
         <span className="hall2-brand">
           <img className="hall2-logo" src="/assets/brand/logo.svg" alt="" width={34} height={34} />
@@ -620,7 +730,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         </div>
       </section>
 
-      {open && <Detail g={open.g} origin={open.origin} publicRooms={publicRooms} onClose={() => setOpen(null)} />}
+      {open && <Detail g={open.g} origin={open.origin} closing={closing} publicRooms={publicRooms} onClose={close} />}
       {fb && <FeedbackSheet games={GAMES.map((g) => g.title)} onClose={() => setFb(false)} />}
       <button className="hall2-fbfoot tap" onClick={() => setFb(true)}>遇到问题或者有想法？点这里告诉我们</button>
       <button className="hall2-fbfoot tap" data-testid="hall-haptic-toggle" onClick={() => setHapticOn(!hapticOn)}>
@@ -700,48 +810,8 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         </div>
       </dialog>
 
-      <dialog className="hall-updates hall-group" ref={group} aria-labelledby="hall2-group-title" onClick={(e) => e.target === e.currentTarget && group.current?.close()}>
-        <header className="hall-updates-head">
-          <h2 id="hall2-group-title">加入玩家群</h2>
-          <button onClick={() => group.current?.close()} aria-label="关闭">
-            ✕
-          </button>
-        </header>
-        <div className="hall-group-body">
-          <>
-              <p>一起约局、提建议、第一时间知道新游戏。群已超过 200 人不能扫码进，<b>先加站长微信</b>，备注「再来一局」，我拉你进群。</p>
-              <img src="/assets/brand/wechat-owner.jpg" alt="站长微信二维码" width={888} height={896} loading="lazy" />
-              <ol>
-                <li>
-                  在电脑上看：直接用微信<b>扫一扫</b>
-                </li>
-                <li>
-                  在手机上看：<b>长按图片保存</b>，再打开微信「扫一扫」，点右下角从相册选这张图
-                </li>
-              </ol>
-            </>
-        </div>
-      </dialog>
-
-      <dialog className="hall-updates" ref={notices} aria-labelledby="hall2-updates-title">
-        <header className="hall-updates-head">
-          <h2 id="hall2-updates-title">更新公告</h2>
-          <button onClick={() => notices.current?.close()} aria-label="关闭">
-            ✕
-          </button>
-        </header>
-        <div className="hall-updates-list">
-          {UPDATE_NOTICES.map((n) => (
-            <article key={n.id}>
-              <p className="hall-updates-meta">
-                <time dateTime={n.date}>{n.date}</time> · {n.game}
-              </p>
-              <h3>{n.title}</h3>
-              <p>{n.text}</p>
-            </article>
-          ))}
-        </div>
-      </dialog>
+      <GroupDialog dialog={group} />
+      <NoticesDialog dialog={notices} />
     </main>
   );
 }
@@ -756,7 +826,15 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const [editing, setEditing] = useState(!getNickname());
   const [draft, setDraft] = useState(getNickname);
   const [saved, setSaved] = useState(false);
-  const [open, setOpen] = useState<{ g: Game; origin: { x: number; y: number } | null } | null>(null);
+  const { open, closing, openCard, close } = useGameSheet();
+  const [soundOn, setSoundOn] = useState(getSiteSound);
+  const [plays] = useState(readPlays);
+  const top = GAMES.find((g) => g.id === favoriteGame(plays));
+  const [fb, setFb] = useState(false);
+  const group = useRef<HTMLDialogElement>(null);
+  const notices = useRef<HTMLDialogElement>(null);
+  const latest = UPDATE_NOTICES[0]?.id ?? "";
+  const [unread, setUnread] = useState(() => store.get("hall:seen") !== latest);
   const [hapticOn, setHapticOn] = useHapticSetting();
   useEffect(() => { document.title = "我的 · 再来一局"; }, []);
   const save = (e: React.FormEvent) => {
@@ -768,10 +846,6 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
     setSaved(true);
     haptic("success");
     setTimeout(() => setSaved(false), 1800);
-  };
-  const openCard = (g: Game, rect?: DOMRect) => {
-    const origin = rect ? { x: Math.round(rect.left + rect.width / 2 - window.innerWidth / 2), y: Math.round(rect.top + rect.height / 2 - window.innerHeight * 0.62) } : null;
-    setOpen({ g, origin });
   };
   return (
     <main className="hall2 me-page" data-testid="me-page">
@@ -795,6 +869,14 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
         {!editing && <button className="me-edit tap" onClick={() => { setDraft(nick); setEditing(true); }} data-testid="me-name-edit">修改</button>}
       </section>
 
+      {plays.total > 0 && top && (
+        <section className="me-stats" aria-label="玩过的记录" data-testid="me-stats">
+          <div><b>{plays.total}</b><small>玩过的局</small></div>
+          <div><b>{Object.keys(plays.games).length}</b><small>玩过的游戏</small></div>
+          <button type="button" className="tap" onClick={(e) => { haptic("tap"); openCard(top, e.currentTarget.getBoundingClientRect()); }}><b>{top.title}</b><small>最常玩</small></button>
+        </section>
+      )}
+
       <section className="hall2-sec">
         <h3>我的收藏 {favGames.length > 0 && <span>{favGames.length}</span>}</h3>
         {favGames.length ? (
@@ -815,10 +897,31 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
         </section>
       )}
 
-      <button className="hall2-fbfoot tap" onClick={() => setHapticOn(!hapticOn)}>
-        震动反馈：{hapticOn ? "已开启（点此关闭）" : "已关闭（点此开启）"}
-      </button>
-      {open && <Detail g={open.g} origin={open.origin} publicRooms={publicRooms} onClose={() => setOpen(null)} />}
+      <section className="hall2-sec">
+        <h3>设置</h3>
+        <div className="me-list">
+          <button type="button" role="switch" aria-checked={soundOn} className="me-row" data-testid="me-sound" onClick={() => { haptic("tap"); setSiteSound(!soundOn); setSoundOn(!soundOn); }}>
+            <span>游戏声音<small>{soundOn ? "各游戏里还能单独静音" : "所有游戏都不出声，好友语音不受影响"}</small></span><i className="me-switch" aria-hidden="true" />
+          </button>
+          <button type="button" role="switch" aria-checked={hapticOn} className="me-row" data-testid="me-haptic" onClick={() => setHapticOn(!hapticOn)}>
+            <span>震动</span><i className="me-switch" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+
+      <section className="hall2-sec">
+        <h3>更多</h3>
+        <div className="me-list">
+          <HomeScreenRow />
+          <button type="button" className="me-row" onClick={() => { haptic("tap"); group.current?.showModal(); }}><span>加玩家群</span><em aria-hidden="true">›</em></button>
+          <button type="button" className="me-row" onClick={() => { haptic("tap"); setFb(true); }}><span>提建议、报问题</span><em aria-hidden="true">›</em></button>
+          <button type="button" className="me-row" data-testid="me-notices" onClick={() => { haptic("tap"); notices.current?.showModal(); store.set("hall:seen", latest); setUnread(false); }}><span>更新公告</span>{unread && <b className="me-unread">有新的</b>}<em aria-hidden="true">›</em></button>
+        </div>
+      </section>
+      <GroupDialog dialog={group} />
+      <NoticesDialog dialog={notices} />
+      {fb && <FeedbackSheet games={GAMES.map((g) => g.title)} onClose={() => setFb(false)} />}
+      {open && <Detail g={open.g} origin={open.origin} closing={closing} publicRooms={publicRooms} onClose={close} />}
     </main>
   );
 }

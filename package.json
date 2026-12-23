@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "verify:hall": "tsx scripts/verify-hall-behavior.mts",
     "verify:ss-protocol": "tsx scripts/verify-ss-protocol.ts",
     "verify:ss-browsers": "tsx scripts/verify-ss-browsers.ts",
     "verify:xb-topics": "tsx scripts/verify-xb-topics.ts",

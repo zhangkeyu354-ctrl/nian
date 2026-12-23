@@ -4,7 +4,7 @@
 .party-picker-tools{display:flex;align-items:stretch;gap:8px}
 .party-picker-search{box-sizing:border-box;display:flex;align-items:center;gap:9px;min-width:0;min-height:44px;flex:1;padding:0 14px;color:#d9c5a9;background:#25231f;border:1px solid #62574a;border-radius:12px}
 .party-picker-search:focus-within{outline:2px solid #e4bd84;outline-offset:2px}
-.party-shell .party-picker-search input{margin:0;padding:0;min-width:0;min-height:44px;width:100%;border:0;border-radius:0;box-shadow:none;background:transparent;color:#fff5e5;outline:0;font:inherit;font-size:16px}
+.party-shell .party-picker .party-picker-search input[type=search]{margin:0;padding:0;min-width:0;min-height:44px;width:100%;border:0;border-radius:0;box-shadow:none;background:transparent;color:#fff5e5;outline:0;font:inherit;font-size:16px}
 .party-picker-search input::placeholder{color:#bcaf9d}
 .party-picker-search input::-webkit-search-cancel-button{display:none}
 .party-picker-steps{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:8px 0 0}
@@ -25,3 +25,6 @@
 .party-picker-empty>span{font-size:14px}
 @media(max-width:430px){.party-shell .party-picker .party-picker-steps button{padding-inline:6px;font-size:13px}}
 @media(min-width:960px){.party-picker-tools{max-width:540px}}
+
+/* 房间卡和「选一款游戏」之间留出空 */
+.party-shell .party-picker{margin-top:22px}

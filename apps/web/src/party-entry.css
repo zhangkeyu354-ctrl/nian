@@ -33,7 +33,8 @@
 .party-voice-choice-compact .party-voice-choices{grid-template-columns:repeat(2,minmax(44px,1fr));gap:4px}
 .party-shell .party-voice-choice-compact .party-voice-choice-actions button{box-sizing:border-box;min-width:44px;min-height:48px;padding:3px 4px;white-space:normal;font-size:.84rem;line-height:1.25}
 
-/* 2026-12-19 修：入口卡被全局按钮/单选样式覆盖（按钮字看不见、单选圈巨大、文字被挤到右边）。提高优先级并统一质感。 */
+/* 2026-12-19 修：入口卡被全局按钮/单选样式覆盖（按钮字看不见、单选圈巨大、文字被挤到右边）。提高优先级并统一质感。
+   2026-12-23：party.css 的 .party-shell>:not(.party-game) button 优先级和这里相同、又排在后面，文字房按钮再次变成黑底黑字；写成 section.party-entry-gate 稳压过它。 */
 .party-shell .party-entry-gate{display:grid;gap:.85rem;text-align:left}
 .party-shell .party-entry-gate :is(.entry-kicker,h2,.entry-note){margin:0}
 .party-shell .party-entry-gate h2{font-size:1.5rem;letter-spacing:.02em}
@@ -47,10 +48,10 @@
 .party-shell .party-entry-gate label strong{font-size:1.05rem;color:#2b2720}
 .party-shell .party-entry-gate small{font-size:.84rem;color:#6b6254}
 .party-shell .party-entry-gate .entry-note{font-size:.82rem;line-height:1.55;color:#6b6254;padding:0 .15rem}
-.party-shell .party-entry-gate>button,.party-shell .party-entry-gate .party-voice-choices button{min-height:52px;border:0;border-radius:.9rem;font:inherit;font-weight:700;font-size:1rem;cursor:pointer;box-shadow:0 3px 0 #1f2e24,0 6px 14px #2a3a2f26;transition:transform .1s,box-shadow .1s}
-.party-shell .party-entry-gate>button,.party-shell .party-entry-gate .party-voice-choices button:first-child{background:#3f5a46;color:#fff}
+.party-shell section.party-entry-gate>button,.party-shell .party-entry-gate .party-voice-choices button{min-height:52px;border:0;border-radius:.9rem;font:inherit;font-weight:700;font-size:1rem;cursor:pointer;box-shadow:0 3px 0 #1f2e24,0 6px 14px #2a3a2f26;transition:transform .1s,box-shadow .1s}
+.party-shell section.party-entry-gate>button,.party-shell .party-entry-gate .party-voice-choices button:first-child{background:#3f5a46;color:#fff}
 .party-shell .party-entry-gate .party-voice-choices button:last-child{background:#fff;color:#2f3b32;border:1.5px solid #3f5a46;box-shadow:0 3px 0 #c9d3c3}
-.party-shell .party-entry-gate :is(>button,.party-voice-choices button):active{transform:translateY(2px);box-shadow:0 1px 0 #1f2e24}
+.party-shell section.party-entry-gate>button:active,.party-shell .party-entry-gate .party-voice-choices button:active{transform:translateY(2px);box-shadow:0 1px 0 #1f2e24}
 .party-shell .party-entry-gate .party-voice-choices{gap:.6rem}
 .party-shell .party-entry-gate>a{min-height:40px;color:#6b6254;text-decoration:none}
 
@@ -71,6 +72,6 @@
 .party-shell .party-entry-gate label.entry-opt input[type=radio]:checked{background:#3f5a46 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/14px no-repeat}
 .party-shell .party-entry-gate .entry-hint{position:relative;padding:.65rem .8rem .65rem 2rem;border-radius:.8rem;background:#f1eadc;color:#625846}
 .party-shell .party-entry-gate .entry-hint::before{content:"i";position:absolute;left:.7rem;top:.72rem;width:16px;height:16px;border-radius:50%;background:#a58a62;color:#fff;font:700 11px/16px Georgia,serif;text-align:center}
-.party-shell .party-entry-gate>button,.party-shell .party-entry-gate .party-voice-choices button:first-child{background:linear-gradient(180deg,#4b6a53,#3a5341)}
+.party-shell section.party-entry-gate>button,.party-shell .party-entry-gate .party-voice-choices button:first-child{background:linear-gradient(180deg,#4b6a53,#3a5341)}
 .party-shell .party-entry-gate>a{margin-top:-.25rem}
 .party-shell .party-entry-gate label.entry-opt:has(:checked){border-color:#3f5a46;background:#eef4ea;box-shadow:0 0 0 3px #3f5a461f}
