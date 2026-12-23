@@ -1,4 +1,5 @@
 import { buildSyncPayload, GameCore, rehydrateState, serializeSessionSnapshot, draftSeatProgress, type Response, type SetupOptions } from "../engine/index.mjs";
+import type { AgView, LogLine, Space } from "./protocol.ts";
 import { botStep, play, type Step } from "./bot.ts";
 
 /** 一局农场主：开局、走一步、代走、存盘、按座位给出画面。规则全部由 Open Agricola 判定。 */
@@ -7,7 +8,11 @@ export class AgTable {
   private tried = new Set<string>();
   private turn = "";
   private constructor(readonly core: GameCore) { this.last = core.getState(); }
-  static start(seed: number, options: SetupOptions) { return new AgTable(new GameCore({ stateOrSeed: seed, initialStateOptions: options })); }
+  static start(seed: number, options: SetupOptions, family = false) {
+    const core = new GameCore({ stateOrSeed: seed, initialStateOptions: options });
+    if (family) for (const p of core.state.players) { p.minorHand = []; p.occupationHand = []; }
+    return new AgTable(core);
+  }
   static load(saved: unknown) { return new AgTable(new GameCore({ stateOrSeed: rehydrateState(saved) })); }
   save() { return this.core.withCtx(() => serializeSessionSnapshot(this.core.state, this.core)); }
   get over() { return this.core.state.gameOver; }
@@ -30,5 +35,28 @@ export class AgTable {
     const done = botStep(this.core, seat, this.tried) ?? (this.tried.clear(), botStep(this.core, seat, this.tried)); if (done) this.last = done.response;
     return done?.step ?? null;
   }
-  view(seat: number) { const p = this.core.state.players[seat]; return buildSyncPayload(this.core, this.last, p ? [p.id] : []); }
+  /** 围栏还没定下来时先报价。 */
+  quote(seat: number, key: string, edges: string[]) { return this.core.quoteFenceSelection(seat, key, { edges }); }
+  /** 只含这个座位能看的东西。整段流水和事件档案太大，只带最近的。 */
+  view(seat: number): AgView {
+    const real = this.core.state, me = real.players[seat], r = buildSyncPayload(this.core, this.last, me ? [me.id] : []), s = r.state as typeof r.state & Record<string, unknown>;
+    const log = s.log as Omit<LogLine, "n">[], waiting = this.waiting(), mine = waiting.includes(seat), can = r.interaction.allowedCommands;
+    return {
+      round: s.round, phase: s.phase, actor: s.currentPlayerIndex, waiting, over: s.gameOver,
+      players: s.players.map(p => { const { stats, playedCardChronology, ...rest } = p; void stats; void playedCardChronology; return rest as typeof p; }),
+      spaces: s.actionSpaces.map(x => { const { baseDescriptionPreview, players, nameKey, descriptionKey, ...rest } = x as typeof x & Record<string, unknown>; void baseDescriptionPreview; void players; void nameKey; void descriptionKey; return { ...rest, resources: Object.fromEntries(Object.entries(x.resources).filter(([, n]) => n)) } as unknown as Space; }),
+      upcoming: 14 - s.round, majors: (s.availableMajorImprovements as string[]) ?? [],
+      // 流水是新的在前；n 是从开局数起的第几条，网页靠它认出哪些是新的
+      log: log.slice(0, LOG_KEEP).map((l, i) => { const { sourceEvent, ...rest } = l as LogLine; void sourceEvent; return { ...rest, n: log.length - i } as LogLine; }),
+      interaction: r.interaction, scores: r.scores ?? null,
+      open: mine && r.interaction.stateId === "idle" ? Object.entries(r.actionAvailability ?? {}).flatMap(([id, ok]) => ok ? [id] : []) : [],
+      capacities: r.pastureCapacities ?? {},
+      draft: real.phase === "draft" && real.draft && me ? draftSeatProgress(real.draft, me.id) : null,
+      parents: real.phase === "parent-selection" && me && mine ? real.parentSelection?.candidates[me.id] ?? null : null,
+      season: s.throughTheSeasons ?? null, moor: s.farmersOfTheMoor ?? null,
+      undo: mine && can.includes("undoStep"), undoAll: mine && can.includes("undoAction"),
+    };
+  }
 }
+/** 每次带多少条流水：够看完上一轮所有人做了什么。 */
+const LOG_KEEP = 60;
