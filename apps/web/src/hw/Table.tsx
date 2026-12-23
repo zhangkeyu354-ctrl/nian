@@ -303,7 +303,7 @@ function Board({ room, v, me, name, known, root, typing }: { room: Room; v: View
   const waitingFor = submitWaiting(v, me, name);
   const teamWait = !tell && !isT && !v.canSubmit && !v.mySubmitted;
 
-  const lead = telling ? (party ? "先说一句大家能联想到很多画面的话，再和大家一起挑图" : picks.length ? "就是这张？写下线索；点它看大图" : "点一张想讲的图，或把它拖上来")
+  const lead = telling ? (party ? "先说一句线索，再和大家一起挑图" : picks.length ? "就是这张？写下线索；点它看大图" : "点一张想讲的图，或把它拖上来")
     : tell ? (party ? `${name(v.storyteller)} 在想线索，想好后大家都挑一张` : "趁现在看看自己的图，点一下放大")
     : mine ? (isT ? `大家正挑图混进来${waitingFor.length ? `，还差 ${listed(waitingFor)}` : ""}` : `已经交了${waitingFor.length ? `，还差 ${listed(waitingFor)}` : ""}`)
     : teamWait ? (v.partner === v.storyteller ? `队友 ${name(v.partner!)} 说书，你们队这轮不交图也不投票` : `队友 ${name(v.partner!)} 交了图，这一轮由你投票`)

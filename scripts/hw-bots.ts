@@ -1,6 +1,6 @@
 /** 画物语测试用：几位用联机协议直接出牌的假玩家，凑够一桌，只留一两个真浏览器来点。 */
 import { io, type Socket } from "socket.io-client";
-import { HW_EVENTS as E, type HWSnapshot } from "../../packages/shared/src/hw-protocol.ts";
+import { HW_EVENTS as E, type HWSnapshot } from "../packages/shared/src/hw-protocol.ts";
 
 const CLUES = ["风停了", "回不去的夏天", "嘘", "一个人的派对也要好好吃饭", "远方的信", "他忘了自己为什么出门，却记得要带伞"];
 export class Bot {
@@ -36,7 +36,7 @@ export class Bot {
     } else if (v.phase === "REVEAL" && !v.ready.includes(me)) c = { type: "NEXT" };
     if (!c) return;
     this.busy = true;
-    await new Promise((r) => setTimeout(r, 120 + this.r() * 500));
+    await new Promise((r) => setTimeout(r, 40 + this.r() * 160));
     if (!this.hold) await this.act(c);
     this.busy = false;
     if (!this.hold) setTimeout(() => void this.think(), 30);

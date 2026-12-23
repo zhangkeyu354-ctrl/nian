@@ -151,6 +151,7 @@ export function useCardGesture(o: { onTap: (i: number, el: HTMLElement) => void;
       if (e.button || g.current) return;
       skipClick.current = false;
       const el = e.currentTarget, id = e.pointerId;
+      if (e.pointerType === "mouse") try { el.setPointerCapture(id); } catch {} // 鼠标甩得快会一步离开牌，先抓住才收得到后面的移动和松手
       g.current = { i, el, x: e.clientX, y: e.clientY, id, drag: false, held: false, px: e.clientX, t: setTimeout(() => { const s = g.current; if (s && !s.drag && now.current.onHold) { s.held = true; skipClick.current = true; now.current.onHold(i); } }, 420) };
     },
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => {

@@ -34,7 +34,7 @@ export function Final({ room, v, me, host, name, live }: { room: Room; v: View; 
     { t: "迷魂画师", d: "骗到的票最多", who: best((i) => v.stats[i].fooled) },
     { t: "好故事", d: "说书拿分最多", who: best((i) => v.stats[i].asTeller) },
     { t: "谜语人", d: "全中或全不中最多", who: best((i) => v.stats[i].riddles) },
-  ].filter((x) => x.who.length && x.who.length < v.players.length), [v]); // 人人并列的称号没意义，不显示
+  ].filter((x) => x.who.length && x.who.length <= Math.max(1, v.players.length >> 1)), [v]); // 一大半人并列的称号没意义，不显示
   const podium = [order[1], order[0], order[2]].filter((x) => x !== undefined);
   // 赢家身后的画：他讲过的、交过的，按那一轮得分排
   const hero = useMemo(() => v.log.flatMap((l) => l.table.filter((t) => winners.includes(t.owner)).map((t) => ({ card: t.card, g: l.gains[t.owner] + (t.owner === l.storyteller ? 1 : 0) }))).sort((a, b) => b.g - a.g).slice(0, 3).map((x) => x.card), [v]);
