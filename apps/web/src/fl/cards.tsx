@@ -52,13 +52,14 @@ function ActionArt({ card }: { card: Card }) {
 }
 
 /** 一张牌（正面）。xs 用于对手行里的小牌，只显示数字 */
-export function CardFace({ card, size = "md", glow, dim, className = "" }: { card: Card; size?: Size; glow?: boolean; dim?: boolean; className?: string }) {
+export function CardFace({ card, size = "md", glow, dim, className = "", tid }: { card: Card; size?: Size; glow?: boolean; dim?: boolean; className?: string; /** 牌桌上用来跟踪同一张牌 */ tid?: string }) {
   const kind = isNumber(card) ? "num" : isModifier(card) ? "mod" : "act";
   const color = isNumber(card) ? NUM_COLOR[numValue(card)] : undefined;
   return (
     <span
       className={`fl-card ${size} k-${kind} c-${card}${glow ? " glow" : ""}${dim ? " dim" : ""} ${className}`}
       style={color ? ({ "--n": color } as React.CSSProperties) : undefined}
+      data-tid={tid}
       aria-label={isAction(card) ? cardName(card) : "牌 " + cardName(card)}
     >
       {kind === "num" && (
@@ -79,9 +80,9 @@ export function CardFace({ card, size = "md", glow, dim, className = "" }: { car
   );
 }
 
-export function CardBack({ size = "md", className = "" }: { size?: Size; className?: string }) {
+export function CardBack({ size = "md", className = "", style }: { size?: Size; className?: string; style?: React.CSSProperties }) {
   return (
-    <span className={`fl-card back ${size} ${className}`} aria-hidden="true">
+    <span className={`fl-card back ${size} ${className}`} style={style} aria-hidden="true">
       <span className="fl-back-burst" />
       <b className="fl-back-7">7</b>
     </span>

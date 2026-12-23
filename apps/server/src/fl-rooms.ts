@@ -3,7 +3,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
-import { MIN_PLAYERS, MAX_PLAYERS, DEFAULT_TARGET, waiting, createFL, reduceFL, timeoutFL, viewForFL, assertInvariants, type FLState, type Command } from "../../../packages/flip7/src/index.ts";
+import { MIN_PLAYERS, MAX_PLAYERS, DEFAULT_TARGET, waiting, createFL, reduceFL, timeoutFL, viewForFL, assertInvariants, trailMs, type FLState, type Command } from "../../../packages/flip7/src/index.ts";
 import { botMove } from "../../../packages/flip7/src/bot.ts";
 import { FL_EVENTS as E, FL_EMOTES, type FLAction, type FLSnapshot, type FLVoteState } from "../../../packages/shared/src/fl-protocol.ts";
 
@@ -39,6 +39,12 @@ const GAME = new Set(["HIT", "STAY", "TARGET", "ACK"]);
 export class FLRoom {
   get code() { return this.file.code; }
   connections = new Map<string, number>();
+  /** 桌上的演出要播到什么时候：人机等到这时再动，倒计时也从这时算起 */
+  showUntil = 0;
+  private showing(before: FLState | null, now: number) {
+    const s = this.file.state;
+    if (s && s !== before) this.showUntil = Math.max(now, this.showUntil) + trailMs(s.trail, before?.beats ?? 0);
+  }
   constructor(public file: FLFile, public directory: string, public options: Options = {}) {}
   static create(code: string, directory: string, options: Options = {}) {
     ensure(/^[A-Z2-9]{4}$/.test(code), "房间号无效");
@@ -164,7 +170,9 @@ export class FLRoom {
         this.file.players.forEach((p) => (p.ready = !!p.bot));
       } else if (this.file.state) {
         ensure(GAME.has(c.type), "对局进行中不能修改大厅设置");
-        this.file.state = reduceFL(this.file.state, { ...(c as object), actor: seat } as Command);
+        const before = this.file.state;
+        this.file.state = reduceFL(before, { ...(c as object), actor: seat } as Command);
+        this.showing(before, now);
       } else
         switch (c.type) {
           case "SET_COUNT": {
@@ -201,6 +209,8 @@ export class FLRoom {
             this.file.vote = null;
             this.file.kicked = [];
             this.file.state = createFL(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), target: this.file.target ?? DEFAULT_TARGET });
+            this.showUntil = 0;
+            this.showing(null, now);
             break;
           case "KICK": {
             ensure(Number.isInteger(c.seat) && c.seat >= 0 && c.seat !== seat && this.file.players[c.seat], "不能移出这个座位");
@@ -232,14 +242,16 @@ export class FLRoom {
     const [key, ms] = this.waitKey();
     if (key !== this.file.deadlineKey) {
       this.file.deadlineKey = key;
-      this.file.deadline = key ? now + ms : null;
+      this.file.deadline = key ? Math.max(now, this.showUntil) + ms : null;
     }
   }
   /** 倒计时到了：替没操作的人做默认选择 */
   tick(now = Date.now()) {
     if (!this.file.state || !this.file.deadline || now < this.file.deadline) return false;
     return this.transaction(() => {
-      this.file.state = timeoutFL(this.file.state!);
+      const before = this.file.state!;
+      this.file.state = timeoutFL(before);
+      this.showing(before, now);
       this.file.deadlineKey = "";
       this.file.deadline = null; // 清掉已用过的截止时间，否则下一阶段会被立刻判超时/每秒空转广播
       this.resetDeadline(now);
@@ -255,13 +267,15 @@ export class FLRoom {
     }
     const st = this.file.state;
     if (!st || st.phase === "FINISHED") return false;
-    if (now - this.file.updatedAt < (st.phase === "ROUND_END" ? 1500 : st.pending ? 1200 : 1100)) return false;
+    if (now - this.file.updatedAt < (st.phase === "ROUND_END" ? 1500 : 900)) return false;
+    if (now < this.showUntil + (st.phase === "ROUND_END" ? 900 : st.pending ? 700 : 500)) return false;
     for (let seat = 0; seat < this.file.players.length; seat++) {
       if (!this.file.players[seat]?.bot) continue;
       const cmd = botMove(st, seat);
       if (!cmd) continue;
       return this.transaction(() => {
         this.file.state = reduceFL(st, cmd);
+        this.showing(st, now);
         this.resetDeadline(now);
         this.file.version++;
         return true;
