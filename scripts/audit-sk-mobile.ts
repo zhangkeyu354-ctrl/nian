@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const root = mkdtempSync(join(tmpdir(), "sk-audit-"));
-const out = "docs/skull-king/audit";
+const out = process.env.SK_OUT ?? "docs/skull-king/audit";
 mkdirSync(out, { recursive: true });
 const finder = createServer();
 await new Promise<void>((r) => finder.listen(0, "127.0.0.1", r));
@@ -57,8 +57,8 @@ async function check(p: Page, tag: string) {
       const t = document.elementFromPoint(cx, cy);
       if (t && !e.contains(t) && !(t as HTMLElement).closest?.(".sk-card")) bad.push("手牌点不到：" + ((t as HTMLElement).className || t.tagName));
     }
-    for (const e of document.querySelectorAll('.sk-bid-btn')) { const r = e.getBoundingClientRect(); if (r.width < 36) bad.push("下注按钮太小 " + Math.round(r.width)); }
-    for (const e of document.querySelectorAll('.sk-pl-name, .sk-pl-bid')) { const el = e as HTMLElement; if (el.scrollWidth > el.clientWidth + 2) bad.push("座位文字被截断：" + el.textContent); }
+    for (const e of document.querySelectorAll('.sk-bid-btn')) { const w = (e as HTMLElement).offsetWidth; if (w < 36) bad.push("下注按钮太小 " + w); }
+    for (const e of document.querySelectorAll('.skt-seat .who b, .skt-status, .skt-pick b')) { const el = e as HTMLElement; if (el.scrollWidth > el.clientWidth + 2) bad.push("座位文字被截断：" + el.textContent); }
     return bad;
   });
   for (const b of r) issues.push(`[${tag}] ${b}`);
@@ -124,21 +124,21 @@ for (const sc of scenarios.filter((x) => !process.env.ONLY || process.env.ONLY.s
     const ab = p.locator('[data-testid="sk-ability"]');
     if (await ab.count()) {
       const txt = (await ab.textContent()) ?? "";
-      const who = txt.match(/你的 (\S+) 赢/)?.[1] ?? "x";
+      const who = (await p.locator('.skt-abhead b').textContent()) ?? "x";
       await check(p, sc.name + " 技能");
       await shot("ability-" + who);
-      const cards = p.locator('[data-testid="sk-ability"] .sk-peek button.sk-card');
-      if (await cards.count()) { const need = +(txt.match(/选 (\d)/)?.[1] ?? 2); for (let i = 0; i < need; i++) await cards.nth(i).click(); }
+      const cards = p.locator('[data-testid="sk-ability"] .skt-swap button.sk-card');
+      if (await cards.count()) { const need = +(txt.match(/点 (\d)/)?.[1] ?? 2); for (let i = 0; i < need; i++) await cards.nth(i).click(); }
       await p.locator('[data-testid="sk-ability"] button.sk-btn:not(:disabled)').last().click(); actions++; continue;
     }
     const tigSheet = p.locator('[data-testid="sk-tig-pirate"]');
     if (await tigSheet.count()) { await shot("tigress"); await tigSheet.click(); continue; }
-    const legal = p.locator('[data-testid="sk-hand"] button.sk-card:not(.dim)');
+    const legal = p.locator('.skt-dock.active [data-testid="sk-hand"] button.sk-card:not(.dim)');
     if (await legal.count()) {
       const dim = p.locator('[data-testid="sk-hand"] button.sk-card.dim');
       if (await dim.count() && !seenShots.has(sc.name + "follow")) {
         await dim.first().click(); await delay(200);
-        if (!(await p.locator(".sk-err").count())) issues.push(`[${sc.name}] 点不能出的牌没有提示`);
+        if (!(await p.locator(".sk-err, .feel-toast").count())) issues.push(`[${sc.name}] 点不能出的牌没有提示`);
         await shot("follow");
       }
       await check(p, sc.name + " 出牌");
@@ -155,7 +155,7 @@ for (const sc of scenarios.filter((x) => !process.env.ONLY || process.env.ONLY.s
     if (await next.count()) {
       await check(p, sc.name + " 结算");
       const txt = (await next.textContent()) ?? "";
-      if (txt.includes("再来")) { await shot("final"); await p.locator(".sk-sheet").evaluate((e) => (e.scrollTop = 99999)); await shot("final-bottom"); done = true; break; }
+      if (txt.includes("再来")) { await shot("final"); await p.locator(".skt-log-page").evaluate((e) => (e.scrollTop = 99999)); await shot("final-bottom"); done = true; break; }
       rounds++;
       await shot("round-end");
       await next.click(); continue;
