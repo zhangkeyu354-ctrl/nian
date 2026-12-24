@@ -85,7 +85,13 @@ function useSeatLayout(count: number, el: React.RefObject<HTMLElement | null>) {
       for (const e of [1, .7, .5, .35, .22]) { const r = place(e, seatW, seatH); if (r.ok) { best = r; break search; } best = r; }
       if (shrink < 5) seatW = Math.max(dense ? 52 : 88, Math.round(seatW * .93));
     }
-    return { seatW, seatH, dense, pos: best.out.map(p => ({ left: 50 + p.x / size.w * 100, top: 50 + p.y / size.h * 100, a: Math.atan2(p.y, p.x) })) };
+    // The centre plate may only use the space the seats leave free around the middle.
+    let free = { w: 0, h: 0 };
+    for (let h = 30; h <= size.h; h += 6) {
+      const w = 2 * Math.min(size.w / 2, ...best.out.filter(p => Math.abs(p.y) - seatH / 2 - 3 < h / 2).map(p => Math.abs(p.x) - seatW / 2 - 12));
+      if (w >= 92 && (free.h < 110 || w > free.w)) free = { w, h };
+    }
+    return { seatW, seatH, dense, free, pos: best.out.map(p => ({ left: 50 + p.x / size.w * 100, top: 50 + p.y / size.h * 100, a: Math.atan2(p.y, p.x) })) };
   }, [size, count]);
 }
 
@@ -563,7 +569,7 @@ function Table({ snap, act, busy, conn, say, name, setName, claim, roomAction }:
     <header className="wt-top"><a href="/" aria-label="返回桌游合集">‹</a><div className="wt-brand wt-brand-live"><strong>女巫镇</strong><span>SALEM 1692</span></div><div className="wt-top-info"><b>{snap.stage === "lobby" ? `房间 ${snap.code}` : phase === "over" ? "终局" : isNight ? "夜晚" : "白天"}</b><span>{v ? `牌堆 ${v.deckCount}` : `${snap.players.length}/${snap.capacity}人`}</span></div><button className="wt-icon-button" aria-label={muted ? "开启音效" : "关闭音效"} onClick={() => { setSoundOn(muted); setMuted(!muted); }}>{muted ? "静" : "声"}</button><button className="wt-icon-button" aria-label="菜单" onClick={() => setSheet({ kind: "menu" })}>☷</button></header>
     {conn !== "online" && <span className="wt-resumed wt-offline">{conn === "offline" ? "连接中断 · 正在重连…" : "正在连接…"}</span>}
     <div className="wt-workspace">
-      <section ref={tableRef} className={`wt-table-space ${layout.dense ? "wt-dense" : ""}`} aria-label={`${count}人圆桌`}>
+      <section ref={tableRef} className={`wt-table-space ${layout.dense ? "wt-dense" : ""} ${layout.free.h && layout.free.h < 110 ? "wt-tight" : ""}`} style={{ "--wt-free-w": `${Math.round(layout.free.w)}px` } as CSSProperties} aria-label={`${count}人圆桌`}>
         <div className="wt-table-wood"><div className="wt-table-felt"/><div className="wt-candle-light"/></div>
         {center()}
         {Array.from({ length: count }, (_, k) => {

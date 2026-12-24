@@ -190,7 +190,7 @@ export function Table({ room, v: latest }: { room: Room; v: SKView }) {
   const handH = low ? box.h * 0.36 : Math.min(wide ? 230 : 262, box.h * (wide ? 0.25 : box.h < 720 ? 0.23 : 0.27));
   const hf = fitHand(Math.max(1, hand.length), handW, handH, low ? 92 : wide ? 148 : box.w > 600 ? 150 : hand.length <= 3 ? 124 : 104);
   const pad = low ? 0.05 : 0.065, long = fb.w / Math.max(1, fb.h) > 1.75;
-  const frame = { w: Math.min(fb.w, fb.h * (long ? 3.1 : 1.5)), h: fb.h }, inner = { w: frame.w * (1 - pad * (long ? 1.3 : 2.1)), h: frame.h * (low ? 0.86 : 0.85) - (low ? 32 : wide || box.w > 600 ? 66 : 54) };
+  const frame = { w: Math.min(fb.w, fb.h * (long ? 3.1 : 1.5)), h: fb.h }, inner = { w: frame.w * (1 - pad * (long ? 1.3 : 2.1)), h: frame.h * (low ? 0.86 : 0.85) - (low ? 32 : wide || box.w > 600 ? 74 : 62) };
   const slots = v.phase === "PLAY" || v.phase === "ABILITY" ? v.order : [];
   const sp = pack(Math.max(1, slots.length), inner.w, inner.h, 1.46, low ? 8 : 10, low ? 15 : 21, wide ? 176 : box.w > 600 ? 200 : 150);
   const cp = pack(v.cards + 1, inner.w - 8, Math.max(48, inner.h - (low ? 78 : 116)), 1, low ? 5 : 9, 0, 92);

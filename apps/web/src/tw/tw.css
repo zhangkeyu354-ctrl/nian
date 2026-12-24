@@ -352,3 +352,11 @@ html:has(.tw-app), body:has(.tw-app) { background: #23504f; }
 @keyframes tw-grow { from { opacity: 0; transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .tw-app *, .tw-app *::before, .tw-app *::after { animation: none !important; transition: none !important; } }
 :root[data-motion="off"] .tw-app * { animation: none !important; transition: none !important; }
+
+/* 手机横屏候场：三个按钮排成一行，少挡座位上的「移出」 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .tw-dock-lobby { flex-wrap: nowrap; padding: 4px 0 6px; }
+  .tw-dock-lobby::before { inset: -6px -50vw 0; }
+  .tw-app .tw-dock-lobby .tw-leave { flex: 0 0 auto; }
+  .tw-dock-lobby > :is(.tw-primary, .tw-secondary) { min-height: 44px; }
+}

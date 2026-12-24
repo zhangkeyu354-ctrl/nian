@@ -1,3 +1,4 @@
+import { nameInitial } from "./nickname.ts";
 import { setPlaying } from "./update-gate.ts";
 import { RuleSources } from "./rule-sources/RuleSources.tsx";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -68,7 +69,7 @@ const HOST_MUTED = "房主让你闭麦了，想说话再点麦克风";
 const haptic = (_ms = 8) => feelHaptic("tap");
 const wechat = /MicroMessenger/i.test(navigator.userAgent);
 function PartyAvatar({ member, index, host, me, level = 0, small = false, onTap }: { member: Member; index: number; host: boolean; me: boolean; level?: number; small?: boolean; onTap?: () => void }) {
-  return <span role={onTap ? "button" : undefined} tabIndex={onTap ? 0 : undefined} onClick={onTap} onKeyDown={onTap ? e => { if (e.key === "Enter") onTap(); } : undefined} className={`party-avatar-v2${onTap ? " tappable" : ""}${small ? " small" : ""}${me ? " is-me" : ""}${!member.online || member.away ? " offline" : ""}`} style={{ "--avatar-color": avatarColors[index % avatarColors.length], "--voice-level": level } as React.CSSProperties} title={`${index + 1} 号 · ${member.name}${host ? " · 房主" : ""}${member.away ? " · 暂离" : ""}`}><span className="party-avatar-ring"/><span className="party-avatar-wave"/><span className="party-avatar-wave late"/><span className="party-avatar-face">{member.name.trim().slice(0, 1) || "友"}</span>{!small && <small className="party-avatar-seat">{index + 1}</small>}{host && <b aria-label="房主">♛</b>}</span>;
+  return <span role={onTap ? "button" : undefined} tabIndex={onTap ? 0 : undefined} onClick={onTap} onKeyDown={onTap ? e => { if (e.key === "Enter") onTap(); } : undefined} className={`party-avatar-v2${onTap ? " tappable" : ""}${small ? " small" : ""}${me ? " is-me" : ""}${!member.online || member.away ? " offline" : ""}`} style={{ "--avatar-color": avatarColors[index % avatarColors.length], "--voice-level": level } as React.CSSProperties} title={`${index + 1} 号 · ${member.name}${host ? " · 房主" : ""}${member.away ? " · 暂离" : ""}`}><span className="party-avatar-ring"/><span className="party-avatar-wave"/><span className="party-avatar-wave late"/><span className="party-avatar-face">{nameInitial(member.name) || "友"}</span>{!small && <small className="party-avatar-seat">{index + 1}</small>}{host && <b aria-label="房主">♛</b>}</span>;
 }
 
 const nameFor = (game: string) => GAMES.find(g => g.id === (game === "cs" ? "crime-scene" : game))?.title ?? game;

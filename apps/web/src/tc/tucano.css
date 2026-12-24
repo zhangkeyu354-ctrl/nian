@@ -227,9 +227,9 @@
 .tc-res-lines { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .tc-line { display: inline-flex; align-items: center; gap: 3px; background: #fff; border-radius: 10px; padding: 2px 6px 2px 2px; font-size: 12px; animation: tc-pop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .tc-line .tc-card.xs { width: 20px; padding: 1px; }
-.tc-line b { font-size: 13px; }
-.tc-line.pos b { color: #1d8a4e; }
-.tc-line.neg b { color: var(--tc-red); }
+.tc-line > b { font-size: 13px; }
+.tc-line.pos > b { color: #1d8a4e; }
+.tc-line.neg > b { color: var(--tc-red); }
 .tc-line-n { color: var(--tc-mute); font-weight: 700; }
 .tc-line-top { font-size: 10px; background: rgba(18, 57, 47, 0.08); border-radius: 6px; padding: 0 4px; }
 .tc-res-actions { display: flex; gap: 8px; align-items: center; }

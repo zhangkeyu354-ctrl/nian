@@ -1,3 +1,4 @@
+import { nameInitial } from "../nickname.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useState } from "react";
 import { SOLO_SUN_STEPS } from "../../../../packages/shared/src/hm/engine.ts";
@@ -89,7 +90,7 @@ function Lobby({ room }: { room: Room }) {
         <button className="hm-btn sm" onClick={() => { navigator.clipboard?.writeText(location.origin + "/?game=hm&room=" + s.code).then(() => setCopied(true), () => {}); setTimeout(() => setCopied(false), 1600); }}>{copied ? "已复制" : "复制邀请链接"}</button></div>
       <div className="hm-seats">{Array.from({ length: s.count }, (_, i) => { const p = s.players[i]; return (
         <div key={i} className={`hm-seat${p ? "" : " empty"}${p?.ready ? " ready" : ""}`}>
-          <span className="hm-avatar" style={{ background: p ? SEAT[i] : undefined }}>{p ? p.name.replace(/^人机小?/, "").slice(0, 1) : i + 1}</span>
+          <span className="hm-avatar" style={{ background: p ? SEAT[i] : undefined }}>{p ? nameInitial(p.name.replace(/^人机小?/, "")) : i + 1}</span>
           <span className="hm-seat-name">{p ? p.name : "等待加入…"}</span>
           {p && (p.bot ? <span className="hm-seat-state">人机{host && <button className="hm-btn sm" onClick={() => room.act({ type: "REMOVE_BOT", seat: i })}>移除</button>}</span>
             : <span className="hm-seat-state">{i === 0 ? "房主 · " : ""}{p.ready ? "已准备" : "未准备"}{p.connected ? "" : " · 离线"}{host && i > 0 && <KickButton name={p.name} onKick={() => room.act({ type: "KICK", seat: i })} />}</span>)}

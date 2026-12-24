@@ -1,3 +1,4 @@
+import { useScrollTop } from "../scroll-top.ts";
 import React, { useEffect, useRef, useState } from "react";
 import { getNickname, NICKNAME_MAX, setNickname } from "../nickname.ts";
 import { useRoomDissolve } from "../RoomDissolve.tsx";
@@ -433,6 +434,7 @@ function Room({
 }) {
   const net = useEkRoom(code, partyToken),
     v = net.view;
+  useScrollTop(v?.phase);
   const [name, setName] = useState(getNickname);
   const [invite, setInvite] = useState("");
   const [sheet, setSheet] = useState<"rules" | "room" | "notes" | null>(null);

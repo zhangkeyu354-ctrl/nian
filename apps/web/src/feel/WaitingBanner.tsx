@@ -1,3 +1,4 @@
+import { nameInitial } from "../nickname.ts";
 import React from "react";
 
 const FALLBACK_COLORS = [
@@ -57,7 +58,7 @@ export function WaitingBanner({
       <span className="feel-waiting-avatars" aria-hidden="true">
         {players.map((p, i) => {
           const clean = p.name.replace(/^🤖/, "").trim();
-          const initial = clean.slice(0, 1) || "?";
+          const initial = nameInitial(clean) || "?";
           const color = p.color ?? FALLBACK_COLORS[i % FALLBACK_COLORS.length];
           return (
             <span

@@ -355,7 +355,7 @@ function Reveal({ room, v, me, name, wide, boards, root, show, skip }: P & { sho
               <div className="jx-saying"><Emblem i={v.call.seat} /><div className={"jx-shout t" + (v.boards[v.call.seat][v.call.cell]?.topic ?? 0)}><small>{nm(v.call.seat)}喊</small><Word text={v.call.text} /></div></div>
               <Claims v={v} me={me} name={nm} room={room} word={word} />
               {canClaim && !answered && pick === null && <p className="jx-tip">写了一样的意思？点自己板上那一格</p>}
-              {mine?.auto && <p className="jx-tip">你也写了，自动算上</p>}
+              {mine?.auto && v.phase !== "VOTE" && <p className="jx-tip">你也写了，自动算上</p>}
             </div>
           ) : (
             <div className={"jx-call idle" + (myTurn ? " mine" : "")}>
@@ -377,7 +377,7 @@ function Word({ text }: { text: string }) {
 }
 /** 谁也写了：一字不差的合成一堆，叫法不同的单独列出来让大家看 */
 function Claims({ v, me, name, room, word }: { v: View; me: number; name: NameOf; room: Room; word: (s: number, c: number) => string }) {
-  const c = v.call!, auto = c.claims.filter((k) => k.auto), other = c.claims.filter((k) => !k.auto);
+  const c = v.call!, voting = v.phase === "VOTE", auto = voting ? [] : c.claims.filter((k) => k.auto), other = c.claims.filter((k) => !k.auto && (!voting || k.challengedBy.length > 0)); // 投票时只留要判的那条，小屏才看得清票数
   return (
     <ul className="jx-claims">
       {auto.length > 0 && <li className="auto">{auto.map((k) => <Emblem key={k.seat} i={k.seat} />)}<span>{listed(auto.map((k) => name(k.seat)))}写得一样</span></li>}

@@ -40,6 +40,14 @@ export function setNickname(name: string) {
   raw.set(NICKNAME_KEY, n);
 }
 
+const graphemes = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("zh", { granularity: "grapheme" }) : null;
+/** 头像上显示的第一个字。表情在字符串里占好几位，直接 slice(0, 1) 会切坏变成问号。 */
+export function nameInitial(name: string | undefined): string {
+  const n = (name ?? "").trim();
+  if (!n) return "";
+  return graphemes ? [...graphemes.segment(n)][0]!.segment : Array.from(n)[0]!;
+}
+
 let installed = false;
 export function installNicknameBridge() {
   if (installed || typeof Storage === "undefined") return;

@@ -1,3 +1,4 @@
+import { nameInitial } from "../nickname.ts";
 import React, { useEffect, useRef, useState } from "react";
 import "./flip7.css";
 import { KickButton } from "../KickButton.tsx";
@@ -118,7 +119,7 @@ function Lobby({ room, s }: { room: Room; s: FLSnapshot }) {
             const p = s.players[i];
             return (
               <li key={i} className={p ? (p.ready ? "ready" : "") : "empty"}>
-                <span className="fl-av sm" style={{ "--c": AV[i % AV.length] } as React.CSSProperties}>{p ? short(p.name).slice(0, 1) : i + 1}</span>
+                <span className="fl-av sm" style={{ "--c": AV[i % AV.length] } as React.CSSProperties}>{p ? nameInitial(short(p.name)) : i + 1}</span>
                 <span className="fl-seat-name">{p ? short(p.name) : "等待加入"}{p?.id === s.hostId && <em>房主</em>}{p && p.id === me.id && <em>我</em>}</span>
                 {p && <span className="fl-seat-state">{p.bot ? "人机" : p.ready ? "已准备" : p.connected ? "未准备" : "离线"}</span>}
                 {host && p && p.bot && <button className="fl-ghost sm" onClick={() => room.act({ type: "REMOVE_BOT", seat: i })}>移除</button>}
@@ -188,7 +189,7 @@ function Result({ room, s, v }: { room: Room; s: FLSnapshot; v: FLView }) {
             const l = r.lines[i], sc = v.players[i].score, w = (x: number) => Math.min(100, (x / Math.max(v.target, ...v.players.map((p) => p.score))) * 100) + "%";
             return (
               <li key={i} style={staggerStyle(k)} className={(i === v.me ? "me " : "") + (total && v.winners.includes(i) ? "win " : "") + "s-" + l.status}>
-                <span className="fl-av" style={{ "--c": AV[i % AV.length] } as React.CSSProperties}>{short(v.players[i].name).slice(0, 1)}<i className="rk">{k + 1}</i></span>
+                <span className="fl-av" style={{ "--c": AV[i % AV.length] } as React.CSSProperties}>{nameInitial(short(v.players[i].name))}<i className="rk">{k + 1}</i></span>
                 <span className="nm"><b>{short(v.players[i].name)}</b><span className={"fl-chip s-" + l.status}>{STATUS[l.status]}</span></span>
                 <span className="gain">{l.status === "bust" ? "+0" : "+" + r.gains[i]}</span>
                 <span className="tot"><RollingNumber value={run ? sc : sc - r.gains[i]} /></span>

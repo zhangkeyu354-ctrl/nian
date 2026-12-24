@@ -1,4 +1,5 @@
 /** Flip 7 牌桌：七道灯拱门前的一张台子。规则和联机不在这里。 */
+import { nameInitial } from "../nickname.ts";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./table.css";
 import { feel, setSoundOn, soundOn } from "../drawing/feel.ts";
@@ -33,7 +34,7 @@ function Opponent({ v, rp, i, can, twin, hot, turn, onPick, onAfk, emo }: { v: F
     <button type="button" className={`fl-opp st-${p.status}${turn ? " live" : ""}${hot ? " hot" : ""}${can ? " can" : ""}${tappable ? " tappable" : ""}`} disabled={!can && !tappable} onClick={can ? onPick : tappable ? onAfk : undefined} data-seat={i} data-testid={"fl-seat-" + i}>
       {emo && <span className="fl-emo">{emo}</span>}
       <span className="fl-opp-top">
-        <span className="fl-av" style={{ "--c": AV[i % AV.length] } as React.CSSProperties}>{short(p.name).slice(0, 1)}{v.dealer === i && <i className="fl-dealer" title="庄家">庄</i>}</span>
+        <span className="fl-av" style={{ "--c": AV[i % AV.length] } as React.CSSProperties}>{nameInitial(short(p.name))}{v.dealer === i && <i className="fl-dealer" title="庄家">庄</i>}</span>
         <span className="fl-opp-id">
           <b className="fl-opp-name">{short(p.name)}</b>
           <small>总 <RollingNumber value={p.score} /></small>
@@ -393,7 +394,7 @@ export function Table({ room, s, scene }: { room: Room; s: FLSnapshot; scene: Sc
 
           <section className={`fl-me st-${mine.status}${choosing && pd!.options.includes(me) ? " can" : ""}${focus === me && beat || aim === me ? " hot" : ""}`} data-seat={me} data-testid="fl-me">
             <div className="fl-me-head">
-              <span className="fl-av" style={{ "--c": AV[me % AV.length] } as React.CSSProperties}>{short(mine.name).slice(0, 1)}{v.dealer === me && <i className="fl-dealer">庄</i>}</span>
+              <span className="fl-av" style={{ "--c": AV[me % AV.length] } as React.CSSProperties}>{nameInitial(short(mine.name))}{v.dealer === me && <i className="fl-dealer">庄</i>}</span>
               <span className="fl-me-id"><b>{short(mine.name)}</b><small>总分 <RollingNumber value={mine.score} /></small></span>
               <span className="fl-me-mods">
                 {mine.second && <span className="fl-heart" title="第二次机会" data-tid={`${me}:second`}><CardFace card="second" size="sm" /></span>}

@@ -1,3 +1,5 @@
+import { nameInitial } from "../nickname.ts";
+import { useScrollTop } from "../scroll-top.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { useSeenSync } from "../seen.ts";
@@ -167,6 +169,7 @@ function Game({ room, s, v }: { room: Room; s: WWSnapshot; v: View }) {
   const name = (i: number) => v.players[i]?.name ?? "";
   const host = s.hostId === s.players[me]?.id;
   const offset = room.offset.current;
+  useScrollTop(v.phase === "FINISHED");
   const prevPhase = useRef(v.phase);
   const topRef = useRef<HTMLElement>(null);
   const isMyTurn = (v.phase === "ANSWER" && !v.answered[me]) || (v.phase === "BET" && !v.done[me]);
@@ -382,7 +385,7 @@ function Mat({ v, me, name, onPick, highlight }: { v: View; me: number; name: (i
               <span className="ww-markers">
                 {markers.map((m) => (
                   <i key={m.p + "-" + m.k} className={"ww-marker" + (m.p === me ? " mine" : "")} style={{ background: COLORS[m.p] }} title={name(m.p)}>
-                    {name(m.p).slice(0, 1)}{m.extra > 0 && <sup>+{m.extra}</sup>}
+                    {nameInitial(name(m.p))}{m.extra > 0 && <sup>+{m.extra}</sup>}
                   </i>
                 ))}
               </span>
