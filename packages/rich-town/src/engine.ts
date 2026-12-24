@@ -3,7 +3,7 @@ import { MAPS, STREETS, TILES, type GameMap, type TileId } from "./map.ts";
 import { GUESTS, BIG, BIGS, BLACK, CARD, CARDS, CHANCES, COMPANIES, CROOK, CROOKS, FATES, GOALS, GOD, GODS, FIRMS, FREE, LAB, HORSES, HORSE_NAMES, LOOKS, MAGICS, MINIS, NEWS, NPC, NPCS, PET, PETS, POLICIES, ROLES, SALE, TASKS, TOOLS, type BigType, type CardId, type CrookId, type Fx, type GodId, type MiniId, type NewsId, type NpcId, type PetId, type RoleId } from "./content.ts";
 
 export const RULES = {
-  cash: 10000, pt: 60, /** 开局每人一样的小道具，照《大富翁4》：路障、地雷、定时炸弹、机器娃娃、遥控骰子、机器工人各一个；其他的都要买或者挣 */ start: ["remote", "block", "mine", "bomb", "doll", "build"] as CardId[], hand: 9, /** 开房间能选的初始资金 */ cashes: [5000, 10000, 15000, 20000, 30000, 50000], /** 一个月几轮：每月第 5 轮开奖和分红，月底发利息 */ month: 10, /** 坐牢、住院停几回合，照《大富翁4》：地雷 3，炸弹、飞弹和陷害 5 */ days: { hosp: 3, blast: 5, frame: 5 }, /** 酒店住几晚、每晚收几成租 */ hotel: { nights: 3, rate: 0.5 }, /** 四大恶人：保一个要多少点券、最多走几步、强盗抢几成存款、流氓勒索几成地价 */ crook: { cost: 300, steps: 60, rob: 0.3, thug: 0.5 }, /** 宝箱里的点券，每月来一个 */ chest: 500, /** 公司收费：石油每步、旅游每天、电脑起价和每轮涨多少；百货每 1 点券算几元 */ firm: { oil: 100, tour: 300, tech: 200, techUp: 25, shop: 3 },
+  cash: 10000, pt: 60, /** 开局每人一样的小道具，照《大富翁4》：路障、地雷、定时炸弹、机器娃娃、遥控骰子、机器工人各一个；其他的都要买或者挣 */ start: ["remote", "block", "mine", "bomb", "doll", "build"] as CardId[], hand: 9, /** 开房间能选的初始资金 */ cashes: [5000, 10000, 15000, 20000, 30000, 50000], /** 一个月几轮：每月第 5 轮开奖和分红，月底发利息 */ month: 10, /** 坐牢、住院停几回合。原版地雷 3，炸弹、飞弹和陷害 5，玩家反馈太久，都改成 2 */ days: { hosp: 2, blast: 2, frame: 2 }, /** 酒店住几晚、每晚收几成租 */ hotel: { nights: 3, rate: 0.5 }, /** 四大恶人：保一个要多少点券、最多走几步、强盗抢几成存款、流氓勒索几成地价 */ crook: { cost: 300, steps: 60, rob: 0.3, thug: 0.5 }, /** 宝箱里的点券，每月来一个 */ chest: 500, /** 公司收费：石油每步、旅游每天、电脑起价和每轮涨多少；百货每 1 点券算几元 */ firm: { oil: 100, tour: 300, tech: 200, techUp: 25, shop: 3 },
   wage: { big: 1000, mid: 800, small: 600 }, /** 营业额：每次到银行，每块地按地价收 13%，每多一层再加 5%；走近路打折（折扣写在地图里） */ trade: 0.13, tradeUp: 0.05, tradeCap: 4500, /** 最后一名每次到银行多领的补助 */ aid: 500, aidPt: 25,
   curve: [0.45, 1.1, 2, 3, 4, 5], maxLevel: 5, /** 走到自己的地，一次最多盖几层 */ buildMax: 1, upCost: 0.32, rentCap: 4000, raise: 1.5,
   /** 小游戏发点券，按长短分三档。道具大多 25 到 50 点券：赢一场大约够买一件，垫底只有零头 */ miniAll: [[40, 24, 14, 8], [50, 30, 18, 8], [60, 36, 22, 8]], miniDuel: [[32, 8], [40, 10], [50, 10]], miniCapPt: 10, betPrize: 10, /** 合作还是背叛四轮最多拿多少 */ betrayMax: 44,
@@ -135,6 +135,8 @@ export function nextOf(s: State, t: TileId, back = false): TileId[] {
   if (back) return TILES[t].prev; let l = TILES[t].next;
   if (s.closed?.at === t) l = l.filter((x) => x !== s.closed!.to); if (s.cut?.at === t) l = [...l, s.cut.to]; return l;
 }
+/** 机器娃娃能清的格子：前方 10 格里的路障、地雷、怪人和还没附身的神仙，好坏都清，照《大富翁4》。 */
+export const sweepable = (s: State, p: number) => ahead(s.players[p].pos, 10, s).filter((t) => s.blocks[t] || s.npcs[t] || s.gods[t]);
 /** 从某格往前走 1–12 步能到的格子（每条路都算）。 */
 export function ahead(from: TileId, max: number, s?: State): TileId[] { const out = new Set<TileId>(); let f = [from]; for (let i = 0; i < max; i++) { f = [...new Set(f.flatMap((t) => (s ? nextOf(s, t) : TILES[t].next)))]; f.forEach((t) => out.add(t)); } return [...out]; }
 export const maxDice = (P: Player) => (P.car || 1);
@@ -818,7 +820,7 @@ function strike(s: State, p: number, id: CardId, x: Action) {
     case "warp": O.pos = x.tile; O.where = null; O.stuck = 0; O.via = "small"; ev(s, "jump", { p: x.to, tile: x.tile, text: `被传送到${TILES[x.tile].name}` }); break;
     case "block": case "mine": s.blocks[x.tile] = id; break; case "bomb": O.bomb = RULES.bombSteps; break;
     case "missile": { const l = blast(x.tile).filter((t) => t !== mapOf(s).start); for (const t of l) { hitLot(s, t); delete s.blocks[t]; delete s.npcs[t]; } for (const i of alive(s)) if (i !== p && l.includes(s.players[i].pos)) { claim(s, p, i); stat(s.players[i], "hit"); sendTo(s, i, "hosp", RULES.days.blast, false, "被导弹炸到"); } break; }
-    case "doll": { for (const t of ahead(P.pos, 10, s)) { delete s.blocks[t]; delete s.npcs[t]; } P.bomb = 0; break; }
+    case "doll": { const l = sweepable(s, p), got = l.flatMap((t) => [s.blocks[t] ? (s.blocks[t] === "mine" ? "地雷" : "路障") : "", s.gods[t] ? GOD[s.gods[t]].name : "", s.npcs[t] ? NPC[s.npcs[t]].name : ""]).filter(Boolean); if (P.bomb) got.push("身上的炸弹"); for (const t of l) { delete s.blocks[t]; delete s.npcs[t]; delete s.gods[t]; } P.bomb = 0; ev(s, "note", { p, text: got.length ? `清走了${got.join("、")}` : "前方 10 格没有要清的东西" }); break; }
     case "build": raiseLot(s, x.tile, x.type); break; case "wreck": hitLot(s, x.tile); break; case "monster": hitLot(s, x.tile, 2); break;
     case "angel": STREETS[x.street].tiles.forEach((t) => raiseLot(s, t)); break; case "devil": STREETS[x.street].tiles.forEach((t) => hitLot(s, t)); break;
     case "trade": { const o = q.owner; give(s, x.tile, p); give(s, x.mine, o); break; } case "house": { const l = q.lv; q.lv = m.lv; m.lv = l; break; }
