@@ -9,6 +9,8 @@ export * from "./data.ts";
 export const BUST_OVER = 7; // 院子总点数超过 7 就爆院
 export const MAX_DOGS = 6; // 每人最多 6 张狗卡（含已完成）
 export const WIN_DOGS = 6;
+/** 每次操作前只留最近这么多条记录；演出靠它分清哪些是新的 */
+export const LOG_KEEP = 60;
 
 export interface Dog { card: number; dice: (number | null)[]; scored: boolean }
 export interface PlayerState { name: string; dogs: Dog[]; yard: number[]; treats: number }
@@ -40,6 +42,9 @@ export interface LogEntry {
   cards?: number[];
   text?: string;
   tile?: number;
+  /** PLACE：每颗骰子去了哪；REROLL：重掷了第几颗。只给界面演出用，旧存档没有 */
+  targets?: Target[];
+  pick?: number[];
 }
 export interface Aila { treats: number; scored: number[] }
 export interface SPState {
@@ -368,7 +373,7 @@ function place(s: SPState, targets: Target[]) {
       p.dogs[tt.dog].dice[tt.slot] = st.dice[i];
     }
   });
-  s.log.push({ type: "PLACE", seat: s.turn, dice: st.dice, n: buried.length });
+  s.log.push({ type: "PLACE", seat: s.turn, dice: st.dice, n: buried.length, targets });
   if (yardTotal(p) > BUST_OVER) {
     bust(s, s.turn);
     return endTurn(s);
@@ -464,7 +469,7 @@ function doTrick(s: SPState, c: Extract<Command, { type: "TRICK" }>) {
     }
     case "dig": {
       const list = c.dig ?? [];
-      ensure(Array.isArray(list) && list.length <= pawsOf(p), `最多改 ${pawsOf(p)} 次（等于你的🐾数）`);
+      ensure(Array.isArray(list) && list.length <= pawsOf(p), `最多改 ${pawsOf(p)} 次（等于你的爪印数）`);
       const hit = new Set<number>();
       for (const m of list) {
         const q = s.players[m.seat];
@@ -526,7 +531,7 @@ export function reduceSP(prev: SPState, cmd: Command): SPState {
   ensure(prev.phase !== "FINISHED", "对局已经结束");
   ensure(cmd && cmd.actor === prev.turn, "还没轮到你");
   const s: SPState = structuredClone(prev);
-  s.log = prev.log.slice(-60);
+  s.log = prev.log.slice(-LOG_KEEP);
   const p = s.players[s.turn];
   switch (cmd.type) {
     case "TRICK":
@@ -556,7 +561,7 @@ export function reduceSP(prev: SPState, cmd: Command): SPState {
       for (const i of idx) st.dice[i] = d6(s);
       st.rerolled++;
       s.rollId++;
-      s.log.push({ type: "REROLL", seat: s.turn, dice: [...st.dice] });
+      s.log.push({ type: "REROLL", seat: s.turn, dice: [...st.dice], ...(cmd.pick ? { pick: idx } : {}) });
       break;
     }
     case "CONTINUE": {
