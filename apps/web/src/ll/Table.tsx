@@ -54,6 +54,11 @@ export function CourtTable({latest,busy:sending,send,error}:{latest:LLSnapshot;b
  const root=useRef<HTMLElement>(null),[curtain,setCurtain]=useState(true);
  const fx=useMemo(()=>new Director(()=>root.current,whom,(s,c)=>cardMeta(s.edition,s.players.length,c)),[]);
  useEffect(()=>{fx.onCurtain=setCurtain;return()=>fx.dispose();},[fx]);
+ useEffect(()=>{
+  const el=root.current;if(!el)return;let w=el.offsetWidth,h=el.offsetHeight;
+  const ro=new ResizeObserver(()=>{const nw=el.offsetWidth,nh=el.offsetHeight;if(Math.abs(nw-w)<8&&Math.abs(nh-h)<8)return;w=nw;h=nh;fx.resized();});
+  ro.observe(el);return()=>ro.disconnect();
+ },[fx]);
  const [secrets,setSecrets]=useState<Secret[]>([]);
  const {shown:s,playing}=useStaged(latest,fx,secrets.length>0);
  const g=s.table??latest.table!,my=s.mySeat,home=s.self,isTurn=my===g.turn,ended=(g.phase==="finished"||g.phase==="round-end")&&!!g.result;

@@ -38,7 +38,11 @@ export class Director{
   const r=this.root();if(r){delete r.dataset.dim;delete r.dataset.acting;}this.onCurtain(true);
  }
  dispose(){this.reset();this.bits=null;}
- private hide(el:HTMLElement|null|undefined){if(el){el.style.visibility="hidden";this.hid.push(el);}}
+ /** 演到一半屏幕换了大小（转屏、收起浏览器栏）：飞在半路的牌还按旧尺寸停着，会压住别的字，这一段不再画 */
+ private stale=false;
+ resized(){if(!this.layer?.childElementCount)return;this.stale=true;this.layer.style.visibility="hidden";this.show();this.hurry();}
+ private fresh(){this.stale=false;if(this.layer)this.layer.style.visibility="";}
+ private hide(el:HTMLElement|null|undefined){if(el&&!this.stale){el.style.visibility="hidden";this.hid.push(el);}}
  private show(){for(const e of this.hid){e.style.visibility="";e.style.transform="";}this.hid=[];}
  private wait(ms:number){return new Promise<void>(ok=>{const done=()=>{clearTimeout(t);this.timers.delete(done);ok();},t=setTimeout(done,ms/this.speed);this.timers.add(done);});}
  private play(el:Element|null,frames:Keyframe[],ms:number,o:KeyframeAnimationOptions={}){
@@ -110,7 +114,7 @@ export class Director{
  ready=()=>{const r=this.root();return !!r&&!calm()&&!document.hidden&&r.offsetWidth>0;};
  before=async(old:LLSnapshot,next:LLSnapshot)=>{
   const a=old.table,b=next.table;if(!a||!b)return;
-  const run=this.epoch,same=old.match===next.match&&a.round===b.round;if(!same)return;
+  this.fresh();const run=this.epoch,same=old.match===next.match&&a.round===b.round;if(!same)return;
   const last=a.log.at(-1)?.id??-1,events=(b.log as Note[]).filter(e=>e.id>last);
   // 大臣留牌没有公开记录，只看得到有人把余牌压回牌堆底
   if(a.phase==="chancellor"&&b.phase!=="chancellor")await this.tuck(old,b.deckCount-a.deckCount);
@@ -333,7 +337,7 @@ export class Director{
 
  /* —— 后半：新桌面已经画好 —— */
  after=async(old:LLSnapshot,next:LLSnapshot)=>{
-  this.slip=null;this.show();this.layer?.replaceChildren();delete this.root()?.dataset.acting;
+  this.slip=null;this.show();this.layer?.replaceChildren();this.fresh();delete this.root()?.dataset.acting;
   const a=old.table,b=next.table;if(!b)return;
   if(b.result){if(!a?.result||a.round!==b.round||old.match!==next.match){this.onCurtain(true);if(b.phase==="finished"&&a?.phase!=="finished"){cue("final");this.rain();}}return;}
   if(!a||old.match!==next.match||a.round!==b.round){this.onCurtain(true);await this.deal(next);return;}

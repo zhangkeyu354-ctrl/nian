@@ -332,6 +332,7 @@
 .mg-plan { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 14px; } .mg-plan-top { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; } .mg-plan-top > b { flex: 1; font-size: 16px; } .mg-plan-top label { display: inline-flex; align-items: center; gap: 5px; } .ma-home .mg-plan-top input { width: 54px; min-height: 40px; text-align: center; font-weight: 700; padding: 4px; }
 .mg-plan-maps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .ma-home .mg-plan-maps button { display: grid; gap: 4px; padding: 4px 2px 6px; font-size: 13px; line-height: 1.2; min-height: 64px; box-shadow: none; border-color: transparent; background: #eceee8; } .mg-plan-maps i { display: block; height: 34px; border-radius: 6px; background: #111 34% 51% / auto 250%; } .ma-home .mg-plan-maps [aria-pressed=true] { background: #ffcd2e; border-color: #1c2340; opacity: 1; }
 .ma-home .mg-startbar { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5; }
+.ma-home .ma-wait.mg-startbar { padding: 13px 16px; border-radius: 14px; background: #1c2340; color: #fff; font-size: 16px; box-shadow: 0 4px 14px #0005; }
 
 /* 横屏、平板、电脑：赛道在左，玩家和操作在右 */
 @media (min-aspect-ratio: 11/10) {

@@ -1,7 +1,7 @@
 // 文字麻将浏览器验收：先 npm run build 再运行。两部 390×844 手机，全部用界面点击：
 //   普通房：建房、加入、开局、出牌、吃、摸牌、自摸胡被否后照常出牌、弃牌胡（白板填字、箭头挪位）被同意、结算、再来一局；
 //   派对房：建派对房、选文字麻将开局、出牌、自摸胡被同意、回派对房结算。
-//   局中有人打开链接（被挡住）、局后加入、房主移出、解散房间。
+//   局中有人打开链接（被挡住）、局后加入（候场页完整、下一局上桌）、解散房间。
 // 每一步检查：按钮和手牌在屏幕内、没被挡、没有横向溢出；控制台零报错。
 // WM_SHOTS=1 时截图存到 docs/word-mahjong/screens/（房主和玩家分别截）。
 import { spawn } from "node:child_process";
@@ -218,19 +218,20 @@ async function playNormal() {
   await checkLayout(a, "结算 房主"); await checkLayout(b, "结算 玩家");
   const winnerId = (await snap(a)).seats[r.who];
   results.push(`普通房：弃牌胡一句话「${r.text}」获同意，结算（先亮最后一手）`);
-  // 这局结束后，刚才的人可以进来了；房主再把他移出
+  // 这局结束后，刚才的人可以进来了
   await c.getByTestId("wm-claim").click();
   await c.getByTestId("wm-lobby").waitFor();
-  await a.getByTestId("wm-lobby").waitFor();
+  // 新来的人还没有牌：看到完整候场页（房号、玩家、返回），不是一片空白
+  await c.getByText("已入座，等房主开下一局").waitFor();
+  assert.ok((await c.locator(".wm-code-big").innerText()).trim().length === 4, "局后加入的人看得到房号");
+  await c.getByRole("link", { name: "回大厅" }).waitFor();
+  await checkLayout(c, "局后加入的人 候场");
+  await shot(c, "09a-局后加入-候场");
   await until(async () => (await snap(a))?.players?.length === 3, "第三人入座");
-  await shot(a, "09b-房主-三人房间");
-  await a.locator("summary", { hasText: "移出玩家" }).click();
-  await a.getByRole("button", { name: "移出 小王" }).click();
-  await a.getByRole("button", { name: "确认移出 小王" }).click();
-  await c.getByTestId("wm-claim").waitFor();
-  await until(async () => (await snap(a))?.players?.length === 2, "移出后剩两人");
-  results.push("局后加入成功、房主移出玩家，被移出的人回到加入页");
-  await a.getByTestId("wm-start").click();
+  results.push("局后加入成功：新来的人看到候场页、房号和返回");
+  await a.getByTestId("wm-again").click();
+  await c.getByTestId("wm-game").waitFor();
+  results.push("房主再来一局，新来的人一起上桌");
   await a.getByTestId("wm-game").waitFor();
   const s2 = await snap(a);
   assert.equal(s2.seats[s2.view.dealer], winnerId, "首胡者下局坐庄");

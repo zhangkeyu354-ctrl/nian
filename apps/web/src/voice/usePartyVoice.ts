@@ -32,6 +32,8 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   const [speakingMembers, setSpeakingMembers] = useState<Record<string, boolean>>({});
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [localLevel, setLocalLevel] = useState(0);
+  /** 被房主闭麦的次数，每加一次就提示一次 */
+  const [hostMutes, setHostMutes] = useState(0);
   const [unsupported, setUnsupported] = useState(false), [audioLocked, setAudioLocked] = useState(false), [micError, setMicError] = useState("");
   const peers = useRef(new Map<string, Peer>()), stream = useRef<MediaStream | null>(null), context = useRef<AudioContext | null>(null);
   const active = useRef(false), mutedRef = useRef(muted), pttRef = useRef(pushToTalk), held = useRef(false);
@@ -375,7 +377,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
         if (valid(value.modeVersion) && value.data.candidate) { if (pc.remoteDescription) await pc.addIceCandidate(value.data.candidate); else peers.current.get(value.from)?.candidates.push(value.data.candidate); }
       } catch { if (peers.current.get(value.from)?.pc === pc) setStatus("failed"); }
     };
-    const onMute = (v: { modeVersion: number }) => { if (valid(v.modeVersion)) releaseMicrophone(); };
+    const onMute = (v: { modeVersion: number }) => { if (!valid(v.modeVersion)) return; releaseMicrophone(); setHostMutes(count => count + 1); };
     socket.on("voice:state", onState); socket.on("voice:signal", onSignal); socket.on("voice:host-mute", onMute);
     return () => { socket.off("voice:state", onState); socket.off("voice:signal", onSignal); socket.off("voice:host-mute", onMute); };
   }, [socket, connectPeer, closePeer, makePeer, prepareAudio, emitSignal, restartPeer, releaseMicrophone]);
@@ -423,9 +425,17 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   };
   useEffect(() => {
     const stopHeld = () => { if (pttRef.current && held.current) releaseMicrophone(); };
+    // 手机切后台、锁屏不一定触发 blur，松手事件也收不到
+    const stopHidden = () => { if (document.hidden) stopHeld(); };
     window.addEventListener("blur", stopHeld);
-    return () => window.removeEventListener("blur", stopHeld);
+    window.addEventListener("pagehide", stopHeld);
+    document.addEventListener("visibilitychange", stopHidden);
+    return () => {
+      window.removeEventListener("blur", stopHeld);
+      window.removeEventListener("pagehide", stopHeld);
+      document.removeEventListener("visibilitychange", stopHidden);
+    };
   }, [releaseMicrophone]);
   const volume = (memberId: string, amount: number) => { const value = Math.max(0, Math.min(1.5, amount)); volumes.current[memberId] = value; for (const peer of peers.current.values()) if (peer.memberId === memberId && peer.gain) peer.gain.gain.value = value; };
-  return { status, muted, pushToTalk, listenOnly, micPending, speaking, speakingMembers, levels, localLevel, peerStates, routes, unreachable, retry: () => recover.current(), connectionFor: (memberId: string) => [...peers.current.entries()].find(([, peer]) => peer.memberId === memberId)?.[1].pc.connectionState, join, startMicrophone, leave, setMute, setPtt, hold, volume, unsupported, audioLocked, unlockAudio, micError, inWeChat, isIOS, getStream: () => stream.current };
+  return { status, muted, hostMutes, pushToTalk, listenOnly, micPending, speaking, speakingMembers, levels, localLevel, peerStates, routes, unreachable, retry: () => recover.current(), connectionFor: (memberId: string) => [...peers.current.entries()].find(([, peer]) => peer.memberId === memberId)?.[1].pc.connectionState, join, startMicrophone, leave, setMute, setPtt, hold, volume, unsupported, audioLocked, unlockAudio, micError, inWeChat, isIOS, getStream: () => stream.current };
 }

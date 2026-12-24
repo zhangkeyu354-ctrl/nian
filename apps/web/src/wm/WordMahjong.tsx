@@ -43,7 +43,7 @@ function WMRoomView({ code, token }: { code: string; token?: string }) {
     <TokenRoomLifecycle socket={net.socket} game="wm" code={code} host={!token && host} buttonClass="wm-btn wm-host-btn" tokenKey={"wm-seat-" + code} actionTarget=".wm-top, .wm-lobby .wm-lobby-head, .wm-final-tools">
       <div className="wm-world" data-testid="wm-root">
         {!net.connected && <div className="wm-reconnect" role="status">网络断了，正在重连…</div>}
-        {snap.kicked ? <KickedView party={!!token} /> : !snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : snap.view.me < 0 ? <p className="wm-note">已入座，等房主开下一局…</p> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
+        {snap.kicked ? <KickedView party={!!token} /> : !snap.mySeat ? <Join net={net} snap={snap} /> : snap.stage === "lobby" || !snap.view ? <Lobby net={net} snap={snap} party={!!token} /> : snap.view.me < 0 ? <Lobby net={net} snap={snap} party={!!token} between /> : <Game key={snap.match} net={net} snap={snap} party={!!token} />}
         <div className="wm-emote-pops" aria-live="polite">
           {net.emotes.map((e) => <div key={e.at + e.name} className="wm-emote-pop"><b>{e.name}</b><span>{e.emoji}</span></div>)}
         </div>
@@ -121,7 +121,8 @@ function Join({ net, snap }: { net: Net; snap: WMRoomSnapshot }) {
 
 /* ---------- 房间 ---------- */
 
-function Lobby({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: boolean }) {
+/** between：上一局刚打完才入座的人，还没有牌，先在候场页等下一局 */
+function Lobby({ net, snap, party, between = false }: { net: Net; snap: WMRoomSnapshot; party: boolean; between?: boolean }) {
   const me = snap.players.find((p) => p.playerId === snap.mySeat);
   const host = !!me?.host;
   const n = snap.players.length;
@@ -134,6 +135,7 @@ function Lobby({ net, snap, party }: { net: Net; snap: WMRoomSnapshot; party: bo
   return (
     <div className="wm-panel wm-lobby" data-testid="wm-lobby">
       <div className="wm-lobby-head"><Logo small /></div>
+      {between && <p className="wm-note" role="status">{host ? "已入座，上一局打完了，人齐就能开下一局。" : "已入座，等房主开下一局。"}</p>}
       {!party && <section className="wm-sec wm-invite">
         <div><small>房间号</small><b className="wm-code-big">{snap.code}</b></div>
         <button className="wm-btn" onClick={() => { feel("tap"); void navigator.clipboard?.writeText(location.href).then(() => { setCopied(true); toast("邀请链接已复制，发给朋友就能加入", "success", 2200); }, () => toast("复制失败，请手动复制地址栏", "warn")); }}>

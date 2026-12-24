@@ -468,6 +468,12 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     return () => { stopGuard(); socket.off("party:entry-closed",onEntryClosed); socket.off("party:mode", onMode); socket.off("seat:reclaim-result", onReclaim); socket.off("seat:reclaim-replaced", onReclaimReplaced); socket.off("party:swap-offer", onSwapOffer); socket.off("party:swap-result", onSwapResult); socket.off("connect", onConnect); socket.off("disconnect", onDisconnect); socket.off("party:update", onUpdate); socket.off("party:patch", onPatch); socket.off("party:member", onMember); socket.off("party:looking", onLooking); socket.off("party:launch", onLaunch); socket.off("party:enter", onEnter); socket.off("party:spectate", onSpectate); socket.off("party:kicked", onKicked); socket.off("party:replaced", onReplaced); socket.off("party:emote", onEmote); if (toastTimer.current) clearTimeout(toastTimer.current); if (entryTimer.current) clearTimeout(entryTimer.current); };
   }, [socket]);
   useEffect(() => {
+    if (!voice.hostMutes) return;
+    setToast("房主让你闭麦了，想说话再点麦克风");
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(""), 5000);
+  }, [voice.hostMutes]);
+  useEffect(() => {
     if (!memberId || !token || !code || !voiceMode) return;
     if (voiceMode !== "voice") { discardMic(); voice.leave(); setVoiceOpen(false); return; }
     if (!partyConnected || receiverConsent.current?.code !== code || receiverConsent.current.modeVersion !== snapshot?.modeVersion) return;

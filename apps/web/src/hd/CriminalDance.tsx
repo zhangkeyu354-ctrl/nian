@@ -229,6 +229,17 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
     (pd?.type === "INFO" && pd.active[me] && !pd.done[me]);
   const acting = myTurn || choosingTarget || picking;
   const statusRef = useRef<HTMLElement>(null);
+  // 提示和倒计时贴在手牌托盘上沿；托盘高度随阶段变，量出来给样式用
+  const bottomRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = bottomRef.current, box = el?.parentElement;
+    if (!el || !box) return;
+    const set = () => box.style.setProperty("--hd-bottom-h", el.offsetHeight + "px");
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
   const { turnFlash } = useTurnAlert(acting, { bannerRef: statusRef });
   const pkey = `${v.round}:${v.plays}:${pd?.type}:${v.turn}:${v.waiting.join()}`;
   useEffect(() => setSel(null), [pkey]);
@@ -471,7 +482,7 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
         {hint && <p>{hint}</p>}
       </section>
 
-      <div className="hd-bottom">
+      <div className="hd-bottom" ref={bottomRef}>
       <section className={"hd-tray" + (acting ? " acting" : "")} data-seat={me}>
         <div className="hd-tray-head">
           <span className="hd-av-face sm" style={{ "--c": AV_COLORS[me % AV_COLORS.length] } as React.CSSProperties}>{short(v.players[me].name).slice(0, 1)}</span>
