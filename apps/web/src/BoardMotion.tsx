@@ -3,28 +3,13 @@ import type { GameState } from "../../../packages/shared/src/types.ts";
 import { boardVisuals } from "../../../packages/game-engine/src/index.ts";
 import { publicMotion, type Motion } from "./experience-model.ts";
 import { BOARD_LAYOUT as layoutData } from "./boardLayout.ts";
-import { Token } from "./Token.tsx";
+import { standeeAt } from "./dbd/standee-layout.ts";
 import { actorColor } from "./playerColors.ts";
 import { useSettings } from "./Settings.tsx";
-import { maps } from "../../../packages/game-engine/src/data.ts";
 type Point = [number, number];
 function actorAnchor(s: GameState, id: string): Point | null {
-  const a = s.actors[id];
-  const l = (layoutData as any)[s.mapId];
-  const center = a?.room && l.rooms[a.room];
-  if (!center) return null;
-  const actors = boardVisuals(s).actors.filter((v) => v.room === a.room);
-  const i = actors.findIndex((v) => v.id === id);
-  if (i < 0) return null;
-  const node = maps.maps
-    .find((m) => m.id === s.mapId)
-    ?.nodes.find((n) => n.id === a.room);
-  return [
-    center[0] +
-      (node?.spawn_faces.length ? -62 : -92) +
-      i * (actors.length > 4 ? 40 : 48),
-    center[1] + 10,
-  ];
+  const at = standeeAt(s, id);
+  return at && [at.x, at.y];
 }
 /** Polyline geometry comes from the same actual route artwork as the board. */
 export function motionPoints(mapId: string, m: Motion): Point[] {
@@ -142,7 +127,7 @@ export function BoardMotion({ state }: { state: GameState }) {
     const start = performance.now();
     setProgress(0);
     const tick = (now: number) => {
-      const f = Math.min(1, (now - start) / 500);
+      const f = Math.min(1, (now - start) / 600);
       setProgress(f);
       if (f < 1) frame = requestAnimationFrame(tick);
       else setMoves((q) => q.slice(1));
@@ -153,7 +138,7 @@ export function BoardMotion({ state }: { state: GameState }) {
   if (!motion) return null;
   const l = (layoutData as any)[state.mapId],
     m = moves[0],
-    token = m && boardVisuals(state).actors.find((a) => a.id === m.actorId);
+    body = m && standeeAt(state, m.actorId);
   const pts = m ? motionPoints(state.mapId, m) : [];
   const endpoints = m && anchors.current.get(m.seq);
   if (pts.length && endpoints) {
@@ -205,7 +190,7 @@ export function BoardMotion({ state }: { state: GameState }) {
           </g>
         );
       })}
-      {m && pos && token && (
+      {m && pos && body && (
         <g data-moving-actor={m.actorId} data-motion-path={m.pathId}>
           <style>{`[data-actor=${JSON.stringify(m.actorId)}]{opacity:0}`}</style>
           <polyline
@@ -213,8 +198,18 @@ export function BoardMotion({ state }: { state: GameState }) {
             className="travel-trace"
             stroke={actorColor(state, m.actorId)}
           />
-          <g transform={`translate(${pos[0] - 27} ${pos[1] - 27})`}>
-            <Token token={token} size={54} />
+          {/* 立牌一颠一颠地走过去，和站着时同样大小 */}
+          <g transform={`translate(${pos[0]} ${pos[1] - Math.abs(Math.sin(progress * Math.PI * 3)) * 10})`}>
+            <ellipse cx="0" cy={body.size / 2} rx={body.size * 0.4} ry={body.size * 0.11} fill="#000" opacity=".5" />
+            <image
+              href={`/assets/mobile/standee/${body.asset}.webp`}
+              x={-body.size * 0.6}
+              y={body.size / 2 - 4 - body.height}
+              width={body.size * 1.2}
+              height={body.height}
+              preserveAspectRatio="xMidYMax meet"
+              transform={`rotate(${Math.sin(progress * Math.PI * 6) * 4} 0 ${body.size / 2})`}
+            />
           </g>
         </g>
       )}

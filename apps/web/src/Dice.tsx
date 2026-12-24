@@ -16,6 +16,7 @@ export function Dice({
   spawn = false,
   rollKey,
   delay = 0,
+  still = false,
 }: {
   face: number;
   danger?: boolean;
@@ -23,15 +24,17 @@ export function Dice({
   rollKey: string;
   /** 多颗骰子依次落定的延迟（毫秒） */
   delay?: number;
+  /** 已经落定：直接显示结果，不再滚 */
+  still?: boolean;
 }) {
   // 服务端渲染（测试）时没有 document，直接显示结果
   const motion =
     typeof document !== "undefined" &&
     document.documentElement.dataset.motion !== "off";
-  const [rolling, setRolling] = useState(motion);
+  const [rolling, setRolling] = useState(motion && !still);
   const [shown, setShown] = useState(realFace);
   useEffect(() => {
-    if (!motion) {
+    if (!motion || still) {
       setRolling(false);
       setShown(realFace);
       return;
@@ -52,7 +55,7 @@ export function Dice({
       clearInterval(tick);
       clearTimeout(stop);
     };
-  }, [rollKey, realFace]);
+  }, [rollKey, realFace, still]);
   const face = shown;
   return (
     <div

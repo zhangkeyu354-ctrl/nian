@@ -5,8 +5,8 @@ import {
   publicMotion,
   threatFor,
   skillReason,
-  majorNotices,
 } from "../src/experience-model.ts";
+import { notesFrom } from "../src/dbd/Announcer.tsx";
 const replay = JSON.parse(
   readFileSync("docs/phase1/games/4111.replay.json", "utf8"),
 );
@@ -68,12 +68,19 @@ describe("presentation consumes projected events without changing the game", () 
       data,
       sourceRef: [],
     });
-    expect(
-      majorNotices(s, [
-        ev("HOOKED", 2, { actorId: s.survivors[0] }),
-        ev("GENERATOR_COMPLETED", 3, {}),
-      ]).map((n) => n.title),
-    ).toEqual(["挂上钩子", "发电机完成"]);
-    expect(majorNotices(s, [])).toEqual([]);
+    const after = {
+      ...s,
+      completedGenerators: 1,
+      events: [
+        ...s.events,
+        ev("HOOKED", 1002, { actorId: s.survivors[0] }),
+        ev("GENERATOR_COMPLETED", 1003, {}),
+      ],
+    };
+    const notes = notesFrom(s, after, []);
+    expect(notes.map((n) => n.size)).toEqual(["big", "big"]);
+    expect(notes[0].title).toContain("被挂上钩子");
+    expect(notes[1].title).toBe("发电机修好了 1/4");
+    expect(notesFrom(after, after, [])).toEqual([]);
   });
 });

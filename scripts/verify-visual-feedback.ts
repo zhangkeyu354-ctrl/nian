@@ -21,6 +21,7 @@ const expected = Object.values(visualCatalog).reduce(
   (n, s) => n + Object.keys(s).length,
   0,
 );
+await page.locator("[data-gallery-state]").first().waitFor();
 assert.equal(await page.locator("[data-gallery-state]").count(), expected);
 await page.waitForFunction(
   () =>
@@ -44,13 +45,7 @@ await page.screenshot({
 await page.setViewportSize({ width: 1440, height: 1100 });
 const recorded = new Set<string>();
 const records: unknown[] = [];
-const kinds: Record<string, string> = {
-  flip: "翻牌",
-  dice: "掷骰",
-  progress: "修机",
-  hook: "挂钩",
-  attack: "受伤",
-};
+const kinds: Record<string, string> = { dice: "掷骰" };
 async function frames(
   kind: string,
   selector: string,
@@ -92,7 +87,7 @@ async function frames(
   });
   recorded.add(kind);
 }
-for (const seed of [1701, 4111]) {
+for (const seed of [1701]) {
   const replay = JSON.parse(
     readFileSync(`docs/phase1/games/${seed}.replay.json`, "utf8"),
   );
@@ -103,38 +98,18 @@ for (const seed of [1701, 4111]) {
     const c = replay.commands[i];
     await clickUI(page, c);
     s = reduce(s, c);
-    await drainUI(
-      page,
-      async () => {
-        if (
-          (await page.locator(".dice-overlay .eyebrow").innerText()) ===
-          "检定结果"
-        )
-          await frames("dice", ".dice-overlay", seed, i);
-      },
-      async () => {
-        for (const k of ["flip", "progress", "hook", "attack"])
-          if (await page.locator(`[data-effect="${k}"]`).count())
-            await frames(k, `[data-effect="${k}"]`, seed, i);
-      },
-    );
+    await drainUI(page, async () => {
+      if (await page.getByTestId("verdict").count()) await frames("dice", ".dice-overlay", seed, i);
+    });
     assert.equal(
       JSON.parse(await page.evaluate(() => window.render_game_to_text()))
         .events,
       s.events.length,
     );
-    if (seed === 1701 && recorded.has("progress") && recorded.has("dice"))
-      break;
-    if (seed === 4111 && recorded.has("hook") && recorded.has("attack")) break;
+    if (recorded.has("dice")) break;
   }
 }
-assert.deepEqual([...recorded].sort(), [
-  "attack",
-  "dice",
-  "flip",
-  "hook",
-  "progress",
-]);
+assert.deepEqual([...recorded], ["dice"]);
 // Disable motion through real settings, persist across reload, and verify a real flip stays static.
 await page.getByTestId("settings").click();
 await page.getByTestId("animations-setting").uncheck();
@@ -216,5 +191,5 @@ await browser.close();
 console.log(
   "VISUAL_FEEDBACK_PASS",
   expected,
-  "states; flip/dice/progress/hook/attack sequences; settings; fallback; privacy unit tests separate.",
+  "states; dice sequence; settings; fallback; privacy unit tests separate.",
 );

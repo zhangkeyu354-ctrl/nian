@@ -67,7 +67,7 @@ await p.evaluate(() => {
   svg.appendChild(doors);
   svg.setAttribute("viewBox", "-330 -140 660 560");
   document.documentElement.dataset.tilt = "on";
-  document.querySelectorAll(".action-callouts,.major-notice,.phone-latest,.zoom-controls").forEach((e) => ((e as HTMLElement).style.display = "none"));
+  document.querySelectorAll(".dt-notes,.zoom-controls").forEach((e) => ((e as HTMLElement).style.display = "none"));
 });
 await p.waitForTimeout(600);
 await p.locator(".map-viewport").screenshot({ path: SP + "map_sample.png" });

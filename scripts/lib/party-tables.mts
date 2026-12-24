@@ -109,7 +109,6 @@ export async function openTable(browser: Browser, base: string, game: string, { 
     for (let round = 0, idle = 0; round < 40 && idle < 3; round++) {
       let any = false;
       for (const [k, p] of [host, ...guests].entries()) {
-        await quiet(p.locator(".draft-tabs button", { hasText: "待选" }).first().click({ timeout: 300 })); // 一人管两名逃生者时换到没选的那名
         const look = p.locator('[data-testid^="look-"]:not([disabled])'), n = await look.count(); if (!n) continue;
         await quiet(look.nth((round + k) % n).click({ timeout: 1000 }));
         if (await quiet(p.locator('[data-testid^="pick-"]:not([disabled])').first().click({ timeout: 1000 }))) any = true;
