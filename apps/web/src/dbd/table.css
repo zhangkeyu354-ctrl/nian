@@ -198,7 +198,7 @@
 .dt-card .motion-icon { color: var(--k); flex: 0 1 auto; min-height: 0; }
 .dt-card.blue { --k: #4db2ff; } .dt-card.green { --k: #48d673; } .dt-card.red { --k: #ff6a5b; } .dt-card.yellow { --k: #f5cc3c; }
 .dt-card strong { font-size: 15px; line-height: 1.2; }
-.dt-card small { font-size: 11px; line-height: 1.2; font-weight: 500; color: var(--dim); text-align: center; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.dt-card small { font-size: 11px; line-height: 1.2; font-weight: 500; color: var(--dim); text-align: center; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .dt-card.is-dead { border-style: dashed; }
 .dt-card.is-dead small { color: #ff9d8c; font-weight: 700; }
 .dt-card.is-dead .motion-icon, .dt-card.is-dead strong { opacity: 0.55; }

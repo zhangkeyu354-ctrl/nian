@@ -25,7 +25,7 @@ function Sheet({ label, title, close, children }: { label: string; title: string
 
 /** 从顶栏或自己的角色卡点开的资料 */
 export function Sheets({
-  sheet, close, state, mine, own, canUse, busy, send, useSkill, more,
+  sheet, close, state, mine, own, canUse, busy, send, castSkill, more,
 }: {
   sheet: SheetKind;
   close: () => void;
@@ -36,7 +36,7 @@ export function Sheets({
   canUse: boolean;
   busy: boolean;
   send: (c: Command) => void;
-  useSkill: (perkId: string) => void;
+  castSkill: (perkId: string) => void;
   more: ReactNode;
 }) {
   if (sheet === "more")
@@ -127,7 +127,7 @@ export function Sheets({
                 <small>{s.cost} 血点</small>
               </h3>
               <p>{s.text}</p>
-              <TapButton className={why ? "" : "primary"} disabled={!!why || busy} data-perk={s.id} onClick={() => useSkill(s.id)}>
+              <TapButton className={why ? "" : "primary"} disabled={!!why || busy} data-perk={s.id} onClick={() => castSkill(s.id)}>
                 {why ?? "使用"}
               </TapButton>
             </article>

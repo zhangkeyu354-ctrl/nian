@@ -645,7 +645,7 @@ export function App({ net }: { net?: NetBinding } = {}) {
           canUse={!waiting && !masked && own?.id === id}
           busy={busy}
           send={send}
-          useSkill={(perkId) => {
+          castSkill={(perkId) => {
             setSheet(null);
             if (commandFields(state, "PERK", perkId).length) setForm({ kind: "PERK", id: perkId });
             else send({ type: "USE_PERK", actorId: id!, perkId });

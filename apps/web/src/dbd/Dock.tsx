@@ -53,7 +53,7 @@ export function instruction(state: GameState, id: string | null, control: Contro
   if (state.phase === "SETUP") return "先点地图上的房间，再选要翻开的道具";
   if (state.phase === "BONUS_OFFER") return "付血点可以再行动一次，要吗？";
   if (state.phase === "PLANNING")
-    return control.planCount > 1 ? "按顺序选两张移动牌，先走第一张" : "选一张移动牌，等会儿就按它走";
+    return control.planCount > 1 ? "按顺序选两张移动牌" : "选一张移动牌，等会儿就按它走";
   const t = state.turn;
   if (t?.stage === "MOVE") {
     if (t.card === "wait") return "你出的是等待，留在原地";
