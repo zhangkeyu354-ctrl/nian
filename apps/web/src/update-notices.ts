@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-24-mic-hint", date: "2026-12-24", game: "房间语音", title: "开不了麦时，会告诉你该怎么办", text: "· 浏览器不支持开麦时，直接提示换哪个浏览器打开\n· 麦克风中途断开会单独说明\n· 其他少见的情况会显示错误代号，截图反馈就能更快查到原因" },
+  { id: "2026-12-24-mic-hint-dev", dev: true, date: "2026-12-24", game: "房间语音", title: "开麦失败提示细分（Claude，玩家反馈）", text: "micFailureHint：NotSupportedError（浏览器没给麦克风接口，重进也没用）、TrackEnded 各有提示，其余失败带错误名。之前都显示「麦克风暂时不可用」。测试在 party-mic-intent.test.ts。" },
   { id: "2026-12-24-ll-hidden", date: "2026-12-24", game: "情书", title: "情书：刷新或转屏后，手里的牌不会少一张了", text: "· 之前轮到自己时刷新页面，或者发牌时把手机横过来，刚摸的那张可能一直看不见、点不到\n· 现在不管怎么刷新、转屏、开关语音条，两张牌都在" },
   { id: "2026-12-24-ll-hidden-dev", dev: true, date: "2026-12-24", game: "情书", title: "情书藏牌（Claude，全站测试复测发现）", text: "ll/director.ts 的 deal() 直接写 visibility 藏牌，没登记进 hid，演出中途换尺寸后就恢复不了。藏真牌一律走 hide()。检查脚本 scripts/verify-ll-interrupt.mts，分 voice、party、ordinary 三种房。" },
   { id: "2026-12-24-return-wait", date: "2026-12-24", game: "多款游戏", title: "全桌掉线后，会等大家回来", text: "美味水果串、拉斯维加斯、奥地利大饭店、狼人真言、谁是卧底、农场主、出包魔法师和我是谁：所有人都掉线后再陆续回来，后回来的人不会一进来就被跳过或代走了。" },
