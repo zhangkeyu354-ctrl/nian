@@ -14,7 +14,7 @@ export function phaseTitle(s: GameState): string {
   if (s.phase === "PLANNING") return at + " · 选牌";
   if (s.phase === "BONUS_OFFER") return at + " · 杀手加时";
   if (s.phase === "ACTING" && s.turn)
-    return `${at} · ${s.turn.actorId === s.killerId ? "杀手" : "逃生者"}行动${s.turn.bonus ? "（奖励）" : ""}`;
+    return `${at} · ${s.turn.actorId === s.killerId ? "杀手" : "逃生者"}${s.turn.bonus ? "加时" : "行动"}`;
   return at;
 }
 

@@ -25,7 +25,8 @@
 .dt-root p, .dt-root h2, .dt-root h3, .dt-root dl, .dt-root dd { margin: 0; }
 .dt-root :is(ol, ul) { list-style: none; margin: 0; padding: 0; }
 .dt-root button {
-  min-height: 44px;
+  min-width: 48px;
+  min-height: 48px;
   padding: 6px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -56,7 +57,7 @@
 .dt-head { grid-area: head; display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--ink); min-width: 0; }
 .dt-head button { flex: none; position: relative; padding: 0 10px; font-size: 13px; }
 .dt-head button i { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--blood); color: #fff; font: 700 11px/18px var(--font-sans); }
-.dt-root .dt-avatar { padding: 0; border: 0; background: none; min-width: 44px; display: grid; place-items: center; }
+.dt-root .dt-avatar { padding: 0; border: 0; background: none; min-width: 48px; display: grid; place-items: center; }
 .dt-now { flex: 1; min-width: 0; }
 .dt-now strong, .dt-now small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dt-now strong { font-size: 16px; color: #ffe2a0; }
@@ -93,7 +94,7 @@
 [data-tilt="on"] .dt-board .map-viewport > svg { transform: perspective(1500px) rotateX(16deg) scale(1.02); transform-origin: 50% 60%; }
 [data-tilt="on"] .dt-board .board-overview .map-viewport > svg, [data-tilt="on"] .dt-board .map-viewport > svg[data-full] { transform: none; }
 .dt-board .zoom-controls { position: absolute; z-index: 6; right: 8px; bottom: 8px; display: flex; gap: 6px; }
-.dt-board .zoom-controls button { min-width: 0; padding: 0 12px; font-size: 13px; background: #0c1214cc; border-color: #ffffff2e; }
+.dt-board .zoom-controls button { min-width: 48px; padding: 0 12px; font-size: 13px; background: #0c1214cc; border-color: #ffffff2e; }
 .dt-board .name-plate rect { stroke: #0b1113; stroke-width: 2; }
 .dt-board .name-plate.is-wounded rect { stroke: #ff4131; stroke-width: 4; }
 .dt-board .room-reachable { filter: drop-shadow(0 0 9px #ffe590); stroke-dasharray: 16 6; }
@@ -150,7 +151,7 @@
 @keyframes dt-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
 
 /* 操作栏：高度固定，轮到谁都不会让地图忽大忽小 */
-.dt-dock { grid-area: dock; position: relative; inset: auto; z-index: 2; display: flex; flex-direction: column; gap: 6px; height: clamp(214px, 29vh, 244px); min-height: 0; max-height: none; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--slab); border-top: 1px solid var(--line); overflow: hidden; }
+.dt-dock { grid-area: dock; position: relative; inset: auto; z-index: 2; display: flex; flex-direction: column; gap: 6px; height: clamp(214px, 30vh, 256px); min-height: 0; max-height: none; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--slab); border-top: 1px solid var(--line); overflow: hidden; }
 .dt-say { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .dt-say > strong { flex: none; font-size: 17px; color: var(--c, var(--bone)); }
 .dt-say > p { flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; }
@@ -167,15 +168,15 @@
 .dt-dock .dock-controls:disabled { pointer-events: none; }
 .dt-dock .dock-controls:disabled button { opacity: 0.6; }
 .dt-pages { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
-.dt-pages .dock-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(42px, 62px); align-content: start; gap: 6px; }
+.dt-pages .dock-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(48px, 62px); align-content: start; gap: 6px; }
 .dt-pages .dock-grid[data-count="1"] { grid-template-columns: 1fr; grid-auto-rows: minmax(52px, auto); }
 .dt-act.is-skill small { -webkit-line-clamp: 2; }
 .dt-pages .dock-grid[data-count="1"] .dt-act small { -webkit-line-clamp: 4; }
 .dt-root .dock-pagination { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 0; font-size: 13px; }
 .dt-root .dock-pagination button { min-width: 64px; }
 .dt-dock .dt-pages:has(.dock-pagination) { flex-direction: row; }
-.dt-dock .dt-pages .dock-pagination { flex: none; flex-direction: column; gap: 2px; width: 44px; justify-content: space-between; }
-.dt-dock .dt-pages .dock-pagination button { min-width: 44px; padding: 0; font-size: 20px; }
+.dt-dock .dt-pages .dock-pagination { flex: none; flex-direction: column; gap: 2px; width: 48px; justify-content: space-between; }
+.dt-dock .dt-pages .dock-pagination button { min-width: 48px; padding: 0; font-size: 20px; }
 .dt-root .dt-act { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 8px; text-align: left; }
 .dt-act > svg { flex: none; }
 .dt-act .dt-standee { width: 34px; height: 34px; }
@@ -211,7 +212,7 @@
 .dt-route .ok { color: #9fe0a8; } .dt-route .warn { color: #ffb3a5; }
 .dt-dice-pick { display: flex; align-items: center; gap: 5px; font-size: 12px; margin-top: auto; }
 .dt-dice-pick span { flex: 1; line-height: 1.2; color: var(--dim); }
-.dt-dice-pick button { flex: 0 0 44px; padding: 0; font-size: 17px; }
+.dt-dice-pick button { flex: 0 0 48px; padding: 0; font-size: 17px; }
 .dt-root .dt-dice-pick button[aria-pressed="true"] { background: var(--gold); color: #231704; border-color: #ffdf8f; }
 
 /* 自己的角色卡 */
@@ -290,7 +291,7 @@
 
 /* 矮手机：进度和顺序都收紧一点 */
 @media (orientation: portrait) and (max-height: 700px) {
-  .dt-dock { height: 228px; }
+  .dt-dock { height: 250px; }
   .dt-tray-who { height: 120px; width: 56px; }
 }
 
@@ -390,6 +391,10 @@
 }
 @media (orientation: landscape) and (max-height: 600px) {
   .dt-draft > header { padding: 4px 14px; }
+  .dt-bio { padding: 6px 12px; }
+  .dt-bio section { margin-top: 5px; }
+  .dt-bio h2 { font-size: 14px; }
+  .dt-bio section p { margin-top: 0; font-size: 13px; line-height: 1.4; }
   .dt-draft footer { padding-top: 6px; padding-bottom: 6px; }
   .dt-draft footer > button { min-height: 44px; }
   .dt-draft footer li { grid-auto-flow: column; align-items: center; }

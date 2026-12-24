@@ -13,7 +13,9 @@ export async function tapPhoneCommand(
       (await el.getAttribute("aria-label")) ??
       (await el.textContent()) ??
       "棋盘目标";
-    await el.tap();
+    // 电脑尺寸的浏览器没有触屏，用鼠标点
+    if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await el.tap();
+    else await el.click();
     onTap?.(label);
   };
   // 2.5D 倾斜只是视觉（CSS 变换），点按判定不变；为了让"点房间中心"在测试里稳定落在同一位置，驱动点按时用平面视角
@@ -144,23 +146,25 @@ export async function tapPhoneCommand(
     c.action === "power" ||
     (c.type === "SELECT" && c.option === "teleport")
   ) {
-    if (c.type === "USE_PERK") {
-      const buttons = page.locator(`.mobile-dock [data-perk="${c.perkId}"]`);
-      const index = await buttons.evaluateAll(
+    // 技能按钮要么直接带着完整效果，要么点开再选；不在这一页就往后翻
+    const find = () =>
+      page.locator(c.type === "USE_PERK" ? `.mobile-dock [data-perk="${c.perkId}"]` : ".mobile-dock .is-skill").evaluateAll(
         (els, c) =>
           els.findIndex((el) => {
             const data = el.getAttribute("data-command");
-            return (
-              data &&
-              Object.entries(c).every(
-                ([k, v]) =>
-                  JSON.stringify(JSON.parse(data)[k]) === JSON.stringify(v),
-              )
-            );
+            return !data || Object.entries(c).every(([k, v]) => JSON.stringify(JSON.parse(data)[k]) === JSON.stringify(v));
           }),
         c,
       );
-      await tap(index >= 0 ? buttons.nth(index) : buttons.first());
+    for (let n = 0; n < 10 && (await find()) < 0; n++) {
+      const next = page.locator(".mobile-dock").getByLabel("下一页操作", { exact: true });
+      if (!(await next.count()) || !(await next.isEnabled())) break;
+      await tap(next);
+    }
+    if (c.type === "USE_PERK") {
+      const index = await find();
+      assert(index >= 0, "skill button for " + JSON.stringify(c));
+      await tap(page.locator(`.mobile-dock [data-perk="${c.perkId}"]`).nth(index));
     } else if (c.action === "power")
       await tap(page.locator(".mobile-dock [data-testid=power]"));
     else

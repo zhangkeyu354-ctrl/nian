@@ -175,7 +175,7 @@ try {
         }
         if (await opts.count()) await opts.first().tap();
         else {
-          const tabs = p.locator(".draft-tabs button");
+          const tabs = p.locator(".dt-tabs button");
           if (await tabs.count()) await tabs.last().tap();
           if (await opts.count()) await opts.first().tap();
         }

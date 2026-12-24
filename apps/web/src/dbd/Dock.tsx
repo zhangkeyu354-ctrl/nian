@@ -290,6 +290,7 @@ export function Dock(p: {
       if (c.action === "pallet") return { main: "放倒木板", sub: a.label.split(" · ").at(-1) };
       return { main: verb.length < 6 ? verb + name : a.label, sub: ["generator", "exit_gate"].includes(prop.kind) ? `进度 ${prop.progress}/3` : undefined };
     }
+    if (state.choice?.kind === "BONUS_CARD" && c.card) return { main: cardShort(c.card as Card), sub: cardReach(state, id!, c.card as Card).text };
     if (c.type === "KILLER_BONUS") return { main: "再行动一次", sub: `付 ${Math.max(0, 4 - (state.killerId === "doctor" ? Object.values(state.actors).filter((x) => x.madness).length : 0))} 血点，再出一张牌、再做一件事` };
     const who = a.targetId && state.actors[a.targetId] ? a.targetId : null;
     return { main: who ? a.label.replace(actorName(who), shortName(who)) : a.label };
