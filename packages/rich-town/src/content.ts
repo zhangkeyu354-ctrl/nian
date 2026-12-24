@@ -28,8 +28,8 @@ export const CARDS: CardDef[] = [
   { id: "shield", name: "护身符", cost: 40, target: "none", keep: true, text: "别人对你用道具时，可以拿出来挡掉" },
   { id: "send", name: "送神卡", cost: 10, target: "player", hostile: true, text: "把自己身上的坏神仙或炸弹转给别人" },
   { id: "invite", name: "请神卡", cost: 15, target: "none", text: "把路上离你最近的神仙请来附身，好的坏的都可能" },
-  { id: "red", name: "红卡", cost: 50, target: "company", text: "一家公司股价涨 20%" },
-  { id: "black", name: "黑卡", cost: 50, target: "company", text: "一家公司股价跌 20%" },
+  { id: "red", name: "红卡", cost: 50, target: "company", text: "一家公司连着三轮涨停，这期间谁也买不进" },
+  { id: "black", name: "黑卡", cost: 50, target: "company", text: "一家公司连着三轮跌停，这期间谁也卖不掉" },
   { id: "turn", name: "转向卡", cost: 20, target: "anyone", hostile: true, text: "自己或对手下一次倒着走" },
   { id: "stay", name: "停留卡", cost: 20, target: "anyone", hostile: true, text: "自己马上在原地再停一次；对手则是下回合不能动，在原地再停一次" },
   { id: "angel", name: "天使卡", cost: 160, target: "street", text: "一条街上每块地都加盖一层，别人的也会加" },
@@ -170,7 +170,7 @@ export const CHANCES: { text: string; options: { text: string; fx: Fx }[] }[] = 
 ];
 export type NewsId = "boom" | "slump" | "gift" | "wealthTax" | "typhoon" | "festival" | "roadwork" | "subsidy" | "sale" | "gods" | "auction" | "coins" | "rentUp" | "rentDown" | "interest" | "race" | "ballotTax" | "ballotGift" | "fund" | "closed" | "newRoad" | "strangers";
 export const NEWS: { id: NewsId; title: string; text: string }[] = [
-  { id: "boom", title: "股市大涨", text: "所有公司股价涨 8%" }, { id: "slump", title: "股市回落", text: "所有公司股价跌 8%" },
+  { id: "boom", title: "股市大涨", text: "所有公司股价涨 8%，涨到涨停为止" }, { id: "slump", title: "股市回落", text: "所有公司股价跌 8%，跌到跌停为止" },
   { id: "gift", title: "全城发红包", text: "每人拿 400 元" }, { id: "wealthTax", title: "富人多交税", text: "总资产最高的人交 800 元进奖金池" },
   { id: "typhoon", title: "台风过境", text: "随机一条街每块地少一层楼" }, { id: "festival", title: "美食节", text: "随机一条街租金加五成，持续 3 轮" },
   { id: "roadwork", title: "道路施工", text: "随机一条街 2 轮不能收租" }, { id: "subsidy", title: "创业补助", text: "总资产最少的人拿 800 元" },
@@ -187,6 +187,8 @@ export const MAGICS: { id: string; text: string; bad: boolean }[] = [
   { id: "treat", text: "请其他人每人 150 元", bad: true }, { id: "pt", text: "失去 30 点券", bad: true }, { id: "cash", text: "得到 500 元", bad: false },
   { id: "good", text: "好神仙附身", bad: false }, { id: "card", text: "得到一张道具", bad: false }, { id: "home", text: "直接去银行领工资", bad: false },
 ];
+/** 客人付钱时行情里怎么说，和 COMPANIES 一一对应 */
+export const GUESTS = ["买道具的人多", "加油的人多", "盖楼的人多", "旅游的人多", "付电脑费的人多"];
 export const COMPANIES = ["百货公司", "石油公司", "建设公司", "旅游公司", "电脑公司"];
 /** 五家公司都在地图上有格子；股份最多的人是老板。kind 是格子种类。 */
 export const FIRMS: { kind: string; text: string }[] = [

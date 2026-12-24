@@ -1,7 +1,7 @@
 // 电脑对手：看几步以内的得失做决定。style 用来模拟不同打法，查有没有一种打法稳赢。
 import { STREETS, TILES, type TileId } from "./map.ts";
 import { CARD, CHANCES, GOD, MAGICS, MINIS, type BigType, type CardId, type Fx } from "./content.ts";
-import { RULES, ahead, allied, alive, barred, bjTotal, blast, buildCost, buyCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, destPrize, freeShares, handCap, hasSet, lotValue, mapOf, nearGod, maxDice, mindScores, nextOf, owned, ranks, rentFor, rentOf, scapegoats, siteLots, streetsOf, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
+import { RULES, ahead, allied, alive, barred, bjTotal, blast, buildCost, buyCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, destPrize, freeShares, halted, handCap, hasSet, lotValue, mapOf, nearGod, maxDice, mindScores, nextOf, owned, ranks, rentFor, rentOf, scapegoats, siteLots, streetsOf, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
 export interface Style { build?: number; stock?: number; buy?: boolean; cards?: boolean; route?: "big" | "mid" | "small"; dice?: number; bigType?: BigType; skill?: number; trade?: boolean; chain?: boolean; /** 只保这个恶人；none 是谁也不保 */ crook?: string; random?: boolean; /** 从来不买也不用的道具 */ ban?: CardId[] }
 const R = Math.random;
 let rand = R; export const setRandom = (f: () => number) => (rand = f);
@@ -79,7 +79,7 @@ export const botScore = (_g: string, skill: number) => Math.pow(rand(), 1 / skil
 /** 买哪家的股份：挑花得起、差得最少就能当老板的那家；已经是老板就守住。 */
 function wantStock(s: State, p: number, money: number, only?: number): { co: number; n: number } | null {
   const P = s.players[p]; let best: { co: number; n: number } | null = null, bv = 1e9;
-  for (const c of only === undefined ? [0, 1, 2, 3, 4] : [only]) { const top = Math.max(0, ...s.players.map((Q, i) => (i === p ? 0 : Q.stocks[c]))), lead = P.stocks[c] - top; if (chairman(s, c) === p && lead > 4) continue; const n = Math.min(freeShares(s, c), RULES.stock.maxEach - P.stocks[c], top - P.stocks[c] + 5); if (n <= 0 || n + P.stocks[c] <= top || n * s.price[c] > money) continue; const v = n * s.price[c] * (0.8 + rand() * 0.4); if (v < bv) { bv = v; best = { co: c, n }; } }
+  for (const c of only === undefined ? [0, 1, 2, 3, 4] : [only]) { const top = Math.max(0, ...s.players.map((Q, i) => (i === p ? 0 : Q.stocks[c]))), lead = P.stocks[c] - top; if (chairman(s, c) === p && lead > 4) continue; if (only === undefined && halted(s, c) > 0) continue; const n = Math.min(freeShares(s, c), RULES.stock.maxEach - P.stocks[c], top - P.stocks[c] + 5); if (n <= 0 || n + P.stocks[c] <= top || n * s.price[c] > money) continue; const v = n * s.price[c] * (0.8 + rand() * 0.4); if (v < bv) { bv = v; best = { co: c, n }; } }
   return best;
 }
 function pickCard(s: State, p: number, top: number, st: Style): Action | null {
@@ -118,8 +118,8 @@ function pickCard(s: State, p: number, top: number, st: Style): Action | null {
     if (id === "copy") { const o = foes.find((i) => s.players[i].cards.some((c) => c !== "copy")); if (o !== undefined) return { ...c, to: o }; }
     if (id === "undo" && (P.regret!.tile || P.regret!.cash! >= 700)) return c;
     if (["trap", "gift", "truck"].includes(id) || (id === "coupon" && !P.coupon)) return c;
-    if (id === "red") { const b = P.stocks.indexOf(Math.max(...P.stocks)); if (P.stocks[b] > 9) return { ...c, co: b }; }
-    if (id === "black") { const b = s.players[top].stocks.indexOf(Math.max(...s.players[top].stocks)); if (s.players[top].stocks[b] > 9) return { ...c, co: b }; }
+    if (id === "red") { const b = P.stocks.indexOf(Math.max(...P.stocks)); if (P.stocks[b] > 9 && (s.mkt?.trend[b] ?? 0) <= 0) return { ...c, co: b }; }
+    if (id === "black") { const b = s.players[top].stocks.indexOf(Math.max(...s.players[top].stocks)); if (s.players[top].stocks[b] > 9 && (s.mkt?.trend[b] ?? 0) >= 0) return { ...c, co: b }; }
   }
   return null;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAPS, STREETS, TILES } from "../src/map.ts";
 import { CARD, CARDS, CHANCES, FATES, FREE, LOOKS, MINIS, NEWS, SALE, TOOLS } from "../src/content.ts";
-import { chairman, barred, place, turnOrder, targetOf, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
+import { halted, chairman, barred, place, turnOrder, targetOf, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
 import type { GodId, RoleId } from "../src/content.ts";
 import { TUG, openTable, playTable, tugAt } from "../src/table.ts";
 import { botAct } from "../src/bot.ts";
@@ -142,8 +142,8 @@ describe("开局", () => {
 });
 it("股票买入价：分几次买取平均，卖出不变，卖光清掉", async () => {
   const { apply, create, paidPrice } = await import("../src/index.ts"); const s = create(3, 2, {}), P = s.players[0]; P.cash = 50000;
-  s.price[1] = 100; expect(apply(s, 0, { a: "stock", co: 1, n: 10 })).toBeNull(); s.price[1] = 130; expect(apply(s, 0, { a: "stock", co: 1, n: 20 })).toBeNull(); expect(paidPrice(P, 1)).toBeCloseTo(120);
-  s.price[1] = 90; expect(apply(s, 0, { a: "stock", co: 1, n: -12 })).toBeNull(); expect(paidPrice(P, 1)).toBeCloseTo(120); expect(apply(s, 0, { a: "stock", co: 1, n: -18 })).toBeNull(); expect(paidPrice(P, 1)).toBeNull(); expect(P.paid![1]).toBe(0);
+  s.price[1] = 100; expect(apply(s, 0, { a: "stock", co: 1, n: 10 })).toBeNull(); delete s.mkt; s.price[1] = 130; expect(apply(s, 0, { a: "stock", co: 1, n: 20 })).toBeNull(); expect(paidPrice(P, 1)).toBeCloseTo(120);
+  delete s.mkt; s.price[1] = 90; expect(apply(s, 0, { a: "stock", co: 1, n: -12 })).toBeNull(); expect(paidPrice(P, 1)).toBeCloseTo(120); expect(apply(s, 0, { a: "stock", co: 1, n: -18 })).toBeNull(); expect(paidPrice(P, 1)).toBeNull(); expect(P.paid![1]).toBe(0);
 });
 it("大奖赛并列的人平分奖金，秘密竞价出一样多时给落后的人", async () => {
   const { apply, create, ranks } = await import("../src/index.ts"); const set = (game: string, more = {}) => { const s = create(4, 3, {}); s.pend = { k: "mini", p: -1, game, who: [0, 1, 2, 3], seed: 1, got: {}, bets: {}, all: true, ...more } as never; return s; }, end = (s: ReturnType<typeof create>, l: number[]) => { let e: any; l.forEach((score, p) => { expect(apply(s, p, { a: "score", score })).toBeNull(); e ??= s.ev.find((x) => x.k === "mini"); }); return e; };
@@ -197,4 +197,36 @@ describe("选人物和初始资金", () => {
       while (!s.over && ++g < 30000) { const p = waiting(s)[0]; expect(apply(s, p, botAct(s, p))).toBeNull(); see(); }
       expect(skips).toBeGreaterThan(0); const last = Array(n).fill(-1); turns.forEach((p, i) => { if (last[p] >= 0) { const l = turns.slice(last[p] + 1, i); expect(new Set(l).size).toBe(l.length); } last[p] = i; }); }
   });
+});
+describe("股市", () => {
+  const duo = (seed: number, mine: string[], his: string[]) => { const s = create(4, seed), p = s.cur, q = (p + 1) % 4; clean(s); s.players[p].cards = mine as never; s.players[q].cards = his as never; for (const P of s.players) P.pet = P.god = null; return { s, p, q, P: s.players[p], Q: s.players[q] }; };
+  const turn = (s: State) => { const r = s.round; let g = 0; while (s.round === r && !s.over && ++g < 3000) { const p = waiting(s)[0]; expect(apply(s, p, botAct(s, p, { stock: 0, cards: false }))).toBeNull(); } };
+  it("红卡连着三轮涨停，谁也买不进；黑卡连着三轮跌停，想卖卖不掉", () => {
+    for (const up of [1, -1]) {
+      const { s, p, q, P, Q } = duo(5, [up > 0 ? "red" : "black"], []); Q.stocks[1] = 20; P.stocks[1] = 5; Q.cash = P.cash = 50000; const was = s.price[1];
+      expect(apply(s, p, { a: "card", card: up > 0 ? "red" : "black", co: 1 })).toBeNull();
+      for (let i = 1; i <= 3; i++) {
+        expect(halted(s, 1), `第 ${i} 轮`).toBe(up); expect(s.price[1]).toBeCloseTo(was * (1 + up * 0.1) ** i, 0);
+        for (const X of [P, Q]) X.stuck = 0; if (up > 0) { expect(apply(s, q, { a: "stock", co: 1, n: 1 })).toMatch("涨停"); expect(apply(s, q, { a: "stock", co: 1, n: -1 })).toBeNull(); } else { expect(apply(s, q, { a: "stock", co: 1, n: -1 })).toMatch("跌停"); expect(apply(s, q, { a: "stock", co: 1, n: 1 })).toBeNull(); }
+        turn(s);
+      }
+      expect(s.mkt!.trend[1]).toBe(0);
+    }
+  });
+  it("跌停时付不起钱，也不会强卖那家股票", () => { const { s, p, P } = duo(6, ["black"], []); P.stocks[1] = 40; P.cash = 0; expect(apply(s, p, { a: "card", card: "black", co: 1 })).toBeNull(); s.profit[1] = -1000; s.round = 14; turn(s); expect(P.stocks[1]).toBe(40); });
+  it("公司亏了股东按股份赔，赚了按股份分", () => {
+    const { s, p, q, P, Q } = duo(7, [], []); s.price.fill(100); P.stocks = [30, 0, 0, 0, 0]; Q.stocks = [10, 0, 0, 0, 0]; s.profit = [-2000, 0, 0, 0, 0]; s.round = 4; turn(s);
+    const a = P.stat["-loss"], b = Q.stat["-loss"]; expect(a).toBeGreaterThan(400); expect(a / b).toBeCloseTo(3, 1); void p; void q; expect(s.profit[0]).toBe(0);
+    const g = duo(7, [], []); g.P.stocks = [30, 0, 0, 0, 0]; g.Q.stocks = [10, 0, 0, 0, 0]; g.s.profit = [4000, 0, 0, 0, 0]; g.s.round = 4; turn(g.s); expect(g.P.stat.dividend / g.Q.stat.dividend).toBeCloseTo(3, 1); expect(g.P.stat["-loss"] ?? 0).toBe(0);
+  });
+  it("从别人手里抢下老板，播报并涨价，一家一轮最多涨一次", () => {
+    const { s, p, q, P, Q } = duo(8, [], []); P.cash = Q.cash = 50000; P.stuck = Q.stuck = 0; apply(s, p, { a: "stock", co: 2, n: 5 }); expect(s.ev.some((x) => x.k === "boss")).toBe(false); const was = s.price[2];
+    apply(s, q, { a: "stock", co: 2, n: 6 }); expect(s.ev.find((x) => x.k === "boss")).toMatchObject({ p: q, co: 2, old: p }); expect(s.price[2]).toBeCloseTo(was * 1.05, 0); const now = s.price[2];
+    apply(s, p, { a: "stock", co: 2, n: 5 }); expect(s.ev.find((x) => x.k === "boss")).toMatchObject({ p }); expect(s.price[2]).toBe(now);
+  });
+  it("每轮报一次行情，涨跌不过一成；以前开的局接着打也不出错", () => {
+    const s = begin(4, 9, {}); delete s.mkt; let n = 0, g = 0, seen = -1;
+    while (!s.over && ++g < 30000) { const p = waiting(s)[0]; expect(apply(s, p, botAct(s, p))).toBeNull(); n += s.ev.filter((x) => x.k === "market").length; if (s.round !== seen && s.mkt) { seen = s.round; s.price.forEach((v, c) => expect(Math.abs(v / s.mkt!.base[c] - 1)).toBeLessThan(0.102)); } }
+    expect(n).toBe(s.rounds - 1);
+  }, 30000);
 });
