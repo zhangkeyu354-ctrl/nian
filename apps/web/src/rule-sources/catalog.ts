@@ -895,6 +895,38 @@ export const catalog: Catalog = {
       sources: [],
     },
   ],
+  fv: [
+    {
+      section: "base", name: "标准 200 分", kind: "official",
+      note: "108 张牌的张数、五种行动牌、三张特殊数字和减分牌都按官方规则书。中文牌名是本站译的，没找到官方中文版。",
+      sources: [
+        { title: "The Op · Flip 7: With a Vengeance 规则书", url: "https://cdn.shopify.com/s/files/1/0611/3958/3198/files/26_FLIP_7_VENGEANCE_RULES_C.pdf?v=1770853609", locator: "牌面说明、行动牌、计分" },
+        { title: "The Op · 复仇版官方常见问题", url: "https://theop.games/pages/flip-7-wav-faqs", locator: "由拿到牌的人执行、停牌后仍受影响" },
+      ],
+    },
+    {
+      section: "variant", name: "残酷模式", kind: "official",
+      note: "本轮分数可以是负的，爆牌的人也能被塞减分牌，凑满 7 张可以改为让别人减 15 分。",
+      sources: [
+        { title: "The Op · Flip 7: With a Vengeance 规则书", url: "https://cdn.shopify.com/s/files/1/0611/3958/3198/files/26_FLIP_7_VENGEANCE_RULES_C.pdf?v=1770853609", locator: "Brutal Mode" },
+      ],
+    },
+    {
+      section: "variant", name: "短局和长局", kind: "site",
+      note: "本站可把目标分改为 100 或 300，其他规则不变。",
+      sources: [],
+    },
+    {
+      section: "house", name: "规则书没写明的地方", kind: "site",
+      note: "最高分并列就加赛一轮。偷来或换来第 7 张也算 FLIP 7。翻四张途中翻到倒霉 7，先放一边的牌也一起弃掉。残酷模式里拿着归零又没凑满 7 张，算 0 分，不再扣减分牌。",
+      sources: [],
+    },
+    {
+      section: "house", name: "人数与计时", kind: "site",
+      note: "官方写 3 人以上，本站支持 3–10 人。轮到你时超时自动停牌，拿着归零的人自动要牌；挑牌超时由系统代选。",
+      sources: [],
+    },
+  ],
   fl: [
     {
       section: "base", name: "标准 200 分", kind: "official",

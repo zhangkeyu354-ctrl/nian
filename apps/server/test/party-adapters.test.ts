@@ -17,6 +17,8 @@ import { attachNightNinja } from "../src/nn-rooms.ts";
 import { attachCriminalDance } from "../src/hd-rooms.ts";
 import { attachFlip7 } from "../src/fl-rooms.ts";
 import { flip7Party } from "../src/party-adapters/fl.ts";
+import { attachFlip7V } from "../src/fv-rooms.ts";
+import { flip7VParty } from "../src/party-adapters/fv.ts";
 import { criminalDanceParty } from "../src/party-adapters/hd.ts";
 import { attachSkullKing } from "../src/sk-rooms.ts";
 import { dnupParty } from "../src/party-adapters/du.ts";
@@ -178,6 +180,7 @@ const versions = [
   { game: "sp", min: 1, attach: attachSpots, adapt: spotsParty },
   { game: "nn", min: 4, attach: attachNightNinja, adapt: nightNinjaParty },
   { game: "hd", min: 3, attach: attachCriminalDance, adapt: criminalDanceParty },
+  { game: "fv", min: 3, attach: attachFlip7V, adapt: flip7VParty },
   { game: "fl", min: 2, attach: attachFlip7, adapt: flip7Party },
   { game: "sk", min: 2, attach: attachSkullKing, adapt: skullKingParty },
 ] as const;

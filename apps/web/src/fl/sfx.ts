@@ -1,7 +1,7 @@
 /** Flip 7 音效：Web Audio 现场合成，不用外部素材，跟随全站音效开关。凑到第几张就升几个音，一听就知道快到 7 了。 */
 import { soundOn } from "../drawing/feel.ts";
 
-export type FLSound = "deal" | "draw" | "flip" | "roll" | "land" | "mod" | "bust" | "saved" | "freeze" | "flip3" | "heart" | "stay" | "flip7" | "round" | "end" | "tick" | "win" | "lose" | "grab" | "action";
+export type FLSound = "deal" | "draw" | "flip" | "roll" | "land" | "mod" | "bust" | "saved" | "freeze" | "flip3" | "heart" | "stay" | "flip7" | "round" | "end" | "tick" | "win" | "lose" | "grab" | "action" | "steal" | "swap" | "toss" | "wipe" | "minus" | "zero" | "lucky" | "laugh";
 let ctx: AudioContext | null = null, out: GainNode | null = null;
 function audio() {
   if (!ctx) {
@@ -64,6 +64,15 @@ export function flSound(kind: FLSound, k = 1) {
         for (const f of [392, 494, 587, 784]) { tone(c, f, t + 0.86, 1.3, 0.11, "sawtooth", undefined, 2400); tone(c, f * 2, t + 0.86, 1.2, 0.05); }
         hiss(c, t + 0.86, 0.9, 0.3, 5200, 7000, 0.6, 0.05);
         break;
+      // 下面几个是复仇版的
+      case "steal": hiss(c, t, 0.16, 0.5, 700, 5200, 1.1, 0.7); hiss(c, t + 0.2, 0.05, 0.5, 2400, 1500, 1.4, 0.1); tone(c, 466, t + 0.18, 0.12, 0.12, "triangle", 392); tone(c, 311, t + 0.3, 0.26, 0.12, "triangle", 262); break;
+      case "swap": hiss(c, t, 0.24, 0.36, 900, 4200, 1.1, 0.5); hiss(c, t + 0.14, 0.24, 0.36, 4200, 900, 1.1, 0.5); tone(c, 440, t, 0.2, 0.1, "triangle", 660); tone(c, 660, t + 0.18, 0.24, 0.1, "triangle", 440); break;
+      case "toss": hiss(c, t, 0.3, 0.42, 3600, 500, 0.9, 0.2); tone(c, 220, t + 0.3, 0.16, 0.26, "sine", 90); hiss(c, t + 0.3, 0.06, 0.5, 700, 300, 1.2, 0.1); break;
+      case "wipe": tone(c, 740, t, 0.5, 0.12, "sawtooth", 92, 1600); for (let i = 0; i < 6; i++) hiss(c, t + 0.06 + i * 0.05, 0.09, 0.36, 3200 - i * 380, 700, 1.2, 0.2); tone(c, 98, t + 0.42, 0.5, 0.42, "sine", 49); break;
+      case "minus": hiss(c, t, 0.04, 0.6, 1100, 500, 1.4, 0.1); tone(c, 277, t, 0.16, 0.18, "square", 262, 900); tone(c, 208, t + 0.13, 0.34, 0.2, "square", 185, 800); break;
+      case "zero": for (const [i, f] of [330, 311, 294].entries()) tone(c, f, t + i * 0.13, i === 2 ? 0.55 : 0.16, 0.13, "triangle", i === 2 ? 233 : undefined); break;
+      case "lucky": for (const [i, f] of [659, 831, 988, 1319, 1661].entries()) tone(c, f, t + i * 0.06, 0.3, 0.09); break;
+      case "laugh": for (let i = 0; i < 4; i++) tone(c, 294 - i * 22, t + i * 0.13, 0.12, 0.16, "sawtooth", 220 - i * 20, 900); break;
       case "win": for (const [i, f] of [523, 659, 784, 1047].entries()) { tone(c, f, t + i * 0.11, i === 3 ? 0.7 : 0.2, 0.13); tone(c, f * 1.5, t + i * 0.11, 0.2, 0.04, "sine"); } break;
       case "lose": for (const [i, f] of [392, 349, 294].entries()) tone(c, f, t + i * 0.18, 0.34, 0.1); break;
       case "tick": tone(c, 1175, t, 0.3, 0.09, "sine"); tone(c, 1568, t + 0.09, 0.4, 0.07, "sine"); break;

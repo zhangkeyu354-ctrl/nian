@@ -1,12 +1,13 @@
 import type { PartyAdapter } from "./party.ts";
 import type { FLRoom } from "./fl-rooms.ts";
+import type { FVRoom } from "./fv-rooms.ts";
 import type { WWRoom } from "./ww-rooms.ts";
 import type { DDRoom } from "./dd-rooms.ts";
 import type { GMRoom } from "./gm-rooms.ts";
 import { forgetSeen } from "./seen.ts";
 
-/** 仅用于已核对过存档、人数和候场条件的四种房间，不默认套用到其他适配器。 */
-export function withWaitingLeave<R extends FLRoom | WWRoom | DDRoom | GMRoom>(
+/** 仅用于已核对过存档、人数和候场条件的五种房间，不默认套用到其他适配器。 */
+export function withWaitingLeave<R extends FLRoom | FVRoom | WWRoom | DDRoom | GMRoom>(
   adapter: PartyAdapter, rooms: ReadonlyMap<string, R>, save: (room: R) => void, publish?: (room: R) => void,
 ): PartyAdapter {
   return {
@@ -25,7 +26,7 @@ export function withWaitingLeave<R extends FLRoom | WWRoom | DDRoom | GMRoom>(
         if (draft.hostId === seat.playerId) draft.hostId = draft.players.find(p => !p.bot)?.playerId ?? null;
       } else {
         delete draft.seq[seat.playerId];
-        if (draft.game !== "flip7") forgetSeen(draft, seat.playerId);
+        if (draft.game !== "flip7" && draft.game !== "flip7v") forgetSeen(draft, seat.playerId);
         if (draft.game === "wits-wagers" && draft.hostId === seat.playerId) draft.hostId = draft.players.find(p => !p.bot)?.id;
         // 原先满座才收缩人数；保留房主主动留出的空位，不低于游戏最少人数。
         const settings = draft.game === "wits-wagers" ? draft.settings : draft;

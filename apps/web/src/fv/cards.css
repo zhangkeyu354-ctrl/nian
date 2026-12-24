@@ -1,0 +1,55 @@
+/* 复仇版牌面。尺寸、圆角、投影沿用普通版 cards.css，这里换字、换色、换底 */
+.fv-card { font-family: "FvNum", "Arial Rounded MT Bold", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.fv-card.k-num { background: linear-gradient(160deg, #fffaf0, #f6e6c8); box-shadow: inset 0 0 0 calc(var(--w) * .045) #fff6e4, inset 0 0 0 calc(var(--w) * .066) color-mix(in srgb, var(--n) 55%, transparent), 0 calc(var(--w) * .05) calc(var(--w) * .12) rgba(20, 5, 8, .38); }
+.fv-card .fl-num { position: relative; font-weight: 400; font-size: calc(var(--w) * .68); letter-spacing: -.02em; text-shadow: none; -webkit-text-stroke: 0; }
+.fv-card.k-num .fl-num { text-shadow: 0 calc(var(--w) * .03) 0 color-mix(in srgb, var(--n) 32%, transparent); }
+.fv-card .fl-corner { font-weight: 400; font-size: calc(var(--w) * .19); }
+.fv-card .fl-corner.tl { left: 12%; top: 8%; } .fv-card .fl-corner.br { right: 12%; bottom: 8%; }
+.fv-card.xs .fl-num { font-weight: 400; }
+
+/* 三张特殊数字 */
+.fv-card.k-spec { --edge: #f2dcb0; color: var(--ink2); background: var(--bg2); box-shadow: inset 0 0 0 calc(var(--w) * .04) var(--bg2), inset 0 0 0 calc(var(--w) * .066) var(--edge), 0 calc(var(--w) * .05) calc(var(--w) * .12) rgba(20, 5, 8, .4); }
+.fv-card.k-spec .fl-num, .fv-card.k-spec .fl-corner { color: var(--ink2); }
+.fv-card.k-spec:not(.xs) .fl-num { margin-top: -20%; font-size: calc(var(--w) * .6); }
+.fv-card.c-n0 { --bg2: #241c20; --ink2: #f4e6cb; --edge: #b9a582; }
+.fv-card.c-u7 { --bg2: #46225c; --ink2: #ffcf5a; --edge: #c79be0; }
+.fv-card.c-l13 { --bg2: #1c6a3d; --ink2: #ffe27a; --edge: #a8dc9a; }
+.fv-card.c-n0::before { content: ""; position: absolute; width: 74%; height: 7%; border-radius: 99px; background: #e4402f; transform: translateY(-120%) rotate(-32deg); z-index: 1; }
+.fv-card.c-n0.xs::before { display: none; }
+.fv-card .fv-h7 { width: calc(var(--w) * .56) !important; fill: currentColor; position: relative; }
+.fv-card.xs .fv-h7 { width: 74% !important; }
+.fv-crack { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: rgba(255, 255, 255, .28); stroke-width: 1.1; stroke-linejoin: bevel; }
+.fv-clover { position: absolute; width: 92%; left: 4%; top: 7%; fill: #2f8a52; }
+.fv-card.xs .fv-clover { top: 14%; }
+
+/* 减分牌：红底往下的箭头 */
+.fv-card.k-mod { background: #a81e26; box-shadow: inset 0 0 0 calc(var(--w) * .04) #a81e26, inset 0 0 0 calc(var(--w) * .066) #f0b59a, 0 calc(var(--w) * .05) calc(var(--w) * .12) rgba(20, 5, 8, .4); }
+.fv-card.c-d2 { background: #8a1550; box-shadow: inset 0 0 0 calc(var(--w) * .04) #8a1550, inset 0 0 0 calc(var(--w) * .066) #f2a9c4, 0 calc(var(--w) * .05) calc(var(--w) * .12) rgba(20, 5, 8, .4); }
+.fv-down { position: absolute; inset: 13% 16%; width: 68%; height: 74%; fill: #7f1219; }
+.fv-card.c-d2 .fv-down { inset: calc(var(--w) * .08); width: calc(100% - var(--w) * .16); height: calc(100% - var(--w) * .16); fill: #650c39; }
+.fv-card .fl-mod { position: relative; font-weight: 400; font-size: calc(var(--w) * .5); color: #fff0d8; text-shadow: 0 calc(var(--w) * .03) 0 rgba(40, 0, 6, .55); letter-spacing: 0; white-space: nowrap; display: flex; align-items: center; }
+.fv-card .fl-mod i { font-style: normal; margin-right: .02em; font-size: .85em; }
+.fv-card.c-m10 .fl-mod { font-size: calc(var(--w) * .43); }
+.fv-card.xs .fl-mod { font-size: calc(var(--w) * .56); text-shadow: none; } .fv-card.xs.c-m10 .fl-mod { font-size: calc(var(--w) * .46); }
+.fv-card.xs .fv-down { display: none; }
+
+/* 行动牌 */
+.fv-card.k-act { background: linear-gradient(180deg, var(--b1), var(--b2)); box-shadow: inset 0 0 0 calc(var(--w) * .04) var(--b2), inset 0 0 0 calc(var(--w) * .066) rgba(255, 240, 214, .8), 0 calc(var(--w) * .05) calc(var(--w) * .12) rgba(20, 5, 8, .4); }
+.fv-card.c-one { --b1: #f0892b; --b2: #cf6414; --hi: #ffe9c4; --lo: #96420a; --pop: #b9360f; }
+.fv-card.c-four { --b1: #dd3b2d; --b2: #b3201c; --hi: #ffe9c4; --lo: #ffc9a0; --pop: #b3201c; }
+.fv-card.c-swap { --b1: #1f8b94; --b2: #11646e; --hi: #ffe9c4; --lo: #f6b04a; --pop: #fff; }
+.fv-card.c-steal { --b1: #7b46a8; --b2: #55277f; --hi: #ffe9c4; --lo: #ffcb4d; --pop: #1f1026; }
+.fv-card.c-toss { --b1: #5d6b3a; --b2: #414d24; --hi: #ffe9c4; --lo: #f0c98a; --pop: #ffcb4d; }
+.fv-art .a { fill: var(--hi); } .fv-art .b { fill: var(--lo); } .fv-art .c { fill: var(--pop); } .fv-art .e { fill: color-mix(in srgb, var(--hi) 78%, var(--lo)); }
+.fv-card .fv-art { width: 80%; margin-top: -26%; filter: none; }
+.fv-card.xs .fv-art { width: 88%; margin: 0; }
+.fv-card .fl-act-name { font-family: "FvTitle", "PingFang SC", "Microsoft YaHei", sans-serif; font-weight: 400; font-size: calc(var(--w) * .215); bottom: 8.5%; letter-spacing: .02em; color: #fff3da; line-height: 1; }
+.fv-card.k-spec .fl-act-name { font-size: calc(var(--w) * .25); color: var(--ink2); }
+.fv-card.sm .fl-act-name { display: none; }
+.fv-card.sm.k-spec .fl-num, .fv-card.sm .fv-art { margin-top: 0; }
+
+.fv-card.bust { box-shadow: 0 0 0 2.500px #ff3b2f, 0 3px 10px rgba(0, 0, 0, .5); }
+/* 牌背：暗红漆底，金线，长角的 7 */
+.fv-card.back { background: #5d0f1c; box-shadow: inset 0 0 0 calc(var(--w) * .05) #f3d58b, inset 0 0 0 calc(var(--w) * .085) #5d0f1c, inset 0 0 0 calc(var(--w) * .1) rgba(243, 213, 139, .55), 0 calc(var(--w) * .04) calc(var(--w) * .1) rgba(0, 0, 0, .4); }
+.fv-card.back .fl-back-burst { inset: calc(var(--w) * .1); border-radius: calc(var(--w) * .06); background: repeating-conic-gradient(from 5deg at 50% 48%, #741526 0 10deg, transparent 10deg 20deg); }
+.fv-back7 { position: relative; width: 56%; fill: #f3cf7a; filter: drop-shadow(0 calc(var(--w) * .03) 0 #31060d); }

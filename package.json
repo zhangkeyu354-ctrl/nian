@@ -40,6 +40,7 @@
     "verify:ma-browsers": "tsx scripts/verify-ma-browsers.ts",
     "verify:tw-browsers": "tsx scripts/verify-tw-browsers.ts",
     "verify:hw-browsers": "tsx scripts/verify-hw-browsers.ts",
+    "verify:fv-browsers": "tsx scripts/verify-fv-browsers.mts",
     "verify:lv-browsers": "tsx scripts/verify-lv-browsers.ts",
     "verify:mi-browsers": "tsx scripts/verify-mi-browsers.ts",
     "verify:ab-browsers": "tsx scripts/verify-ab-browsers.ts",

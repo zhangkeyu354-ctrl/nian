@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { reducedMotion } from "./staged.ts";
 
+/** 灯光图放在哪；复仇版传自己的目录 */
 const DIR = "/assets/fl/stage/";
 const N = 8; // 七道门 + 尽头的 7
 /** 每张底图的宽高，和尽头那个 7 的中心在画面里的高度 */
@@ -10,9 +11,9 @@ export type Mood = "play" | "idle" | "bust" | "freeze" | "flip3" | "flip7" | "wi
 export const ARCH = ["#5fe0cf", "#a6e36a", "#ffd23f", "#ffab2e", "#ff7a2e", "#ff4440", "#ffdf9a"];
 
 const cache = new Map<string, HTMLImageElement>();
-const pic = (n: string, on: () => void) => {
-  let im = cache.get(n);
-  if (!im) { im = new Image(); im.src = DIR + n + ".webp"; cache.set(n, im); }
+const load = (src: string, on: () => void) => {
+  let im = cache.get(src);
+  if (!im) { im = new Image(); im.src = src; cache.set(src, im); }
   if (!im.complete) im.addEventListener("load", on, { once: true });
   return im;
 };
@@ -42,7 +43,7 @@ const TINT: Partial<Record<Mood, string>> = { freeze: "#7cc8ff", bust: "#ff8d7a"
 /** 这些灯光一直在动；其余亮到位就停，不占电 */
 const LIVE = new Set<Mood>(["idle", "flip3", "flip7", "win", "bust"]);
 
-export function Lights({ mood, lit = 0, anchor, tick = 0 }: { mood: Mood; lit?: number; /** 尽头的 7 对准这个元素的中心 */ anchor?: string; /** 变一次就从头播这种灯光 */ tick?: number }) {
+export function Lights({ mood, lit = 0, anchor, tick = 0, dir = DIR }: { dir?: string; mood: Mood; lit?: number; /** 尽头的 7 对准这个元素的中心 */ anchor?: string; /** 变一次就从头播这种灯光 */ tick?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const now = useRef({ mood, lit, at: 0 });
@@ -53,7 +54,7 @@ export function Lights({ mood, lit = 0, anchor, tick = 0 }: { mood: Mood; lit?: 
     const cv = ref.current!, el = box.current!, g = cv.getContext("2d");
     if (!g) return;
     let raf = 0, prev = 0, kind: "tall" | "wide" = "tall", tint = 0, tintC = "#7cc8ff";
-    const calm = reducedMotion();
+    const calm = reducedMotion(), pic = (n: string, on: () => void) => load(`${dir}${n}.webp`, on);
     const draw = (time: number) => {
       raf = 0;
       const { mood, lit, at } = now.current, slow = mood === "idle";

@@ -1,4 +1,5 @@
 import React from "react";
+import "../fv/title-font.css"; // 牌背的招牌字和复仇版共用
 import "./cards.css";
 import { cardName, isAction, isModifier, isNumber, numValue, type Card } from "../../../../packages/flip7/src/index.ts";
 
@@ -84,7 +85,7 @@ export function CardBack({ size = "md", className = "", style }: { size?: Size; 
   return (
     <span className={`fl-card back ${size} ${className}`} style={style} aria-hidden="true">
       <span className="fl-back-burst" />
-      <b className="fl-back-7">7</b>
+      <span className="fl-back-band"><i>FLIP</i><b>7</b></span>
     </span>
   );
 }

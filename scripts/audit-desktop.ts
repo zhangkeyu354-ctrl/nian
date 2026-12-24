@@ -92,6 +92,7 @@ export const ALL_GAMES: GameSpec[] = [
   { id: "tp", title: "传情画意", min: 3, max: 10, online: "/?game=tp", joinUrl: (c) => `/?game=tp&room=${c}` },
   { id: "itb", title: "我是大老板", min: 3, max: 6, online: "/?game=itb", joinUrl: (c) => `/?game=itb&room=${c}`, bots: true },
   { id: "sc", title: "幸运四叶草", min: 3, max: 6, online: "/?game=sc", joinUrl: (c) => `/?game=sc&room=${c}` },
+  { id: "fv", title: "Flip 7 复仇版", min: 3, max: 10, online: "/?game=fv", joinUrl: (c) => `/?game=fv&room=${c}`, bots: true },
   { id: "fl", title: "Flip 7", min: 2, max: 10, online: "/?game=fl", joinUrl: (c) => `/?game=fl&room=${c}`, bots: true },
   { id: "hd", title: "犯人在跳舞", min: 3, max: 8, online: "/?game=hd", joinUrl: (c) => `/?game=hd&room=${c}`, bots: true },
   { id: "sp", title: "狗运当骰", min: 1, max: 4, online: "/?game=sp", joinUrl: (c) => `/?game=sp&room=${c}`, bots: true },

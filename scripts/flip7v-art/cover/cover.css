@@ -1,0 +1,22 @@
+.cover { position: relative; overflow: hidden; background: #b3202a; }
+.cover.card { width: 720px; height: 540px; --u: 1px; --cx: 318px; --cy: 800px; --r: 640px; --a: 14deg; --cardw: 232px; }
+.cover.wide { width: 1120px; height: 630px; --u: 1.22px; --cx: 505px; --cy: 1150px; --r: 960px; --a: 13deg; --cardw: 286px; }
+.rays { position: absolute; left: var(--cx); top: 62%; width: 2400px; height: 2400px; transform: translate(-50%, -50%); background: repeating-conic-gradient(from 4deg, #8f141f 0 8deg, transparent 8deg 16deg); }
+.fan > div { position: absolute; left: var(--cx); top: var(--cy); width: 0; height: 0; transform: rotate(calc(var(--i) * var(--a))) translateY(calc(var(--r) * -1)); }
+.fan .fl-card { --w: var(--cardw); position: absolute; left: calc(var(--cardw) / -2); top: calc(var(--cardw) * -.7); }
+.fan .fl-act-name, .fan .fl-corner.br { display: none; }
+.fan .fl-card .fv-art { margin-top: -34%; }
+.thick { position: absolute; z-index: 5; line-height: 1; white-space: nowrap; }
+.thick > span { position: absolute; left: 0; top: 0; }
+.side { translate: calc(var(--k) * .5 * var(--u)) calc(var(--k) * 1.1 * var(--u)); color: #3c0610; }
+.flip { font-family: "FvNum"; font-size: calc(128 * var(--u)); color: #fff3da; }
+.zh { font-family: "FvTitle"; font-size: calc(160 * var(--u)); letter-spacing: .02em; color: #fff3da; }
+.thick:not(.seven) > .face { -webkit-text-stroke: calc(4 * var(--u)) currentColor; }
+.thick:not(.seven) > .side { -webkit-text-stroke: calc(18 * var(--u)) currentColor; stroke-linejoin: round; paint-order: stroke; }
+.seven svg { display: block; overflow: visible; width: calc(310 * var(--u)); height: calc(372 * var(--u)); stroke-linejoin: round; stroke-linecap: round; }
+.seven .tail { fill: none !important; }
+.seven .face path { stroke-width: 12; } .seven .face .tail { stroke-width: 30; }
+.seven .face .body path { fill: #ffc22e; stroke: #ffc22e; } .seven .face .horn path { fill: #fff3da; stroke: #fff3da; }
+.seven .side path { fill: #3c0610; stroke: #3c0610; stroke-width: 28; } .seven .side .tail { stroke-width: 46; }
+.card .flip { left: 40px; top: 252px; } .card .zh { left: 30px; top: 360px; } .card .seven { left: 396px; top: 138px; }
+.wide .flip { left: 176px; top: 278px; } .wide .zh { left: 164px; top: 412px; } .wide .seven { left: 620px; top: 144px; }

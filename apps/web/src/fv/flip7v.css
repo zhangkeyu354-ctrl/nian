@@ -1,0 +1,48 @@
+/* 复仇版的入口、房间、结算：版式沿用普通版 flip7.css，换成暗红漆面配黄铜 */
+.fv { background: #1c060b; }
+.fv .fl-app { --felt: #4a0f1b; --felt2: #2a0810; --ink: #fbeedd; --mute: rgba(251, 238, 221, .66); --gold: #ffc93c; --gold-d: #b97a10; --coral-d: #7d1420; }
+.fv h1 { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; font-family: "FvNum", "Arial Rounded MT Bold", system-ui, sans-serif; font-weight: 400; letter-spacing: .03em; text-shadow: 0 .09em 0 #8e1420; }
+.fv h1 em { text-shadow: 0 .09em 0 #8a5a08; }
+.fv h1 b { font: 400 .8em/1 "FvTitle", "AbTitle", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: .16em; text-indent: .16em; color: #fff1d8; background: #b3201c; padding: .14em .3em .18em; border-radius: .16em; transform: rotate(-3deg); text-shadow: none; box-shadow: 0 .1em 0 #5f0c12; }
+.fv .fl-hero h1 { font-size: 56px; }
+.fv .fl-head h1 { font-size: 32px; }
+.fv .fl-hero-fan .fl-card { --w: 104px; }
+/* 中间那张在最上面 */
+.fv .fl-hero-fan > span:nth-child(3) { z-index: 3; } .fv .fl-hero-fan > span:nth-child(2), .fv .fl-hero-fan > span:nth-child(4) { z-index: 2; }
+.fv .fl-hero p { background: rgba(28, 6, 11, .88); letter-spacing: .06em; margin-top: 16px; }
+.fv .fl-panel { background: linear-gradient(180deg, rgba(84, 20, 32, .95), rgba(48, 10, 19, .97)); }
+.fv .fl-secondary { background: #6d1b2a; }
+.fv .fl-ghost, .fv .fl-code { background: rgba(40, 8, 16, .88); }
+.fv .fl-seg button { min-height: 40px; min-width: 56px; }
+.fv .fl-opt + .fl-opt { margin-top: 12px; }
+.fv .fl-dock { background: linear-gradient(transparent, rgba(28, 6, 11, .95) 45%); }
+.fv .fl-rules h3 { font-size: 15px; margin: 14px 0 4px; }
+.fv .fl-rules ul { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.7; }
+.fv .fl-rules p { font-size: 14px; line-height: 1.7; margin: 4px 0; }
+.fv .fl-rules p.fl-small { font-size: 13px; margin-top: 12px; }
+
+/* 抽屉 */
+.fv .fl-sheet { background: linear-gradient(180deg, #651a29, #34090f); }
+.fv .fl-odd b { font: 400 22px/1 "FvNum", system-ui, sans-serif; }
+.fv .fl-odds.other small { font-size: 11px; white-space: nowrap; }
+.fv .fl-odds.other .fl-odd.danger { box-shadow: 0 0 0 2.5px #ff5a48; }
+.fv-what { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; margin: 12px 0 0; font-size: 13.5px; line-height: 1.55; }
+.fv-what dt { font-weight: 800; color: var(--gold); white-space: nowrap; }
+.fv-what dd { margin: 0; }
+.fv .fl-afk-card { background: #3d0c16 !important; border-top-color: #b9483f; }
+.fv .fl-afk-tip { color: #f0cfc4; }
+
+/* 结算 */
+.fv .fl-result-hero::before { background: radial-gradient(closest-side, rgba(28, 6, 11, .92) 45%, transparent); }
+.fv .fl-result-hero h2 { text-shadow: 0 3px 0 rgba(0, 0, 0, .5); }
+.fv .fl-result.final .fl-result-hero h2 { text-shadow: 0 4px 0 #8a5a08; }
+.fv .fl-result-round { text-shadow: 0 1px 4px #1c060b; }
+.fv .fl-mine, .fv .fl-how { background: rgba(28, 6, 11, .86); }
+.fv .fl-score li { background: linear-gradient(180deg, rgba(84, 20, 32, .95), rgba(48, 10, 19, .97)); }
+.fv .fl-score li.win { background: linear-gradient(90deg, #8a5c12, #5c1524 70%); }
+.fv .fl-score .rk { background: #1c060b; }
+.fv .fl-score .tot, .fv .fl-score .gain { font-family: "FvNum", system-ui, sans-serif; font-weight: 400; }
+.fv .fl-score .gain { font-size: 18px; } .fv .fl-score .tot { font-size: 27px; }
+.fv .fl-score .gain.neg { color: #ff9d8a; }
+.fv .fl-score .cards .fl-num { font-size: calc(var(--w) * .68) !important; }
+.fv .fl-score .cards .fl-mod { font-size: calc(var(--w) * .5) !important; }

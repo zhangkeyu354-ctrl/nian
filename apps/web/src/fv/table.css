@@ -1,0 +1,97 @@
+/* 复仇版牌桌：版式沿用普通版 table.css，这里换颜色，再加挑牌、塞牌要用的东西 */
+.fv .fl-stagewrap { --brass: rgba(236, 178, 92, .7); }
+.fv .fl-plate, .fv .fl-opp, .fv .fl-me, .fv .fl-status { background: linear-gradient(180deg, rgba(88, 21, 34, .95), rgba(46, 10, 19, .97)); }
+.fv .fl-tb, .fv .fl-tb-mid { background: rgba(46, 10, 19, .92); }
+.fv .fl-tools { background: #571524; }
+.fv .fl-deck small { background: rgba(38, 8, 15, .92); }
+.fv .fl-deck.ready small { background: var(--gold); }
+.fv .fl-dial { background: linear-gradient(180deg, rgba(88, 21, 34, .95), rgba(40, 8, 16, .97)); }
+.fv .fl-chipbtn, .fv .fl-emobtn, .fv .fl-pickhint { background: rgba(66, 14, 26, .95); }
+.fv .fl-status.mine { background: linear-gradient(90deg, #8a5a14, #5a1624 85%); }
+.fv .fl-opp-pts, .fv .fl-me-score b, .fv .fl-dial b { font-family: "FvNum", system-ui, sans-serif; font-weight: 400; }
+.fv .fl-opp-line .fl-num { font-size: calc(var(--cw) * .72) !important; }
+.fv .fl-slot i:not(.fl-corner) { font-family: "FvNum", system-ui, sans-serif; font-weight: 400; }
+.fv .fl-stay { background: linear-gradient(180deg, #fbefd8, #e2cda3); }
+.fv .fl-hit { background: linear-gradient(180deg, #ff6a45, #d5281f); box-shadow: 0 5px 0 #7c1010, 0 10px 22px rgba(0, 0, 0, .35); }
+.fv .fl-choice b, .fv .fl-target.self b { font-family: "FvTitle", "AbTitle", "PingFang SC", "Microsoft YaHei", sans-serif; font-weight: 400; font-size: 25px; letter-spacing: .06em; text-indent: .06em; }
+.fv .fl-stamp.s-flip7 { font-family: "FvNum", system-ui, sans-serif; }
+.fv-brutal { align-self: center; font: 400 14px/1 "FvTitle", "AbTitle", "PingFang SC", "Microsoft YaHei", sans-serif; background: #d5281f; color: #fff3da; border-radius: 6px; padding: 3px 7px; }
+
+/* 减分牌多了就叠着放 */
+.fl-opp-extra[data-k="3"] .fv-card + .fv-card, .fl-me-mods[data-k="4"] .fv-card + .fv-card { margin-left: -5px; }
+.fl-opp-extra:is([data-k="4"], [data-k="5"], [data-k="6"]) .fv-card + .fv-card, .fl-me-mods:is([data-k="5"], [data-k="6"]) .fv-card + .fv-card { margin-left: -10px; }
+.fv .fl-opp-extra .fl-mod { font-size: calc(var(--w) * .56) !important; } .fv .fl-opp-extra .c-m10 .fl-mod { font-size: calc(var(--w) * .46) !important; }
+.fv .fl-me-mods .fl-mod { font-size: calc(var(--w) * .5) !important; } .fv .fl-me-mods .c-m10 .fl-mod { font-size: calc(var(--w) * .42) !important; }
+
+/* 塞牌：能给的人亮黄边，牌子写清给了会怎样 */
+.fv .fl-opp.can { box-shadow: inset 0 0 0 2.5px #ffc93c, 0 0 0 3px rgba(255, 201, 60, .22); animation: fv-can .9s ease-in-out infinite alternate; }
+.fv .fl-opp.can.hot { box-shadow: inset 0 0 0 4px #fff; animation: none; }
+@keyframes fv-can { to { box-shadow: inset 0 0 0 2.5px #ffe08a, 0 0 0 5px rgba(255, 201, 60, .34); } }
+/* 牌子压在分数上，不挡牌 */
+.fv .fl-opp .fl-target { inset: 5px 6px auto auto; transform: none; max-width: 78%; background: #ffc93c; color: #4a1a00; box-shadow: 0 3px 0 #a86a08; }
+.fv .fl-opps.one.n3 .fl-opp .fl-target { inset: 50% 7px auto auto; transform: translateY(-50%); }
+.fv .choosing .fl-stamp { visibility: hidden; }
+.fv .fl-app .fl-target.self { background: linear-gradient(180deg, #ffe08a, #f5b52a); color: #4a1a00; box-shadow: 0 5px 0 #a86a08; }
+.fv .fl-me.can { box-shadow: inset 0 0 0 3px #ffc93c; }
+.fv .fl-opp.live { box-shadow: inset 0 0 0 2.5px var(--gold); }
+.fv .acting .fl-me, .fv .fl-game.acting .fl-me { box-shadow: inset 0 0 0 2.5px var(--gold), inset 0 0 0 5px rgba(0, 0, 0, .25); }
+
+/* 挑牌：能挑的牌立起来，挑中的抬高套金边 */
+.fv .picking .fl-opp:not(.canpick), .fv .picking .fl-me:not(.canpick) { filter: brightness(.55); }
+.fv .picking .fl-opp.canpick, .fv .picking .fl-me.canpick { box-shadow: inset 0 0 0 2px rgba(255, 224, 138, .75); cursor: pointer; }
+.fv .pickable { animation: fv-lift .8s ease-in-out infinite alternate; cursor: pointer; }
+@keyframes fv-lift { to { translate: 0 -2.5px; } }
+.fv .pickable.picked { animation: none; translate: 0 -5px; z-index: 6; box-shadow: 0 0 0 2.5px #fff, 0 0 0 5px #ff962e, 0 8px 14px rgba(0, 0, 0, .55); }
+@media (hover: hover) { .fv .pickable:not(.picked):hover { animation: none; translate: 0 -5px; box-shadow: 0 0 0 2.5px #ffe08a; } }
+.fv .marked { z-index: 6; animation: fv-mark .18s 4 alternate both; }
+@keyframes fv-mark { to { box-shadow: 0 0 0 3px #ffcb4d; transform: scale(1.16) rotate(-4deg); } }
+.fv .fl-status.pick p { display: block; }
+.fv-fate { display: flex; flex-wrap: wrap; gap: 3px 6px; }
+.fv-fate span { padding: 1px 8px; border-radius: 7px; background: rgba(0, 0, 0, .38); font-weight: 800; color: #fff3da; white-space: nowrap; }
+.fv-fate .up { color: #a9e67c; } .fv-fate .down { color: #ffb48f; } .fv-fate .bust { background: #d5281f; color: #fff; } .fv-fate .seven { background: #ffc93c; color: #4a1a00; }
+.fv .fl-choice.solo { grid-template-columns: 1fr; }
+.fv .fl-hit.danger { background: repeating-linear-gradient(-45deg, #d5281f 0 14px, #b01a16 14px 28px); }
+.fv-zoom { padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); gap: 14px; text-align: center; }
+.fv-zoom h3 { font: 400 23px/1.2 "FvTitle", "AbTitle", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.fv-zoom > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.fv-zoom > div button { position: relative; border: 0; background: none; padding: 0; border-radius: 9px; }
+.fv-zoom > div button .fl-card { --w: 66px; display: inline-grid; }
+.fv-zoom > div button.on { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #ff962e; }
+.fv-zoom > div button > small { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); background: #d5281f; color: #fff; font-weight: 800; font-size: 12px; padding: 1px 8px; border-radius: 7px; white-space: nowrap; }
+
+/* 飞出去的牌：弃牌撕成两半 */
+.fv-ghost { position: fixed; z-index: 44; width: 0; height: 0; pointer-events: none; }
+.fv-ghost > * { position: absolute; translate: -50% -50%; }
+.fv-ghost .fl-card { --w: var(--gw) !important; }
+.fv-ghost i { font-style: normal; left: 0; top: 0; } .fv-ghost .fl-num { font-size: calc(var(--w) * .7) !important; }
+.fv-ghost .l { clip-path: polygon(0 0, 56% 0, 46% 18%, 58% 36%, 44% 55%, 57% 74%, 48% 100%, 0 100%); }
+.fv-ghost .r { clip-path: polygon(56% 0, 100% 0, 100% 100%, 48% 100%, 57% 74%, 44% 55%, 58% 36%, 46% 18%); }
+
+/* 飞出去的行动牌压在所有人面前 */
+.fv .fl-center:has(.fl-stagecard) { z-index: 25; }
+/* 翻四张、接着处理 */
+.fv .fl-play { transition: translate .2s; } .fv .fl-center:has(.fl-f3) .fl-play { translate: 0 20px; }
+.fv .fl-f3 { background: #b3201c; } .fv .fl-f3 .fl-card.xs { --w: 24px; }
+.fv .fl-f3.rest { background: #571524; box-shadow: inset 0 0 0 1.5px var(--brass); }
+
+/* 大字 */
+.fv .fl-fx > b { font-size: clamp(30px, 8.4vw, 50px); text-shadow: 0 3px 0 rgba(30, 0, 6, .75), 0 0 8px rgba(28, 6, 11, .95); }
+.fv .fl-fx.big > b { font-family: "FvTitle", "FvNum", "AbTitle", "PingFang SC", "Microsoft YaHei", sans-serif; font-weight: 400; font-size: clamp(54px, 15.5vw, 112px); }
+.fv .fl-fx > span { background: rgba(28, 6, 11, .9); }
+.fv .fl-fx.big::before { background: radial-gradient(closest-side at 50% 50%, rgba(28, 6, 11, .78), transparent); }
+/* 小号大字压在爆牌指针上，垫一条深色 */
+.fv .fl-fx:not(.big)::before { content: ""; position: absolute; z-index: -1; inset: -14px 0; background: linear-gradient(90deg, transparent, rgba(28, 6, 11, .9) 22% 78%, transparent); }
+.fv .fl-fx.k-minus > b { color: #ff8a6a; } .fv .fl-fx.k-wipe > b { color: #d9a6f5; } .fv .fl-fx.k-lucky > b { color: #b6ec8a; }
+.fv .fl-fx.k-steal > b { color: #d9a6f5; } .fv .fl-fx.k-swap > b { color: #8fe0e2; } .fv .fl-fx.k-toss > b { color: #dfe0a0; } .fv .fl-fx.k-one > b, .fv .fl-fx.k-four > b { color: #ffb868; }
+.fv .fl-marquee { font-family: "FvNum", "Arial Rounded MT Bold", system-ui, sans-serif; font-weight: 400; }
+.fv .fl-marquee b { font-weight: 400; text-shadow: 0 .04em 0 #d5281f, 0 .08em 0 #6d0f16, 0 .12em .2em rgba(0, 0, 0, .6); }
+.fv .fl-marquee .seven { text-shadow: 0 .03em 0 #c47d12, 0 .06em 0 #7d4c08; }
+@media (min-width: 700px) and (max-height: 499px) { .fv .fl-choice b, .fv .fl-target.self b { font-size: 19px; } .fv-fate { font-size: 11px; } .fv-brutal { font-size: 11px; } }
+@media (max-width: 699px) { .fv .fl-opps.one.n3 .fl-opp-extra { min-height: 25px; } .fv .fl-opps.one.n3 .fl-opp-extra .fl-card.xs { --w: 18px; } }
+/* 大字出来时，牌堆和概率表让开，字才看得清 */
+.fv .fl-deck, .fv .fl-dial { transition: opacity .18s; }
+.fv:has(.fl-fx) .fl-deck { opacity: .16; }
+.fv:has(.fl-fx) .fl-dial, .fv:has(.fl-fx) .fl-spot { opacity: 0; }
+.fv:has(.fl-fx) .fl-spot:has(.fl-stagecard) { opacity: 1; }
+/* 提示条里已经写了现在几分 */
+.fv .fl-opp.can .fl-opp-pts { opacity: 0; }

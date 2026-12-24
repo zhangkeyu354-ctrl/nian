@@ -30,12 +30,14 @@ import { who } from "../../../packages/abraca/src/who.ts";
 import { attachDoodleDash } from "../src/dd-rooms.ts";
 import { splendorParty } from "../src/party-adapters/gm.ts";
 import { flip7Party } from "../src/party-adapters/fl.ts";
+import { attachFlip7V } from "../src/fv-rooms.ts";
+import { flip7VParty } from "../src/party-adapters/fv.ts";
 import { witsWagersParty } from "../src/party-adapters/ww.ts";
 import { doodleDashParty } from "../src/party-adapters/dd.ts";
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { vi.useRealTimers(); for (const fn of cleanups.splice(0)) await fn(); });
-const games = ["ab", "aw", "ag", "cr", "gh", "mi", "lv", "scout", "ll", "cz", "gm", "fl", "ww", "dd"] as const;
+const games = ["ab", "aw", "ag", "cr", "gh", "mi", "lv", "scout", "ll", "cz", "gm", "fl", "fv", "ww", "dd"] as const;
 type Game = (typeof games)[number];
 const emit = (s: Socket, event: string, data: object) => s.timeout(3000).emitWithAck(event, data);
 
@@ -56,6 +58,10 @@ async function table(game: Game) {
       case "fl": {
         const table = attachFlip7(io, child, opts);
         return flip7Party(table.rooms, child, table.broadcast);
+      }
+      case "fv": {
+        const table = attachFlip7V(io, child, opts);
+        return flip7VParty(table.rooms, child, table.broadcast);
       }
       case "ww": {
         const table = attachWitsWagers(io, child, opts);
@@ -107,7 +113,7 @@ async function table(game: Game) {
     const view = async () => (await emit(socket, game + ":join", auth)).snapshot;
     const act = async (type: string) => {
       const s = await view();
-      const route = { ab: "act", aw: "act", ag: "act", cr: "act", gh: "act", mi: "act", lv: "act", ll: "act", scout: "action", cz: "lobby", gm: "lobby", fl: "action", ww: "action", dd: "action" };
+      const route = { ab: "act", aw: "act", ag: "act", cr: "act", gh: "act", mi: "act", lv: "act", ll: "act", scout: "action", cz: "lobby", gm: "lobby", fl: "action", fv: "action", ww: "action", dd: "action" };
       const scout = game === "scout" ? { epoch: s.gameEpoch, round: 0 } : {};
       return emit(socket, game + ":" + route[game], { ...auth, version: s.version, seq: s.nextSeq, ...scout, action: game === "ag" ? { t: type } : { type } });
     };
@@ -128,7 +134,7 @@ describe.each(games)("%s 房间候场主动离开", game => {
     const party = await sync();
     expect(party.hostId).toBe(host.id);
     expect.soft(party.status.seatMemberIds).toEqual(retained.map(p => p.id));
-    if (["gm", "fl", "ww", "dd"].includes(game)) {
+    if (["gm", "fl", "fv", "ww", "dd"].includes(game)) {
       // 已打开的子桌要收到新人数和权限，不能依靠重进房间刷新。
       await vi.waitFor(() => expect(host.updates).toContain(retained.length));
     }

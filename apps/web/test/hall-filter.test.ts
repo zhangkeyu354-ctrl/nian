@@ -17,7 +17,7 @@ describe("大厅筛选", () => {
   it("搜索中文名、英文名（不分大小写和空格）、类型", () => {
     expect(filterGames(GAMES, null, "牛头").map((g) => g.id)).toEqual(["nm"]);
     expect(filterGames(GAMES, null, "skull king").map((g) => g.id)).toEqual(["sk"]);
-    expect(filterGames(GAMES, null, "FLIP7").map((g) => g.id)).toEqual(["fl"]);
+    expect(filterGames(GAMES, null, "FLIP7").map((g) => g.id)).toEqual(["fv", "fl"]);
     expect(filterGames(GAMES, null, "隐藏身份").length).toBeGreaterThan(2);
   });
   it("人数和搜索同时生效；没结果时返回空", () => {
