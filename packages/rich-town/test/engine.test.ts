@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAPS, STREETS, TILES } from "../src/map.ts";
 import { CARD, CARDS, CHANCES, FATES, FREE, LOOKS, MINIS, NEWS, PUBLIC, SALE, TOOLS } from "../src/content.ts";
-import { firmOf, showAt, soonText, ahead, halted, chairman, barred, place, turnOrder, targetOf, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
+import { inside, firmOf, showAt, soonText, ahead, halted, chairman, barred, place, turnOrder, targetOf, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
 import type { GodId, RoleId } from "../src/content.ts";
 import { TUG, openTable, playTable, tugAt } from "../src/table.ts";
 import { botAct } from "../src/bot.ts";
@@ -234,7 +234,7 @@ describe("股市", () => {
       const { s, p, q, P, Q } = duo(5, [up > 0 ? "red" : "black"], []); Q.stocks[1] = 20; P.stocks[1] = 5; Q.cash = P.cash = 50000; const was = s.price[1];
       expect(apply(s, p, { a: "card", card: up > 0 ? "red" : "black", co: 1 })).toBeNull();
       for (let i = 1; i <= 3; i++) {
-        expect(halted(s, 1), `第 ${i} 轮`).toBe(up); expect(s.price[1]).toBeCloseTo(was * (1 + up * 0.1) ** i, 0);
+        expect(halted(s, 1), `第 ${i} 轮`).toBe(up); expect(s.price[1]).toBeCloseTo(was * (1 + up * RULES.stock.limit) ** i, 0);
         for (const X of [P, Q]) X.stuck = 0; if (up > 0) { expect(apply(s, q, { a: "stock", co: 1, n: 1 })).toMatch("涨停"); expect(apply(s, q, { a: "stock", co: 1, n: -1 })).toBeNull(); } else { expect(apply(s, q, { a: "stock", co: 1, n: -1 })).toMatch("跌停"); expect(apply(s, q, { a: "stock", co: 1, n: 1 })).toBeNull(); }
         turn(s);
       }
@@ -247,14 +247,28 @@ describe("股市", () => {
     const a = P.stat["-loss"], b = Q.stat["-loss"]; expect(a).toBeGreaterThan(400); expect(a / b).toBeCloseTo(3, 1); void p; void q; expect(s.profit[0]).toBe(0);
     const g = duo(7, [], []); g.P.stocks = [30, 0, 0, 0, 0]; g.Q.stocks = [10, 0, 0, 0, 0]; g.s.profit = [4000, 0, 0, 0, 0]; g.s.round = 4; turn(g.s); expect(g.P.stat.dividend / g.Q.stat.dividend).toBeCloseTo(3, 1); expect(g.P.stat["-loss"] ?? 0).toBe(0);
   });
+  it("内幕消息只有老板和停在公司的人看得到，轮末真的照它入账；联机时别人那份是空的", async () => {
+    const { viewFor } = await import("../src/net.ts"); const { s, p, q, P, Q } = duo(11, [], []); P.cash = Q.cash = 50000; expect(inside(s, p, 1)).toBeNull();
+    expect(apply(s, p, { a: "stock", co: 1, n: 5 })).toBeNull(); const v = inside(s, p, 1)!; expect(v).toBeTypeOf("number"); expect(inside(s, p, 2)).toBeNull(); expect(inside(s, q, 1)).toBeNull(); expect(inside(s, -1, 1)).toBeNull();
+    s.mkt!.heard = [[], [], [q], [], []]; expect(inside(s, q, 2)).toBeTypeOf("number");
+    for (const i of [-1, 0, 1, 2, 3]) { const w = viewFor(s, i); w.mkt!.next!.forEach((x, c) => expect(x).toBe(inside(s, i, c))); expect(w.mkt!.heard!.flat().every((k) => k === i)).toBe(true); for (let c = 0; c < 5; c++) expect(inside(w, i, c)).toBe(inside(s, i, c)); }
+    const had = s.profit[1]; let biz = 0; const r = s.round; let g = 0; while (s.round === r && ++g < 3000) { biz = s.mkt!.biz[1]; const w = waiting(s)[0]; expect(apply(s, w, botAct(s, w, { stock: 0, cards: false }))).toBeNull(); } expect(s.profit[1] - had - biz).toBe(v); expect(s.mkt!.heard).toBeUndefined();
+  });
+  it("大家净买，轮末股价多涨；净卖就多跌，一轮有上限；同一轮买了又卖不算", () => {
+    const { s, p, P } = duo(12, [], []); P.cash = 50000; for (const n of [20, -5]) expect(apply(s, p, { a: "stock", co: 0, n })).toBeNull(); expect(s.mkt!.flow![0]).toBe(15);
+    // 停在这一轮的最后一步，只改净买卖几股，看同一步定出的新股价
+    const r = s.round; let was = s, x = { a: "" } as ReturnType<typeof botAct>, w = 0, g = 0; while (s.round === r && ++g < 3000) { was = structuredClone(s); w = waiting(s)[0]; x = botAct(s, w, { stock: 0, cards: false }); expect(apply(s, w, x)).toBeNull(); }
+    const end = (n: number) => { const c = structuredClone(was); c.price[0] = 100; c.mkt = { ...c.mkt!, base: c.price.slice(), trend: [0, 0, 0, 0, 0], biz: [0, 0, 0, 0, 0], work: [0, 0, 0, 0, 0], next: [0, 0, 0, 0, 0], flow: [n, 0, 0, 0, 0] }; expect(apply(c, w, x)).toBeNull(); return c.price[0]; };
+    expect(end(20) - end(0)).toBeCloseTo(4, 1); expect(end(0) - end(-20)).toBeCloseTo(4, 1); expect(end(60)).toBe(end(20)); expect(end(-60)).toBe(end(-20));
+  });
   it("从别人手里抢下老板，播报并涨价，一家一轮最多涨一次", () => {
     const { s, p, q, P, Q } = duo(8, [], []); P.cash = Q.cash = 50000; P.stuck = Q.stuck = 0; apply(s, p, { a: "stock", co: 2, n: 5 }); expect(s.ev.some((x) => x.k === "boss")).toBe(false); const was = s.price[2];
     apply(s, q, { a: "stock", co: 2, n: 6 }); expect(s.ev.find((x) => x.k === "boss")).toMatchObject({ p: q, co: 2, old: p }); expect(s.price[2]).toBeCloseTo(was * 1.05, 0); const now = s.price[2];
     apply(s, p, { a: "stock", co: 2, n: 5 }); expect(s.ev.find((x) => x.k === "boss")).toMatchObject({ p }); expect(s.price[2]).toBe(now);
   });
-  it("每轮报一次行情，涨跌不过一成；以前开的局接着打也不出错", () => {
+  it("每轮报一次行情，涨跌不过停板；以前开的局接着打也不出错", () => {
     const s = begin(4, 9, {}); delete s.mkt; let n = 0, g = 0, seen = -1;
-    while (!s.over && ++g < 30000) { const p = waiting(s)[0]; expect(apply(s, p, botAct(s, p))).toBeNull(); n += s.ev.filter((x) => x.k === "market").length; if (s.round !== seen && s.mkt) { seen = s.round; s.price.forEach((v, c) => expect(Math.abs(v / s.mkt!.base[c] - 1)).toBeLessThan(0.102)); } }
+    while (!s.over && ++g < 30000) { const p = waiting(s)[0]; expect(apply(s, p, botAct(s, p))).toBeNull(); n += s.ev.filter((x) => x.k === "market").length; if (s.round !== seen && s.mkt) { seen = s.round; s.price.forEach((v, c) => expect(Math.abs(v / s.mkt!.base[c] - 1)).toBeLessThan(RULES.stock.limit + 0.002)); } }
     expect(n).toBe(s.rounds - 1);
   }, 30000);
 });
