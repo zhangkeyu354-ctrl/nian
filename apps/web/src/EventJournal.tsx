@@ -43,7 +43,6 @@ export function EventJournal({
                   {icons[e.type] && <b aria-hidden="true">{icons[e.type]} </b>}
                   {eventText(state, e)}
                 </p>
-                <small>#{e.seq}</small>
               </div>
             ))}
         </section>

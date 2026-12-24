@@ -97,7 +97,7 @@ export function eventText(s: GameState, e: Event) {
           : `${a}挣脱失败（没有大成功），杀手可以扛着走。`;
       return `${d.kind === "locker" ? "被占用的储物柜" : a}检定结算：${({ failure: "失败", success: "成功", great_success: "大成功" } as Record<string, string>)[d.result] ?? "已结算"}。`;
     case "PROP_PROGRESS":
-      return `道具进度变为${d.progress}。`;
+      return `${propNames[s.props.find((p) => p.id === d.propId)?.kind ?? ""] ?? "道具"}的进度变为 ${d.progress}/3。`;
     case "GENERATOR_COMPLETED":
       return "一台发电机已完成。";
     case "GENERATOR_DAMAGED":

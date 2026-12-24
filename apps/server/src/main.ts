@@ -1065,6 +1065,7 @@ function scheduleDbdBot(room: Room) {
   if (![...room.connections.values()].some(count => count > 0) || !room.hasBotWork()) return;
   const version = room.file.commands.length;
   const stage = room.file.stage;
+  // 上一步掷了骰：等大家看完骰子落定和结果再走，不然画面会越积越多
   const timer = setTimeout(() => {
     dbdBotTimers.delete(room.code);
     if (store.rooms.get(room.code) !== room || room.file.stage !== stage ||
@@ -1076,7 +1077,7 @@ function scheduleDbdBot(room: Room) {
     } catch (e) {
       console.warn("黎明杀机人机未能行动", room.code, e instanceof Error ? e.message : e);
     }
-  }, 1000 + Math.floor(Math.random() * 1001));
+  }, (room.justRolled ? 2600 : 1000) + Math.floor(Math.random() * 700));
   timer.unref();
   dbdBotTimers.set(room.code, timer);
 }
