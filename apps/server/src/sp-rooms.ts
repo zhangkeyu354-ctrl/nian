@@ -13,6 +13,7 @@ import {
   type TrickSet,
   type Command,
 } from "../../../packages/spots/src/index.ts";
+import { freshLog, showMs } from "../../../packages/spots/src/show.ts";
 import { botMove } from "../../../packages/spots/src/bot.ts";
 import { SP_EVENTS as E, SP_EMOTES, type SPAction, type SPSnapshot } from "../../../packages/shared/src/sp-protocol.ts";
 
@@ -39,6 +40,8 @@ const GAME = new Set(["TRICK", "SCORE", "PLACE", "REROLL", "CONTINUE", "STOP"]);
 export class SPRoom {
   get code() { return this.file.code; }
   connections = new Map<string, number>();
+  /** 上一步的演出要多久；人机等大家看完再动。不进存档，重启后当作已经演完 */
+  private showing = 0;
   constructor(public file: SPFile, public directory: string, public options: Options = {}) {}
   static create(code: string, directory: string, options: Options = {}) {
     ensure(/^[A-Z2-9]{4}$/.test(code), "房间号无效");
@@ -93,7 +96,7 @@ export class SPRoom {
         this.file.players.forEach((p) => (p.ready = !!p.bot));
       } else if (this.file.state) {
         ensure(GAME.has(c.type), "对局进行中不能修改大厅设置");
-        this.file.state = reduceSP(this.file.state, { ...(c as object), actor: seat } as Command);
+        this.advance({ ...(c as object), actor: seat } as Command);
       } else
         switch (c.type) {
           case "SET_SETTINGS": {
@@ -143,14 +146,19 @@ export class SPRoom {
       return { changed: true };
     });
   }
+  private advance(c: Command) {
+    const prev = this.file.state!;
+    this.file.state = reduceSP(prev, c);
+    this.showing = showMs(freshLog(prev, this.file.state));
+  }
   /** 轮到人机时自动行动；返回是否有变化 */
   botTick(now = Date.now()) {
     const st = this.file.state;
     if (!st || st.phase === "FINISHED") return false;
     const seat = this.file.players[st.turn];
-    if (!seat?.bot || now - this.file.updatedAt < (st.step?.kind === "PLACE" ? 1500 : 1300)) return false;
+    if (!seat?.bot || now - this.file.updatedAt < this.showing + (st.step ? 550 : 750)) return false;
     return this.transaction(() => {
-      this.file.state = reduceSP(st, botMove(st, st.turn));
+      this.advance(botMove(st, st.turn));
       this.file.version++;
       return true;
     });
