@@ -616,7 +616,7 @@ export function Board({
                       onClick={(e) => {
                         e.stopPropagation();
                         click(() =>
-                          phone && reachable
+                          (phone || !actionable.includes(a.id)) && reachable
                             ? onRoom(n.id)
                             : tiny
                               ? phone
@@ -729,7 +729,7 @@ export function Board({
                       onClick={(e) => {
                         e.stopPropagation();
                         click(() =>
-                          phone && reachable
+                          (phone || !available) && reachable
                             ? onRoom(n.id)
                             : tiny && !available
                               ? phone

@@ -146,7 +146,7 @@ await p.evaluate(() => {
   svg.insertBefore(under, firstRoom); svg.appendChild(over);
   svg.setAttribute("viewBox", "-110 -290 1400 1050");
   document.documentElement.dataset.tilt = "on";
-  document.querySelectorAll(".action-callouts,.major-notice,.phone-latest,.zoom-controls").forEach((e) => ((e as HTMLElement).style.display = "none"));
+  document.querySelectorAll(".dt-notes,.zoom-controls").forEach((e) => ((e as HTMLElement).style.display = "none"));
 });
 await p.waitForTimeout(800);
 await p.locator(".map-viewport").screenshot({ path: SP + "map_macmillan.png" });

@@ -59,11 +59,11 @@ try {
     if (kind === "repair") await p.locator("[data-contact]").first().waitFor();
     else {
       await drainUI(p);
-      await p.getByTestId("major-notice").waitFor();
+      await p.getByTestId("action-callouts").waitFor();
     }
     assert.equal(
       await p
-        .locator(".major-notice")
+        .locator(".dt-notes")
         .evaluateAll((es) =>
           es.every((e) => getComputedStyle(e).pointerEvents === "none"),
         ),

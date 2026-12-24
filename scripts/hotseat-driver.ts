@@ -27,6 +27,8 @@ export async function drainUI(
       await onDice?.();
       await page.getByTestId("ack-dice").click();
       idle = 0;
+    } else if (await page.locator(".mobile-dock[data-busy]").count()) {
+      idle = 0; // 骰子和动作还在演，画面停在上一步
     } else if (++idle >= 3) break;
     // Dice can enqueue feedback on the next render. Observe a settled queue.
     await page.waitForTimeout(50);
@@ -34,6 +36,7 @@ export async function drainUI(
   }
   if (await page.getByTestId("uncover").count())
     await page.getByTestId("uncover").click();
+  await page.waitForFunction(() => !document.querySelector(".mobile-dock[data-busy]"));
 }
 /** 对局画面在手机和电脑上是同一套，都走同一个点按驱动 */
 export async function clickUI(page: Page, c: Command) {

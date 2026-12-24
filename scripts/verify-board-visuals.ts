@@ -58,7 +58,7 @@ for (const seed of [1701, 2903]) {
     await drainUI(p, async () => {
       if (
         !diceCaptured &&
-        (await p.locator(".dice-overlay").innerText()).includes("检定结果")
+        (await p.locator(".dice-overlay").innerText()).length > 0
       ) {
         await p.waitForTimeout(700);
         await p.screenshot({ path: `${out}/黑色检定骰.png` });
@@ -134,7 +134,6 @@ for (const seed of [1701, 2903]) {
     assert(!overflow, "no page overflow");
     await p.evaluate(() => window.scrollTo(0, 0));
     if (screen.name === "手机横屏") {
-      await p.getByLabel("横屏查看棋盘", { exact: true }).click();
       await p.waitForTimeout(200);
       await p.getByLabel("定位当前角色", { exact: true }).click();
     }
@@ -163,9 +162,7 @@ for (const seed of [1701, 2903]) {
         "phone buttons >=48px; small prop images have large dock actions",
       );
       await p.getByLabel("定位当前角色", { exact: true }).click();
-      await p.getByLabel("横屏查看棋盘", { exact: true }).click();
-      assert.equal(await p.locator(".board-expanded").count(), 1);
-      const rotated = await p.getByTestId("board").getAttribute("viewBox");
+      const still = await p.getByTestId("board").getAttribute("viewBox");
       const box = (await p.locator(".map-viewport").boundingBox())!;
       const x = Math.round(box.x + box.width / 2),
         y = Math.round(box.y + box.height / 2),
@@ -185,22 +182,17 @@ for (const seed of [1701, 2903]) {
       await p.waitForTimeout(80);
       assert.notEqual(
         await p.getByTestId("board").getAttribute("viewBox"),
-        rotated,
-        "software landscape supports actual touch pan",
+        still,
+        "one-finger pan moves the map",
       );
       assert.equal(
         JSON.parse(await p.evaluate(() => window.render_game_to_text())).events,
         s.events.length,
         "view gesture does not mutate game",
       );
-      await p.screenshot({ path: `${out}/${seed}_竖屏切换横屏.png` });
-      await p.getByLabel("横屏查看棋盘", { exact: true }).click();
+      await p.screenshot({ path: `${out}/${seed}_竖屏拖动地图.png` });
     }
-    if (screen.name === "手机横屏")
-      await p.getByLabel("横屏查看棋盘", { exact: true }).click();
     // 全图验收截图：房间数、路线图标数、像素内容三项全部通过才算合格
-    if (screen.name === "手机横屏")
-      await p.getByLabel("横屏查看棋盘", { exact: true }).click();
     await p.getByLabel("复位地图", { exact: true }).click();
     await p.waitForTimeout(300);
     const expected =
@@ -214,8 +206,6 @@ for (const seed of [1701, 2903]) {
     );
     if (await p.getByLabel("返回行动", { exact: true }).count())
       await p.getByLabel("返回行动", { exact: true }).click();
-    if (screen.name === "手机横屏")
-      await p.getByLabel("横屏查看棋盘", { exact: true }).click();
     records.push({
       fullBoardCheck: full,
       seed,
