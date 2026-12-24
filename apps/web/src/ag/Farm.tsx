@@ -17,6 +17,11 @@ const around = ({ row, col }: Tile) => [`H-${row}-${col}`, `H-${row + 1}-${col}`
 export function ring(tiles: Iterable<string>) { const n = new Map<string, number>(); for (const k of tiles) for (const e of around(tileOf(k))) n.set(e, (n.get(e) ?? 0) + 1); return [...n].filter(([, c]) => c === 1).map(([e]) => e); }
 type Extra = PlayerState & { color: string; farmTerrain?: (Tile & { kind: string; covered?: unknown })[]; roomAnimalZones?: Zone[]; stableAnimalZones?: Zone[]; farmyardSpaceStates?: (Tile & { goods?: Record<string, number>; resources?: Record<string, number> })[] };
 
+/** 这一家的牲口住在哪些格子上：牧场整片都算。牌上的不算。 */
+export function herdTiles(p: PlayerState): string[] {
+  const x = p as Extra, lone = [...x.roomAnimalZones ?? [], ...x.stableAnimalZones ?? []].filter(z => z.animalCount > 0 || Object.values(z.animalCounts ?? {}).some(Boolean));
+  return [...p.pastures.filter(q => q.animalCount > 0).flatMap(q => q.tiles.map(key)), ...lone.flatMap(z => { const t = spotOf(z); return t ? [key(t)] : []; })];
+}
 /** show：选中以后先在这格上摆个样子看看。 */
 export interface Mark { label?: string; on?: boolean; /** 能点，但不亮框 */ quiet?: boolean; crop?: string; show?: "field" | "room" | "stable" }
 /** 安置牲口时还没定下来的住法：哪一栏住了几只什么。 */
@@ -51,7 +56,7 @@ export function Farm({ p, view, marks, onTile, edges, chosen, onEdge, zones, dig
   const water = p.water, canals = new Set(water?.canals);
   const perRoom = Math.max(1, Math.ceil(here.length / Math.max(1, p.roomTiles.length))), first = p.roomTiles[0] && key(p.roomTiles[0]);
   const spot = (e: string) => { const [d, r, c] = e.split("-"); return { "data-dir": d, style: { "--r": r, "--c": c, zIndex: +r * 2 + (d === "H" ? 2 : 3) } as CSSProperties }; };
-  return <div className="ag-farm" data-small={small || undefined} data-player={p.id} data-season={seasonOf(view)} data-asking={marks?.size || edges?.size || dig ? "" : undefined} data-water={water ? "" : undefined} data-pens={pens ? "" : undefined} style={{ ...tint(x.color), "--dusk": view.over ? 0 : dusk(view) } as CSSProperties}><div className="ag-land">
+  return <div className="ag-farm" data-small={small || undefined} data-player={p.id} data-season={seasonOf(view)} data-asking={pens && marks?.size || marks && [...marks.values()].some(m => !m.quiet) || edges?.size || dig ? "" : undefined} data-water={water ? "" : undefined} data-pens={pens ? "" : undefined} style={{ ...tint(x.color), "--dusk": view.over ? 0 : dusk(view) } as CSSProperties}><div className="ag-land">
     {Array.from({ length: 15 }, (_, i) => {
       const t = { row: Math.floor(i / 5), col: i % 5 }, k = key(t), room = rooms.has(k), f = fields.get(k), ground = terrain.get(k), mark = marks?.get(k), tree = water?.trees[k] ?? 0, mill = water?.mills[k], snack = water?.food[k] ?? 0, loot = Object.entries(mill?.goods ?? {}).filter(([, n]) => n), stack = f?.stacks.filter(s => s.remaining > 0) ?? [], animals = beasts.get(k) ?? [], wild = ground === "forest" || ground === "moor";
       const what = room ? "房间" : f ? stack.length ? stack.map(s => `${say("resources." + s.kind)} ${s.remaining}`).join("，") : "空田" : tree ? `${tree} 级果树` : mill ? `${millName(mill.id)}，${millLevel(water!, k)} 级` : ground === "forest" ? "林地" : ground === "moor" ? "沼泽" : inside.has(k) ? "牧场" : stables.has(k) ? "畜栏" : "空地";

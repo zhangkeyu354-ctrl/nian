@@ -27,7 +27,7 @@ export interface GameState { round: number; phase: string; currentPlayerIndex: n
 export interface DraftPool { occ: string[]; minor: string[] }
 export interface Draft { seatOrder: string[]; stages: { kind: string; totalRounds: number; seats: Record<string, { kept: DraftPool; inbox: Record<number, DraftPool> }> }[] }
 export interface Score { playerId: string; playerName: string; total: number; categories: { key: string; total: number; quantity?: number }[] }
-export interface Response { ok: boolean; error?: string; state: GameState; interaction: Interaction; scores?: Score[] | null; actionAvailability?: Record<string, boolean>; pastureCapacities?: Record<string, Record<string, number>>; historyLength: number }
+export interface Response { ok: boolean; error?: string; state: GameState; interaction: Interaction; scores?: Score[] | null; actionAvailability?: Record<string, boolean>; /** 手牌和主要改良现在打不打得出，键是「occupation:牌」「minor:牌」「major:牌」 */ cardAvailability?: Record<string, boolean>; pastureCapacities?: Record<string, Record<string, number>>; historyLength: number }
 export interface SetupOptions { playerCount: number; playerNames?: string[]; soloHandMode?: "random" | "choose-7"; draftMode?: "simultaneous"; draftPoolSize?: number; deckIds?: string[]; cardEdition?: "classic"; classicDeckIds?: string[]; enableParentCards?: boolean; draftParents?: boolean; enableThroughTheSeasons?: boolean; enableFarmersOfTheMoor?: boolean; enableMoorBalanceRules?: boolean; enableSnakeOpening?: boolean; enableTeamPlay?: boolean; /** 不发手牌 */ withoutHands?: boolean; /** 灌溉，要和不发手牌一起开 */ enableIrrigation?: boolean }
 export class GameCore {
   constructor(options: { stateOrSeed?: unknown; initialStateOptions?: SetupOptions });

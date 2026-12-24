@@ -403,6 +403,9 @@ export const reorganizeAction: ActionDefinition = {
   descriptionKey: 'actions.reorganize.description',
   roundAvailable: 1,
   gainPerRound: {},
+  // 本站加的：轮到自己、还没派人的时候可以随手挪牲口（规则书允许随时挪）
+  anytime: true,
+  idleOnly: true,
   canBeExecutedByPlayer: () => true,
   costPreview: {
     isStructurallyPossible: () => true,
