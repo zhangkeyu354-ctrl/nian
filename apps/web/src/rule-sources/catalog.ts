@@ -35,6 +35,15 @@ export const catalog: Catalog = {
     { section: "base", name: "规则程序", kind: "community", note: "在开源项目 Open Agricola 上改成联机版，按 Apache-2.0 许可使用，作者 titanxxh 和各位贡献者。", sources: [{ title: "Open Agricola", url: "https://github.com/titanxxh/open-agricola" }] },
     { section: "base", name: "中文卡文", kind: "community", note: "来自 Open Agricola 的中文翻译，少量词句由本站统一。", sources: [{ title: "Open Agricola 中文翻译", url: "https://github.com/titanxxh/open-agricola-i18n" }] },
   ],
+  gc: [
+    { section: "base", name: "基础版 · 4–8 人", kind: "official", note: "底细、枪、装备、受伤和胜负照出版社第四版英文规则书。4 到 7 人用几张底细，来自较早版本的说明，第四版没有逐张核对过。", sources: [{ title: "Overworld Games · Good Cop Bad Cop 第四版英文规则书", url: "https://pullthepingames.com/images/rules/goodcopbadcop/gcbc_4th_edition_rules_english.pdf", locator: "全文" }] },
+    { section: "variant", name: "潜伏战线", kind: "official", note: "13 张卧底牌照第二版规则书，走私客是官方单独发行的一张。只加了看得清牌面的 3 种装备，另外 7 种没有放进来。", sources: [{ title: "Undercover 第二版英文规则书", url: "https://pullthepingames.com/images/rules/gcbcuc/undercover_2nd_edition_rules_english.pdf", locator: "全文" }] },
+    { section: "variant", name: "晋升", kind: "official", note: "勋章、22 张晋升牌和 10 种装备，照第二版规则书。", sources: [{ title: "Promoted 第二版英文规则书", url: "https://pullthepingames.com/images/rules/gcbcpt/promoted_2nd_edition_rules_english.pdf", locator: "全文" }] },
+    { section: "variant", name: "僵尸", kind: "official", note: "照第一版规则书。装备「闹钟」的图和说明互相矛盾，没有放进来。", sources: [{ title: "Zombies 英文规则书", url: "https://pullthepingames.com/images/rules/gcbczom/zombies_1st_edition_rules_english.pdf", locator: "全文" }] },
+    { section: "house", name: "用装备的时间", kind: "site", note: "桌上可以随时喊停用装备，网上改成别人宣布行动后等一会儿：开枪 14 秒，其他 7 秒。只问用得上的人，也可以打开「不是开枪就别问我」。", sources: [] },
+    { section: "house", name: "规则书没写清的地方", kind: "site", note: "头盔挡下的那一枪也算用掉行动，枪放回桌上。污染和栽赃落在同一张上就抵消。军火贩子叫的人可以不拿枪。输血要两位首领都翻开。朝僵尸开枪，枪能留着。勋章和晋升牌只跟着这间房。", sources: [] },
+    { section: "house", name: "没有做的部分", kind: "site", note: "扩展一次只能开一种。「炸弹客与叛徒」、三人局和旧版的牌没有做。", sources: [] },
+  ],
   ld: [
     { section: "base", name: "合作玩法（入门、标准）· 2–10 人", kind: "official", note: "水壶 7 格、三个出发词、宝藏和出口、陷阱、诅咒和护身符，照出版社规则书。", sources: [{ title: "Floodgate · Landmarks 英文规则书", url: "https://cdn.shopify.com/s/files/1/2319/3985/files/Landmarks_-_Rulebook.pdf?v=1723060511", locator: "合作模式全文" }] },
     { section: "variant", name: "双队对抗 · 4–10 人", kind: "official", note: "两位向导看同一张地图，先拿到 4 份宝藏的队赢。后出手的队多一枚护身符。", sources: [{ title: "Floodgate · Landmarks 英文规则书", url: "https://cdn.shopify.com/s/files/1/2319/3985/files/Landmarks_-_Rulebook.pdf?v=1723060511", locator: "对抗模式" }] },
