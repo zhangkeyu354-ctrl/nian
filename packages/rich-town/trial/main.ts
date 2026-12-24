@@ -84,7 +84,8 @@ wire($("pn")); wire($("box"));
 function bare(cap: string, rows: Btn[][]) { $("pn").className = "bare"; $("pn").innerHTML = `${tipOf}${cap ? `<span class="cap">${cap}</span>` : ""}${rows.map((r) => `<div class="row">${r.map(B).join("")}</div>`).join("")}`; }
 let markOf = "", tipOf = "", shown: Pend | null = null;
 function panel(h: string, sub: string, b: Btn[] = [], more = "") { const fresh = !!s && shown !== s.pend; shown = s?.pend ?? null; $("pn").className = fresh ? "in" : ""; if (markOf) h = `${markOf}<span>${h}</span>`; sub = tipOf ? `${tipOf}${sub}` : sub; $("pn").innerHTML = `<h3>${h}</h3><div class="sub">${sub}</div>${more}<div class="row">${b.map(B).join("")}</div>`; }
-function dialog(h: string, body: string, canClose = true) { $("box").classList.toggle("in", !$("dlg").classList.contains("on")); $("box").innerHTML = `<div class="top"><h3>${h}</h3>${canClose ? B(["关闭", close]) : ""}</div>${body}`; $("dlg").classList.add("on"); }
+let miniOn = false;
+function dialog(h: string, body: string, canClose = true) { /* 小游戏正在比的时候，看日志、看头像这些不能把赛场盖掉，不然成绩交不上 */ if (canClose && miniOn && $("dlg").classList.contains("on") && $("box").hasAttribute("data-hold")) { toast("先比完这一场"); return; } $("box").toggleAttribute("data-hold", !canClose); $("box").classList.toggle("in", !$("dlg").classList.contains("on")); $("box").innerHTML = `<div class="top"><h3>${h}</h3>${canClose ? B(["关闭", close]) : ""}</div>${body}`; $("dlg").classList.add("on"); }
 function close() { $("dlg").classList.remove("on"); }
 /** 名单里的小头像 */
 const fc = (p: number) => (face[p] ? `<img class="fc" src="${face[p]}" alt="">` : "");
@@ -320,7 +321,6 @@ const leave = () => { eye = { own: false, i: 0 }; close(); void act(I, { a: "lea
 function auction(d: Extract<Pend, { k: "auction" }>) { const T = TILES[d.tile], P = me(), v0 = lotValue(s, d.tile); const l = [0.7, 0.85, 1, 1.2].map((k) => Math.max(d.min ?? 0, Math.round(v0 * k / 10) * 10)); panel(`拍卖：${T.name}`, `${d.from !== undefined ? `${NM[d.from]}的地，${s.props[d.tile].lv} 层，至少 ${fm(d.min!)}，钱归${NM[d.by!]}。` : ""}暗标，出价最高的人买下。现值 ${fm(v0)}`, [...[...new Set(l)].map((v, i): Btn => [fm(v), () => crowd({ a: "bid", bid: v }), i === 1 ? "go" : "alt", P.cash < v]), ["不要", () => crowd({ a: "bid", bid: 0 })]]); }
 
 /* ---------- 小游戏 ---------- */
-let miniOn = false;
 /** 自己玩的时候，上面一行显示对手做到哪了。up 一路加分，out 到了就停，time 比谁先做完。 */
 const PACE: Partial<Record<MiniId, ["up" | "out" | "time", number]>> = { coins: ["up", 14], mole: ["up", 14], shade: ["up", 18], stopgo: ["up", 14], needle: ["up", 9], gun: ["up", 15], gone: ["up", 16], balloon: ["up", 15], dodge: ["out", 1], stack: ["out", 0.8], wire: ["out", 0.75], lights: ["out", 0.3], code: ["out", 0.35], odd: ["time", 0], order: ["time", 0], pairs: ["time", 0] };
 function rivals(g: MiniId, foes: number[], raw: Record<number, number>) {
@@ -348,7 +348,7 @@ async function runMini() {
   const { stake, intro } = brief(d);
   if (d.who.includes(I)) {
     await new Promise<void>((ok) => dialog(intro[0], `${intro[1]}<div class="row">${B(["开始", () => ok(), "go"])}</div>`, false)); if (my !== gen) { miniOn = false; return; }
-    $("box").innerHTML = `<h3>${M.name}</h3><div class="sub live">${M.text}</div><div class="arena"></div>`; const a = $("box").querySelector(".arena") as HTMLElement; backdrop(a, d.game); if (!M.mind) { a.innerHTML = shout("预备", "#fff", 56); snd("ready"); await wait(750); if (my !== gen) { miniOn = false; return; } a.innerHTML = ""; } const stop = rivals(d.game, foes, raw); raw[I] = d.game === "tomb" ? await tomb(a, d.seed, foes.map((p) => ({ name: NM[p], at: raw[p] }))) : await PLAY[d.game]!(a, ctx); Object.assign(raw, ctx.out); stop(); if (my === gen) await reveal(d.game, d.who, raw);
+    $("box").setAttribute("data-hold", ""); $("box").innerHTML = `<h3>${M.name}</h3><div class="sub live">${M.text}</div><div class="arena"></div>`; const a = $("box").querySelector(".arena") as HTMLElement; backdrop(a, d.game); if (!M.mind) { a.innerHTML = shout("预备", "#fff", 56); snd("ready"); await wait(750); if (my !== gen) { miniOn = false; return; } a.innerHTML = ""; } const stop = rivals(d.game, foes, raw); raw[I] = d.game === "tomb" ? await tomb(a, d.seed, foes.map((p) => ({ name: NM[p], at: raw[p] }))) : await PLAY[d.game]!(a, ctx); Object.assign(raw, ctx.out); stop(); if (my === gen) await reveal(d.game, d.who, raw);
   } else if (!me().out) await new Promise<void>((ok) => dialog(`${NM[d.who[0]]}和${NM[d.who[1]]}决斗：${M.name}`, `<div class="sub">${stake ? stake + "。" : ""}猜谁赢，猜中拿 ${RULES.betPrize} 点券</div><div class="row">${d.who.map((p) => B([NM[p], () => { bet = p; ok(); }, "alt"])).join("")}</div>`, false));
   if (my !== gen) { miniOn = false; return; } let sc = raw; if (d.game === "tomb") { const f = tombFall(d.seed || 1); sc = {}; for (const p in raw) sc[p] = raw[p] < f ? raw[p] : 0; } else if (["unique", "boxes"].includes(d.game)) sc = mindScores(d.game, raw);
   close(); miniOn = false; brisk(false); const order = waiting(s), last = order.pop()!, give = (p: number): Action => (d.who.includes(p) ? { a: "score", score: sc[p] } : { a: "bet", bet: p === I ? bet : d.who[ri(2)] }); for (const p of order) apply(s, p, give(p)); void act(last, give(last));
@@ -419,7 +419,7 @@ async function runNet(d: Mini) {
   }
   if (!live()) return; const names = d.who.map((p) => NM[p]).join("、"); if (!play && !versus) { close(); panel(`${names}在比${M.name}`, "他们各玩各的，比完一起看结果"); return; }
   const got = () => (s.pend?.k === "mini" ? s.pend.got : {}); if (!versus && !waiting(s).includes(I)) { dialog(M.name, '<div class="sub">你的成绩已经交了，等其他人比完</div>', false); return; }
-  $("box").innerHTML = `<h3>${M.name}</h3><div class="sub live">${M.text}</div><div class="arena"></div>`; $("dlg").classList.add("on"); const a = $("box").querySelector(".arena") as HTMLElement; backdrop(a, d.game);
+  $("box").setAttribute("data-hold", ""); $("box").innerHTML = `<h3>${M.name}</h3><div class="sub live">${M.text}</div><div class="arena"></div>`; $("dlg").classList.add("on"); const a = $("box").querySelector(".arena") as HTMLElement; backdrop(a, d.game);
   /* 被电脑代走过的人，手一碰就算回来了，不然打到一半就被记最低分 */ if (play && room?.players[I]?.away) a.addEventListener("pointerdown", () => net?.ack(rev, true), { once: true, capture: true });
   if (versus) { while (live() && !tb.t) await wait(100); if (live()) await playTable(d.game, a, { me: I, name: (p) => NM[p], get: () => tb.t, age: () => performance.now() - tb.at, send: (x) => net!.mini(x).then((e) => { if (e && live()) { toast(e); const l = tbWake; tbWake = []; l.forEach((f) => f()); } }), next: () => new Promise((ok) => tbWake.push(ok)), live, speed: () => (fast ? 0.5 : 1) }); return; }
   if (!M.mind) { a.innerHTML = shout("预备", "#fff", 56); snd("ready"); await wait(750); if (!live()) return; a.innerHTML = ""; }
