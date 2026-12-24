@@ -29,7 +29,12 @@
 .party-detail-ca .ca-rs-modes>button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
 .party-detail-ca .ca-rs-modes>button[aria-pressed="true"]{background:#dce8cf!important;border-color:#8fb08f!important;color:#223a2c!important}
 .party-detail-ca .ca-rs-modes>button[aria-pressed="true"] :is(b,small){color:#223a2c!important}
-.ca-party-boarding{position:sticky;bottom:0;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;margin-top:10px;padding:6px 0;background:#241e1a}
+/* 底栏要贴住弹窗最下沿：弹窗自己的下内边距挪到内容里，免得选项从底栏下面露出来 */
+.party-detail.party-detail-ca{padding-bottom:0}
+.party-detail-ca .party-detail-content{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+/* 横屏很矮：16:9 封面会占满整个弹窗，只在这里压矮 */
+@media (max-height:500px) and (orientation:landscape){.party-detail-ca>.party-cover{max-height:140px}.party-detail-ca>.party-cover img{object-fit:cover;object-position:50% 12%}}
+.ca-party-boarding{position:sticky;bottom:0;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;margin:10px -20px 0;padding:9px 20px calc(9px + env(safe-area-inset-bottom));border-top:1px solid #ffffff26;background:#241e1a;box-shadow:0 -10px 18px #0007}
 .ca-party-boarding .party-start-button{width:auto;min-height:44px;margin:0;gap:5px;padding:8px 11px;white-space:nowrap}
 .ca-party-boarding p{margin:0;font-size:.78rem;line-height:1.25}
 .ca-party-boarding p>b,.ca-party-boarding p>small{display:block}

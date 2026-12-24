@@ -355,6 +355,8 @@
 /* 手牌和出牌键一起吸底：矮屏往下放不下时，手牌不会躲到出牌键后面 */
 .hd-bottom { position: sticky; bottom: 0; z-index: 15; display: grid; }
 .hd-bottom .hd-actbar { position: static; }
+/* 屏幕再矮，轮到谁、还剩几秒也要一直看得见 */
+.hd-game > .hd-status { position: sticky; bottom: calc(var(--hd-bottom-h, 0px) + 6px); z-index: 14; }
 .hd-bottom .hd-hand { padding-bottom: 14px; }
 /* 矮屏竖屏：头像、舞池、说明收紧，一屏放得下 */
 @media (max-height: 720px) and (orientation: portrait) {
@@ -369,6 +371,28 @@
   .hd-hand { min-height: 122px; }
   .hd-app .hd-hand .hd-card { --w: min(76px, calc((100vw - 48px) / 4.2)); }
   .hd-actbar { padding-block: 7px calc(9px + env(safe-area-inset-bottom)); }
+  /* 派对房顶上还有房间栏，再矮一截 */
+  .party-game-frame .hd-game { gap: 5px; padding-top: 4px; }
+  .party-game-frame .hd-tb { min-height: 36px; }
+  .party-game-frame .hd-ring { padding-top: 9px; }
+  .party-game-frame .hd-floor { min-height: 88px; }
+  .party-game-frame .hd-pile { height: 86px; }
+  .party-game-frame .hd-app .hd-last .hd-card.s-lg { --w: 56px; }
+  .party-game-frame .hd-app .hd-pile-card .hd-card { --w: 50px; }
+  .party-game-frame .hd-floor-log { left: 9px; top: 9px; }
+  .party-game-frame .hd-last-who { left: 9px; bottom: 9px; max-width: 104px; padding: 2px 8px; font-size: 11px; white-space: normal; transform: none; }
+  .party-game-frame .hd-status { padding: 5px 12px; }
+  .party-game-frame .hd-tray { padding-top: 6px; }
+  .party-game-frame .hd-hand { min-height: 0; padding: 12px 0 10px; }
+  .party-game-frame .hd-app .hd-hand .hd-card { --w: min(66px, calc((100vw - 48px) / 5)); }
+  .party-game-frame .hd-actbar { padding-block: 5px calc(8px + env(safe-area-inset-bottom)); }
+  .party-game-frame .hd-actbar .hd-primary { min-height: 46px; }
+}
+/* 派对房里的普通手机：舞池让出房间栏占掉的高度 */
+@media (min-height: 721px) and (max-height: 860px) and (orientation: portrait) {
+  .party-game-frame .hd-floor { min-height: 190px; }
+  .party-game-frame .hd-pile { height: 180px; }
+  .party-game-frame .hd-app .hd-last .hd-card.s-lg { --w: 116px; }
 }
 /* 手机横屏：左边看局面，右边是手牌和按钮 */
 @media (max-height: 500px) and (min-width: 600px) and (orientation: landscape) {
@@ -376,6 +400,14 @@
   .hd-game > * { grid-column: 1; margin-bottom: 7px; }
   .hd-game > .hd-topbar { grid-column: 1 / -1; }
   .hd-game > .hd-bottom { grid-column: 2; grid-row: 2 / -1; position: static; }
+  .hd-game > .hd-status { position: static; padding: 5px 12px; }
+  .hd-game > .hd-floor { order: 1; }
+  .party-game-frame .hd-game { padding-top: 4px; }
+  .party-game-frame .hd-ring { padding-top: 9px; }
+  .party-game-frame .hd-tray { padding-top: 6px; }
+  .party-game-frame .hd-hand { min-height: 0; padding: 12px 0 10px; }
+  .party-game-frame .hd-app .hd-hand .hd-card { --w: 66px; }
+  .party-game-frame .hd-actbar { padding-block: 5px 8px; }
   .hd-av-face { width: 40px; height: 40px; font-size: 17px; }
   .hd-floor { min-height: 132px; border-radius: 20px; }
   .hd-pile { height: 128px; }

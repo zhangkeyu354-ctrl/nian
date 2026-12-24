@@ -121,6 +121,9 @@
 .un-log { position: absolute; left: 0; right: 0; z-index: 4; margin: 0; translate: 0 -100%; text-align: center; pointer-events: none; font-size: 13px; line-height: 20px; }
 .un-log span { display: inline-block; max-width: calc(100% - 24px); padding: 2px 12px; border-radius: 12px; background: #150f33d9; animation: un-fadein .25s ease; }
 .un-log span:empty { display: none; }
+/* 横屏手机：操作栏上沿正好是牌堆张数和当前颜色，日志改放顶栏中间的空位 */
+.s-mini .un-log { top: 10px !important; left: 150px; right: 150px; translate: none; z-index: 13; }
+.s-mini .un-log span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
 @keyframes un-fadein { from { opacity: 0; transform: translateY(5px); } }
 .un-bar { position: absolute; left: 50%; translate: -50% 0; z-index: 6; width: min(100%, 760px); display: flex; align-items: center; gap: 9px; padding: 0 12px; }
 .un-self { --av: 42px; }

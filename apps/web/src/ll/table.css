@@ -91,7 +91,7 @@
 .ll-seat-call[data-hit=false]{color:#6b5a5a}
 
 /* 桌面 */
-.ll-table .ll-board{grid-area:board;display:grid;grid-template-columns:minmax(64px,1fr) minmax(0,2fr) minmax(64px,1fr);align-items:center;min-height:0;padding-top:12px}
+.ll-table .ll-board{grid-area:board;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(64px,1fr) minmax(0,2fr) minmax(64px,1fr);align-items:center;min-height:0;padding-top:12px}
 .ll-table .ll-deck{display:grid;justify-items:center;gap:9px}
 .ll-table .ll-deck-prop{position:relative;width:clamp(50px,15vw,84px);transform:rotate(-7deg);filter:drop-shadow(0 8px 8px #0a040899)}
 .ll-table .ll-deck-prop::before{content:"";position:absolute;inset:0;border-radius:7%/5%;transform:translate(calc(var(--thick)*.5px),calc(var(--thick)*1px));background:repeating-linear-gradient(#ecd9b4 0 1px,#a98a5e 1px 2px);box-shadow:0 0 0 .5px #59331f}
@@ -103,6 +103,8 @@
 .ll-table .ll-drop{position:relative;width:min(74cqw,calc((100cqh - 34px)*.705),168px);aspect-ratio:5/7;border-radius:7%/5%}
 .ll-played-slip,.ll-previous-slip{position:absolute;inset:0;filter:drop-shadow(0 7px 9px #0a040899)}
 .ll-played-slip{transform:rotate(3deg)}
+/* 两句话同时在：给两行都留出高度，不往下压到记牌条 */
+.ll-last:has(.ll-word>:nth-child(2)) .ll-drop{width:min(74cqw,calc((100cqh - 66px)*.705),168px)}
 .ll-previous-slip{filter:brightness(.62) drop-shadow(0 4px 5px #0a040899)}
 .ll-previous-slip[data-layer="1"]{transform:translate(-24%,3%) rotate(-11deg)}
 .ll-previous-slip[data-layer="2"]{transform:translate(25%,4%) rotate(15deg)}
@@ -264,11 +266,17 @@
 }
 /* 矮手机：先压缩桌面和名牌，保住手牌和按钮 */
 @media(max-height:700px) and (orientation:portrait){
- .ll-app .ll-table{grid-template-rows:auto auto minmax(112px,1fr) auto minmax(222px,3.4fr);gap:2px 0}
+ .ll-app .ll-table{grid-template-rows:auto auto minmax(112px,1.8fr) auto minmax(222px,2.6fr);gap:2px 0}
  .ll-table .ll-turn{min-height:44px}.ll-table .ll-turn h2{font-size:18px}
  .ll-app .ll-seat>button,.ll-seat>.ll-seat-body{min-height:80px}.ll-seat .ll-seat-initial{width:38px;height:38px}
  .ll-table .ll-board{padding-top:8px}
  .ll-table .ll-hand-area{gap:2px}
+ /* 桌外明牌竖着叠三张比桌面高，会把整行撑到记牌条上：改成横着叠 */
+ .ll-exposed>span{grid-auto-flow:column}.ll-exposed i{width:42px}.ll-exposed i+i{margin:0 0 0 -24px}
+ /* 矮屏只留最新一句，猜过什么在头像旁边还有小签 */
+ .ll-table .ll-word{align-self:center}.ll-word>.ll-guess-call:not(:last-child){display:none}
+ .ll-last:has(.ll-word>:nth-child(2)) .ll-drop{width:min(74cqw,calc((100cqh - 38px)*.705),168px)}
+ .ll-self .ll-seat-call{top:50%;left:100%;translate:0 -50%}
  .ll-table .ll-deck-prop{width:46px}.ll-table .ll-deck{gap:0}.ll-table .ll-deck-count{position:relative;margin-top:-9px}
  .ll-guess-panel{inset:-32px 0 57px;padding:5px 7px}
  .ll-guesses button>span{bottom:14px;font-size:12px}.ll-guesses button>b{font-size:14px;min-width:18px}
@@ -313,7 +321,7 @@
  .ll-seat .ll-seat-initial{width:32px;height:32px;font-size:15px}.ll-seat .ll-hold{width:25px;margin-left:9px}
  .ll-table .ll-board{padding-top:10px}.ll-table .ll-deck-prop{width:44px}.ll-table .ll-deck{gap:6px}
  .ll-table .ll-last{gap:3px}
- .ll-exposed i{width:34px}.ll-unseen{padding:1px}
+ .ll-exposed>span{grid-auto-flow:column}.ll-exposed i{width:34px}.ll-exposed i+i{margin:0 0 0 -19px}.ll-unseen{padding:1px}
  .ll-self{min-height:38px}.ll-app .ll-self .ll-seat>button,.ll-self .ll-seat>.ll-seat-body{min-height:44px}
  .ll-app .ll-table .ll-primary{min-height:44px}.ll-table .ll-workbench{min-height:44px}
  .ll-secret>div{gap:7px;padding:4px}.ll-secret figcaption{margin-top:4px;font-size:15px}
