@@ -49,7 +49,7 @@ const fresh = (old: AgSnapshot, next: AgSnapshot): LogLine[] => { const last = o
 const has = (lines: LogLine[], key: string) => lines.some(l => l.key === key);
 /** 换到新局面之前，在旧画面上先演完一天的尾巴：收工回家、收庄稼、开饭。规则程序会把这些一口气算完，不演就看不到。返回要占多久。 */
 function evening(root: HTMLElement, old: AgSnapshot, next: AgSnapshot, k: number, bits: Particles, say: (b: Omit<Banner, "id">, delay: number, ms: number) => void): number {
-  const a = old.view!, lines = fresh(old, next); if (lines.length >= 90 || !root.querySelector(".ag-play")) return 0;
+  const a = old.view!, lines = fresh(old, next); if (lines.length >= 130 || !root.querySelector(".ag-play")) return 0;
   const S = new Rig(root, k, bits), farm = S.one(".ag-farm"), shown = farm?.dataset.player, chip = (id: string) => at(S.one(`[data-seat="${id}"]`)), stock = (g: string) => at(S.one(`.ag-stock [data-res="${g}"] .ag-bit`)); let t = 0;
   if (has(lines, "log.returnHomeStarted")) {
     farm?.style.setProperty("--dusk", "1"); root.dataset.night = ""; let n = 0;
@@ -82,7 +82,7 @@ function evening(root: HTMLElement, old: AgSnapshot, next: AgSnapshot, k: number
 }
 /** 比较前后两个局面，把发生的事演出来。返回要占多久。 */
 function perform(root: HTMLElement, old: AgSnapshot, next: AgSnapshot, k: number, bits: Particles, say: (b: Omit<Banner, "id">, delay: number, ms: number) => void, show: () => void, told: boolean): number {
-  const a = old.view!, b = next.view!, S = new Rig(root, k, bits), lines = fresh(old, next), mySeat = next.players.findIndex(p => p.id === next.mySeat), whole = lines.length < 60;
+  const a = old.view!, b = next.view!, S = new Rig(root, k, bits), lines = fresh(old, next), mySeat = next.players.findIndex(p => p.id === next.mySeat), whole = lines.length < 130;
   const chip = (id: string) => S.one(`[data-seat="${id}"]`), home = (id: string) => S.one(`.ag-farm[data-player="${id}"]`), placed = b.spaces.flatMap(s => { const was = a.spaces.find(x => x.id === s.id)?.takenBy.length ?? 0; return b.round === a.round || !was ? s.takenBy.slice(b.round === a.round ? was : 0).map(t => ({ space: s.id, who: t.playerId })) : []; });
   // 换画面之前记下人从哪里出发、货堆在哪里
   const start = new Map(placed.map(p => [p.who, at(home(p.who)?.querySelector(".ag-people .ag-piece:last-child")) ?? at(chip(p.who)?.querySelector(".ag-piece")) ?? at(chip(p.who))]));

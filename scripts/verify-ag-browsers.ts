@@ -37,7 +37,7 @@ async function check(p: Page, where: string) {
 }
 /** 把底栏的每一页都打开看一眼，再点开里面第一张牌；自己和别人的农场都看。页面整个报错时会记下来。 */
 async function tour(p: Page, where: string) {
-  const beg = p.locator("[data-testid=ag-beg]"); if (await beg.count()) await beg.click();
+  const told = p.locator("[data-testid=ag-reaped]"); if (await told.count()) await told.click();
   for (const seat of [0, 1]) {
     const name = p.locator(".ag-seats button").nth(seat); if (!await name.count()) continue; await name.click();
     for (const tab of await p.locator(".ag-nav button:not([data-testid=ag-undo]):enabled").allTextContents()) {
@@ -54,7 +54,7 @@ async function tour(p: Page, where: string) {
 const stuck = new Map<Page, number>();
 async function step(p: Page): Promise<string> {
   // 乱点一直圈不出能付得起的牧场时，像真人那样点撤销重来
-  if ((stuck.get(p) ?? 0) > 60) { stuck.set(p, 0); const undo = p.locator("[data-testid=ag-undo]:enabled"); if (await undo.count()) { await undo.click(); return "撤销重来"; } }
+  if ((stuck.get(p) ?? 0) > 60) { stuck.set(p, 0); const undo = p.locator("[data-testid=ag-undo]:enabled"); if (await undo.count()) { await undo.evaluate((b: HTMLElement) => b.click()); return "撤销重来"; } }
   const did = await p.evaluate(dice => {
     let k = 0; const rnd = () => dice[k++ % dice.length], q = (s: string) => [...document.querySelectorAll<HTMLButtonElement>(s)].filter(b => !b.disabled && b.offsetParent), pick = <T,>(x: T[]) => x[Math.floor(rnd() * x.length)];
     const go = document.querySelector<HTMLButtonElement>("[data-testid=ag-go]"), ask = document.querySelector<HTMLElement>("[data-testid=ag-ask],[data-testid=ag-draft],[data-testid=ag-parents]"), title = ask?.querySelector("h2")?.textContent ?? "";
