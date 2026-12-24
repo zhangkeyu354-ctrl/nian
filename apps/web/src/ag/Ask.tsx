@@ -151,13 +151,13 @@ export function Hand({ ids, on, off, pick, look }: { ids: string[]; on: string[]
 
 /** 收获喂养、供暖：先替玩家配好最划算的换法，再让他自己改。 */
 function Feed({ i, me, busy, choose }: { i: Interaction; me: PlayerState; busy: boolean; choose: (v: string, p?: Record<string, unknown>) => void }) {
-  const q = i.request!, heat = q.kind === "heating", want = heat ? "fuel" : "food", need = heat ? q.required ?? 0 : q.remaining ?? 0, have = me.resources;
+  const q = i.request!, heat = q.kind === "heating", want = heat ? "fuel" : "food", need = heat ? q.required ?? 0 : q.remaining ?? 0, have = me.resources, ate = heat ? 0 : Number(q.foodUsed ?? 0);
   const [sales, setSales] = useState(() => new Map(fill(q, have, want).map(s => [tradeKey(s), s.count])));
   const trades = (q.exchangeCatalog ?? []).filter(t => (t.to[want] ?? 0) > 0 && (sales.get(tradeKey(t)) || room(q, have, sales, t) > 0));
   const got = (q.exchangeCatalog ?? []).reduce((n, t) => n + (t.to[want] ?? 0) * (sales.get(tradeKey(t)) ?? 0), 0), total = (have[want] ?? 0) + got, paid = Math.min(need, total), short = need - paid;
   const change = (t: Trade, n: number) => { const next = new Map(sales); if (n) next.set(tradeKey(t), n); else next.delete(tradeKey(t)); setSales(next); };
   const picked = (q.exchangeCatalog ?? []).filter(t => sales.get(tradeKey(t))).map(t => ({ sourceId: t.sourceId, exchangeIndex: t.exchangeIndex, count: sales.get(tradeKey(t))! }));
-  return <div className="ag-feed"><p className="ag-need" data-short={short > 0 || undefined}><Bit k={want} size={26}/><b>{paid}/{need}</b><span>{short > 0 ? heat ? `还差 ${short} 燃料，会有 ${Math.min(short, Number(q.maxNewSickWorkers ?? short))} 人生病` : `还差 ${short} 食物，要拿 ${short} 张乞讨牌，每张扣 3 分` : got ? `手上 ${have[want] ?? 0}，换来 ${got}，用完还剩 ${total - need}` : `手上够用，用完还剩 ${total - need}`}</span></p>
+  return <div className="ag-feed"><p className="ag-need" data-short={short > 0 || undefined}><Bit k={want} size={26}/><b>{paid + ate}/{need + ate}</b><span>{ate > 0 && `手上的 ${ate} 食物已经吃掉。`}{short > 0 ? heat ? `还差 ${short} 燃料，会有 ${Math.min(short, Number(q.maxNewSickWorkers ?? short))} 人生病` : `还差 ${short} 食物，要拿 ${short} 张乞讨牌，每张扣 3 分` : got ? `${ate ? "" : `手上 ${have[want] ?? 0}，`}换来 ${got}，用完还剩 ${total - need}` : `手上够用，用完还剩 ${total - need}`}</span></p>
     {trades.length > 0 && <ul className="ag-trades">{trades.map(t => { const n = sales.get(tradeKey(t)) ?? 0; return <li key={tradeKey(t)}><span><Pile of={t.from}/><i aria-label="换">→</i><Pile of={t.to}/><small>{t.sourceId === "__basic__" ? "直接换" : cardName(t.sourceId)}</small></span><Stepper n={n} max={n + room(q, have, sales, t)} set={x => change(t, x)} label="次"/></li>; })}</ul>}
     <Row><Go disabled={busy} onClick={() => choose("confirm", { selections: picked, ...(heat ? { fuelUsed: paid } : {}) })}>{short > 0 ? heat ? "只能这样了" : `拿 ${short} 张乞讨牌` : heat ? "生火" : "开饭"}</Go></Row></div>;
 }

@@ -104,6 +104,18 @@ const renderOptionLabel = (
       card: translateCardText(locale, option.labelParams.cardNameKey),
     })
   }
+  // 「从 {spaceName} 获得 {resource}」：引擎给的是内部名字，先翻成中文
+  if (
+    option.labelKey === 'ui.interactionTakeFromSpace' &&
+    option.labelParams &&
+    typeof option.labelParams.resource === 'string' &&
+    typeof option.labelParams.spaceName === 'string'
+  ) {
+    return t(locale, option.labelKey, {
+      spaceName: t(locale, option.labelParams.spaceName),
+      resource: t(locale, `resources.${option.labelParams.resource}`),
+    })
+  }
   const label = translateCardText(
     locale,
     option.labelKey,

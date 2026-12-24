@@ -1209,7 +1209,9 @@ export const buildLogPresentationPlan = (
         if ((event.paid.grain ?? 0) > 0 && (event.gained.food ?? 0) > 0 && event.exchangeSource) {
           return presentationRows(event, [{
             key: 'log.bakeBread',
+            playerId: event.actorPlayerId,
             params: {
+              player: playerName(ctx, event.actorPlayerId),
               count: event.paid.grain,
               food: event.gained.food,
               ...(event.sourceActionId ? { sourceActionId: event.sourceActionId } : {}),

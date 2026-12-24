@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { SCORE_ROW_MS } from "../../../../packages/agricola/src/show.ts";
-import type { AgSnapshot } from "../../../../packages/agricola/src/protocol.ts";
+import type { AgSnapshot, AgView } from "../../../../packages/agricola/src/protocol.ts";
 import type { Act } from "./Ask.tsx";
 import { Farm } from "./Farm.tsx";
 import { calm } from "./num.tsx";
@@ -12,6 +12,17 @@ import { cardName, metaOf } from "./words.ts";
 const ROWS: [string, string][] = [["fields", "田地"], ["pastures", "牧场"], ["grains", "谷物"], ["vegetables", "蔬菜"], ["sheeps", "羊"], ["boars", "野猪"], ["cattles", "牛"], ["horses", "马"], ["empty", "空地"], ["stables", "围起来的畜栏"], ["clayRooms", "砖屋"], ["stoneRooms", "石屋"], ["farmers", "家人"], ["canals", "水渠"], ["trees", "果树"], ["fruits", "水果"], ["mills", "磨坊"], ["cards", "牌面分"], ["parentCards", "父母"], ["cardBonusVp", "牌的加分"], ["beggings", "乞讨牌"]];
 /** 每一项前面的小图。 */
 const ICONS: Record<string, string> = { fields: "field-icon", pastures: "fence", grains: "grain", vegetables: "vegetable", sheeps: "sheep", boars: "boar", cattles: "cattle", horses: "horse", stables: "stable", clayRooms: "room-clay", stoneRooms: "room-stone", farmers: "farmer", canals: "canal", trees: "tree", fruits: "fruit", mills: "mill", cards: "score", cardBonusVp: "score", beggings: "begging" };
+const signed = (n: number) => String(Math.round(n * 100) / 100).replace("-", "−");
+/** 局中看分：现在就算账的话，每家多少分、分从哪来。终局才有的牌面加分照现在的样子算。 */
+export function Tally({ v, me }: { v: AgView; me: number }) {
+  const of = v.players.map(p => v.scores?.find(s => s.playerId === p.id)), rows = ROWS.filter(([k]) => of.some(s => s?.categories.some(c => c.key === k && c.total)));
+  const cards = (of[me]?.categories ?? []).flatMap(c => ((c as { entries?: { cardId?: string; score: number }[] }).entries ?? []).filter(e => e.cardId && e.score));
+  return <div className="ag-tally" data-testid="ag-tally" data-many={v.players.length > 4 || undefined}><p className="ag-tip">现在就算账的话是这些分。空地和还没有的东西都先扣着分，后面能补回来</p>
+    {v.team && <p className="ag-tip">队分每一项取两人里低的：{[0, 1].map(t => `${TEAM[t]}队 ${signed(teamScore(of[t], of[t + 2]).total)}`).join("，")}</p>}
+    <div className="ag-score"><table><thead><tr><th/>{v.players.map((p, i) => <th key={p.id} style={tint(p.color)}><span>{i === me ? "你" : p.name}</span></th>)}</tr></thead>
+      <tbody><tr className="ag-all"><th>总分</th>{of.map((s, i) => <td key={i}>{signed(s?.total ?? 0)}</td>)}</tr>{rows.map(([k, name]) => <tr key={k}><th>{ICONS[k] ? <Bit k={ICONS[k]} size={20}/> : <i className="ag-blank"/>}{name}</th>{of.map((s, i) => { const c = s?.categories.find(x => x.key === k); return <td key={i} data-neg={(c?.total ?? 0) < 0 || undefined}>{signed(c?.total ?? 0)}{c?.quantity !== undefined && <small>×{c.quantity}</small>}</td>; })}</tr>)}</tbody></table></div>
+    {cards.length > 0 && <><h3>你的牌加的分</h3><ul className="ag-points">{cards.map((e, n) => <li key={n}><span>{metaOf(e.cardId!) ? cardName(e.cardId!) : "父母"}</span><b>{signed(e.score)}</b></li>)}</ul></>}</div>;
+}
 export function Final({ snap, me, host, party, act, busy }: { snap: AgSnapshot; me: number; host: boolean; party: boolean; act: Act; busy: boolean }) {
   const v = snap.view!, scores = v.scores ?? [], of = v.players.map(p => scores.find(s => s.playerId === p.id)), best = Math.max(...of.map(s => s?.total ?? -99)), [look, setLook] = useState(Math.max(0, me)), alone = v.players.length === 1;
   const spare = (i: number) => { const r = v.players[i].resources; return r.wood + r.clay + r.reed + r.stone; }, tied = v.players.map((_, i) => i).filter(i => of[i]?.total === best), most = Math.max(...tied.map(spare)), win = tied.filter(i => spare(i) === most);
