@@ -18,7 +18,7 @@ export async function listGames(browser: Browser, base: string): Promise<string[
   const games = await probe.$$eval(".party-games button[data-game]", bs => bs.map(x => x.getAttribute("data-game")!));
   await probe.context().close(); return games;
 }
-export type Table = { game: string; host: Page; guests: Page[]; errors: string[]; started: boolean; before: string; at: string };
+export type Table = { game: string; host: Page; guests: Page[]; errors: string[]; started: boolean; before: string; at: string; /** 准备、开始再点一遍：机器慢时，客人还没连上，第一次点不算数 */ press?: () => Promise<boolean> };
 /** bots=false：不用人机补位，人数不够就多开几部手机。sizes：各部手机的屏幕，默认都是 390×740 */
 export async function openTable(browser: Browser, base: string, game: string, { bots: useBots = true, sizes = [] as { width: number; height: number }[] } = {}): Promise<Table> {
   let seat = 0; const person1 = (name: string) => person(browser, name, sizes.length ? sizes[seat++ % sizes.length] : undefined);
@@ -119,15 +119,18 @@ export async function openTable(browser: Browser, base: string, game: string, { 
     return { game, host, guests, errors, started, before: "", at: "" };
   }
   await wait(2500);
-  for (const p of [...guests, host]) {
-    await quiet(p.getByRole("button", { name: /我看懂了|懂了，开播吧|跳过/ }).first().click({ timeout: 1200 }));
-    await quiet(p.getByRole("button", { name: /准备好了|^准备/ }).first().click({ timeout: 2500 }));
-  }
-  await wait(1000);
-  const start = host.locator('[data-testid="sk-start"], [data-testid="lc-start"], [data-testid="uc-start"], [data-testid="xb-start"]').or(
-    host.getByRole("button", { name: /^\W*(开始|开门营业|出发|发牌|起航|开局|发身份|进入游戏|开船|开吃|下地干活|上岛|发出密信)/ })
-  ).first();
-  const started = await quiet(start.click({ timeout: 3500 }));
+  const press = async () => {
+    for (const p of [...guests, host]) {
+      await quiet(p.getByRole("button", { name: /我看懂了|懂了，开播吧|跳过/ }).first().click({ timeout: 1200 }));
+      await quiet(p.getByRole("button", { name: /准备好了|^准备/ }).first().click({ timeout: 2500 }));
+    }
+    await wait(1000);
+    const start = host.locator('[data-testid="sk-start"], [data-testid="lc-start"], [data-testid="uc-start"], [data-testid="xb-start"]').or(
+      host.getByRole("button", { name: /^\W*(开始|开门营业|出发|发牌|起航|开局|发身份|进入游戏|开船|开吃|下地干活|上岛|发出密信)/ })
+    ).first();
+    return await quiet(start.click({ timeout: 3500 }));
+  };
+  const started = await press();
   await wait(3000);
-  return { game, host, guests, errors, started, before: "", at: "" };
+  return { game, host, guests, errors, started, before: "", at: "", press };
 }
