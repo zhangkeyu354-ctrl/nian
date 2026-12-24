@@ -1,7 +1,7 @@
 // 电脑对手：看几步以内的得失做决定。style 用来模拟不同打法，查有没有一种打法稳赢。
 import { STREETS, TILES, type TileId } from "./map.ts";
 import { CARD, CHANCES, GOD, MAGICS, MINIS, type BigType, type CardId, type Fx } from "./content.ts";
-import { RULES, ahead, allied, alive, bjTotal, blast, buildCost, buyCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, destPrize, freeShares, handCap, hasSet, lotValue, mapOf, nearGod, maxDice, mindScores, nextOf, owned, ranks, rentFor, rentOf, scapegoats, siteLots, streetsOf, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
+import { RULES, ahead, allied, alive, barred, bjTotal, blast, buildCost, buyCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, destPrize, freeShares, handCap, hasSet, lotValue, mapOf, nearGod, maxDice, mindScores, nextOf, owned, ranks, rentFor, rentOf, scapegoats, siteLots, streetsOf, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
 export interface Style { build?: number; stock?: number; buy?: boolean; cards?: boolean; route?: "big" | "mid" | "small"; dice?: number; bigType?: BigType; skill?: number; trade?: boolean; chain?: boolean; /** 只保这个恶人；none 是谁也不保 */ crook?: string; random?: boolean; /** 从来不买也不用的道具 */ ban?: CardId[] }
 const R = Math.random;
 let rand = R; export const setRandom = (f: () => number) => (rand = f);
@@ -85,7 +85,7 @@ function wantStock(s: State, p: number, money: number, only?: number): { co: num
 function pickCard(s: State, p: number, top: number, st: Style): Action | null {
   const P = s.players[p], foes = alive(s).filter((i) => i !== p && !(s.mode.team && teamOf(s, i) === teamOf(s, p))), start = mapOf(s).start, streets = streetsOf(s); void st;
   for (const id of new Set(P.cards)) { if (st.ban?.includes(id)) continue;
-    if (!cardPlayable(s, p, id)) continue; const c = { a: "card", card: id };
+    if (!cardPlayable(s, p, id) || (CARD[id].target === "player" && barred(s, p, id, top))) continue; const c = { a: "card", card: id };
     const best = owned(s, p).filter((t) => canBuild(s, p, t)).sort((a, b) => TILES[b].price - TILES[a].price)[0];
     const foe = Object.keys(s.props).filter((t) => foes.includes(s.props[t].owner) && s.props[t].lv > 0).sort((a, b) => s.props[b].lv * TILES[b].price - s.props[a].lv * TILES[a].price)[0];
     const near = ahead(P.pos, 10, s).filter((t) => t !== start && !s.blocks[t]);

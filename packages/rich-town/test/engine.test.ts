@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MAPS, STREETS, TILES } from "../src/map.ts";
 import { CARD, CARDS, CHANCES, FATES, FREE, LOOKS, MINIS, NEWS, SALE, TOOLS } from "../src/content.ts";
-import { chairman, targetOf, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
+import { chairman, barred, targetOf, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
+import type { GodId, RoleId } from "../src/content.ts";
 import { botAct } from "../src/bot.ts";
 import { PIECE, SCENE } from "../trial/stage/yard.ts";
 import { SPOTS } from "../trial/stage/spots.ts";
@@ -135,7 +136,7 @@ describe("整局", () => {
 });
 
 describe("开局", () => {
-  it("每人一样的六件小道具，没有别的；魔术师也一样", () => { const s = create(4, 9, { mode: { roles: true }, roles: ["magic", "land", "bank", "thief"] }); for (const P of s.players) expect(P.cards).toEqual(RULES.start); });
+  it("每人一样的六件小道具，没有别的；有技能也一样", () => { const s = create(4, 9, { mode: { roles: true }, roles: ["ninja", "rich", "vip", "trick"] }); for (const P of s.players) expect(P.cards).toEqual(RULES.start); });
   it("小游戏第一名够买一件普通道具，垫底不够", () => { const mid = SALE.map((c) => c.cost).sort((a, b) => a - b)[Math.floor(SALE.length / 2)], low = Math.min(...CARDS.map((c) => c.cost).filter((c) => c > 15)); expect(RULES.miniAll[1][0]).toBeGreaterThanOrEqual(mid); for (const l of [...RULES.miniAll, ...RULES.miniDuel]) expect(l.at(-1)!).toBeLessThan(low); });
 });
 it("股票买入价：分几次买取平均，卖出不变，卖光清掉", async () => {
@@ -172,5 +173,13 @@ describe("选人物和初始资金", () => {
   it("初始资金每档都生效，抢先达标的目标跟着加", () => {
     for (const cash of RULES.cashes) { const s = begin(3, 2, { mode: { cash, goal: true } }); s.players.forEach((P) => expect(P.cash).toBe(cash)); expect(targetOf(s.mode) - cash).toBe(RULES.target - RULES.cash); }
     expect(begin(2, 1).players[0].cash).toBe(RULES.cash);
+  });
+  it("八个技能照《大富翁11》的天赋生效", () => {
+    const two = (a: RoleId, b: RoleId = "vip") => { const s = begin(2, 5, { mode: { roles: true }, roles: [a, b], first: 0 }); clean(s); return s; }, lot = MAPS[0].props.find((t) => TILES[t].kind === "lot")!;
+    const rent = (a: RoleId, b: RoleId) => { const s = two(a, b); s.props = { [lot]: { owner: 1, lv: 2 } }; return rentFor(s, 0, lot); }, base = rent("vip", "vip"); expect(rent("vip", "rent") / base).toBeCloseTo(1.2, 1); expect(rent("old", "vip") / base).toBeCloseTo(0.8, 1);
+    const call = (role: RoleId, god: GodId) => { const s = two(role); s.players[0].god = null; s.players[0].cards = ["invite"]; s.gods = { [TILES[s.players[0].pos].next[0]]: god }; s.pend = { k: "act", p: 0 }; expect(apply(s, 0, { a: "card", card: "invite" })).toBeNull(); return s.players[0]; };
+    expect(call("vip", "cai").god!.left).toBe(RULES.god); expect(call("kid", "cai").god!.left).toBe(RULES.god + 3); expect(call("kid", "fu2").god!.left).toBe(RULES.god + 3); expect(call("old", "tu").god!.left).toBe(RULES.god + 3); const n = call("ninja", "mo"); expect(n.god!.left).toBe(RULES.god * 2); expect(n.cards).toContain("doll"); expect(call("wilful", "qiong2").god).toBeNull(); expect(call("wilful", "mo").god).not.toBeNull();
+    const s = two("vip", "rich"); s.players[0].cards = ["tax", "send"]; s.players[0].god = { id: "mo", left: 3 }; s.pend = { k: "act", p: 0 }; expect(barred(s, 0, "tax", 1)).toBeNull(); s.players[1].god = { id: "tian", left: 3 }; expect(apply(s, 0, { a: "card", card: "tax", to: 1 })).toContain("神仙附身"); expect(s.players[0].cards).toContain("tax"); s.players[1].role = "kid"; expect(apply(s, 0, { a: "card", card: "send", to: 1 })).toContain("送不到");
+    const m = two("trick"); m.pend = { k: "shop", p: 0, offer: [] }; expect(apply(m, 0, { a: "leave" })).toBeNull(); expect(m.players[0].cards).toContain("turtle");
   });
 });

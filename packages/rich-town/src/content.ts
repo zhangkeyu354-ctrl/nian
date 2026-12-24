@@ -127,14 +127,15 @@ export const POLICIES: { id: string; name: string; text: string }[] = [
   { id: "rent", name: "旅游推广", text: "全城租金加两成，2 轮" }, { id: "cheap", name: "建材补贴", text: "所有人加盖打七折，2 轮" }, { id: "gift", name: "发消费券", text: "每人 25 点券" },
   { id: "poor", name: "扶助落后", text: "总资产最少的两人各拿 600 元" }, { id: "rich", name: "富人税", text: "总资产最多的人交 600 元进奖金池" }, { id: "cut", name: "修新路", text: "开通一条近道，4 轮" }, { id: "sale", name: "百货节", text: "道具七折，3 轮" }, { id: "calm", name: "整顿治安", text: "清掉路上的路障、地雷和怪人" },
 ];
-export type RoleId = "land" | "bank" | "thief" | "luck" | "eng" | "shop" | "magic" | "walk";
-export const ROLES: { id: RoleId; name: string; text: string }[] = [
-  { id: "land", name: "地产商", text: "买地便宜一成" }, { id: "bank", name: "金融家", text: "存款利息翻倍，卖股票不收手续费" }, { id: "thief", name: "小偷", text: "路过别人时顺走 6 点券" }, { id: "luck", name: "幸运儿", text: "命运扣的钱减半" },
-  { id: "eng", name: "工程师", text: "加盖便宜一成五" }, { id: "shop", name: "商人", text: "百货和黑市的道具打八五折" }, { id: "magic", name: "魔术师", text: "能多带 2 张道具，每 6 轮变出 1 张" }, { id: "walk", name: "旅行家", text: "目的地奖励多一半" },
+export type RoleId = "rent" | "old" | "vip" | "trick" | "kid" | "rich" | "ninja" | "wilful";
+/** 八个技能都取自《大富翁11》的角色天赋（出处见 README），只留我们有对应神仙和道具的。text 前面的名字是原版天赋名。 */
+export const ROLES: { id: RoleId; name: string; /** 原版是谁的 */ from: string; text: string }[] = [
+  { id: "rent", name: "历练", from: "孙小美", text: "收租多两成" }, { id: "old", name: "居安思危", from: "阿土伯", text: "付租少两成，土地公多附身 3 回合" }, { id: "vip", name: "会员价", from: "糖糖", text: "百货和黑市的道具打八五折" }, { id: "trick", name: "心机", from: "沙隆巴斯", text: "离开百货时得到一张乌龟卡" },
+  { id: "kid", name: "天真", from: "金贝贝", text: "财神和福神多附身 3 回合，别人不能对你用送神卡" }, { id: "rich", name: "传奇", from: "钱夫人", text: "碰到乞丐不用给钱；有神仙附身时，别人不能对你用抢夺卡和查税卡" }, { id: "ninja", name: "忍术", from: "忍太郎", text: "神仙附身时得到一件机器娃娃，天使和恶魔附身时间翻倍" }, { id: "wilful", name: "随心所欲", from: "莎拉公主", text: "穷神和衰神不会附身" },
 ];
 /** 八个人物，每人固定一个技能；编号就是 art.ts 里的画。 */
 export const LOOKS: { name: string; role: RoleId }[] = [
-  { name: "小条", role: "walk" }, { name: "紫薯", role: "land" }, { name: "阿柴", role: "shop" }, { name: "闪电", role: "thief" }, { name: "圆子", role: "magic" }, { name: "豆包", role: "bank" }, { name: "海带", role: "eng" }, { name: "年糕", role: "luck" },
+  { name: "小条", role: "rent" }, { name: "紫薯", role: "rich" }, { name: "阿柴", role: "vip" }, { name: "闪电", role: "trick" }, { name: "圆子", role: "kid" }, { name: "豆包", role: "wilful" }, { name: "海带", role: "ninja" }, { name: "年糕", role: "old" },
 ];
 export const ROLE = Object.fromEntries(ROLES.map((g) => [g.id, g])) as Record<RoleId, (typeof ROLES)[number]>;
 /** 赛马：每局打乱顺序。chance 加起来是 100，pay 是押 1 赔几。 */
