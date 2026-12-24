@@ -42,6 +42,7 @@ export class Director{
  private stale=false;
  resized(){this.bits?.stop();if(!this.layer?.childElementCount)return;this.stale=true;this.layer.style.visibility="hidden";this.show();this.hurry();}
  private fresh(){this.stale=false;if(this.layer)this.layer.style.visibility="";}
+ /** 藏真牌只走这里：直接写 visibility 的话，转屏后 show() 找不回来，那张牌就再也点不到 */
  private hide(el:HTMLElement|null|undefined){if(el&&!this.stale){el.style.visibility="hidden";this.hid.push(el);}}
  private show(){for(const e of this.hid){e.style.visibility="";e.style.transform="";}this.hid=[];}
  private wait(ms:number){return new Promise<void>(ok=>{const done=()=>{clearTimeout(t);this.timers.delete(done);ok();},t=setTimeout(done,ms/this.speed);this.timers.add(done);});}
@@ -359,7 +360,6 @@ export class Director{
    await this.wait(k*110);const mine=i===s.mySeat,el=mine?own[0]:this.hold(s,i).el,b=this.box(el);if(!b)return;cue("deal");
    const c=mine?Number(el!.dataset.llCard):undefined,g=this.card(b.w,c);await this.fly(g,d,b,{ms:400,spin:[-12,0],from:d.w});if(mine&&c!==undefined)await this.reveal(g,c);if(el)el.style.visibility="";g.remove();
   }));
-  if(s.table.turn===s.mySeat)for(const e of own.slice(1))e.style.visibility="hidden";
   await this.take(s,s.table.turn);this.show();
  };
  /** 整局结束：花瓣从上方落下一会儿 */
