@@ -50,8 +50,8 @@ function fit(w: number, h: number, n: number) {
   let best = { cols: 1, cw: 0, ch: 0 };
   for (let cols = 1; cols <= Math.max(1, n); cols++) {
     const rows = Math.ceil(n / cols), W = (w - gap * (cols - 1)) / cols, H = (h - gap * (rows - 1)) / rows;
-    const cw = Math.min(W, H * 1.3, 250), ch = Math.min(H, cw * 1.12, 262);
-    if (cw * ch > best.cw * best.ch * 1.02) best = { cols, cw, ch };
+    const cw = Math.min(W, H * 1.3, 330), ch = Math.min(H, cw * 1.12, 340);
+    if (cw * ch > best.cw * best.ch * 1.02) best = { cols, cw: Math.floor(cw), ch: Math.floor(ch) };
   }
   return best;
 }
@@ -152,7 +152,7 @@ export function Table({ room }: { room: ReturnType<typeof useSPRoom> }) {
   useLayoutEffect(() => {
     if (beat?.type !== "DRAW" || beat.seat !== me) return;
     const from = rect(".sp-next") ?? rect(".sp-stage");
-    beat.cards!.forEach((c, k) => fx.current?.fly($(`.sp-mine [data-card="${c}"]`), from && new DOMRect(from.x + from.width / 2 - 45, from.y + from.height / 2 - 50, 90, 100), { ms: 520, delay: k * 90 }));
+    beat.cards!.forEach((c, k) => fx.current?.fly($(`.sp-mine [data-card="${c}"]`), from && new DOMRect(from.x + from.width / 2 - 45, from.y + from.height / 2 - 50, 90, 100), { ms: 520, delay: k * 90, card: true }));
   }, [scene.id]);
 
   /* ---------- 摆骰子 ---------- */
@@ -295,7 +295,7 @@ export function Table({ room }: { room: ReturnType<typeof useSPRoom> }) {
   const cur = v.turn, whoName = names[cur];
   const head = finished ? (v.winner === me ? "你赢了！" : `${v.winner === -1 ? "Aila" : names[v.winner!]} 赢了`)
     : !myTurn ? (st || v.used !== null ? `${whoName} 在做「${trick(st?.trick ?? v.tricks[v.used!].id).zh}」` : `${whoName} 在选把戏`)
-    : place ? "轮到你：摆好这些骰子" : st ? "轮到你：再掷，还是收手？" : v.used !== null ? `你在做「${trick(v.tricks[v.used].id).zh}」` : complete ? "轮到你：做把戏或领走狗" : "轮到你：选一块把戏";
+    : place ? "轮到你：摆好这些骰子" : st ? "轮到你：再掷，还是收手？" : v.used !== null ? `你在做「${trick(v.tricks[v.used].id).zh}」` : scene.busy ? "轮到你" : complete ? "轮到你：做把戏或领走狗" : "轮到你：选一块把戏";
   const news = useRef("");
   const line = beat ? describe(beat, names, me) : [...v.log].reverse().map((e) => (e.type === "WIN" || e.type === "TROT" ? "" : describe(e, names, me))).find(Boolean) ?? "";
   if (line) news.current = line;
@@ -364,7 +364,7 @@ export function Table({ room }: { room: ReturnType<typeof useSPRoom> }) {
   } else if (tile) {
     dock = (
       <>
-        <div className="sp-say left"><TrickText id={tile.id} />{tile.treats > 0 && <em>顺便拿走板上 {tile.treats} 根骨头</em>}{pickOdds !== null && <em>{tile.id === "howl" || tile.id === "playdead" || tile.id === "sprint" ? odds(pickOdds) : `第一把${odds(pickOdds)}`}</em>}</div>
+        <div className="sp-say left"><TrickText id={tile.id} />{tile.treats > 0 && <em>顺便拿走板上 {tile.treats} 根骨头</em>}{pickOdds !== null && <em>{tile.id === "howl" || tile.id === "playdead" || tile.id === "sprint" ? odds(pickOdds) : odds(pickOdds).replace(/^这次掷/, "第一把").replace(/^约/, "第一把约")}</em>}</div>
         <div className="sp-row2">
           <button className="sp-btn" onClick={() => setPick(null)}>换一块</button>
           <button className="sp-btn main grow" disabled={!tile.up || !!lack || !free} onClick={go} data-testid="sp-trick-go">{!tile.up ? "用过了，等翻回来" : lack || (tile.id === "trot" ? (opts.to ? "挪好，掷 2 颗" : "不挪，直接掷 2 颗") : `做「${trick(tile.id).zh}」`)}</button>
@@ -383,7 +383,10 @@ export function Table({ room }: { room: ReturnType<typeof useSPRoom> }) {
   /* ---------- 狗和院子 ---------- */
   const live = p.dogs.map((d, i) => ({ d, i })).filter((x) => !x.d.scored);
   const [box, bs] = useSize<HTMLDivElement>();
-  const g = fit(bs.w, bs.h, live.length);
+  // 领走和补狗连着演，这中间卡片别忽大忽小
+  const slots = useRef(live.length);
+  slots.current = scene.busy ? Math.max(slots.current, live.length) : live.length;
+  const g = fit(bs.w, bs.h, slots.current);
   const pendOn = (di: number) => {
     const m = new Map<number, number>();
     if (trotting && opts.to?.dog === di) m.set(opts.to.slot, -1);

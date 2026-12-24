@@ -4,7 +4,7 @@ import { art } from "./parts.tsx";
 export const calm = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 type Bit = "clod" | "dust" | "bone" | "paper" | "star";
 interface P { k: Bit; x: number; y: number; vx: number; vy: number; r: number; vr: number; s: number; c: string; t: number; life: number; g: number }
-export interface Fly { ms?: number; arc?: number; spin?: number; delay?: number; hide?: boolean; fade?: boolean; land?: () => void; ease?: string }
+export interface Fly { ms?: number; arc?: number; spin?: number; delay?: number; hide?: boolean; fade?: boolean; land?: () => void; ease?: string; card?: boolean }
 const INK = "#1f1a17";
 export const DIRT = ["#8a5230", "#6f3f22", "#a3683d", "#54301a"], CONFETTI = ["#e8623c", "#e8ad1c", "#4fa356", "#3d86cf", "#8a5cc4"];
 
@@ -26,9 +26,15 @@ export class Fx {
     c.removeAttribute("data-testid"); c.removeAttribute("data-die"); c.classList.add("sp-flyer");
     c.querySelectorAll("[data-testid]").forEach((x) => x.removeAttribute("data-testid"));
     Object.assign(c.style, { left: from.left - base.left + "px", top: from.top - base.top + "px", width: from.width + "px", height: from.height + "px" });
+    // 整张狗卡按落地时的大小画再缩小，里面的骰子和字才不会走样
+    if (o.card) {
+      Object.assign(c.style, { left: from.left + (from.width - to.width) / 2 - base.left + "px", top: from.top + (from.height - to.height) / 2 - base.top + "px", width: to.width + "px", height: to.height + "px" });
+      c.style.setProperty("--cw", to.width + "px"); c.style.setProperty("--ch", to.height + "px");
+    }
+    const k0 = o.card ? from.width / to.width : 1, k1 = o.card ? 1 : to.width / from.width;
     this.layer.appendChild(c);
-    const dx = to.left + to.width / 2 - from.left - from.width / 2, dy = to.top + to.height / 2 - from.top - from.height / 2, k = to.width / from.width, arc = o.arc ?? Math.min(90, 24 + Math.hypot(dx, dy) * 0.18), spin = o.spin ?? 0;
-    const at = (f: number) => `translate(${dx * f}px, ${dy * f - arc * 4 * f * (1 - f)}px) rotate(${spin * f}deg) scale(${1 + (k - 1) * f + 0.18 * 4 * f * (1 - f)})`;
+    const dx = to.left + to.width / 2 - from.left - from.width / 2, dy = to.top + to.height / 2 - from.top - from.height / 2, arc = o.arc ?? Math.min(90, 24 + Math.hypot(dx, dy) * 0.18), spin = o.spin ?? 0;
+    const at = (f: number) => `translate(${dx * f}px, ${dy * f - arc * 4 * f * (1 - f)}px) rotate(${spin * f}deg) scale(${k0 + (k1 - k0) * f + (o.card ? 0.06 : 0.18) * 4 * f * (1 - f)})`;
     const a = c.animate([0, 0.2, 0.4, 0.6, 0.8, 1].map((f) => ({ transform: at(f), opacity: o.fade && f === 1 ? 0 : 1 })), { duration: ms, delay: o.delay ?? 0, easing: o.ease ?? "cubic-bezier(.45,.05,.55,.95)", fill: "both" });
     let over = false;
     const done = () => { if (over) return; over = true; c.remove(); o.land?.(); };

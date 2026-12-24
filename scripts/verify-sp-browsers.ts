@@ -3,7 +3,7 @@
  *   两人局：手机竖屏 + 电脑，打完一整局再来一局；含拖骰子、点着改位置。
  *   单人局：7 个固定种子、6 种屏幕，把 22 块把戏都做一遍。
  * 每一步都查：按钮不出屏、不被盖住、整页不用滚动、骰子斑点数等于点数、控制台没报错。
- * 用法：npm run build && npm run verify:sp-browsers      截图在 docs/spots/screens/
+ * 用法：npm run build && npx tsx scripts/verify-sp-browsers.ts      截图在 test-results/spots/
  */
 import { chromium, type Browser, type Page } from "playwright";
 import { spawn } from "node:child_process";
@@ -14,7 +14,7 @@ import { join } from "node:path";
 import type { SPState, SPView, Target } from "../packages/spots/src/index.ts";
 import { botMove } from "../packages/spots/src/bot.ts";
 
-const OUT = "docs/spots/screens";
+const OUT = "test-results/spots";
 mkdirSync(OUT, { recursive: true });
 const root = mkdtempSync(join(tmpdir(), "sp-browsers-"));
 const probe = createServer();
@@ -62,6 +62,14 @@ async function look(p: Page, where: string) {
     if (de.scrollWidth > W + 1 || de.scrollHeight > H + 1) out.push(`整页能滚动 ${de.scrollWidth}x${de.scrollHeight}`);
     document.querySelectorAll<HTMLElement>(".sp-app.game .sp-die[data-v]").forEach((d) => {
       if (d.querySelectorAll(".sp-pip").length !== Number(d.dataset.v)) out.push("斑点数不对 " + d.dataset.v);
+    });
+    const box = document.querySelector(".sp-dogs")?.getBoundingClientRect();
+    document.querySelectorAll<HTMLElement>(".sp-dogs > .sp-dog").forEach((d) => {
+      const r = d.getBoundingClientRect();
+      if (box && (r.top < box.top - 8 || r.bottom > box.bottom + 8 || r.left < box.left - 8 || r.right > box.right + 8)) out.push(`狗卡超出自己的地方 ${d.dataset.testid}`);
+    });
+    document.querySelectorAll<HTMLElement>(".sp-mini").forEach((d) => {
+      if (d.getBoundingClientRect().right > d.closest(".sp-opp")!.getBoundingClientRect().right) out.push("对手的小狗出框");
     });
     if (document.querySelector(".sp-final, .sp-sheet-bg:not([hidden]), .sp-tut")) return out;
     document.querySelectorAll<HTMLElement>('.sp-dock button, .sp-trick:not(:disabled), .sp-icon, .sp-opt button, [data-testid^="sp-die-"]').forEach((el) => {

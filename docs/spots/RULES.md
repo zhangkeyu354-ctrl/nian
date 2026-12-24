@@ -23,7 +23,7 @@
 
 ## 本站裁定（原版没写清或数字版做法）
 1. 开局每人 1 骨头，并掷 1 颗骰埋进院子（BGA 做法）。起始玩家随机。
-2. 🐾 只算未完成的狗（BGA `getPaws` 对已完成的狗记 0）。
+2. 爪印只算未完成的狗（BGA `getPaws` 对已完成的狗记 0）。
 3. 翻垃圾的「院子总点数」取放置这一把之前的院子。
 4. 刨坑可以改任何玩家的院子；被刨到超过 7 的院子立即爆院。
 5. 单人模式：Aila 翻板后只剩 1 块、玩家又用掉它时，所有板全部翻回且不放骨头。
@@ -31,8 +31,7 @@
 
 ## 测试
 - `npx vitest run packages/spots`：数据核对、爆院边界（7 不爆 / 8 爆）、放置校验、自动计分、重掷、把戏翻回、寻宝/看门/捡球、单人 Aila、视图不泄露牌序，1–4 人 × 两种组合各 40 局人机完整对局，22 种把戏全覆盖。
-- `scripts/verify-sp-browsers.ts`：两部手机（390×844）用界面点击打完一整局 + 再来一局；单人模式 7 个固定种子把 22 块把戏全部通过界面操作一遍（含看门选数、刨坑、小跑挪骰、叼回来、叠罗汉取骰、狂奔、追踪部分重掷）。
-  运行：`npm run build` → `SP_ALLOW_FIXED_SEED=1 PORT=3312 npm run server` → `BASE=http://localhost:3312 npx tsx scripts/verify-sp-browsers.ts`。
+- `packages/spots/test/show.test.ts`：演出逐条推进后和服务器的局面一致；`apps/web/test/sp-placing.test.ts`：摆骰子的自动让位和换点数。
+- `npm run build && npx tsx scripts/verify-sp-browsers.ts`：自己起服务器，用界面打完两人整局，再用 7 种屏幕的单人局把 22 块把戏都做一遍。
 
-## 美术接入
-`apps/web/src/sp/art.json` 里把 `"dog-<编号>": true`，界面就读 `apps/web/public/assets/spots/dog-<编号>.webp`（编号 1–32 对应 data.ts 顺序），否则显示占位。大厅封面放 `apps/web/public/assets/hall/sp-card.webp`（720×540）/ `sp-wide.webp`（1120×630），再把 GameHall 里 `art: <SpotsCover />` 换成 `img(coverUrl("sp-card"))` 的写法。
+画面、操作、演出和图片见 `docs/spots/画面.md`。

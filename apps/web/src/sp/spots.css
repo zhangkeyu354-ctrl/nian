@@ -74,7 +74,7 @@
 .sp-trick-full { display: inline; line-height: 1.5; } .sp-trick-full i { font-style: normal; font-size: .82em; margin: 0 5px; padding: 1px 5px; border-radius: 5px; background: rgba(255, 255, 255, .2); }
 
 /* ---------- 牌桌 ---------- */
-.sp-app.game { height: var(--app-h, 100dvh); min-height: 0; overflow: hidden; display: grid; gap: 7px; user-select: none; -webkit-user-select: none; overscroll-behavior: none;
+.sp-app.game { animation: sp-in .3s; max-width: none; height: var(--app-h, 100dvh); min-height: 0; overflow: hidden; display: grid; gap: 7px; user-select: none; -webkit-user-select: none; overscroll-behavior: none;
   grid-template: "top" auto "others" auto "stage" var(--stage) "mine" minmax(0, 1fr) "ground" auto / minmax(0, 1fr); --stage: clamp(124px, 20.5%, 236px); }
 .sp-top { grid-area: top; display: flex; gap: 6px; padding: calc(7px + env(safe-area-inset-top)) 10px 0; }
 .sp-status { flex: 1; min-width: 0; height: 44px; padding: 3px 12px; display: flex; flex-direction: column; justify-content: center; background: rgba(255, 250, 240, .92); border: 2.5px solid var(--ink); border-radius: var(--wob); }
@@ -148,10 +148,10 @@
 .tall .sp-others.n3 .sp-opp-name em { position: absolute; top: -8px; right: 6px; border: 1.5px solid var(--ink); background: #6d6259; }
 
 /* 矮手机 */
-@media (max-height: 740px) { .sp-final-in { gap: 8px; } .sp-final-art { width: min(52%, 22vh); } .sp-final .sp-ranks > div { min-height: 42px; } .tall { --yard: 72px; --dock: 94px; gap: 4px; } .tall .sp-dock { padding-block: 4px calc(9px + env(safe-area-inset-bottom)); gap: 5px; } .tall .sp-say { font-size: 13.5px; line-height: 1.3; } .tall .sp-btn { min-height: 46px; } .tall .sp-me .sp-seats6 { --pip: 23px; } }
+@media (max-height: 740px) { .tall { --yard: 72px; --dock: 94px; gap: 4px; } .tall .sp-dock { padding-block: 4px calc(9px + env(safe-area-inset-bottom)); gap: 5px; } .tall .sp-say { font-size: 13.5px; line-height: 1.3; } .tall .sp-btn { min-height: 46px; } .tall .sp-me .sp-seats6 { --pip: 23px; } .tall .sp-yard-sign { top: 2px; } .tall .sp-yard-dirt { inset: 48% 10px 2px; --die: 31px; } }
 @media (max-width: 370px) { .tall { --tname: 17px; --tsmall: 10.5px; } .tall .sp-opp { padding: 3px 5px 2px; } }
 /* 大平板竖着 */
-@media (min-width: 700px) and (min-height: 1000px) { .tall { --yard: 130px; --dock: 128px; --tname: 28px; --tsmall: 16px; --foot: 32px; } .tall .sp-mat-dice { --die: 64px; } .tall .sp-dock { padding-inline: 12%; } .tall .sp-say { font-size: 17px; } .tall .sp-mat { grid-template-columns: 200px minmax(0, 1fr); } .tall .sp-mat-dice:is(.n7, .n8) { --die: 60px; max-width: 420px; } }
+@media (min-width: 700px) and (min-height: 1000px) { .tall { --yard: 130px; --dock: 128px; --tname: 28px; --tsmall: 16px; --foot: 32px; } .tall .sp-mat-dice { --die: 64px; } .tall .sp-dock { padding-inline: 12%; } .tall .sp-say { font-size: 17px; } .tall .sp-opt-dice { --opt-die: 60px; } .tall .sp-opt p { font-size: 17px; } .tall .sp-mat { grid-template-columns: 200px minmax(0, 1fr); } .tall .sp-mat-dice:is(.n7, .n8) { --die: 60px; max-width: 420px; } }
 
 /* ---------- 手机横过来 ---------- */
 .sp-app.game.side { gap: 5px 8px; grid-template: "top others" auto "stage mine" minmax(0, 1fr) "dock mine" auto "dock yard" 62px / minmax(0, 46fr) minmax(0, 54fr); --yard: 70px; }
@@ -172,6 +172,8 @@
 .wide .sp-mine { padding: 0 22px 0 0; } .wide .sp-me { gap: 12px; } .wide .sp-me-name { font-size: 22px; } .wide .sp-me .sp-seats6 { --pip: 36px; } .wide .sp-stat { font-size: 19px; } .wide .sp-bone img { width: 28px; height: 28px; } .wide .sp-dog-name { font-size: 15px; }
 .wide .sp-yard { --yard: 156px; margin-top: 0; background-size: auto 132%; } .wide .sp-yard-sign { left: 22px; top: 30%; padding: 3px 12px; } .wide .sp-yard-sign > span:first-child { font-size: 19px; } .wide .sp-meter b { font-size: 22px; } .wide .sp-meter-cells i { width: 13px; height: 18px; } .wide .sp-yard-dirt { inset: 54% 52% 8px 26px; --die: 48px; gap: 12px; }
 .wide .sp-dock { position: absolute; right: 22px; bottom: 10px; width: min(46%, 620px); min-height: 112px; padding: 9px 14px 12px; background: rgba(50, 27, 14, .93); border: 2.5px solid var(--ink); border-radius: var(--wob); } .wide .sp-say { font-size: 16px; } .wide .sp-btn { font-size: 20px; min-height: 50px; } .wide .sp-err-bar { bottom: 170px; }
+@media (max-width: 1400px) { .wide .sp-mini { --die: 16px; gap: 1px; } .wide .sp-mini img { width: 32px; height: 25px; } .wide .sp-opp-dogs { gap: 4px; } .wide .sp-others .sp-opp { padding-inline: 8px; } }
+@media (min-width: 1700px) and (min-height: 950px) { .sp-app.game.wide { --tname: 31px; --tsmall: 17px; --foot: 36px; grid-template-rows: auto clamp(190px, 31%, 340px) minmax(0, 1fr) auto; } .wide .sp-mat { grid-template-columns: 180px minmax(0, 1fr); } .wide .sp-mat-dice { --die: 74px; } .wide .sp-mat-dice:is(.n7, .n8, .n9, .n10) { --die: 60px; max-width: 330px; } .wide .sp-opt-dice { --opt-die: 58px; } .wide .sp-mini img { width: 46px; height: 36px; } .wide .sp-say { font-size: 17px; } }
 @media (max-height: 760px) { .sp-app.game.wide { gap: 8px 16px; } .wide .sp-yard { --yard: 132px; } .wide .sp-dock { min-height: 104px; } }
 
 /* ---------- 弹层 ---------- */
@@ -200,3 +202,6 @@
 .sp-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; font-size: 15px; } .sp-app .sp-chip { min-height: 42px; padding: 0 14px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); } .sp-app .sp-chip.on { background: var(--sun); } .sp-app .sp-chip:disabled { opacity: .5; } .sp-offline { position: fixed; z-index: 70; inset: 0 0 auto; padding: 5px; text-align: center; background: var(--sun); font-size: 14px; }
 
 @media (prefers-reduced-motion: reduce) { .sp-app *, .sp-app *::before { animation-duration: .01s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01s !important; } .sp-app .sp-bust { animation: none !important; } }
+@media (max-height: 740px) { .sp-final-in { gap: 8px; } .sp-final-art { width: min(52%, 22vh); } .sp-final .sp-ranks > div { min-height: 42px; } }
+/* 手机横着看结算：左边画，右边名次和按钮 */
+@media (max-height: 500px) and (orientation: landscape) { .sp-final-in { max-width: 780px; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 7px 18px; } .sp-final-art { grid-area: 1 / 1 / 4 / 2; width: 100%; max-height: 56vh; object-fit: contain; justify-self: center; } .sp-final h2 { grid-area: 4 / 1 / 6 / 2; font-size: 24px; } .sp-final .sp-parade { display: none; } .sp-final .sp-ranks { grid-area: 1 / 2 / 4 / 3; } .sp-final .sp-row2 { grid-area: 4 / 2; } .sp-final .sp-link { grid-area: 5 / 2; justify-self: center; } .sp-final .sp-ranks > div { min-height: 42px; } }
