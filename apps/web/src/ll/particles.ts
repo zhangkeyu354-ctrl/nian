@@ -28,14 +28,18 @@ export class Particles{
   this.ps.push({k:"ring",x,y,vx:0,vy:0,r:0,vr:0,s:size,c:color,t:0,life,g:0,drag:0,w:0});this.start();
  }
  stop(){cancelAnimationFrame(this.raf);this.raf=0;this.ps=[];this.g?.clearRect(0,0,this.canvas.width,this.canvas.height);}
- private start(){
-  if(this.raf)return;
+ /** 画布跟着牌桌大小走；转屏后不重设，旧画面会留在新尺寸擦不到的地方 */
+ private fitSize(){
   const d=Math.min(2,devicePixelRatio||1),w=Math.round(this.canvas.clientWidth*d),h=Math.round(this.canvas.clientHeight*d);
   if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}
-  this.g!.setTransform(d,0,0,d,0,0);this.last=performance.now();this.raf=requestAnimationFrame(this.frame);
+  this.g!.setTransform(d,0,0,d,0,0);
+ }
+ private start(){
+  if(this.raf)return;
+  this.fitSize();this.last=performance.now();this.raf=requestAnimationFrame(this.frame);
  }
  private frame=(now:number)=>{
-  const g=this.g!,ms=Math.min(40,now-this.last),dt=ms/1000;this.last=now;
+  const g=this.g!,ms=Math.min(40,now-this.last),dt=ms/1000;this.last=now;this.fitSize();
   g.clearRect(0,0,this.canvas.clientWidth,this.canvas.clientHeight);
   this.ps=this.ps.filter(p=>(p.t+=ms)<p.life);
   for(const p of this.ps){

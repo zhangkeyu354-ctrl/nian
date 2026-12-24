@@ -1256,3 +1256,14 @@
     opacity: 0;
   }
 }
+/* 手机横屏：左边看盘子，右边抢答；上下叠放时盘子会压住比分，下排按钮会掉出屏幕 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .rr-app .rr-game { display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 0.9fr) minmax(0, 1.1fr); grid-template-areas: "bar bar" "goal status" "stage buttons"; column-gap: 18px; max-width: 820px; padding-bottom: 10px; }
+  .rr-app .rr-bar { grid-area: bar; }
+  .rr-app .rr-goal { grid-area: goal; margin: 2px 0; }
+  .rr-app .rr-status { grid-area: status; margin: 2px 0; }
+  .rr-app .rr-stage { grid-area: stage; }
+  .rr-app .rr-buttons { grid-area: buttons; align-self: center; }
+  .rr-app .rr-plate { width: min(100%, calc(var(--app-h, 100dvh) - 140px)); border-width: 12px; box-shadow: 0 0 0 10px #2b2136; }
+  .rr-app .rr-scores b, .rr-app .rr-scores li.me b { font-size: 24px; }
+}

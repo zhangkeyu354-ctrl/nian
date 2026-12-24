@@ -64,6 +64,7 @@ const ICONS: Record<string, string> = {
 export function Icon({ name, size = 18 }: { name: keyof typeof ICONS | string; size?: number }) {
   return <svg className="party-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 }
+const HOST_MUTED = "房主让你闭麦了，想说话再点麦克风";
 const haptic = (_ms = 8) => feelHaptic("tap");
 const wechat = /MicroMessenger/i.test(navigator.userAgent);
 function PartyAvatar({ member, index, host, me, level = 0, small = false, onTap }: { member: Member; index: number; host: boolean; me: boolean; level?: number; small?: boolean; onTap?: () => void }) {
@@ -469,10 +470,12 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   }, [socket]);
   useEffect(() => {
     if (!voice.hostMutes) return;
-    setToast("房主让你闭麦了，想说话再点麦克风");
+    setToast(HOST_MUTED);
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(""), 5000);
   }, [voice.hostMutes]);
+  // 自己重新开麦了，闭麦提示就不用再留着
+  useEffect(() => { if (!voice.muted) setToast(text => text === HOST_MUTED ? "" : text); }, [voice.muted]);
   useEffect(() => {
     if (!memberId || !token || !code || !voiceMode) return;
     if (voiceMode !== "voice") { discardMic(); voice.leave(); setVoiceOpen(false); return; }

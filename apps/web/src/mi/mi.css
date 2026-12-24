@@ -581,6 +581,15 @@
   :is(.mi-entry, .mi-lobby) > :nth-child(2), .mi-final > header { margin-top: 42px; }
   .mi-app :is(.mi-lobby, .mi-final) > footer { padding: 7px 0 10px; }
 }
+/* 派对房横屏、顶上还开着规则速览或语音提示条：再矮一截，收紧记分纸，保住「掷骰子」这排按钮 */
+@container mi (width >= 760px) and (height < 325px) {
+  .mi-side { padding-top: 34px; }
+  .mi-row { --row: 21px; }
+  .mi-side .mi-foot { display: none; }
+  .mi-side:has(.mi-hand) .mi-row { --row: 19px; }
+  .mi-side:has(.mi-hand) .mi-dock { height: 80px; }
+  .mi-side:has(.mi-hand) .mi-dock:not(.look) > p { display: none; }
+}
 @container mi (width >= 1000px) and (height >= 600px) {
   .mi-top h1 { font-size: 28px; }
   .mi-market .mi-card-art svg { width: 30px; height: 30px; }

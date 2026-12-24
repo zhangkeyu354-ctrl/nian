@@ -129,3 +129,6 @@
   .ab-mask { align-items: center; } .ab-sheet { border-radius: 20px; } }
 @media (min-width: 900px) and (min-height: 640px) { .ab-table { --rs: 58px !important; padding-top: 10px; } .ab-table[data-n] .ab-foe:not(:only-child) { height: 88px; } .ab-foe .ab-wizard { width: 68px; height: 68px; } .ab-who strong { font-size: 17px; } .ab-foe .ab-heart { width: 20px; height: 18px; } .ab-app .ab-table .ab-book button { --art: 84px; height: 156px; padding-inline: 9px; } .ab-book .ab-spell-art { width: calc(100% + 18px); margin-inline: -9px; } .ab-book strong { font-size: 21px; } .ab-slot { width: 78px; } .ab-slot .ab-stone { --s: 66px; } .ab-me .ab-rack { min-height: 94px; } .ab-pool, .ab-vault { width: 96px; } .ab-run .ab-stone { --s: 64px; } .ab-status span { font-size: 22px; } .ab-run p { max-width: 300px; font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { .ab-app *, .ab-app *::before, .ab-app *::after { animation: none !important; transition: none !important; } }
+/* 收到最紧还放不下时整页能往下滑，底部按钮吸在屏幕下沿（overflow: hidden 会让 sticky 失效，所以用 clip） */
+.ab-app { overflow: clip; }
+.ab-table .ab-acts { position: sticky; bottom: 0; z-index: 1; }

@@ -1562,3 +1562,8 @@
 .ss-room-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; padding: 6px 12px; position: relative; z-index: 2; }
 .ss-room-actions:empty { display: none; }
 .ss-room-actions button { width: auto; min-height: 34px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
+/* 横屏候场：右栏放不下时在栏内滑，「取消准备」不会被裁掉 */
+@media (orientation: landscape) and (max-height: 600px) {
+  .ss-world .ss-side { overflow-y: auto; scrollbar-width: none; }
+  .ss-world .ss-side > * { flex-shrink: 0; }
+}
