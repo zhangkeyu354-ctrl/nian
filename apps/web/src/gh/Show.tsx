@@ -22,7 +22,7 @@ export function BannerView({ b }: { b: Banner }) {
       : b.kind === "goal" ? <svg className="gh-medal" viewBox="0 0 60 70" stroke="#3a2a1c" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M16 2h11l8 26-10 5zM44 2H33l-8 26 10 5z" fill="#8c2f34"/><circle cx="30" cy="47" r="20" fill="#e2b044"/><circle cx="30" cy="47" r="14" fill="#f3d58c"/><path d="M30 37l3 7 7 .6-5.4 4.8 1.7 7-6.3-3.7-6.3 3.7 1.7-7-5.4-4.8 7-.6z" fill="#8c2f34"/></svg>
       : b.kind === "key" ? <svg className="gh-medal" viewBox="0 0 90 44" stroke="#3a2a1c" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path fillRule="evenodd" d="M22 4a18 18 0 1 0 17 24h26v9h7v-9h5v7h7V18H39A18 18 0 0 0 22 4zm-1 10a8 8 0 1 1 0 16 8 8 0 0 1 0-16z" fill="#e2b044"/></svg>
       : b.kind === "group" ? <span className="gh-swatch" style={{ background: b.color }} aria-hidden="true"><Icon k="occ" size={30}/><Icon k="occ" size={30}/><Icon k="occ" size={30}/></span>
-      : b.kind === "hotel" ? <Icon k="room" size={44}/> : <Icon k="guest" size={44}/>}
+      : b.kind === "turn" ? null : b.kind === "hotel" ? <Icon k="room" size={44}/> : <Icon k="guest" size={44}/>}
     <strong>{b.title}</strong><span>{b.text}</span></div>;
 }
 

@@ -329,4 +329,38 @@
  .ll-face .ll-card-rule{font-size:max(10.5px,6.4cqw);line-height:1.28;padding-block:2.5cqw 1cqw}
  .ll-table .ll-result{grid-area:1/1/-1/-1;margin:0;padding:10px 14px}.ll-round-result:has(.ll-winning-cards){min-height:0}.ll-winning-cards{top:-4px}.ll-win-mini{width:62px}
 }
+/* 派对房顶上还开着「规则速览」或语音提示条：手机上再少一截。标题收起，规则和音效并进回合那一行，让出牌按钮留在屏幕里 */
+@media(max-width:600px) and (orientation:portrait),(orientation:landscape) and (max-height:559px){
+ .party-shell:has(>.party-brief-bar,.party-voice-choice-inline) .ll-app[data-room-stage=play]{position:relative}
+ .party-shell:has(>.party-brief-bar,.party-voice-choice-inline) .ll-exposed>span{grid-auto-flow:column}
+ .party-shell:has(>.party-brief-bar,.party-voice-choice-inline) .ll-exposed i+i{margin:0 0 0 -24px}
+}
+@media(max-height:700px) and (max-width:600px) and (orientation:portrait),(orientation:landscape) and (max-height:559px){
+ .party-shell:has(>.party-brief-bar,.party-voice-choice-inline) .ll-app[data-room-stage=play]{
+  & .ll-top{position:absolute;z-index:3;top:4px;right:8px;padding:0}
+  & .ll-top>div:first-child{display:none}
+  & .ll-room-tools{gap:4px}
+  & :is(.ll-room-tools .ll-tool,.ll-table .ll-notes-open){padding-inline:9px;font-size:12px}
+  & .ll-turn{padding-right:118px;gap:6px}
+  & .ll-round-counter{display:none}
+  & .ll-turn{grid-template-columns:minmax(0,1fr) auto}
+  & .ll-turn p{font-size:11px;line-height:1.2}
+ }
+}
+@media(max-height:700px) and (max-width:600px) and (orientation:portrait){
+ .party-shell:has(>.party-brief-bar,.party-voice-choice-inline) .ll-app .ll-table{grid-template-rows:auto auto minmax(94px,1.6fr) auto minmax(208px,2.6fr)}
+ .party-shell:has(>.party-brief-bar,.party-voice-choice-inline) .ll-app :is(.ll-seat>button,.ll-rail .ll-seat-body){min-height:74px}
+ .party-shell:has(>.party-brief-bar,.party-voice-choice-inline) .ll-exposed i{width:35px}
+ .party-shell:has(>.party-brief-bar,.party-voice-choice-inline) .ll-exposed i+i{margin-left:-20px}
+ .party-shell:has(>.party-brief-bar,.party-voice-choice-inline) .ll-hand .ll-card-rule{line-height:1.24;padding-block:2px 0}
+ /* 七个人以上名牌占两排，实在放不下就让页面能往下滑 */
+ .party-shell:has(>.party-brief-bar,.party-voice-choice-inline) .ll-app[data-room-stage=play]:has(.ll-rail:is([data-count="6"],[data-count="7"],[data-count="8"])){min-height:540px}
+}
+@media(orientation:landscape) and (max-height:559px){
+ .party-game-frame .ll-app.ll-app.ll-app[data-room-stage=play]{min-height:270px}
+}
+@media(max-height:700px) and (orientation:portrait){
+ /* 明牌靠上放，下面那句说明再长也不会和它叠在一起 */
+ .ll-table .ll-side{align-self:start}.ll-table .ll-word{position:relative;z-index:1}
+}
 @media(prefers-reduced-motion:reduce){.ll-study-flicker,.ll-flame,.ll-aegis,.ll-seat .ll-seat-initial,.ll-table h2,.ll-guess-panel,.ll-result,.ll-secret *{animation:none!important}.ll-app .ll-hand .ll-card{transition:none}}

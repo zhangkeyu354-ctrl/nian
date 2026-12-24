@@ -40,7 +40,7 @@ export class Director{
  dispose(){this.reset();this.bits=null;}
  /** 演到一半屏幕换了大小（转屏、收起浏览器栏）：飞在半路的牌还按旧尺寸停着，会压住别的字，这一段不再画 */
  private stale=false;
- resized(){if(!this.layer?.childElementCount)return;this.stale=true;this.layer.style.visibility="hidden";this.show();this.hurry();}
+ resized(){this.bits?.stop();if(!this.layer?.childElementCount)return;this.stale=true;this.layer.style.visibility="hidden";this.show();this.hurry();}
  private fresh(){this.stale=false;if(this.layer)this.layer.style.visibility="";}
  private hide(el:HTMLElement|null|undefined){if(el&&!this.stale){el.style.visibility="hidden";this.hid.push(el);}}
  private show(){for(const e of this.hid){e.style.visibility="";e.style.transform="";}this.hid=[];}

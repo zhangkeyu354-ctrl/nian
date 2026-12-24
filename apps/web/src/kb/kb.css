@@ -929,3 +929,34 @@
 .kb-kicked h2 { margin: 0 0 10px; font-size: 22px; }
 .kb-kicked-note { margin: 0 0 18px; font-size: 14px; opacity: .82; line-height: 1.5; }
 .kb-kicked a.kb-btn { display: inline-block; text-decoration: none; }
+/* 派对房的矮手机：水塘最小 250px 会把出牌按钮挤出屏幕，让它跟着剩余高度缩 */
+@media (max-height: 700px) and (orientation: portrait) {
+  .party-game-frame .kb-world .kb-pond { min-width: 0; width: min(100vw, calc(var(--app-h, 100dvh) - 372px)); }
+}
+/* 派对房顶上还开着「规则速览」或语音提示条：竖屏矮手机缩小水塘、收起回合条（座位上已标出轮到谁），保住手牌和出牌按钮 */
+@media (max-height: 700px) and (orientation: portrait) {
+  .party-shell:has(> .party-brief-bar, .party-voice-choice-inline) .kb-world {
+    & .kb-top { flex-basis: 46px; height: 46px; }
+    & .kb-banner { display: none; }
+    & .kb-pond { min-width: 0; width: max(178px, min(100vw, calc(var(--app-h, 100dvh) - 336px))) !important; margin-block: 0; }
+    & .kb-slot small { display: none; }
+    & .kb-side { margin-top: 0; padding-top: 4px; }
+    & .kb-dock { padding-block: 5px; }
+  }
+}
+/* 横屏：右栏放不下就在栏内滑，出牌按钮一直贴着下沿 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .kb-world .kb-side { overflow-y: auto; scrollbar-width: none; }
+  .kb-world .kb-side > .kb-dock { position: sticky; bottom: 0; z-index: 5; background: linear-gradient(transparent, #3a2412 30%); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .party-shell:has(> .party-brief-bar, .party-voice-choice-inline) .kb-world {
+    & .kb-pond { min-width: 0; width: min(52vw, calc(var(--app-h, 100dvh) - 92px)); }
+    & .kb-side { padding-top: 6px; }
+    & .kb-side .kb-seats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 6px 2px; }
+    & .kb-side .kb-seats li { flex: 0 0 auto; }
+    & .kb-side .kb-hand { margin-top: 0; padding: 6px 4px 2px; }
+    & .kb-side .kb-dock { padding-block: 2px 5px; }
+    & .kb-side .kb-dock .kb-primary { min-height: 44px; }
+  }
+}

@@ -25,12 +25,23 @@ export function Sheet({ title, close, children }: { title: string; close: () => 
   return <div className="ab-mask" onClick={e => { if (e.target === e.currentTarget) close(); }}><div className="ab-sheet" role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
     <header><h2>{title}</h2><button type="button" className="ab-btn small" onClick={close}>关闭</button></header><div className="ab-sheet-body">{children}</div></div></div>;
 }
-/** 牌桌放不下就一级一级收紧，直到一屏放得下 */
+/** 牌桌放不下就一级一级收紧，直到一屏放得下。
+ * 收到最紧还放不下（派对房顶上开着规则速览或语音提示条），就把整页撑高让它能往下滑，底部按钮靠 CSS 吸在屏幕下沿。 */
 export function useFit(ref: RefObject<HTMLElement | null>, deps: unknown[]) {
   useLayoutEffect(() => {
-    const el = ref.current; if (!el) return; let w = 0, h = 0;
-    const fit = () => { w = el.clientWidth; h = el.clientHeight; for (let k = 0; k <= 4; k++) { el.dataset.fit = [1, 2, 3, 4].slice(0, k).join(" "); if (el.scrollHeight <= el.clientHeight + 1) break; } };
-    fit(); if (typeof ResizeObserver === "undefined") return; const o = new ResizeObserver(() => { if (el.clientWidth !== w || el.clientHeight !== h) fit(); }); o.observe(el); return () => o.disconnect();
+    const el = ref.current; if (!el) return;
+    const app = el.closest<HTMLElement>(".ab-app"), outer = app?.parentElement; let w = 0, h = 0, room = 0;
+    const fit = () => {
+      if (app) app.style.minHeight = "";
+      let over = 0;
+      for (let k = 0; k <= 4; k++) { el.dataset.fit = [1, 2, 3, 4].slice(0, k).join(" "); over = el.scrollHeight - el.clientHeight; if (over <= 1) break; }
+      if (app && over > 1) app.style.minHeight = app.offsetHeight + over + "px";
+      w = el.clientWidth; h = el.clientHeight; room = outer?.clientHeight ?? 0;
+    };
+    fit(); if (typeof ResizeObserver === "undefined") return;
+    const o = new ResizeObserver(() => { if (el.clientWidth !== w || el.clientHeight !== h || (outer?.clientHeight ?? 0) !== room) fit(); });
+    o.observe(el); if (outer) o.observe(outer);
+    return () => { o.disconnect(); if (app) app.style.minHeight = ""; };
   }, deps);
 }
 /** 还剩几秒。服务器时间和手机时间可能不一样，用快照里的 now 对表。 */

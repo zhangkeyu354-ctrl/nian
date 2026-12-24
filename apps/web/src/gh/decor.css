@@ -81,3 +81,20 @@
 
 /* 奖励要选咖啡厅里的客人时，能选的那几桌描一圈黄边 */
 .gh-app .gh-table[data-hot] { box-shadow: 0 0 0 3px var(--brass), 0 2px 0 3px var(--ink); }
+
+/* ───── 轮次提醒 ───── */
+.gh-panel h2 { flex-wrap: wrap; } .gh-when { margin-left: auto; padding: 1px 8px; font-size: 13px; font-style: normal; font-weight: 700; line-height: 20px; white-space: nowrap; color: #fff6e2; background: var(--wine); border-radius: 4px; }
+.gh-app .gh-turns { position: relative; flex: none; width: 100%; min-height: 26px; padding: 0; display: flex; align-items: center; gap: 4px; background: none; border: 0; text-align: left; } .gh-turns::after { content: ""; position: absolute; inset: -9px 0; }
+.gh-turns small { flex: none; margin-right: 2px; font-size: 12px; color: var(--soft); } .gh-turns > span { min-width: 0; height: 25px; overflow: hidden; display: flex; flex-wrap: wrap; gap: 0 4px; } .gh-turns b { padding: 0 5px; white-space: nowrap; font-size: 12px; font-weight: 400; line-height: 20px; background: #fff; border: 1px solid var(--line); border-bottom: 3px solid var(--seat); border-radius: 4px; }
+.gh-turns b[data-me] { font-weight: 700; } .gh-turns b[data-now] { color: #fff; background: var(--seat); border-color: var(--ink); }
+.gh-app .gh-scene > .gh-round { min-height: 0; font-weight: 700; color: var(--ink); cursor: pointer; } .gh-round::after { content: ""; position: absolute; inset: -8px -10px -14px; }
+.gh-plan { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; } .gh-plan li { min-height: 36px; padding: 4px 10px; display: flex; align-items: center; gap: 9px; background: #fffaf0; border: 1.5px solid var(--line); border-left: 6px solid var(--seat); border-radius: 5px; } .gh-plan i { width: 1.2em; font-style: normal; color: var(--soft); } .gh-plan b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gh-plan span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+.gh-plan li[data-state="now"] { background: #f6d98c; border-color: var(--ink); border-left-color: var(--seat); } .gh-plan li[data-state="done"] :is(b, span) { opacity: .6; }
+.gh-banner[data-kind="turn"] { padding: 10px 18px 11px; }
+.gh-play[data-late] .gh-panel-head p { color: var(--wine); font-weight: 700; } .gh-play[data-late] .gh-panel { animation: gh-late .5s ease-in-out 3; } @keyframes gh-late { 50% { transform: translateY(-4px); } }
+@container gh (height >= 700px) and (width < 760px) { .gh-app .gh-play:not(:has(.gh-open)) .gh-panel:has(.gh-turns) .gh-watch:not(.solo) { flex: none; height: 116px; min-height: 0; } }
+@container gh (height >= 700px) and (width < 760px) { .gh-app .gh-play:not(:has(.gh-open)) .gh-panel:has(.gh-turns) .gh-watch.solo { height: 132px; } }
+@container gh (height >= 700px) and (height < 830px) and (width < 760px) { .gh-app .gh-play:not(:has(.gh-open)) .gh-panel:has(.gh-turns) .gh-watch:not(.solo) { height: 90px; } }
+@container gh (height >= 700px) and (height < 760px) and (width < 760px) { .gh-app .gh-play:not(:has(.gh-open)) .gh-panel:has(.gh-turns) .gh-watch:not(.solo) { height: 84px; } }
+@container gh (height < 700px) and (width < 760px) { .gh-play[data-mine]:not([data-late]) .gh-turns { display: none; } .gh-panel:has(.gh-turns):has(.gh-watch) .gh-lately { display: none; } .gh-app .gh-play[data-late] .gh-panel .gh-panel-head p { display: block; } .gh-app .gh-play[data-late] .gh-turns { display: none; } .gh-app .gh-turns { min-height: 24px; } }
+@media (prefers-reduced-motion: reduce) { .gh-play[data-late] .gh-panel { animation: none; } }

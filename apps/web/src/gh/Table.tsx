@@ -16,6 +16,7 @@ import { useTableDrag } from "./drag.ts";
 import { Num } from "./num.tsx";
 import { Gear, Portrait, RivalGoals, RivalView, RivalWatch, Star, VipTable } from "./Solo.tsx";
 import { Scene, TIME } from "./Scene.tsx";
+import { TurnRow, TurnSheet, useLate, whenMine } from "./turns.tsx";
 import { cue } from "./sfx.ts";
 
 type Move = { table: number; item: Item };
@@ -24,7 +25,7 @@ type Sel =
   | { k: "key"; item: Item; as: number }
   | { k: "guest"; slot: number } | { k: "table"; i: number } | { k: "serve" }
   | null;
-type Open = "goals" | "staff" | "halls" | "celebs" | "log" | "swap15" | "swap128" | "swapE" | "ball" | { player: number } | null;
+type Open = "goals" | "staff" | "halls" | "celebs" | "log" | "swap15" | "swap128" | "swapE" | "ball" | "turns" | { player: number } | null;
 const ACTION = ["", "馅饼蛋糕", "红酒咖啡", "备房间", "皇帝克朗", "雇员工", "任选"];
 export const actionText = (v: number, n: number, m1: boolean) => v === 1 ? `拿 ${n} 份甜点（蛋糕不多于馅饼${m1 ? "，香槟不多于蛋糕" : ""}）` : v === 2 ? `拿 ${n} 份饮品（咖啡不多于红酒${m1 ? "，香槟不多于咖啡" : ""}）` : v === 3 ? `最多准备 ${n} 间房，楼层越高越贵` : v === 4 ? `皇帝前进和克朗，合计 ${n}` : v === 5 ? `雇 1 名员工，便宜 ${n} 克朗` : "当成 1–5 号任意一种";
 const PHASE: Partial<Record<Kind, string>> = { place: "放餐饮", any: "任选餐饮", one: "选餐饮", dishes: "拿甜点", drinks: "拿饮品", split: "皇帝克朗", room: "备房间", occ: "住进空房", hire: "雇员工", draw3: "三选一", guest: "接客人", dance: "送舞者", act: "骰子行动", fill: "点单上齐", bell: "用员工", money: "领克朗", dove: "奖励牌", pay: "挡惩罚", return: "退手牌", demolish: "拆房间", fire: "辞退", recall: "撤舞者", payItem: "交餐饮", bin: "扔骰子", gift: "端给贵客" };
@@ -46,7 +47,7 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
   const plan = (i: number) => placing || serving ? moves.filter(m => m.table === i).map(m => m.item) : [];
   const need = (i: number, k: Item) => p.cafe[i] ? missing(p.cafe[i])[k] - plan(i).filter(x => x === k).length : 0;
   const reject = (why: string, el?: HTMLElement | null) => { cue("bad"); rejectFeedback(why, el ?? null); };
-  const send = async (a: GhAction) => { if (busy) return false; cue("tap"); const ok = await act(a); if (ok) { setSel(null); if (typeof open === "string" && open !== "log" && open !== "goals" && !(open === "staff" && a.type === "USE")) setOpen(null); } return ok; };
+  const send = async (a: GhAction) => { if (busy) return false; cue("tap"); const ok = await act(a); if (ok) { setSel(null); if (typeof open === "string" && open !== "log" && open !== "goals" && open !== "turns" && !(open === "staff" && a.type === "USE")) setOpen(null); } return ok; };
   const doTodo = (x: object) => void send({ type: "DO", id: todo!.id, ...x } as GhAction);
   const put = (item: Item, table?: number) => {
     if (moves.length >= cap) return reject(`一次最多端 ${cap} 份`);
@@ -105,12 +106,17 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
   useTableDrag(root, drop, lift);
 
   const others = s.phase === "auction" || s.phase === "draft" || s.phase === "rehearsal", turns = s.phase === "turn" ? upcoming(s) : [];
+  // 同桌还有真人在等，自己停了半分钟没动，就提醒一次；切到别的页面时，标题也会写轮到你
+  const late = useLate(mine && snap.players.some((x, i) => i !== me && !x.bot && x.online), `${snap.version}:${JSON.stringify(sel)}:${moves.length}`);
+  useEffect(() => { if (late) { cue("turn"); haptic("turn"); } }, [late]);
+  useEffect(() => { if (!mine) return; const old = document.title; document.title = "轮到你了 · 奥地利大饭店"; return () => { document.title = old; }; }, [mine]);
+  const when = mine ? "" : whenMine(s, me), turnRow = <TurnRow s={s} names={names} me={me} open={() => { cue("card"); setOpen("turns"); }}/>;
   const waitingText = () => {
     if (s.phase === "over") return ""; const list = wait.filter(i => i !== me).map(i => names[i]);
     const what: Record<string, string> = { guest0: "选第一位客人", rooms0: "准备开局的房间", emperor: "处理皇帝的奖惩", draft: "选员工牌", auction: "出价", rehearsal: "选排练室", turn: "行动" }; return `等${list.join("、")}${what[s.phase] ?? ""}`;
   };
 
-  return <div className="gh-play" ref={root} data-phase={s.phase} data-mine={mine || undefined} data-night={s.round > 5 || undefined} style={seatStyle(who)}>
+  return <div className="gh-play" ref={root} data-phase={s.phase} data-mine={mine || undefined} data-late={late || undefined} data-night={s.round > 5 || undefined} style={seatStyle(who)}>
     <nav className="gh-seats" aria-label="玩家">{s.players.map((x, i) => {
       const next = turns.findIndex(t => t.p === i && !t.passed);
       return <button type="button" key={i} data-seat={i} data-on={wait.includes(i) || undefined} data-off={!snap.players[i].online || undefined} style={seatStyle(i)} onClick={() => { cue("card"); setOpen({ player: i }); }}
@@ -122,7 +128,7 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
     })}</nav>
 
     {others ? <Opening snap={snap} me={me} mine={mine} names={names} send={send} busy={busy} todo={todo}/> : <>
-      <Scene round={s.round}><b className="gh-round">第 {s.round} 轮<small>{TIME[s.round]}</small></b><span className="gh-visit" data-now={[3, 5, 7].includes(s.round) || undefined}><Icon k="emperor" size={17}/>{[3, 5, 7].includes(s.round) ? "这轮结束皇帝来访" : `第 ${s.round < 3 ? 3 : s.round < 5 ? 5 : 7} 轮后皇帝来访`}</span></Scene>
+      <Scene round={s.round}><button type="button" className="gh-round" aria-label={`第 ${s.round} 轮，点开看先后和轮次说明`} onClick={() => { cue("card"); setOpen("turns"); }}>第 {s.round} 轮<small>{TIME[s.round]}</small></button><span className="gh-visit" data-now={[3, 5, 7].includes(s.round) || undefined}><Icon k="emperor" size={17}/>{[3, 5, 7].includes(s.round) ? "这轮结束皇帝来访" : `第 ${s.round < 3 ? 3 : s.round < 5 ? 5 : 7} 轮后皇帝来访`}</span></Scene>
       <section className="gh-queue" aria-label="排队的客人">{s.queue.map((id, slot) => id == null ? <div key={slot} className="gh-guest none" data-slot={slot}/> :
         <div key={slot + ":" + id} className="gh-queue-in" data-drag={"guest:" + slot}><GuestCard id={id} slot={slot} price={guestCost(s, who, slot, askedGuest)} geared={s.solo?.gears.includes(id)} picked={sel?.k === "guest" ? sel.slot === slot : askedGuest} onClick={() => tapGuest(slot)}/></div>)}</section>
       <section className="gh-counter" aria-label="骰子">
@@ -167,7 +173,7 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
     if (!mine) {
       if (sel?.k === "guest") return guestPanel(sel.slot); if (sel?.k === "die") return diePanel(sel); if (sel?.k === "table" && p.cafe[sel.i]) return tablePanel(sel.i);
       const seen = s.phase === "turn" && s.actor >= 0 && s.actor !== me ? s.actor : wait.find(i => i !== me) ?? -1, note = s.log.at(-1);
-      return <>{head(waitingText(), snap.wait?.kind === "offline" ? <Countdown key={snap.version} seconds={snap.wait.seconds} text={n => `${names[(snap.wait as { seat: number }).seat]}断线了，${n} 秒后由电脑代打`}/> : undefined)}
+      return <>{head(<>{waitingText()}{when && <em className="gh-when">{when}</em>}</>, snap.wait?.kind === "offline" ? <Countdown key={snap.version} seconds={snap.wait.seconds} text={n => `${names[(snap.wait as { seat: number }).seat]}断线了，${n} 秒后由电脑代打`}/> : undefined)}{turnRow}
         {me >= 0 && seen >= 0 ? <>{note && <p className="gh-lately" style={seatStyle(note.p)}><b>{names[note.p]}</b>{note.text}</p>}{isRival(s, seen) ? <RivalWatch s={s}/> : <Watch s={s} who={seen}/>}</> : <ul className="gh-recent">{s.log.slice(-3).reverse().map((l, i) => <li key={s.log.length - i} style={seatStyle(l.p)}><b>{names[l.p]}</b>{l.text}</li>)}</ul>}
         <div className="gh-row-btns">{me >= 0 && snap.slow.filter(i => i !== me).map(i => <button type="button" key={i} className="gh-btn" disabled={busy} onClick={() => void send({ type: "TAKEOVER", seat: i })}>{names[i]}很久没动，请电脑代走</button>)}{undo()}</div></>;
     }
@@ -190,7 +196,7 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
     if (celeb(s, me, "einstein") && !p.einstein) add("ein", "爱因斯坦：换餐饮", () => setOpen("swapE"));
     if (p.entrance === "wray" && !T.wray) p.wray.forEach(id => { const back = { A: 1, B: 2, C: 3 }[tile(id).group]; add("w" + id, <><Icon k="emperor"/>退 {back} 格：{tile(id).goodText}</>, () => p.emperor < back ? reject(`皇帝轨道要至少 ${back} 格`) : void send({ type: "WRAY", tile: id })); });
     const stuck = !T.die && !canTakeAny(s, me);
-    return <>{head(T.die ? "还能送客、端餐、用员工" : T.guest || !p.cafe.length && p.money < 0 ? "拿 1 颗骰子" : "轮到你了：可以先接客，再拿 1 颗骰子", T.die ? "都做完了就结束回合" : stuck ? "钱不够付任何骰子：可以先过，或拿走 1 颗当作废" : `第 ${p.dice.length + 1} 颗骰子，点上面的骰子看能做什么`)}
+    return <>{head(T.die ? "还能送客、端餐、用员工" : T.guest || !p.cafe.length && p.money < 0 ? "拿 1 颗骰子" : "轮到你了：可以先接客，再拿 1 颗骰子", late ? T.die ? "大家在等你，做完了就按「结束回合」" : "大家在等你，选 1 颗骰子拿走" : T.die ? "都做完了就结束回合" : stuck ? "钱不够付任何骰子：可以先过，或拿走 1 颗当作废" : `第 ${p.dice.length + 1} 颗骰子，点上面的骰子看能做什么`)}{turnRow}
       {list.length > 0 && <div className="gh-dos">{list}</div>}
       <div className="gh-row-btns">{undo()}
         {canKey(s, me) && <button type="button" className="gh-btn" onClick={() => { cue("tap"); setSel({ k: "key", item: "S", as: 4 }); }}>万能钥匙</button>}
@@ -295,6 +301,7 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
     if (typeof open === "object") return <Sheet title={open.player === me ? "我的酒店" : names[open.player] + "的酒店"} close={close}>{s.players[open.player].entrance && <p className="gh-note"><b>{entrance(s.players[open.player].entrance!).name}</b>{entrance(s.players[open.player].entrance!).text}</p>}<PlayerView snap={snap} who={open.player} me={me}/></Sheet>;
     switch (open) {
       case "goals": return <Sheet title="皇帝和目标" close={close}><h3>皇帝轨道</h3><EmperorTrack s={s} names={names}/><EmperorTiles s={s}/><h3>公共目标</h3><p className="gh-tip">自己的回合里达成就能拿，每个人每个目标一次，先到分高</p><Goals s={s} names={names} me={me}/>{s.solo && <><h3>{names[RIVAL]}的进度</h3><RivalGoals s={s}/></>}</Sheet>;
+      case "turns": return <TurnSheet s={s} names={names} me={me} close={close}/>;
       case "halls": return <Sheet title="舞厅" wide close={close}>{me >= 0 && p.rehearsal >= 0 && <><h3>我的排练室</h3><Rehearsal board={p.rehearsal} rest={p.rest}/></>}<div className="gh-halls">{s.halls.map((_, i) => <HallView key={i} s={s} i={i} names={names}/>)}</div></Sheet>;
       case "celebs": return <Sheet title="休息室的名人" close={close}><p className="gh-tip">拿走同色骰子（多付“骰子数减 1”克朗）就能请来，本轮在自己的回合有效</p>{s.lounge.map((c, i) => <p className="gh-note" key={i} style={{ "--dot": CELEB_COLOR[i] } as React.CSSProperties}>{c ? <><b>{celebrity(c.id).name}<small>请来得 {c.vp} 分</small></b>{celebrity(c.id).text}</> : <><b>{CELEB_COLOR_NAME[i]}色位子</b>已经被请走，下一轮补新的</>}</p>)}{s.players.map((x, i) => x.celebs.length > 0 && <p className="gh-note" key={"p" + i} style={{ "--dot": SEAT_COLOR[i] } as React.CSSProperties}><b>{names[i]}请来的</b>{x.celebs.map(c => celebrity(c).name + "：" + celebrity(c).text).join("；")}</p>)}</Sheet>;
       case "staff": return <Sheet title="员工" close={close}><h3>已雇（{p.staff.length}）</h3>{p.staff.length ? p.staff.map(id => { const c = staff(id), can = myTurn && !todo && c.when === "round" && id !== 133 && !p.used.includes(id); return <StaffCard key={id} id={id} used={p.used.includes(id)} flipped={p.spent.includes(id)} note={can ? "点一下使用" : p.used.includes(id) ? "这轮用过了" : p.spent.includes(id) ? "已经用掉" : undefined} onClick={can ? () => fireStaff(id) : undefined}/>; }) : <p className="gh-tip">还没有雇员工。拿 5 点骰子可以雇</p>}{me >= 0 && <><h3>手牌（{p.hand.length}）</h3>{p.hand.map(id => <StaffCard key={id} id={id}/>)}</>}</Sheet>;
