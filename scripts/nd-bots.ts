@@ -1,5 +1,6 @@
 /** 脑洞量表测试用：几位用联机协议直接操作的假玩家，凑够一桌，只留两个真浏览器来点。 */
 import { io, type Socket } from "socket.io-client";
+import { answerersND } from "../packages/naodong-scale/src/roles.ts";
 import { ND_EVENTS as E, type NDSnapshot } from "../packages/shared/src/nd-protocol.ts";
 
 const SAY = ["嗯", "敷个面膜就睡", "给前任发一条很长的消息然后撤回", "把整个冰箱搬到床边，再请一位厨师住进家里来吧好不好呀", "喝口水", "当场跳一支舞", "假装没听见，继续低头玩手机", "<b>买下一座岛</b>"];
@@ -32,12 +33,14 @@ export class NdBot {
   async think() {
     const v = this.s?.view, me = this.s?.mySeat;
     if (!v || me == null || this.busy || this.hold) return;
-    const cap = v.captain === me, left = v.players.map((_, i) => i).filter((i) => i !== v.captain && !v.revealed.some((r) => r.seat === i));
+    const cap = v.captain === me, left = answerersND(v).filter((i) => !v.revealed.some((r) => r.seat === i));
     let c: object | null = null;
     if (v.phase === "CHOOSE_TOPIC" && cap) c = { type: "CHOOSE_TOPIC", topicId: v.choices[0].id };
-    else if (v.phase === "ANSWER" && !cap && !v.players[me].ready) c = { type: "SUBMIT_ANSWER", text: SAY[(me + v.round) % SAY.length] };
+    else if (v.phase === "ANSWER" && answerersND(v).includes(me) && !v.players[me].ready) c = { type: "SUBMIT_ANSWER", text: SAY[(me + v.round) % SAY.length] };
     else if (v.phase === "ORDER" && cap) c = { type: "LOCK_ORDER", order: v.order };
     else if (v.phase === "REVEAL" && cap) c = { type: "REVEAL_NEXT" };
+    else if (v.phase === "NAME" && cap) c = { type: "NAME_PLAYER", target: left[0] };
+    else if (v.phase === "FLIP" && v.named === me) c = { type: "FLIP" };
     else if (v.phase === "EXPERT" && cap) c = { type: "GUESS_EXACT", target: left[0], guess: 5 };
     else if (v.phase === "ROUND_END" && cap) c = { type: "NEXT_ROUND" };
     if (!c) return;

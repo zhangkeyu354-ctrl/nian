@@ -3,13 +3,13 @@
 // 每个画面第一次出现时，在几种屏幕上查：整页能不能滚、有没有出屏、文字放不放得下、底栏挡没挡住卡；全程查网页报错和有没有提前收到别人的回答。
 // 自己开服务器。用法：npm run build，然后（几份可以同时跑，PORT 要不同）
 //   N=6 SHOTS=/tmp/shots PORT=3441 npm run verify:nd-browsers
-// N 人数 4–9；EXPERT=1 专家玩法；VPS 要查的屏幕；PW_CHROME 浏览器位置
+// N 人数 4–9；EXPERT=1 专家玩法；NAMING=1 点名翻牌；VPS 要查的屏幕；PW_CHROME 浏览器位置
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { chromium, type Page } from "playwright";
 import { NdBot } from "./nd-bots.ts";
 
-const N = Number(process.env.N ?? 6), EXPERT = process.env.EXPERT === "1", PORT = process.env.PORT ?? "3441", OUT = process.env.SHOTS ?? "/tmp/nd-shots", URL = `http://127.0.0.1:${PORT}`;
+const N = Number(process.env.N ?? 6), EXPERT = process.env.EXPERT === "1", NAMING = process.env.NAMING === "1", PORT = process.env.PORT ?? "3441", OUT = process.env.SHOTS ?? "/tmp/nd-shots", URL = `http://127.0.0.1:${PORT}`;
 const VPS = (process.env.VPS ?? "390x844,360x640,844x390,820x1180,1440x900").split(",").map((x) => x.split("x").map(Number) as [number, number]);
 mkdirSync(OUT, { recursive: true });
 const server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], { env: { ...process.env, PORT, ND_DATA_DIR: `${OUT}/rooms-${PORT}` }, stdio: "ignore" });
@@ -57,18 +57,27 @@ await A.fill('input[required]', "小红"); await A.click("text=创建房间"); a
 const code = new globalThis.URL(A.url()).searchParams.get("room")!;
 await B.goto(`${URL}/?game=nd&room=${code}`); await B.fill("input[required]", "大黄先生"); await B.locator("text=加入这桌").or(B.locator("text=加入房间")).first().click(); await B.locator(".nd-lobby").waitFor();
 for (let i = 4; i < N; i++) { await A.click('[aria-label="增加座位"]'); await A.waitForTimeout(150); }
-if (EXPERT) await A.click("text=队长猜准确数字");
+if (EXPERT) await A.click("text=队长猜准确数字"); if (NAMING) await A.click("text=点一个，翻一个");
 const names = ["阿明", "青青子衿", "老周", "米粒", "阿豆", "七七", "毛毛"]; hold(true);
 for (let i = 2; i < N; i++) { const b = await NdBot.join(URL, code, names[i - 2]); bots.push(b); await b.act({ type: "READY" }); }
 await B.click("text=准备好了"); await A.click("text=准备好了"); await A.waitForTimeout(300); await once(A, "01候场");
 await A.locator(".nd-dock >> text=开始").click(); await A.locator(".nd-game").waitFor();
 
-let over = false; const mode = EXPERT ? "专家" : "";
+let over = false; const mode = EXPERT ? "专家" : NAMING ? "点名" : "";
 while (Date.now() - t0 < Number(process.env.MS ?? 170000)) {
   await A.waitForTimeout(90);
   if (await has(A, ".nd-over")) { over = true; break; }
   for (const p of pages) {
     const me = p === A ? "甲" : "乙";
+    if (await has(p, ".nd-called")) {
+      await once(p, await has(p, "button.nd-meter") ? "46点到我了" : "47等别人翻");
+      if (!(await has(p, "button.nd-meter"))) continue;
+      // 试管一直在轻轻动，等不到它停，照中心点下去；翻没翻看灯下那张卡换没换
+      const by = did.has("点试管翻开") ? "点按钮翻开" : "点试管翻开";
+      await p.waitForTimeout(500); await p.locator(by === "点试管翻开" ? "button.nd-meter" : ".nd-dock .nd-primary").click({ force: true, timeout: 2500 }).catch(() => {});
+      if (await p.locator(".nd-called").waitFor({ state: "detached", timeout: 2500 }).then(() => true, () => false)) did.add(by);
+      continue;
+    }
     if (await has(p, ".nd-spot")) { if (!seen.has("50揭晓")) { await p.waitForTimeout(400); } if (did.has("连着翻") && await hit(p, ".nd-dock >> text=快放")) did.add("快放"); continue; }
     if (await has(p, ".phase-CHOOSE_TOPIC .nd-shuffle")) await once(p, "11等选题");
     else if (await has(p, ".nd-choices")) {
@@ -98,6 +107,9 @@ while (Date.now() - t0 < Number(process.env.MS ?? 170000)) {
       await once(p, "40等翻卡");
       if (!did.has("一张张翻")) { await hit(p, ".nd-dock .nd-primary"); await p.waitForTimeout(1950); if (await has(p, ".nd-spot")) { did.add("一张张翻"); await p.screenshot({ path: `${OUT}/50揭晓-判定.jpg`, type: "jpeg", quality: 84 }); } await p.locator(".nd-spot").waitFor({ state: "detached" }); }
       if (await hit(p, "text=连着翻完")) did.add("连着翻");
+    } else if (await has(p, ".phase-NAME .nd-dock .nd-primary")) {
+      const left = p.locator(".nd-rack button.nd-card"); await left.nth(Math.floor(Math.random() * await left.count())).click({ timeout: 2500 }).catch(() => {});
+      await once(p, await has(p, ".nd-card.right") ? "45再点一个" : "44点第一个"); if (await hit(p, ".nd-dock .nd-primary")) did.add("点名"); did.add("一张张翻");
     } else if (await has(p, ".nd-picker")) {
       const cards = p.locator(".nd-rack button.nd-card"); if (await cards.count()) await cards.first().click();
       await p.locator(".nd-picker button:not([disabled])").nth(Math.floor(Math.random() * 3)).click(); await once(p, await cards.count() ? "35专家猜人" : "36猜队长"); if (await hit(p, ".nd-dock .nd-primary")) did.add("猜数字"); await p.waitForTimeout(200);
@@ -112,6 +124,6 @@ else {
   await A.waitForTimeout(2600); await once(A, "70结算"); await A.click("text=看每一轮的卡"); await A.waitForTimeout(300); await once(A, "71每一轮的卡"); await A.click(".nd-sheet >> text=关闭");
   await A.click("text=再来一局"); await A.locator(".nd-lobby").waitFor().then(() => did.add("再来一局"), () => problems.add("再来一局没反应"));
 }
-(EXPERT ? ["换题", "草稿还在", "拿回来改", "猜数字", "再来一局"] : ["换题", "草稿还在", "拿回来改", "拖着排", "点两张对调", "按一下不算", "按住锁定", "一张张翻", "连着翻", "快放", "再来一局"]).filter((x) => !did.has(x)).forEach((x) => problems.add("没做成：" + x));
+(NAMING ? ["换题", "草稿还在", "拿回来改", "点名", "点试管翻开", "点按钮翻开", "再来一局"] : EXPERT ? ["换题", "草稿还在", "拿回来改", "猜数字", "再来一局"] : ["换题", "草稿还在", "拿回来改", "拖着排", "点两张对调", "按一下不算", "按住锁定", "一张张翻", "连着翻", "快放", "再来一局"]).filter((x) => !did.has(x)).forEach((x) => problems.add("没做成：" + x));
 bots.forEach((b) => { b.peeked.forEach((x) => problems.add(x)); b.socket.close(); }); await browser.close();
 console.log(`${N} 人${mode}，${Math.round((Date.now() - t0) / 1000)} 秒；${[...did].join("、")}`); console.log(problems.size ? "问题：\n" + [...problems].join("\n") : "PASS"); process.exit(problems.size ? 1 : 0);

@@ -1,6 +1,7 @@
 /** 菜单、规则、每一轮的卡、这桌的人，都从下面的抽屉里出来 */
 import { useState } from "react";
 import type { NDSnapshot } from "../../../../packages/shared/src/nd-protocol.ts";
+import { FLIP_WAIT_MS } from "../../../../packages/naodong-scale/src/show.ts";
 import { soundOn, setSoundOn } from "../drawing/feel.ts";
 import { Face, hue, Sheet } from "./parts.tsx";
 import type { Room, View } from "./Table.tsx";
@@ -45,6 +46,7 @@ export function Rules() {
         <li>一张张翻开：后一张的数字比前一张小，就灭一盏灯。只跟前面紧挨着的那张比。</li>
         <li>灯全灭了就输。五轮之后还有灯亮着，全队获胜。</li>
       </ol>
+      <p><b>点名翻牌：</b>照原版的翻法。4–8 人时队长也拿数字、也写一句。写完不排序，队长点一个人，这个人翻开自己的数字，队长看过再点下一个，从小点到大，自己也要点到。新翻的比刚才那张小，就灭一盏灯。被点到的人 {FLIP_WAIT_MS / 1000} 秒没翻会自动翻开。</p>
       <p><b>专家玩法（4–8 人）：</b>队长也有数字。不用排序，队长挑人猜准确的数字，猜错一次灭一盏灯。最后大家一起猜队长的数字，猜中能把灭掉的灯点亮一盏。</p>
       <p><b>计时：</b>写卡时间到了，没交的算「（没写）」，照样参加排序。其他时候只是提醒，不会替你操作。</p>
     </div>

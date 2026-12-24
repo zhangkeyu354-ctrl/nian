@@ -21,7 +21,7 @@ export function useStaged(v: View, fast: boolean): Staged {
   const recovered = [...v.history].reverse().find((e) => e.type === "TEAM_RECOVERY" && e.round === v.round)?.recovered ?? 0;
   const waiting = v.revealed.slice(cur.done + (cur.judged ? 1 : 0)), back = waiting.some((r) => r.seat === v.captain) ? recovered : 0;
   return {
-    phase: !playing ? v.phase : v.options.expert ? (playing.seat === v.captain ? "CAPTAIN_GUESS" : "EXPERT") : "REVEAL",
+    phase: !playing ? v.phase : v.options.expert ? (playing.seat === v.captain ? "CAPTAIN_GUESS" : "EXPERT") : v.options.naming ? "NAME" : "REVEAL",
     revealed: v.revealed.slice(0, cur.done), playing, prev: v.revealed[cur.done - 1], judged: cur.judged,
     lit: v.unicorns + waiting.reduce((n, r) => n + r.penalty, 0) - back, relit: !!playing && playing.seat === v.captain && recovered > 0, busy: !!playing,
   };

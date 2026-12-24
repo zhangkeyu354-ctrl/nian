@@ -55,6 +55,7 @@
 | ID | 适配 / 约束 | 依据 | 实际接口 / 路径 | 实际测试名 |
 | --- | --- | --- | --- | --- |
 | NDA01 | 原版是逐次指定并立即翻牌；用户新指令要求先排好顺序再逐个揭示。提前锁定整个顺序会取消队长根据翻牌继续调整的机会，不能声称与官方过程完全等价。暂记用户指定版本，待确认操作语义 | 用户「★ 阶段 0 结论」；对照 FR 1；Q03 | reduceND (LOCK_ORDER) | `NDA01 freezes the full base order before any reveals` |
+| NDA01b | 点名翻牌（可选）：恢复原版逐次指定并立即翻牌，含队长自己的牌；与 NDA01 的整套锁定并存，由房主开局时选。15 秒未翻由服务器代翻是本站适配 | FR 1 第 4 步；站长 2026-12-24 | reduceND (NAME_PLAYER / FLIP)、timeoutFlipND | `test/naming.test.ts` |
 | NDA02 | 服务端保存数字，仅本人可见自己的牌；揭示时才逐张向全员公开，未发数字始终不公开 | FR 1、3；用户秘密信息要求 | reduceND / viewForND | `NDA02 views cannot distinguish changes to other hidden numbers or future topics` |
 | NDA03 | 线上只用语音简短回答，每题只需一个东西、一个词或一句话；不做表演、声音或动作模仿，不新增文字聊天和自动语义判断；提示文案统一「开麦回答」 | 用户总原则 5 | reduceND (命令字段白名单) | `NDA03 rejects text/audio attachments rather than storing them in receipts` |
 | NDA04 | 不制作不存在的指针、距离连线、个人分数、名次与个人领奖台；显示第几轮、全队失误标记、每轮翻牌回顾 | FR 1、3、4；用户最新结论 | reduceND / viewForND | `NDA04 emits one public reveal event per shown number with team token counts` |

@@ -16,6 +16,7 @@ import {
   createND,
   reduceND,
   timeoutAnswersND,
+  timeoutFlipND,
   viewForND,
   assertInvariantsND,
   type NDState,
@@ -23,6 +24,7 @@ import {
 } from "../../../packages/naodong-scale/src/index.ts";
 import {
   REVEAL_MS,
+  FLIP_WAIT_MS,
   LOOK_MS,
   FINAL_MS,
 } from "../../../packages/naodong-scale/src/show.ts";
@@ -58,6 +60,8 @@ export interface NDFile {
   receipts: Record<string, Record<string, string>>;
   deadline: number | null;
   deadlineKey: string;
+  /** 点名翻牌：被点到的人到这个时间还没翻就替他翻。旧存档没有。 */
+  flipAt?: number | null;
   expired: boolean;
   timeoutCount: number;
   createdAt: number;
@@ -78,6 +82,8 @@ const gameFields: Record<string, string[]> = {
   UPDATE_ORDER: ["order"],
   LOCK_ORDER: ["order"],
   REVEAL_NEXT: [],
+  NAME_PLAYER: ["target"],
+  FLIP: [],
   GUESS_EXACT: ["target", "guess"],
   GUESS_CAPTAIN: ["guess"],
   NEXT_ROUND: [],
@@ -87,7 +93,7 @@ const fields: Record<string, string[]> = {
   ...gameFields,
   READY: [],
   SEEN: ["ids"],
-  SET_SETTINGS: ["count", "seconds", "scale", "expert", "firstCaptain"],
+  SET_SETTINGS: ["count", "seconds", "scale", "expert", "naming", "firstCaptain"],
   START: ["seed"],
   SWAP_SEAT: ["target"],
   LEAVE: [],
@@ -119,6 +125,10 @@ function settingsValid(s: NDSettings, claimed: number) {
     "9 人暂不支持专家模式",
   );
   ensure(
+    s.naming === undefined || (typeof s.naming === "boolean" && !(s.naming && s.expert)),
+    "点名翻牌和专家玩法只能选一个",
+  );
+  ensure(
     Number.isInteger(s.firstCaptain) &&
       s.firstCaptain >= 0 &&
       s.firstCaptain < s.count,
@@ -145,13 +155,14 @@ function stable(value: unknown): string {
 }
 function deadlineKey(s: NDState | null) {
   return s
-    ? `${s.round}:${s.phase}:${s.phase === "EXPERT" ? s.revealed.length : 0}`
+    ? `${s.round}:${s.phase}:${["EXPERT", "NAME", "FLIP"].includes(s.phase) ? s.revealed.length : 0}`
     : "";
 }
 const timed = new Set([
   "CHOOSE_TOPIC",
   "ANSWER",
   "ORDER",
+  "NAME",
   "EXPERT",
   "CAPTAIN_GUESS",
 ]);
@@ -262,9 +273,14 @@ export class NDRoom {
         f.players.length === f.settings.count &&
           f.state.players.length === f.players.length &&
           f.state.options.expert === f.settings.expert &&
+          !!f.state.options.naming === !!f.settings.naming &&
           f.state.options.scale === f.settings.scale &&
           f.state.players.every((p, i) => p.name === f.players[i].name),
         "存档对局与座位不匹配",
+      );
+      ensure(
+        (f.state.phase === "FLIP") === Number.isSafeInteger(f.flipAt),
+        "存档翻牌计时无效",
       );
     } else ensure(f.deadline === null && !f.expired, "大厅不应有计时");
     if (f.settings.seconds === 0)
@@ -324,6 +340,8 @@ export class NDRoom {
     if (key === this.file.deadlineKey) return;
     this.file.deadlineKey = key;
     this.file.expired = false;
+    this.file.flipAt =
+      this.file.state?.phase === "FLIP" ? now + FLIP_WAIT_MS : null;
     if (this.file.state?.phase === "FINISHED")
       this.showUntil = now + REVEAL_MS + LOOK_MS + FINAL_MS;
     // 猜确切数字时，上一张的揭晓还在演，倒计时等演完再开始
@@ -416,10 +434,13 @@ export class NDRoom {
               "seconds",
               "scale",
               "expert",
+              "naming",
               "firstCaptain",
             ] as const)
               if (c[key] !== undefined)
                 (candidate as unknown as Record<string, unknown>)[key] = c[key];
+            // 网页还没刷新的旧版只会发 expert，选了专家就顺手关掉点名翻牌
+            if (c.expert && c.naming === undefined) candidate.naming = false;
             settingsValid(candidate, this.file.players.length);
             this.file.settings = candidate;
             break;
@@ -461,6 +482,7 @@ export class NDRoom {
               {
                 seed: c.seed ?? randomInt(0x100000000),
                 expert: this.file.settings.expert,
+                naming: this.file.settings.naming,
                 scale: this.file.settings.scale,
                 firstCaptain: this.file.settings.firstCaptain,
                 avoid: [...(this.file.usedTopics ?? []), ...seenBy(this.file, this.file.players.map((p) => p.id))],
@@ -516,6 +538,16 @@ export class NDRoom {
   }
   tick(now = this.options.clock?.() ?? Date.now()) {
     if (
+      this.file.state?.phase === "FLIP" &&
+      now >= (this.file.flipAt ?? Infinity)
+    )
+      return this.transaction(now, () => {
+        this.file.state = timeoutFlipND(this.file.state!);
+        this.resetDeadline(now);
+        this.file.version++;
+        return true;
+      });
+    if (
       this.file.deadline === null ||
       this.file.expired ||
       now < this.file.deadline
@@ -557,6 +589,7 @@ export class NDRoom {
       ...(me ? { nextSeq: this.file.seq[me.id] + 1 } : {}),
       serverNow: now,
       deadline: this.file.deadline,
+      flipAt: this.file.flipAt ?? null,
       expired: this.file.expired,
       timeoutCount: this.file.timeoutCount,
     });

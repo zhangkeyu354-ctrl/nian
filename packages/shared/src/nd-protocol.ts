@@ -11,6 +11,8 @@ export interface NDSettings {
   seconds: 0 | 60 | 120;
   scale: "open" | "normal";
   expert: boolean;
+  /** 点名翻牌，和专家玩法只能选一个。旧存档没有，当作关 */
+  naming?: boolean;
   firstCaptain: number;
 }
 type Payload<T> = T extends unknown ? Omit<T, "seat" | "seq"> : never;
@@ -24,6 +26,7 @@ export type NDAction =
       seconds?: 0 | 60 | 120;
       scale?: "open" | "normal";
       expert?: boolean;
+      naming?: boolean;
       firstCaptain?: number;
     }
   | { type: "START"; seed?: number }
@@ -49,6 +52,8 @@ export interface NDSnapshot {
   nextSeq?: number;
   serverNow: number;
   deadline: number | null;
+  /** 点名翻牌：到这个时间还没翻，服务器替他翻 */
+  flipAt?: number | null;
   expired: boolean;
   timeoutCount: number;
 }

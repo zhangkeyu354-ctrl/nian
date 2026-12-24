@@ -52,7 +52,7 @@ function Lobby({ room, s, me }: { room: Room; s: NDSnapshot; me: number }) {
   useEffect(warm, []);
   useEffect(() => { cue("arrive"); }, [seated]);
   const pick = <T extends string | number | boolean>(title: string, now: T, list: [T, string, string][], go: (x: T) => void) => (
-    <div className="nd-pick"><h2>{title}</h2><div className="nd-seg" role="radiogroup" aria-label={title}>{list.map(([x, a, b]) => <button type="button" key={String(x)} role="radio" aria-checked={now === x} className={now === x ? "on" : ""} disabled={!host || off || (x === true && n === 9)} onClick={() => { cue("select"); go(x); }}><b>{a}</b><small>{x === true && n === 9 ? "9 人局不能用" : b}</small></button>)}</div></div>
+    <div className="nd-pick"><h2>{title}</h2><div className="nd-seg" role="radiogroup" aria-label={title}>{list.map(([x, a, b]) => <button type="button" key={String(x)} role="radio" aria-checked={now === x} className={now === x ? "on" : ""} disabled={!host || off || (x === "expert" && n === 9)} onClick={() => { cue("select"); go(x); }}><b>{a}</b><small>{x === "expert" && n === 9 ? "9 人局不能用" : b}</small></button>)}</div></div>
   );
   return (
     <main className="nd-world nd-lobby" data-mood="day">
@@ -69,7 +69,7 @@ function Lobby({ room, s, me }: { room: Room; s: NDSnapshot; me: number }) {
           <button type="button" className="nd-secondary wide" onClick={() => void copy()}>复制邀请链接</button>
         </section>
         <section className="nd-panel">
-          {pick("玩法", s.settings.expert, [[false, "基础", "队长从小排到大"], [true, "专家", "队长猜准确数字"]], (x) => set({ expert: x }))}
+          {pick("玩法", s.settings.expert ? "expert" : s.settings.naming ? "naming" : "base", [["base", "排好再翻", "先从小排到大"], ["naming", "点名翻牌", "点一个，翻一个"], ["expert", "专家", "队长猜准确数字"]], (x) => set({ expert: x === "expert", naming: x === "naming" }))}
           {pick("题目", s.settings.scale, [["open", "放开聊", "带点刺激的题也有"], ["normal", "普通", "和长辈同事也能玩"]], (x) => set({ scale: x }))}
           {pick("计时", s.settings.seconds, [[0, "不限时", "慢慢想"], [60, "60 秒", "写卡到点自动收"], [120, "120 秒", "写卡到点自动收"]], (x) => set({ seconds: x }))}
           {!host && <p className="nd-note">由房主来选。</p>}

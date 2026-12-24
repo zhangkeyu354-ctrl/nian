@@ -16,6 +16,8 @@ export interface RackProps {
   /** 专家玩法：点一张来猜 */
   picked?: number | null;
   onPick?: (seat: number) => void;
+  /** 点名翻牌：没翻开的卡没有先后，号码处写问号 */
+  blind?: boolean;
   revealed?: NDReveal[];
   /** 灯下正在揭晓的那张，原位留个空框 */
   lifted?: number | null;
@@ -37,7 +39,7 @@ export function Rack(p: RackProps) {
   const order = mine ?? p.seats, can = !!p.onOrder;
   // 别人看着队长排：顺序变了响一声
   const last = useRef(p.seats.join());
-  useEffect(() => { const k = p.seats.join(); if (last.current !== k && !can && !p.revealed?.length) cue("swap"); last.current = k; }, [p.seats.join()]);
+  useEffect(() => { const k = p.seats.join(); if (last.current !== k && !can && !p.blind && !p.revealed?.length) cue("swap"); last.current = k; }, [p.seats.join()]);
   useEffect(() => { if (!can) { g.current = null; setDrag(null); setMine(null); setMark(null); } }, [can]);
   const local = (e: React.PointerEvent) => { const r = ref.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const down = (e: React.PointerEvent<HTMLElement>, seat: number) => {
@@ -81,12 +83,12 @@ export function Rack(p: RackProps) {
         const text = p.answers[seat] ?? "（没写）", len = [...text].length;
         const cls = ["nd-card", drag?.seat === seat && "drag", mark === seat && "mark", p.me === seat && "mine", p.lifted === seat && "lifted", r && (r.correct ? "right" : "wrong"), late !== null && "late", p.picked === seat && "picked", len > 20 ? "xlong" : len > 11 ? "long" : ""].filter(Boolean).join(" ");
         const body = <>
-          <b className="nd-no">{num ?? (p.onPick ? "?" : i + 1)}</b>
-          <span className="nd-text"><strong>{text}</strong><small><Face i={seat} name={p.names[seat]} />{p.names[seat]}{p.me === seat ? "（我）" : ""}{r && <em>{r.guess !== undefined ? (r.correct ? "猜中了" : `猜的是 ${r.guess}`) : r.correct ? "排对" : "比前一张小"}</em>}{late !== null && <em>没翻到</em>}</small></span>
+          <b className="nd-no">{num ?? (p.onPick || p.blind ? "?" : i + 1)}</b>
+          <span className="nd-text"><strong>{text}</strong><small><Face i={seat} name={p.names[seat]} />{p.names[seat]}{p.me === seat ? "（我）" : ""}{r && <em>{r.guess !== undefined ? (r.correct ? "猜中了" : `猜的是 ${r.guess}`) : r.correct ? (p.blind ? "没点错" : "排对") : "比前一张小"}</em>}{late !== null && <em>没翻到</em>}</small></span>
           {num !== null && num !== undefined ? <Vial n={num} /> : can ? <i className="nd-grip" aria-hidden="true" /> : null}
         </>;
         const style = { "--h": L.h + "px", width: L.w, height: L.h, transform: `translate(${a.x}px,${a.y}px)${drag?.seat === seat ? " scale(1.04) rotate(-1.2deg)" : ""}`, ...(num ? hue(num) : {}) } as CSSProperties;
-        const label = `${can || !p.onPick ? `第 ${i + 1} 张，` : ""}${p.names[seat]}：${text}${num ? `，数字 ${num}` : ""}`;
+        const label = `${can || (!p.onPick && !p.blind) ? `第 ${i + 1} 张，` : ""}${p.names[seat]}：${text}${num ? `，数字 ${num}` : ""}`;
         return can || (p.onPick && !r)
           ? <button type="button" key={seat} data-seat={seat} className={cls} style={style} aria-label={label} aria-pressed={mark === seat || p.picked === seat} onPointerDown={(e) => down(e, seat)} onPointerMove={move} onPointerUp={(e) => up(e, true)} onPointerCancel={(e) => up(e, false)} onClick={() => tap(seat)} onKeyDown={(e) => key(e, seat)}>{body}</button>
           : <div key={seat} data-seat={seat} className={cls} style={style} aria-label={label}>{body}</div>;

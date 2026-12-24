@@ -1499,6 +1499,13 @@ export const catalog: Catalog = {
       ],
     },
     {
+      section: "base", name: "点名翻牌", kind: "official",
+      note: "原版的翻法：队长点一个人，这个人翻开数字，看过再点下一个，自己那张也要点到。开局时选；默认的「排好再翻」是本站改的。15 秒没翻自动翻开也是本站加的。",
+      sources: [
+        { title: "Cocktail Games · Top Ten 法文规则", url: "https://www.cocktailgames.com/wp-content/uploads/2020/01/Top_ten_regles_BD.pdf", locator: "第 1 页，一轮的第 4 步" },
+      ],
+    },
+    {
       section: "variant", name: "九人规则", kind: "official",
       note: "仍用 8 枚标记；队长不拿数字、不作答，只判断其余八人的顺序。",
       sources: [

@@ -42,6 +42,8 @@ const otherPlayerView = viewForND(state, 1);
 | READY | ANSWER / 答题者 | 仅记录口头回答已完成；4–8 人队长先回答，随后其他人任意次序 |
 | LOCK_ORDER(order) | ORDER / 队长 | 提交全部答题座位的无重复排列，锁定后进入 REVEAL |
 | REVEAL_NEXT | REVEAL / 队长 | 严格按已锁顺序逐张公开，比较紧邻前一张，不比较历史最大值 |
+| NAME_PLAYER(target) | NAME / 队长 | 点名翻牌：指定一名没翻过的答题者（4–8 人含队长自己），进入 FLIP |
+| FLIP | FLIP / 被点到的人 | 翻开自己的数字，只和刚翻的前一张比；没翻完回到 NAME |
 | GUESS_EXACT(target, guess) | EXPERT / 队长 | 指定未公开队友并猜 1–10 精确数字；不要求升序，不叠加顺序失误 |
 | GUESS_CAPTAIN(guess) | CAPTAIN_GUESS / 非队长代表 | 语音达成共识后，一名队友代表提交；正确可恢复一枚已有便便标记 |
 | NEXT_ROUND | ROUND_END / 当轮队长 | 队长移到下一座位，回收全部数字，进入下轮选题 |

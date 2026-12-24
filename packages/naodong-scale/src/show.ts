@@ -8,6 +8,8 @@ export const RISE_STEP = 85;
 export const JUDGE_AT = 1750;
 /** 快放时一张多久 */
 export const FAST_MS = 950;
+/** 点名翻牌：被点到的人这么久没翻，服务器替他翻，免得有人走开整桌卡住 */
+export const FLIP_WAIT_MS = 15000;
 /** 最后一轮翻完，先停在结果上让大家看清楚；派对房里停这么久自动进结算 */
 export const LOOK_MS = 6000;
 /** 结算演完、看一眼，派对房再弹总结算 */

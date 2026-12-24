@@ -1,4 +1,5 @@
 import approved from "../data/approved-bank.json" with { type: "json" };
+import { answerersND } from "./roles.ts";
 
 export interface NDQuestion {
   id: string;
@@ -12,6 +13,8 @@ export type NDPhase =
   | "ANSWER"
   | "ORDER"
   | "REVEAL"
+  | "NAME"
+  | "FLIP"
   | "EXPERT"
   | "CAPTAIN_GUESS"
   | "ROUND_END"
@@ -32,6 +35,7 @@ export interface NDEvent {
     | "ANSWER_READY"
     | "ANSWER_WITHDRAWN"
     | "ORDER_LOCKED"
+    | "NAMED"
     | "REVEALED"
     | "TEAM_RECOVERY"
     | "FINISHED";
@@ -61,7 +65,8 @@ export interface NDState {
   captain: number;
   round: number;
   totalRounds: 5;
-  options: { expert: boolean; scale: "open" | "normal" };
+  /** naming：点名翻牌。旧存档没有，当作关 */
+  options: { expert: boolean; scale: "open" | "normal"; naming?: boolean };
   seed: number;
   random: number;
   topicCards: { id: string; questions: [NDQuestion, NDQuestion] }[];
@@ -74,6 +79,8 @@ export interface NDState {
   ready: number[];
   answers: (string | null)[];
   order: number[];
+  /** 点名翻牌：队长刚点到、还没翻卡的人 */
+  named?: number | null;
   revealed: NDReveal[];
   tokenTotal: number;
   unicorns: number;
@@ -87,6 +94,7 @@ export interface NDCreateOptions {
   seed: number;
   firstCaptain?: number;
   expert?: boolean;
+  naming?: boolean;
   scale?: "open" | "normal";
   bank?: readonly NDQuestion[];
   /** 同一房间之前几局已经出过的题 id：优先抽没出过的，不够 10 道才用旧题补。 */
@@ -101,6 +109,8 @@ export type NDCommand = Envelope &
     | { type: "UPDATE_ORDER"; order: readonly number[] }
     | { type: "LOCK_ORDER"; order: readonly number[] }
     | { type: "REVEAL_NEXT" }
+    | { type: "NAME_PLAYER"; target: number }
+    | { type: "FLIP" }
     | { type: "GUESS_EXACT"; target: number; guess: number }
     | { type: "GUESS_CAPTAIN"; guess: number }
     | { type: "NEXT_ROUND" }
@@ -131,6 +141,8 @@ const commandFields: Record<NDCommand["type"], readonly string[]> = {
   UPDATE_ORDER: ["order"],
   LOCK_ORDER: ["order"],
   REVEAL_NEXT: [],
+  NAME_PLAYER: ["target"],
+  FLIP: [],
   GUESS_EXACT: ["target", "guess"],
   GUESS_CAPTAIN: ["guess"],
   SWAP_TOPICS: [],
@@ -141,8 +153,6 @@ const validSeat = (s: NDState, seat: unknown): seat is number =>
   typeof seat === "number" &&
   seat >= 0 &&
   seat < s.players.length;
-const members = (s: NDState) =>
-  s.players.map((_, i) => i).filter((i) => i !== s.captain);
 function shuffle<T>(s: { random: number }, items: readonly T[]): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
@@ -258,10 +268,14 @@ export function createND(
     "种子必须是 0–4294967295 之间的整数",
   );
   const expert = options.expert ?? false,
+    naming = options.naming ?? false,
     scale = options.scale ?? "open",
     captain = options.firstCaptain ?? 0;
   requireND(
-    typeof expert === "boolean" && (scale === "open" || scale === "normal"),
+    typeof expert === "boolean" &&
+      typeof naming === "boolean" &&
+      !(expert && naming) &&
+      (scale === "open" || scale === "normal"),
     "OPTIONS",
     "游戏模式或尺度设置不正确",
   );
@@ -294,7 +308,7 @@ export function createND(
     captain,
     round: 1,
     totalRounds: 5,
-    options: { expert, scale },
+    options: { expert, scale, ...(naming ? { naming } : {}) },
     seed: options.seed,
     random: random.random,
     topicCards: Array.from({ length: 5 }, (_, i) => ({
@@ -325,24 +339,24 @@ export function createND(
 function drawNumbers(s: NDState) {
   const cards = shuffle(s, ten());
   s.numbers = s.players.map(() => null);
-  for (const seat of s.players
-    .map((_, i) => i)
-    .filter((i) => i !== s.captain || s.options.expert))
-    s.numbers[seat] = cards.shift()!;
+  const writers = answerersND(s);
+  for (let seat = 0; seat < s.players.length; seat++)
+    if (writers.includes(seat) || s.options.expert)
+      s.numbers[seat] = cards.shift()!;
   s.unusedNumbers = cards;
 }
 function advanceAnswers(s: NDState) {
-  if (s.ready.length !== s.players.length - 1) return;
-  s.phase = s.options.expert ? "EXPERT" : "ORDER";
-  if (!s.options.expert) s.order = members(s);
+  if (s.ready.length !== answerersND(s).length) return;
+  s.phase = s.options.expert ? "EXPERT" : s.options.naming ? "NAME" : "ORDER";
+  if (s.phase === "ORDER") s.order = answerersND(s);
 }
 /** Server-only deadline transition; never accepted as a client command. */
 export function timeoutAnswersND(state: NDState): NDState {
   assertInvariantsND(state);
   requirePhase(state, "ANSWER");
   const s = structuredClone(state);
-  for (let seat = 0; seat < s.players.length; seat++)
-    if (seat !== s.captain && !s.ready.includes(seat)) {
+  for (const seat of answerersND(s))
+    if (!s.ready.includes(seat)) {
       s.answers[seat] = "（没写）";
       s.ready.push(seat);
       emit(s, { type: "ANSWER_READY", seat });
@@ -350,6 +364,21 @@ export function timeoutAnswersND(state: NDState): NDState {
   advanceAnswers(s);
   assertInvariantsND(s);
   return s;
+}
+/** Server-only: the named player walked away; flip for them. */
+export function timeoutFlipND(state: NDState): NDState {
+  assertInvariantsND(state);
+  requirePhase(state, "FLIP");
+  const s = structuredClone(state);
+  flip(s);
+  assertInvariantsND(s);
+  return s;
+}
+function flip(s: NDState) {
+  const seat = s.named!;
+  s.named = null;
+  s.phase = "NAME";
+  reveal(s, seat);
 }
 function finish(s: NDState, success: boolean) {
   s.phase = "FINISHED";
@@ -396,7 +425,7 @@ function reveal(s: NDState, seat: number, guess?: number) {
   }
   if (s.options.expert) {
     if (s.revealed.length === s.players.length - 1) s.phase = "CAPTAIN_GUESS";
-  } else if (s.revealed.length === members(s).length) roundOver(s);
+  } else if (s.revealed.length === answerersND(s).length) roundOver(s);
 }
 /** A rejected action leaves the original untouched. Accepted retries return current state. */
 export function reduceND(state: NDState, cmd: NDCommand): NDState {
@@ -463,7 +492,7 @@ export function reduceND(state: NDState, cmd: NDCommand): NDState {
     case "SUBMIT_ANSWER": {
       requirePhase(s, "ANSWER");
       requireND(
-        cmd.seat !== s.captain,
+        answerersND(s).includes(cmd.seat),
         "ROLE",
         "队长不能提交答题卡，请等大家写卡",
       );
@@ -483,7 +512,7 @@ export function reduceND(state: NDState, cmd: NDCommand): NDState {
     }
     case "WITHDRAW_ANSWER": {
       requirePhase(s, "ANSWER");
-      requireND(cmd.seat !== s.captain, "ROLE", "队长不能撤回答题卡");
+      requireND(answerersND(s).includes(cmd.seat), "ROLE", "队长不能撤回答题卡");
       requireND(s.ready.includes(cmd.seat), "ANSWER", "尚未提交答题卡");
       s.ready = s.ready.filter((i) => i !== cmd.seat);
       s.answers[cmd.seat] = null;
@@ -494,7 +523,7 @@ export function reduceND(state: NDState, cmd: NDCommand): NDState {
     case "LOCK_ORDER": {
       requirePhase(s, "ORDER");
       requireCaptain(s, cmd.seat);
-      const allowed = members(s);
+      const allowed = answerersND(s);
       requireND(
         Array.isArray(cmd.order) &&
           cmd.order.length === allowed.length &&
@@ -514,6 +543,29 @@ export function reduceND(state: NDState, cmd: NDCommand): NDState {
       requirePhase(s, "REVEAL");
       requireCaptain(s, cmd.seat);
       reveal(s, s.order[s.revealed.length]);
+      break;
+    case "NAME_PLAYER": {
+      requirePhase(s, "NAME");
+      requireCaptain(s, cmd.seat);
+      requireND(
+        validSeat(s, cmd.target) && answerersND(s).includes(cmd.target),
+        "TARGET",
+        "请点一名写了卡的玩家",
+      );
+      requireND(
+        !s.revealed.some((r) => r.seat === cmd.target),
+        "LOCKED",
+        "这名玩家的数字已经翻开",
+      );
+      s.named = cmd.target;
+      s.phase = "FLIP";
+      emit(s, { type: "NAMED", seat: cmd.target });
+      break;
+    }
+    case "FLIP":
+      requirePhase(s, "FLIP");
+      requireND(cmd.seat === s.named, "ROLE", "队长没有点你，先别翻");
+      flip(s);
       break;
     case "GUESS_EXACT": {
       requirePhase(s, "EXPERT");
@@ -599,7 +651,7 @@ export interface NDView {
   captain: number;
   round: number;
   totalRounds: 5;
-  options: { expert: boolean; scale: "open" | "normal" };
+  options: { expert: boolean; scale: "open" | "normal"; naming?: boolean };
   unicorns: number;
   poops: number;
   tokenTotal: number;
@@ -610,6 +662,7 @@ export interface NDView {
   myNumber: number | null;
   mySeq: number | null;
   order: number[];
+  named: number | null;
   revealed: NDReveal[];
   /** 游戏结束后公开最后一轮每人的秘密数字（含没来得及翻开的）；结束前为 null。 */
   finalNumbers: (number | null)[] | null;
@@ -646,6 +699,7 @@ export function viewForND(s: NDState, seat: number | null): NDView {
     myNumber: seat === null ? null : s.numbers[seat],
     mySeq: seat === null ? null : s.seq[seat],
     order: s.order,
+    named: s.named ?? null,
     revealed: s.revealed,
     finalNumbers: s.phase === "FINISHED" ? [...s.numbers] : null,
     history: s.history,
@@ -663,6 +717,8 @@ export function assertInvariantsND(s: NDState): void {
       "ANSWER",
       "ORDER",
       "REVEAL",
+      "NAME",
+      "FLIP",
       "EXPERT",
       "CAPTAIN_GUESS",
       "ROUND_END",
@@ -682,6 +738,8 @@ export function assertInvariantsND(s: NDState): void {
     "round",
   );
   invariant(!s.options.expert || s.players.length !== 9, "expert nine");
+  invariant(!s.options.expert || !s.options.naming, "one mode");
+  const writers = answerersND(s);
   invariant(
     s.tokenTotal === Math.min(s.players.length, 8) &&
       Number.isInteger(s.unicorns) &&
@@ -707,12 +765,12 @@ export function assertInvariantsND(s: NDState): void {
       s.topic !== null &&
         s.topicCards[s.round - 1].questions.some((q) => q.id === s.topic?.id) &&
         s.numbers.every((v, i) =>
-          !s.options.expert && i === s.captain ? v === null : v !== null,
+          s.options.expert || writers.includes(i) ? v !== null : v === null,
         ),
       "answer numbers/topic",
     );
   invariant(
-    unique(s.ready) && s.ready.every((i) => i !== s.captain && validSeat(s, i)),
+    unique(s.ready) && s.ready.every((i) => writers.includes(i)),
     "ready membership",
   );
   invariant(
@@ -738,23 +796,38 @@ export function assertInvariantsND(s: NDState): void {
   );
   if (s.phase !== "CHOOSE_TOPIC" && s.phase !== "ANSWER")
     invariant(
-      s.ready.length === s.players.length - 1,
+      s.ready.length === writers.length,
       "all responses complete",
     );
   invariant(
     s.order.length === 0 ||
       (!s.options.expert &&
-        s.order.length === members(s).length &&
+        !s.options.naming &&
+        s.order.length === answerersND(s).length &&
         unique(s.order) &&
-        s.order.every((i) => members(s).includes(i))),
+        s.order.every((i) => answerersND(s).includes(i))),
     "order membership",
   );
   if (s.phase === "REVEAL")
     invariant(
-      s.order.length === members(s).length &&
+      s.order.length === answerersND(s).length &&
         s.revealed.length < s.order.length,
       "reveal cursor",
     );
+  if (s.phase === "NAME" || s.phase === "FLIP")
+    invariant(
+      s.options.naming && s.revealed.length < writers.length,
+      "naming cursor",
+    );
+  const named = s.named ?? null;
+  invariant(
+    s.phase === "FLIP"
+      ? named !== null &&
+          writers.includes(named) &&
+          !s.revealed.some((r) => r.seat === named)
+      : named === null,
+    "named player",
+  );
   if (s.options.expert && s.phase === "CAPTAIN_GUESS")
     invariant(
       s.revealed.length === s.players.length - 1 &&
