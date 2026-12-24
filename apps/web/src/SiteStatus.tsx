@@ -56,6 +56,7 @@ export function SiteStatus() {
   // 新版服务器有 active（30 分钟内有操作的人数）和 playing（每个有人的房间）；旧版没有时退回 online
   const hasActive = typeof h?.active === "number";
   const active = hasActive ? Number(h.active) : online;
+  const live: { site: number; recent: number; playing: number } | null = h?.live ?? null;
   const people = typeof h?.people === "number" ? Number(h.people) : null;
   const games: Array<{ code: string; game: string; rooms: number; withPeople: number }> | null = Array.isArray(h?.games) ? h.games : null;
   const playing: Array<{ game: string; players: number; idleMinutes: number }> = h?.playing ?? [];
@@ -75,14 +76,14 @@ export function SiteStatus() {
       )}
       {h && !h.locked && (
         <>
-          <section className={`status-big ${active ? "busy" : "idle"}`}>
-            <b>{active}</b>
-            <span>
-              {active
-                ? "人正在玩（不会自动更新，等他们玩完）"
-                : "现在没人在玩（有新版本会在 10 分钟内自动更新）"}
-            </span>
-          </section>
+          {live ? (
+            <section className="status-live">
+              <div><small>全站实时在线</small><b data-testid="live-site">{live.site}</b><span>正开着网站的设备，逛大厅的也算。近 5 分钟来过 {live.recent} 台</span></div>
+              <div><small>实时游戏中</small><b data-testid="live-playing">{live.playing}</b><span>坐在开了局的牌桌上，30 分钟内有人动过</span></div>
+            </section>
+          ) : (
+            <section className={`status-big ${active ? "busy" : "idle"}`}><b>{active}</b><span>{active ? "人正在玩" : "现在没人在玩"}</span></section>
+          )}
           <DailyStats adminKey={key} />
           {hasActive && (
             <section className="status-card">
@@ -98,8 +99,8 @@ export function SiteStatus() {
                 ))
               )}
               <small>
-                {people !== null ? `房间里共 ${people} 人（同一个人同时在房间、语音和游戏里只算 1 次），其中 ${active} 人所在的房间 30 分钟内有人操作过，算「正在玩」。` : ""}
-                共 {online} 个页面连着服务器。挂着不动的页面不会挡住自动更新。一个人开两个页面会算 2 个。网站更新重启后，分钟数从重启时开始算。
+                这里按连接数：{people !== null ? `房间里共 ${people} 条连接，其中 ${active} 条所在的房间 30 分钟内有人操作过；` : ""}
+                全部共 {online} 条，大厅页面也占一条。在房间里玩游戏的人，房间和牌桌各占一条，所以会比上面的人数多。网站更新重启后，分钟数从重启时开始算。
               </small>
             </section>
           )}
@@ -179,74 +180,130 @@ function BroadcastCard({ adminKey }: { adminKey: string }) {
 }
 
 
-type Day = { day: string; devices: number; peak: number; rooms: Record<string, number> };
-/** 每日统计（2026-12-14）：近 30 天每天来了多少台设备、开了多少局、各游戏局数。只有汇总数字，没有个人信息 */
+type Day = {
+  day: string; devices: number; peak: number; rooms: Record<string, number>;
+  /** 2026-12-24 的版本起才有 */
+  players?: number; done?: Record<string, number>; solo?: number; peakSite?: number; peakPlay?: number; fresh?: number; d1?: number; d7?: number;
+};
+const sum = (m: Record<string, number> = {}) => Object.values(m).reduce((a, b) => a + b, 0);
+const md = (day: string) => `${Number(day.slice(5, 7))}/${Number(day.slice(8))}`;
+const daysFrom = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+/** 每日统计（2026-12-14；2026-12-24 换新口径）：来访、游玩、打完局数、留存。只有汇总数字，没有个人信息 */
 function DailyStats({ adminKey }: { adminKey: string }) {
-  const [data, setData] = useState<{ days: Day[]; saved: boolean } | null>(null);
+  const [data, setData] = useState<{ days: Day[]; saved: boolean; today: string } | null>(null);
   const [range, setRange] = useState<7 | 30>(7);
   useEffect(() => {
-    fetch("/api/stats?key=" + encodeURIComponent(adminKey), { cache: "no-store" })
+    const load = () => fetch("/api/stats?key=" + encodeURIComponent(adminKey), { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setData(d))
       .catch(() => {});
+    void load();
+    const t = setInterval(load, 60_000);
+    return () => clearInterval(t);
   }, [adminKey]);
   if (!data) return null;
   const days = data.days.slice(-30);
-  const today = days[days.length - 1];
-  const yesterday = days[days.length - 2];
+  const today = days.find((d) => d.day === data.today);
   const shown = days.slice(-range);
   const max = Math.max(1, ...days.map((d) => d.devices));
-  const total = (d?: Day) => (d ? Object.values(d.rooms).reduce((a, b) => a + b, 0) : 0);
-  // 大厅里每款游戏都列出来，没人开的显示 0
+  /** 新口径从哪天开始；那天是中途换的，数字不完整 */
+  const since = data.days.find((d) => d.players !== undefined)?.day;
+  // 大厅里每款游戏都列出来，没人打完的显示 0
   const games: Record<string, number> = Object.fromEntries(GAMES.map((g) => [g.title, 0]));
-  for (const d of shown) for (const [g, n] of Object.entries(d.rooms)) games[g] = (games[g] ?? 0) + n;
+  for (const d of shown) for (const [g, n] of Object.entries(d.done ?? {})) games[g] = (games[g] ?? 0) + n;
   const ranked = Object.entries(games).sort((a, b) => b[1] - a[1]);
   const top = Math.max(1, ranked[0]?.[1] ?? 0);
   const bar = { height: 8, borderRadius: 4, background: "currentColor", opacity: 0.75 } as const;
+  // 留存：只算那天已经整天过完的，免得今天还没过完就显得很低
+  const kept = (key: "d1" | "d7", gap: number) => {
+    const full = data.days.filter((d) => d.fresh && since && d.day > since && daysFrom(d.day, data.today) > gap).slice(-7);
+    const base = full.reduce((a, d) => a + d.fresh!, 0);
+    return base ? Math.round((full.reduce((a, d) => a + (d[key] ?? 0), 0) / base) * 100) + "%" : "—";
+  };
+  const back = (d: Day, key: "d1" | "d7", gap: number) =>
+    !d.fresh || daysFrom(d.day, data.today) < gap ? "—" : `${Math.round(((d[key] ?? 0) / d.fresh) * 100)}%${daysFrom(d.day, data.today) === gap ? "*" : ""}`;
+  const dash = (v?: number) => v ?? "—";
   return (
-    <section className="status-card">
-      <h2>每日统计</h2>
-      {days.length === 0 ? (
-        <p>从这次更新开始统计，明天就能看到第一天的数字。</p>
-      ) : (
-        <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, textAlign: "center", margin: "6px 0 12px" }}>
-            <div><b style={{ fontSize: 26 }}>{today?.devices ?? 0}</b><br /><small>今天来访设备</small></div>
-            <div><b style={{ fontSize: 26 }}>{total(today)}</b><br /><small>今天开局</small></div>
-            <div><b style={{ fontSize: 26 }}>{today?.peak ?? 0}</b><br /><small>同时在线最高</small></div>
-          </div>
-          {yesterday && <p style={{ margin: "0 0 10px" }}>昨天：{yesterday.devices} 台设备 · {total(yesterday)} 局 · 最高 {yesterday.peak} 人同时在线</p>}
-          <p style={{ margin: "0 0 6px" }}><b>近 30 天来访设备</b></p>
-          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "flex-end", gap: 2, height: 90 }} aria-label="近 30 天每天来访设备数">
-            {days.map((d) => (
-              <div key={d.day} title={`${d.day}：${d.devices} 台设备，${total(d)} 局`} style={{ flex: 1, minWidth: 3, maxWidth: 16, height: `${Math.max(2, (d.devices / max) * 100)}%`, borderRadius: "3px 3px 0 0", background: "currentColor", opacity: d === today ? 0.9 : 0.45 }} />
-            ))}
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, opacity: 0.7, margin: "4px 0 12px" }}>
-            <span>{days[0].day.slice(5)}</span><span>最高 {max}</span><span>{today?.day.slice(5)}</span>
-          </div>
-          <p style={{ margin: "0 0 6px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <b>各游戏开局数</b>
-            <span>
-              {([7, 30] as const).map((r) => (
-                <button key={r} type="button" onClick={() => setRange(r)} style={{ marginLeft: 6, padding: "4px 10px", borderRadius: 8, fontWeight: range === r ? 700 : 400, opacity: range === r ? 1 : 0.6 }}>近 {r} 天</button>
-              ))}
-            </span>
-          </p>
-          {ranked.map(([g, n]) => (
-            <div key={g} style={{ display: "grid", gridTemplateColumns: "9.2em 1fr 2.5em", alignItems: "center", gap: 8, margin: "4px 0" }}>
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g}</span>
-              <div style={{ ...bar, width: n ? `${Math.max(3, (n / top) * 100)}%` : 0 }} />
-              <span style={{ textAlign: "right" }}>{n}</span>
-            </div>
+    <>
+      <section className="status-card" data-testid="daily-stats">
+        <h2>每日统计</h2>
+        <div className="status-kpis">
+          <div><b>{today?.devices ?? 0}</b><small>今天来访</small></div>
+          <div><b>{today?.players ?? 0}</b><small>今天玩了</small></div>
+          <div><b>{sum(today?.done)}</b><small>今天打完几局</small></div>
+          <div><b>{kept("d1", 1)}</b><small>次日留存</small></div>
+          <div><b>{kept("d7", 7)}</b><small>七日留存</small></div>
+        </div>
+        <p style={{ margin: "0 0 6px" }}><b>近 30 天来访设备</b></p>
+        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "flex-end", gap: 2, height: 90 }} aria-label="近 30 天每天来访设备数">
+          {days.map((d) => (
+            <div key={d.day} title={`${d.day}：${d.devices} 台设备${d.players === undefined ? "（旧口径）" : ""}`} style={{ flex: 1, minWidth: 3, maxWidth: 16, height: `${Math.max(2, (d.devices / max) * 100)}%`, borderRadius: "3px 3px 0 0", ...(d.players === undefined ? { border: "1px solid currentColor", borderBottom: 0, boxSizing: "border-box", opacity: 0.45 } : { background: "currentColor", opacity: d === today ? 0.9 : 0.6 }) }} />
           ))}
-        </>
-      )}
-      <small>
-        只存每天的汇总数字，不存昵称、IP 或任何个人信息。「来访设备」按浏览器算，同一个人换手机或清空浏览器数据会多算一台；「开局」是至少 2 人在场并有操作的房间，一个人玩的不算。
-        2026-12-24 这次更新前，有些游戏漏记了，之前的数字补不回来；「绘画派对」是以前传情画意和纽约伪画家合在一起的旧数字，现在两款分开记。
-        {!data.saved && " 注意：服务器没配置永久保存，网站重启后数字会清零。"}
-      </small>
-    </section>
+        </div>
+        {days.length > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, opacity: 0.7, margin: "4px 0 12px" }}>
+          <span>{md(days[0].day)}</span><span>空心是旧口径 · 最高 {max}</span><span>{md(days[days.length - 1].day)}</span>
+        </div>}
+        <p style={{ margin: "0 0 6px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <b>每天的数字</b>
+          <span>
+            {([7, 30] as const).map((r) => (
+              <button key={r} type="button" onClick={() => setRange(r)} aria-pressed={range === r} style={{ marginLeft: 6, padding: "4px 10px", borderRadius: 8, fontWeight: range === r ? 700 : 400, opacity: range === r ? 1 : 0.6 }}>近 {r} 天</button>
+            ))}
+          </span>
+        </p>
+        <table className="status-table">
+          <thead><tr><th>日期</th><th>来访</th><th>玩了</th><th>打完局</th><th>在线最高</th><th>牌桌最高</th></tr></thead>
+          <tbody>{[...shown].reverse().map((d) => (
+            <tr key={d.day}><td>{md(d.day)}{d.day === since ? "†" : ""}</td><td>{d.devices}</td><td>{dash(d.players)}</td><td>{d.done ? sum(d.done) : "—"}</td><td>{dash(d.peakSite)}</td><td>{dash(d.peakPlay)}</td></tr>
+          ))}</tbody>
+        </table>
+        <p style={{ margin: "14px 0 6px" }}><b>新来的人回来没有</b></p>
+        <table className="status-table">
+          <thead><tr><th>第一次来</th><th>新设备</th><th>次日回来</th><th>七日回来</th></tr></thead>
+          <tbody>{[...shown].reverse().filter((d) => d.fresh !== undefined).map((d) => (
+            <tr key={d.day}><td>{md(d.day)}{d.day === since ? "†" : ""}</td><td>{d.fresh}</td><td>{back(d, "d1", 1)}</td><td>{back(d, "d7", 7)}</td></tr>
+          ))}</tbody>
+        </table>
+        <small>
+          {since && `† ${md(since)} 当天中途换了统计方法，那天的数字不完整，也不算进上面的留存。`}
+          带 * 的那天还没过完，还会涨。上面的留存是最近 7 个已经有结果的日子合起来算。
+        </small>
+      </section>
+      <section className="status-card">
+        <h2>各游戏打完的局数（近 {range} 天）</h2>
+        {ranked.map(([g, n]) => (
+          <div key={g} style={{ display: "grid", gridTemplateColumns: "9.2em 1fr 2.5em", alignItems: "center", gap: 8, margin: "4px 0" }}>
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g}</span>
+            <div style={{ ...bar, width: n ? `${Math.max(3, (n / top) * 100)}%` : 0 }} />
+            <span style={{ textAlign: "right" }}>{n}</span>
+          </div>
+        ))}
+        <small>其中只有一个真人（和电脑打，或单人玩法）的有 {shown.reduce((a, d) => a + (d.solo ?? 0), 0)} 局。打到一半散了的不算。</small>
+      </section>
+      <details className="status-card" data-testid="old-stats">
+        <summary><b>旧口径（和以前比要看这里）</b></summary>
+        <p style={{ fontSize: 13 }}>{since ? `${md(since)} 起换了新的统计方法，新旧数字不能直接比。` : ""}以前的两个数字照旧接着记，只能和它们自己的过去比。</p>
+        <table className="status-table">
+          <thead><tr><th>日期</th><th>开局房间</th><th>连接最高</th></tr></thead>
+          <tbody>{[...shown].reverse().map((d) => <tr key={d.day}><td>{md(d.day)}</td><td>{sum(d.rooms)}</td><td>{d.peak}</td></tr>)}</tbody>
+        </table>
+        <p style={{ margin: "12px 0 6px" }}><b>各游戏开局房间（近 {range} 天）</b></p>
+        {Object.entries(shown.reduce<Record<string, number>>((m, d) => { for (const [g, n] of Object.entries(d.rooms)) m[g] = (m[g] ?? 0) + n; return m; }, {})).sort((a, b) => b[1] - a[1]).map(([g, n]) => <p key={g}>{g}：{n}</p>)}
+        <small>
+          「开局房间」：同一个房间连打几局只算一个，一个人玩的不算。「连接最高」：每分钟看一次有多少条连接，一个人可能占两条，大厅页面也算。
+          旧的来访设备会漏：同一个网络一分钟内超过 20 次的不记，页面开着过夜的也不记；网站当天更新过的，又会重复算。
+          2026-12-24 以前有些游戏漏记了，补不回来；「绘画派对」是以前传情画意和纽约伪画家合在一起的旧数字。
+        </small>
+      </details>
+      <section className="status-card">
+        <h2>这些数字怎么算的</h2>
+        <small style={{ marginTop: 0 }}>
+          都按设备（浏览器）算：同一个人换手机会多算一台，几个人用同一台手机只算一台。切到微信后台断了线的，不算实时在线，但今天来过、玩过仍然算。
+          「玩了」是坐在已经开局、两分钟内有人动过的牌桌上。不连服务器的本机玩法数不到。
+          长期只存每天的汇总数字，不存昵称、IP 或任何个人信息。
+          {!data.saved && " 注意：服务器没配置永久保存，网站重启后数字会清零。"}
+        </small>
+      </section>
+    </>
   );
 }
