@@ -1,3 +1,4 @@
+import { afterEmpty } from "./empty-table.ts";
 import { cutName } from "./name.ts";
 import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { onEngineClose } from "./engine-close.ts";
@@ -304,6 +305,12 @@ export class WWRoom {
     }
     return false;
   }
+  /** 全桌都掉线后第一个人回来：答题、下注至少再留一会儿，等后面的人连上。 */
+  welcomeBack(now: number) {
+    const phase = this.file.state?.phase, deadline = this.file.deadline;
+    if ((phase !== "ANSWER" && phase !== "BET") || !deadline || afterEmpty(deadline, now) === deadline) return;
+    this.transaction(now, () => { this.file.deadline = afterEmpty(deadline, now); this.file.version++; });
+  }
   private timerTick(now: number) {
     if (!this.file.state || !this.file.deadline || now < this.file.deadline) return false;
     return this.transaction(now, () => {
@@ -419,6 +426,7 @@ export function attachWitsWagers(
       socket.data.wwRoom = r;
       socket.data.wwToken = me || r.isKicked(token) ? token : undefined;
       socket.data.wwPlayerId = me?.id;
+      if (me && !r.connections.size) r.welcomeBack(clock());
       if (me) r.connections.set(me.id, (r.connections.get(me.id) ?? 0) + 1);
       socket.join(channel(r.file.code));
     };
