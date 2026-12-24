@@ -386,7 +386,7 @@ export function Table({ room }: { room: ReturnType<typeof useSPRoom> }) {
   // 领走和补狗连着演，这中间卡片别忽大忽小
   const slots = useRef(live.length);
   slots.current = scene.busy ? Math.max(slots.current, live.length) : live.length;
-  const g = fit(bs.w, bs.h, slots.current);
+  const g = fit(bs.w - 1, bs.h - 1, slots.current); // 量到的宽高会四舍五入，少算 1 像素免得挤到下一排
   const pendOn = (di: number) => {
     const m = new Map<number, number>();
     if (trotting && opts.to?.dog === di) m.set(opts.to.slot, -1);
