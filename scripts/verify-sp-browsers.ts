@@ -1,285 +1,269 @@
 /**
- * 狗运当骰 2 人浏览器联机测试：两部手机（390×844）建房、加入、开局，全部用界面点击打完一整局（新手把戏组合），
- * 包括选把戏、放骰子/埋骰子、捡球选点数、继续/结束、计分、结算、再来一局；再开一个单人局截图。
- * 截图写到 docs/spots/screens/。
- * 用法：先 `npm run build`，再 PORT=3312 启动服务器，然后 BASE=http://localhost:3312 npx tsx scripts/verify-sp-browsers.ts
+ * 狗运当骰浏览器验收：自己起服务器，全程用界面点和拖，几件事同时跑。
+ *   两人局：手机竖屏 + 电脑，打完一整局再来一局；含拖骰子、点着改位置。
+ *   单人局：7 个固定种子、6 种屏幕，把 22 块把戏都做一遍。
+ * 每一步都查：按钮不出屏、不被盖住、整页不用滚动、骰子斑点数等于点数、控制台没报错。
+ * 用法：npm run build && npm run verify:sp-browsers      截图在 docs/spots/screens/
  */
-import { chromium, type Page } from "playwright";
-import { mkdirSync } from "node:fs";
-import { openSlots, yardTotal, type SPState } from "../packages/spots/src/index.ts";
+import { chromium, type Browser, type Page } from "playwright";
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { SPState, SPView, Target } from "../packages/spots/src/index.ts";
 import { botMove } from "../packages/spots/src/bot.ts";
 
-const BASE = process.env.BASE ?? "http://localhost:3312";
 const OUT = "docs/spots/screens";
 mkdirSync(OUT, { recursive: true });
-const shots = new Set<string>();
+const root = mkdtempSync(join(tmpdir(), "sp-browsers-"));
+const probe = createServer();
+await new Promise<void>((r) => probe.listen(0, "127.0.0.1", r));
+const port = (probe.address() as { port: number }).port;
+await new Promise<void>((r) => probe.close(() => r()));
+const BASE = `http://127.0.0.1:${port}`;
+const server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], {
+  env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DBD_DATA_DIR: join(root, "dbd"), SP_DATA_DIR: join(root, "sp"), SP_ALLOW_FIXED_SEED: "1" },
+  stdio: "ignore",
+});
+for (let i = 0; ; i++) {
+  if (i > 80) throw Error("服务器没有起来");
+  if (await fetch(BASE + "/api/health").then((r) => r.ok, () => false)) break;
+  await new Promise((r) => setTimeout(r, 400));
+}
+
+const errors: string[] = [], shots = new Set<string>(), did: Record<string, number> = {};
+const count = (k: string) => (did[k] = (did[k] ?? 0) + 1);
+interface Size { w: number; h: number; touch?: boolean }
+async function open(b: Browser, z: Size, calm = false) {
+  const c = await b.newContext({ viewport: { width: z.w, height: z.h }, isMobile: !!z.touch, hasTouch: !!z.touch, reducedMotion: calm ? "reduce" : "no-preference" });
+  const p = await c.newPage();
+  p.setDefaultTimeout(15_000);
+  p.on("pageerror", (e) => errors.push(`${z.w}x${z.h} ${e.message}`));
+  p.on("console", (m) => m.type() === "error" && errors.push(`${z.w}x${z.h} ${m.text()}`));
+  return p;
+}
 async function shot(p: Page, name: string) {
   if (shots.has(name)) return;
   shots.add(name);
-  await p.waitForTimeout(650);
-  await p.screenshot({ path: `${OUT}/${name}.png` });
+  await p.screenshot({ path: `${OUT}/${name}.jpg`, type: "jpeg", quality: 72 });
 }
-const snap = (p: Page) => p.evaluate(() => JSON.parse((window as any).render_game_to_text() ?? "null"));
+type Snap = { mySeat: string; version: number; players: { id: string }[]; view: SPView };
+const snap = (p: Page): Promise<Snap> => p.evaluate(() => JSON.parse((window as any).render_game_to_text()));
+/** 演完，并且画面已经跟上最新一步 */
+const idle = (p: Page) => p.waitForFunction(() => document.querySelector('[data-testid="sp-game"]')?.getAttribute("data-busy") === "0", undefined, { timeout: 30_000 });
+const click = async (p: Page, id: string) => { await p.getByTestId(id).click(); };
+
+/** 每一步都查一遍画面 */
+async function look(p: Page, where: string) {
+  const bad = await p.evaluate(() => {
+    const out: string[] = [], W = innerWidth, H = innerHeight;
+    const de = document.documentElement;
+    if (de.scrollWidth > W + 1 || de.scrollHeight > H + 1) out.push(`整页能滚动 ${de.scrollWidth}x${de.scrollHeight}`);
+    document.querySelectorAll<HTMLElement>(".sp-app.game .sp-die[data-v]").forEach((d) => {
+      if (d.querySelectorAll(".sp-pip").length !== Number(d.dataset.v)) out.push("斑点数不对 " + d.dataset.v);
+    });
+    if (document.querySelector(".sp-final, .sp-sheet-bg:not([hidden]), .sp-tut")) return out;
+    document.querySelectorAll<HTMLElement>('.sp-dock button, .sp-trick:not(:disabled), .sp-icon, .sp-opt button, [data-testid^="sp-die-"]').forEach((el) => {
+      const r = el.getBoundingClientRect(), name = el.dataset.testid ?? el.textContent ?? "";
+      const covered = !!el.closest(".sp-stage")?.querySelector(".sp-mat:not(.idle)") && el.matches(".sp-trick");
+      if (covered || !r.width) return;
+      if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) return void out.push("出屏 " + name);
+      const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (!at || !(el.contains(at) || at.contains(el))) out.push(`被盖住 ${name} ← ${at?.className}`);
+      if (el.scrollWidth > el.clientWidth + 2 && el.matches(".sp-btn")) out.push("字放不下 " + name);
+    });
+    const dock = document.querySelector(".sp-dock");
+    if (dock && dock.scrollHeight > dock.clientHeight + 2) out.push("底栏放不下 " + dock.textContent);
+    return out;
+  });
+  count("画面检查");
+  if (bad.length) { await p.screenshot({ path: `${OUT}/fail.png` }); throw Error(`${where}：${[...new Set(bad)].join("；")}`); }
+}
+
+const text = (t: Target) => (typeof t === "string" ? t : `${t.dog}:${t.slot}`);
+/** 界面上每颗骰子现在摆在哪 */
+const spots = (p: Page) => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-testid^="sp-die-"]')]
+  .sort((a, b) => Number(a.dataset.die) - Number(b.dataset.die))
+  .map((d) => {
+    const slot = d.closest<HTMLElement>('[data-testid*="-slot-"]')?.dataset.testid?.match(/dog-(\d+)-slot-(\d+)/);
+    return slot ? `${slot[1]}:${slot[2]}` : d.closest('[data-drop="yard"]') ? "yard" : "discard";
+  }));
+async function drag(p: Page, from: string, to: string) {
+  const a = (await p.getByTestId(from).boundingBox())!, b = (await p.locator(to).first().boundingBox())!;
+  await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(b.x + b.width / 2, b.y + b.height * 0.6, { steps: 6 });
+  await p.mouse.up();
+  await p.waitForTimeout(500);
+}
+/** 把第 i 颗挪到 t */
+async function put(p: Page, i: number, t: Target) {
+  await click(p, `sp-die-${i}`);
+  if ((await spots(p))[i] === text(t)) return;
+  if (!(await p.locator(`[data-testid="sp-die-${i}"].sel`).count())) await click(p, `sp-die-${i}`);
+  if (t === "yard") await p.getByTestId("sp-yard").click();
+  else if (t === "discard") await p.locator(".sp-mat").click({ position: { x: 8, y: 8 } });
+  else await click(p, `sp-dog-${t.dog}-slot-${t.slot}`);
+  await p.waitForTimeout(380);
+}
+
+/** 轮到自己就走一步：照人机的主意，但全用界面点 */
+async function turn(p: Page, tag: string, prefer?: string): Promise<string | null> {
+  const s = await snap(p), v = s.view, me = s.players.findIndex((x) => x.id === s.mySeat);
+  if (v.phase === "FINISHED" || v.turn !== me) return null;
+  await idle(p);
+  if ((await snap(p)).version !== s.version) return "again";
+  await look(p, `${tag} ${v.step?.kind ?? "选把戏"} ${v.step?.trick ?? ""}`);
+  const cmd = botMove({ ...v, deck: v.top ? [v.top] : [], rng: 1 } as unknown as SPState, me), st = v.step;
+  let what = "";
+  if (!st) {
+    if (cmd.type === "SCORE" && !prefer) { await shot(p, `领走-${tag}`); await click(p, "sp-score"); what = "领走狗"; }
+    else {
+      const id = prefer ?? v.tricks[(cmd as { tile: number }).tile].id;
+      await click(p, `sp-trick-${id}`);
+      if (id === "guard") await click(p, "sp-guard-4");
+      if (id === "dig") {
+        const y = v.players.findIndex((q) => q.yard.length), minus = p.getByTestId("sp-dig-minus");
+        if (y >= 0 && (await p.getByTestId(`sp-dig-${y}-0`).count())) { await click(p, `sp-dig-${y}-0`); if (await minus.isEnabled()) { await minus.click(); count("刨坑改点数"); } }
+      }
+      if (id === "retrieve") {
+        if (!v.top) { await p.getByText("换一块").click(); return "skip"; }
+        await p.locator('[data-testid^="sp-ret-"]').first().click();
+      }
+      if (id === "trot") {
+        const full = p.locator(".sp-dogs .sp-die.tapme, .sp-dogs .sp-slot.full .sp-die").first();
+        if (await full.count()) {
+          await full.click();
+          const can = p.locator(".sp-dogs .sp-slot.can").first();
+          if (await can.count()) { await can.click(); count("小跑挪骰子"); } else await full.click();
+        }
+      }
+      if (id === "dogpile") await pile(p, v, me);
+      await look(p, `${tag} 选了 ${id}`);
+      await shot(p, `把戏-${id}`);
+      await click(p, "sp-trick-go");
+      what = "把戏:" + id;
+    }
+  } else if (st.kind === "PLACE") {
+    if (st.trick === "track" && !st.fixed && v.players[me].treats > 0 && !did["追踪挑着重掷"]) {
+      await click(p, "sp-reroll"); await click(p, "sp-die-0"); await look(p, tag + " 挑着重掷"); await click(p, "sp-track-go"); what = "追踪挑着重掷";
+    } else if (cmd.type === "REROLL") {
+      await click(p, "sp-reroll");
+      if (st.trick === "track") { await click(p, "sp-die-0"); await click(p, "sp-track-go"); }
+      what = "重掷";
+    }
+    else {
+      const want = (cmd as { targets: Target[] }).targets.map(text);
+      const k = want.findIndex((t) => t.includes(":"));
+      if (k >= 0 && (did["拖 " + tag] ?? 0) < 2) {
+        await drag(p, `sp-die-${k}`, '[data-drop="yard"]');
+        if ((await spots(p))[k] !== "yard") throw Error(tag + " 拖进院子没放下");
+        await look(p, tag + " 拖进院子");
+        await drag(p, `sp-die-${k}`, `[data-drop="dog:${want[k].split(":")[0]}"]`);
+        if (!(await spots(p))[k].startsWith(want[k].split(":")[0] + ":")) throw Error(tag + " 拖到狗身上没放下");
+        count("拖 " + tag);
+      } else if (k >= 0 && (did["点着改"] ?? 0) < 8) {
+        await put(p, k, "yard"); await put(p, k, (cmd as { targets: Target[] }).targets[k]); count("点着改");
+        const now = await spots(p);
+        if (now.join() !== want.join()) throw Error(`${tag} 摆的位置不对：要 ${want}，现在 ${now}`);
+      }
+      await shot(p, `摆骰子-${st.trick}`);
+      await click(p, "sp-confirm");
+      what = "摆好";
+    }
+  } else if (cmd.type === "CONTINUE") {
+    if (st.cont.k === "dogpile") await pile(p, v, me);
+    await click(p, "sp-continue"); what = "再掷";
+  } else { await click(p, "sp-stop"); what = "收手"; }
+  count(what);
+  await p.waitForFunction((n) => JSON.parse((window as any).render_game_to_text()).version > n, s.version, { timeout: 8000 })
+    .catch(async () => { await p.screenshot({ path: `${OUT}/fail.png` }); throw Error(`${tag} 点了没反应：${what} ${JSON.stringify((await snap(p)).view.step)} ${await p.locator(".sp-dock").innerText()} ${await p.locator(".sp-err-bar").allInnerTexts()}`); });
+  await p.waitForTimeout(60);
+  return what;
+}
+async function pile(p: Page, v: SPView, me: number) {
+  if (v.players[me].yard.length) return click(p, "sp-src-yard-0");
+  const d = p.locator(".sp-dogs .sp-die.tapme, .sp-dogs .sp-slot.full .sp-die").first();
+  if (await d.count()) await d.click();
+}
+async function enter(p: Page, name: string, seed?: number) {
+  await p.goto(`${BASE}/?game=sp${seed ? "&sptest_seed=" + seed : ""}`);
+  await p.getByTestId("sp-name").fill(name);
+  await click(p, "sp-create");
+  return (await p.getByTestId("sp-room-code").textContent())!.trim();
+}
+async function tutorial(p: Page) {
+  await p.getByTestId("sp-tutorial").waitFor();
+  while (await p.getByTestId("sp-tutorial").count()) await click(p, "sp-tut-next");
+}
 
 const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
-const ctx = (w = 390, h = 844) => browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-const a = await (await ctx()).newPage();
-const b = await (await ctx()).newPage();
-const errors: string[] = [];
-for (const p of [a, b]) p.on("pageerror", (e) => errors.push(e.message));
-
-await a.goto(BASE + "/?game=sp");
-await a.getByTestId("sp-name").fill("小花");
-await a.getByTestId("sp-create").click();
-await a.getByTestId("sp-room-code").waitFor();
-const code = (await a.getByTestId("sp-room-code").textContent())!.trim();
-await b.goto(BASE + "/?game=sp&room=" + code);
-await b.getByTestId("sp-name").fill("阿黄");
-await b.getByTestId("sp-claim").click();
-await b.getByTestId("sp-ready").click();
-await a.getByTestId("sp-ready").click();
-await shot(a, "01-lobby");
-await a.getByTestId("sp-start").click();
-for (const p of [a, b]) {
-  await p.getByTestId("sp-tutorial").waitFor();
-  if (p === a) await shot(a, "02-tutorial");
-  for (let i = 0; i < 4; i++) await p.getByTestId("sp-tut-next").click();
-}
-await a.getByTestId("sp-game").waitFor();
-await shot(a, "03-start");
-
-const stats: Record<string, number> = {};
-let steps = 0;
-while (steps++ < 1200) {
-  const v0 = (await snap(a)).view;
-  if (v0.phase === "FINISHED") break;
-  const page = v0.turn === 0 ? a : b;
-  let r: string | null = null;
-  try {
-    r = await uiStep(page);
-  } catch (e) {
-    await page.screenshot({ path: `${OUT}/fail.png` });
-    console.log("FAIL", JSON.stringify((await snap(page)).view).slice(0, 900));
-    throw e;
+async function twoPlayers() {
+  const a = await open(browser, { w: 390, h: 844, touch: true }), b = await open(browser, { w: 1440, h: 900 });
+  const code = await enter(a, "小花");
+  await b.goto(`${BASE}/?game=sp&room=${code}`);
+  await b.getByTestId("sp-name").fill("阿黄");
+  await click(b, "sp-claim"); await click(b, "sp-ready"); await click(a, "sp-ready");
+  await shot(a, "房间-手机");
+  await click(a, "sp-start");
+  await a.getByTestId("sp-tutorial").waitFor(); await shot(a, "教学-手机");
+  await tutorial(a); await tutorial(b);
+  for (let i = 0, stuck = 0; ; i++) {
+    if (i > 900 || stuck > 200) throw Error("两人局没打完");
+    const v = (await snap(a)).view;
+    if (v.phase === "FINISHED") break;
+    const r = v.turn === 0 ? await turn(a, "手机") : await turn(b, "电脑");
+    stuck = r ? 0 : stuck + 1;
+    if (!r) await a.waitForTimeout(100);
+    if (i % 9 === 4) await look(v.turn === 0 ? b : a, "看别人的回合");
   }
-  const badPip = await page.evaluate(() => [...document.querySelectorAll(".sp-die[data-v]")].filter((d) => d.querySelectorAll(".sp-pip").length !== Number((d as HTMLElement).dataset.v)).length);
-  if (badPip) throw Error("有骰子斑点数和点数不符：" + badPip);
-  stats.pipChecks = (stats.pipChecks ?? 0) + 1;
-  if (r) stats[r.split(":")[0]] = (stats[r.split(":")[0]] ?? 0) + 1;
-  if (r === "score" && !shots.has("07-scored")) await shot(page, "07-scored");
-  if (!r) await page.waitForTimeout(150);
-}
-const fin = (await snap(a)).view;
-stats.busts = 0;
-if (fin.phase !== "FINISHED") throw Error("对局没有结束 steps=" + steps);
-await a.getByTestId("sp-finish").waitFor();
-await shot(a, "08-finish");
-await shot(b, "08-finish-b");
-await a.getByTestId("sp-again").click();
-await a.getByTestId("sp-ready").waitFor();
-await shot(a, "09-rematch-lobby");
-
-
-/** 用界面点击走完自己的一步：把戏参数界面 + 放骰子都照人机的决定去点 */
-async function uiStep(page: Page, prefer?: string): Promise<string | null> {
-  const before = (await snap(page))?.version;
-  const r = await uiStep0(page, prefer);
-  if (r && r !== "skip")
-    await page.waitForFunction((v) => JSON.parse((window as any).render_game_to_text())?.version !== v, before, { timeout: 8000 }).catch(() => {});
-  return r;
-}
-async function uiStep0(page: Page, prefer?: string): Promise<string | null> {
-  const s = await snap(page);
-  const v = s.view;
-  const me = s.players.findIndex((x: any) => x.id === s.mySeat);
-  if (v.phase === "FINISHED" || v.turn !== me) return null;
-  const fake = { ...v, deck: v.top ? [v.top] : [], rng: 1 } as unknown as SPState;
-  const cmd: any = botMove(fake, me);
-  const st = v.step;
-  if (!st) {
-    if (cmd.type === "SCORE" && !prefer) {
-      await page.getByTestId("sp-score").click();
-      return "score";
-    }
-    let tile = cmd.type === "TRICK" ? cmd.tile : v.tricks.findIndex((t: any) => t.up);
-    const want = prefer ? v.tricks.findIndex((t: any) => t.up && t.id === prefer) : -1;
-    if (want >= 0) tile = want;
-    const id = v.tricks[tile].id;
-    await page.getByTestId(`sp-trick-${id}`).click();
-    if (!["guard", "bolt", "dig", "trot", "retrieve", "dogpile"].includes(id)) {
-      if (!shots.has("04-trick-dock")) await shot(page, "04-trick-dock");
-      await page.getByTestId("sp-trick-go").click();
-      await page.waitForTimeout(200);
-      return "trick:" + id;
-    }
-    const sheet = page.locator(".sp-setup");
-    await sheet.waitFor();
-    if (id === "guard") await page.getByTestId("sp-guard-4").click();
-    if (id === "dig") {
-      const minus = sheet.locator(".sp-mini:not(:disabled)").first();
-      if (await minus.count()) await minus.click();
-    }
-    if (id === "trot") {
-      const full = sheet.locator(".sp-slot.full.can").first();
-      if (await full.count()) {
-        await full.click();
-        const empty = sheet.locator(".sp-slot.can").first();
-        if (await empty.count()) await empty.click();
-        else await sheet.getByText("不挪了").click();
-      }
-    }
-    if (id === "retrieve") {
-      const n = sheet.locator(".sp-num").first();
-      if (await n.count()) await n.click();
-      else {
-        await page.locator(".sp-x").click();
-        return "skip";
-      }
-    }
-    if (id === "dogpile") {
-      const src = sheet.locator(".sp-src").first();
-      if (await src.count()) await src.click();
-    }
-    if (!shots.has("12-setup-" + id)) await shot(page, "12-setup-" + id);
-    await page.getByTestId("sp-trick-go").click();
-    await page.waitForTimeout(200);
-    return "trick:" + id;
-  }
-  if (st.kind === "PLACE") {
-    if (cmd.type === "REROLL") {
-      if (st.trick === "track") {
-        await page.getByTestId("sp-reroll").click();
-        await page.getByTestId("sp-die-0").click();
-        await page.locator(".sp-dock .sp-btn.main").click();
-      } else await page.getByTestId("sp-reroll").click();
-      await page.waitForTimeout(250);
-      return "reroll";
-    }
-    const targets = cmd.targets as any[];
-    if (!shots.has("05-tray")) await shot(page, "05-tray");
-    for (let i = 0; i < targets.length; i++) {
-      await page.getByTestId(`sp-die-${i}`).click();
-      const t = targets[i];
-      if (t === "yard") await page.getByTestId("sp-to-yard").click();
-      else if (t === "discard") await page.getByTestId("sp-to-discard").click();
-      else await page.getByTestId(`sp-dog-${t.dog}-slot-${t.slot}`).click();
-    }
-    if (!shots.has("13-place-" + st.trick)) await shot(page, "13-place-" + st.trick);
-    const before = v.rollId;
-    await page.getByTestId("sp-confirm").click();
-    await page.waitForFunction((r) => { const x = JSON.parse((window as any).render_game_to_text()).view; return x.rollId !== r || x.step?.kind !== "PLACE"; }, before, { timeout: 8000 });
-    return "place";
-  }
-  if (cmd.type === "CONTINUE") {
-    if (st.cont.k === "dogpile") {
-      const src = page.locator(".sp-dock .sp-src").first();
-      if (await src.count()) await src.click();
-    }
-    await page.getByTestId("sp-continue").click();
-  } else await page.getByTestId("sp-stop").click();
-  await page.waitForTimeout(200);
-  return "choice";
+  await a.getByTestId("sp-finish").waitFor({ timeout: 30_000 }); await b.getByTestId("sp-finish").waitFor({ timeout: 30_000 });
+  await a.waitForTimeout(700); await shot(a, "结算-手机"); await shot(b, "结算-电脑");
+  await click(a, "sp-again"); await click(a, "sp-ready"); await click(b, "sp-ready"); await click(a, "sp-start");
+  await a.getByTestId("sp-game").waitFor(); await b.getByTestId("sp-game").waitFor();
+  count("再来一局");
 }
 
-// 单人局：用几个固定种子把 20 块彩色把戏都通过界面做一遍
-const SEEDS = [1, 2, 6, 7, 18, 111, 114];
 const done = new Set<string>();
-for (const seed of SEEDS) {
-  const c = await (await ctx()).newPage();
-  c.on("pageerror", (e) => errors.push(e.message));
-  await c.goto(BASE + "/?game=sp&sptest_seed=" + seed);
-  await c.getByTestId("sp-name").fill("独行侠");
-  await c.getByTestId("sp-create").click();
-  await c.getByTestId("sp-count-1").click();
-  await c.locator('[data-testid="sp-count-1"].on').waitFor();
-  await c.getByTestId("sp-tricks-random").click();
-  await c.locator('[data-testid="sp-tricks-random"].on').waitFor();
-  await c.getByTestId("sp-ready").click();
-  await c.getByText("取消准备").waitFor();
-  await c.getByTestId("sp-start").click();
-  await c.getByTestId("sp-tutorial").waitFor();
-  for (let i = 0; i < 4; i++) await c.getByTestId("sp-tut-next").click();
-  if (seed === 1) await shot(c, "10-solo");
-  const ids: string[] = (await snap(c)).view.tricks.map((t: any) => t.id).filter((id: string) => !["howl", "rollover"].includes(id));
-  let n = 0;
-  while (n++ < 600) {
-    const v = (await snap(c)).view;
-    if (v.phase === "FINISHED") {
-      // 还没跑完这一组把戏就结束了：再来一局（同一种子 → 同一组把戏）
-      await c.getByTestId("sp-again").click();
-      await c.getByTestId("sp-ready").click();
-      await c.getByText("取消准备").waitFor();
-      await c.getByTestId("sp-start").click();
-      await c.getByTestId("sp-game").waitFor();
-      continue;
-    }
-    const todo = ids.find((id) => !done.has(id) && v.tricks.some((t: any) => t.up && t.id === id));
-    let r: string | null = null;
-    try {
-      r = await uiStep(c, v.step ? undefined : todo);
-    } catch (e) {
-      await c.screenshot({ path: `${OUT}/fail-solo.png` });
-      console.log("SOLO FAIL", seed, JSON.stringify((await snap(c)).view).slice(0, 1500));
-      throw e;
-    }
-    if (r?.startsWith("trick:")) done.add(r.slice(6));
-    await c.waitForTimeout(250);
-    if (ids.every((id) => done.has(id))) break;
+const SEEDS: [number, Size][] = [
+  [1, { w: 360, h: 640, touch: true }], [2, { w: 844, h: 390, touch: true }], [6, { w: 820, h: 1180, touch: true }], [7, { w: 1180, h: 820, touch: true }],
+  [18, { w: 390, h: 664, touch: true }], [111, { w: 1920, h: 1080 }], [114, { w: 667, h: 375, touch: true }],
+];
+async function solo([seed, z]: [number, Size]) {
+  const p = await open(browser, z, true), tag = `${z.w}x${z.h}`;
+  await enter(p, "独行侠", seed);
+  await click(p, "sp-count-1"); await p.locator('[data-testid="sp-count-1"].on').waitFor();
+  await click(p, "sp-tricks-random"); await p.locator('[data-testid="sp-tricks-random"].on').waitFor();
+  const begin = async () => { await click(p, "sp-ready"); await p.getByText("取消准备").waitFor(); await click(p, "sp-start"); };
+  await begin(); await tutorial(p);
+  const ids = (await snap(p)).view.tricks.map((t) => t.id);
+  const mine = new Set<string>();
+  for (let i = 0; i < 420 && !ids.every((x) => mine.has(x)); i++) {
+    const v = (await snap(p)).view;
+    if (v.phase === "FINISHED") { await p.getByTestId("sp-finish").waitFor({ timeout: 30_000 }); await p.waitForTimeout(300); await shot(p, "单人结算-" + tag); await click(p, "sp-again"); await begin(); await p.getByTestId("sp-game").waitFor(); continue; }
+    const todo = v.step ? undefined : ids.find((id) => !mine.has(id) && v.tricks.some((t) => t.up && t.id === id));
+    const r = await turn(p, tag, todo);
+    if (r?.startsWith("把戏:")) { mine.add(r.slice(3)); done.add(r.slice(3)); }
+    if (!r) await p.waitForTimeout(80);
   }
-  console.log("seed", seed, ids.join(","), "steps", n, "missing", ids.filter((id) => !done.has(id)).join(","));
-  await c.close();
+  if (!ids.every((x) => mine.has(x))) throw Error(`种子 ${seed} 没做到：${ids.filter((x) => !mine.has(x))}`);
+  await p.context().close();
 }
-console.log("tricks via UI:", [...done].sort().join(","), done.size);
-if ([...done].filter((x) => x !== "howl" && x !== "rollover").length < 20) throw Error("有把戏没有通过界面跑到");
-const c = await (await ctx()).newPage();
-c.on("pageerror", (e) => errors.push(e.message));
-await c.goto(BASE + "/?game=sp");
-await c.getByTestId("sp-name").fill("独行侠");
-await c.getByTestId("sp-create").click();
-await c.getByTestId("sp-count-1").click();
-await c.locator('[data-testid="sp-count-1"].on').waitFor();
-await c.getByTestId("sp-tricks-random").click();
-await c.locator('[data-testid="sp-tricks-random"].on').waitFor();
-await c.getByTestId("sp-ready").click();
-await c.getByText("取消准备").waitFor();
-await c.getByTestId("sp-start").click();
-await c.getByTestId("sp-tutorial").waitFor();
-for (let i = 0; i < 4; i++) await c.getByTestId("sp-tut-next").click();
-// 小屏手机（360×740）截图检查
-{
-  const sm = await (await ctx(360, 740)).newPage();
-  sm.on("pageerror", (e) => errors.push(e.message));
-  await sm.goto(BASE + "/?game=sp&sptest_seed=111");
-  await sm.getByTestId("sp-name").fill("小屏");
-  await sm.getByTestId("sp-create").click();
-  await sm.getByTestId("sp-count-1").click();
-  await sm.locator('[data-testid="sp-count-1"].on').waitFor();
-  await sm.getByTestId("sp-tricks-random").click();
-  await sm.locator('[data-testid="sp-tricks-random"].on').waitFor();
-  await sm.getByTestId("sp-ready").click();
-  await sm.getByText("取消准备").waitFor();
-  await sm.getByTestId("sp-start").click();
-  await sm.getByTestId("sp-tutorial").waitFor();
-  for (let i = 0; i < 4; i++) await sm.getByTestId("sp-tut-next").click();
-  await shot(sm, "20-small-start");
-  for (let k = 0; k < 6; k++) {
-    const r = await uiStep(sm);
-    const v = (await snap(sm)).view;
-    if (v.step?.kind === "PLACE" && !shots.has("21-small-place")) await shot(sm, "21-small-place");
-    if (!r) break;
-  }
-  const over = await sm.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-  if (over) throw Error("小屏出现横向滚动");
-  await sm.close();
+let failed: unknown[] = [];
+try {
+  const only = process.argv[2];
+  const jobs = [...(only && only !== "two" ? [] : [twoPlayers]), ...(only === "two" ? [] : SEEDS.filter((x) => !only || String(x[0]) === only).map((x) => () => solo(x)))];
+  const t0 = Date.now();
+  await Promise.all([0, 1, 2, 3].map(async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await j().catch((e) => failed.push(e)); }));
+  if (!only && done.size < 22) failed.push(Error(`只做到 ${done.size} 块把戏`));
+  const report = { ok: !failed.length && !errors.length, seconds: Math.round((Date.now() - t0) / 1000), tricks: done.size, did, errors: [...new Set(errors)] };
+  console.log(JSON.stringify(report, null, 1));
+  if (!only) writeFileSync(`${OUT}/verification.json`, JSON.stringify(report, null, 1) + "\n");
+} finally {
+  await browser.close();
+  await new Promise<void>((r) => { server.once("exit", () => r()); server.kill("SIGKILL"); });
+  rmSync(root, { recursive: true, force: true });
 }
-// 打开每一块把戏板的说明（随机组合里的参数界面）
-const sv = (await snap(c)).view;
-for (const t of sv.tricks) {
-  await c.getByTestId(`sp-trick-${t.id}`).click();
-  await shot(c, "11-setup-" + t.id);
-  if (await c.locator(".sp-x").count()) await c.locator(".sp-x").click();
-  else await c.getByTestId(`sp-trick-${t.id}`).click();
-}
-console.log(JSON.stringify({ ok: true, steps, stats, errors }));
-await browser.close();
-if (errors.length) process.exit(1);
+for (const e of failed) console.error(e instanceof Error ? e.message.slice(0, 900) + "\n" + e.stack?.split("\n").filter((l) => l.includes("verify-sp")).slice(0, 4).join("\n") : e);
+process.exit(failed.length || errors.length ? 1 : 0);

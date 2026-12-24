@@ -10,7 +10,7 @@ import {
 } from "../../../../packages/spots/src/index.ts";
 import { bustOdds } from "../../../../packages/spots/src/show.ts";
 import { Bone, Die, DogCard, Paw, RollDie, Seats, Tag, TrickText, TrickTile, Yard, art, dogArt, trickArt } from "./parts.tsx";
-import { Fx } from "./fx.ts";
+import { Fx, calm } from "./fx.ts";
 import { usePlayback } from "./playback.ts";
 import { isSlot, keep, mayDiscard, move, problem, slotOn, summary } from "./placing.ts";
 import { describe } from "./words.ts";
@@ -120,7 +120,7 @@ export function Table({ room }: { room: ReturnType<typeof useSPRoom> }) {
           $$(".sp-mine .sp-die:not(.ghost)").forEach((x, i) => f.toss(x, i));
           f.burst("clod", rect(".sp-mine .sp-yard"), 54, { speed: 560, size: 10, life: 1300 });
           f.burst("dust", rect(".sp-mine .sp-yard"), 16, { speed: 160, size: 20 });
-          setBoom(true); setTimeout(() => setBoom(false), 1650); buzz([60, 40, 90]);
+          setBoom(true); setTimeout(() => setBoom(false), calm() ? 580 : 1650); buzz([60, 40, 90]);
         } else {
           f.burst("clod", rect(chip), 20, { speed: 260, size: 6 });
           $(chip)?.animate([{ transform: "none" }, { transform: "translateX(-6px) rotate(-1.5deg)" }, { transform: "translateX(6px) rotate(1.5deg)" }, { transform: "none" }], { duration: 160, iterations: 3 });
@@ -398,7 +398,7 @@ export function Table({ room }: { room: ReturnType<typeof useSPRoom> }) {
     <div className={`sp-app game ${lay}${myTurn ? " my-turn" : ""}${boom ? " boom" : ""}${hand !== null ? " holding" : ""}${matId ? " mat-on" : ""}`} data-testid="sp-game" data-busy={scene.busy ? "1" : "0"} ref={root}>
       <header className="sp-top">
         <div ref={status} className={"sp-status" + (myTurn ? " me" : "") + (turnFlash ? " feel-turn-flash" : "")} data-testid="sp-banner" onClick={scene.busy ? skip : undefined}>
-          <b>{head}</b><span>{news.current || "先完成 6 只狗的人赢"}</span>
+          <b>{room.online ? head : "断线了，正在重新连接"}</b><span>{room.online ? news.current || "先完成 6 只狗的人赢" : "座位给你留着，连上就能接着玩"}</span>
         </div>
         <button className="sp-icon" onClick={() => setSheet("emote")}>表情</button>
         <button className="sp-icon" onClick={() => setSheet("menu")}>菜单</button>
@@ -486,17 +486,17 @@ export function Table({ room }: { room: ReturnType<typeof useSPRoom> }) {
         </Sheet>
       )}
       {sheet === "emote" && <Sheet title="发个表情" onClose={() => setSheet("")}><div className="sp-emotes">{SP_EMOTES.map((e) => <button key={e} onClick={() => { room.emote(e); setSheet(""); }} aria-label={"表情 " + e}>{e}</button>)}</div></Sheet>}
-      {sheet === "menu" && (
-        <Sheet title="菜单" onClose={() => setSheet("")}>
+      {/* 菜单一直留在页面里：「暂离」「解散房间」由外层放进 .sp-room-tools */}
+      <Sheet title="菜单" onClose={() => setSheet("")} off={sheet !== "menu"}>
           <div className="sp-menu">
             <button onClick={() => setSheet("rules")}>规则说明</button>
             <button onClick={() => setSheet("log")}>对局记录</button>
             <button onClick={() => setSound(!sound)}>音效：{sound ? "开着，点一下关掉" : "关着，点一下打开"}</button>
             <button onClick={() => { setSheet(""); setTut(true); }}>再看一遍教学</button>
+            <div className="sp-room-tools" />
             <a href="/">返回游戏大厅</a>
           </div>
         </Sheet>
-      )}
       {sheet === "rules" && <Sheet title="狗运当骰规则" onClose={() => setSheet("")}>{RULES}</Sheet>}
       {sheet === "log" && <Sheet title="对局记录" onClose={() => setSheet("")}><ol className="sp-log">{[...v.log].reverse().map((e, i) => { const t = describe(e, names, me); return t ? <li key={i}>{t}</li> : null; })}</ol></Sheet>}
       {tut && !finished && <Tutorial onClose={() => { setTut(false); store.set("sp:tut", "1"); }} />}

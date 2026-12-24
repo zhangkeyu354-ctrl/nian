@@ -1,5 +1,5 @@
 /** 演出：把一次操作新增的记录拆成一段段，时长只写在这里，网页和服务器（人机等待）共用。 */
-import { LOG_KEEP, trick, type LogEntry, type SPView, type SPState } from "./index.ts";
+import { LOG_KEEP, type LogEntry, type SPView, type SPState } from "./index.ts";
 
 export const BEAT: Record<LogEntry["type"], number> = {
   TRICK: 480, ROLL: 900, REROLL: 900, PLACE: 620, TREATS: 520, TROT: 380, DIG: 380,
@@ -11,6 +11,7 @@ export const showMs = (events: LogEntry[]) => events.reduce((a, e) => a + BEAT[e
 
 /** 把一条记录演到局面上：界面逐条往前推，不会提前看到后面的结果 */
 export function advance(v: SPView, e: LogEntry, next: SPView): SPView {
+  if (v.phase === "FINISHED") return next;
   if (e.type === "ROLL" || e.type === "REROLL" || e.type === "WIN") return next;
   const w = structuredClone(v), p = w.players[e.seat];
   switch (e.type) {
@@ -85,4 +86,3 @@ export function bustOdds(open: number[], yard: number, n: number): number {
   }
   return bad / total;
 }
-export const trickName = (e: LogEntry) => (e.trick ? trick(e.trick).zh : "");

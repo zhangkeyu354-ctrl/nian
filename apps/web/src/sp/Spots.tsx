@@ -186,5 +186,5 @@ export function Spots(credentials: { code?: string; token?: string } = {}) {
       {!room.online && <div className="sp-offline">正在连接服务器…</div>}
       <Lobby room={room} />
     </div>
-  ));
+  ), ".sp-room-tools");
 }

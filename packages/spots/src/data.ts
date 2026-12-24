@@ -74,7 +74,7 @@ export const TRICKS: TrickDef[] = [
   { id: "chase", color: "purple", zh: "追尾巴", en: "Chase", text: ["掷 1 颗骰。", "这个把戏可以重复任意次，但每次要比上次多掷 1 颗（2、3、4…）。"] },
   { id: "bolt", color: "purple", zh: "狂奔", en: "Bolt", text: ["拿出 3–12 颗骰。", "THEN", "一次掷 1 颗。剩余未掷的骰子数不超过你的爪印数时，可以提前停下。"] },
 ];
-const SHORT: Record<string, string> = {"howl": "抽 1 只狗，掷 1", "rollover": "院子全部重掷 +1", "beg": "拿 1+爪印数 根骨头", "stay": "背面板子各换 1 骨头", "gobble": "+7 骨头，减最大空格", "chew": "骨头翻倍再 +1", "playdead": "掷 1，埋下就拿骨头", "guard": "报个数，掷 4", "scavenge": "掷 4，小的可以弃", "fetch": "掷 8，挑一个点数", "hunt": "掷 2+爪印，只留 2", "search": "掷 7，凑正好 8", "walk": "掷 2，可再掷 1", "trot": "挪 1 颗骰，掷 2", "track": "掷 3，可挑着重掷", "retrieve": "自选 1 颗，再掷 2", "dig": "爪印 次改骰，掷 2", "sprint": "每只没完成的狗掷 1", "run": "掷 3，再一颗颗加", "dogpile": "2 颗 + 拿回 1 颗", "chase": "掷 1、2、3…越来越多", "bolt": "3–12 颗逐颗掷"};
+const SHORT: Record<string, string> = {"howl": "抽 1 只狗，掷 1", "rollover": "院子全部重掷 +1", "beg": "拿 1+爪印数根骨头", "stay": "背面板子各换 1 骨头", "gobble": "+7 骨头，减最大空格", "chew": "骨头翻倍再 +1", "playdead": "掷 1，埋下就拿骨头", "guard": "报个数，掷 4", "scavenge": "掷 4，小的可以弃", "fetch": "掷 8，挑一个点数", "hunt": "掷 2+爪印，只留 2", "search": "掷 7，凑正好 8", "walk": "掷 2，可再掷 1", "trot": "挪 1 颗骰，掷 2", "track": "掷 3，可挑着重掷", "retrieve": "自选 1 颗，再掷 2", "dig": "爪印 次改骰，掷 2", "sprint": "每只没完成的狗掷 1", "run": "掷 3，再一颗颗加", "dogpile": "2 颗 + 拿回 1 颗", "chase": "掷 1、2、3…越来越多", "bolt": "3–12 颗逐颗掷"};
 for (const t of TRICKS) t.short = SHORT[t.id];
 /** 需要先选参数（弹出面板）的把戏 */
 export const NEEDS_SETUP: TrickId[] = ["guard", "bolt", "dig", "trot", "retrieve", "dogpile"];

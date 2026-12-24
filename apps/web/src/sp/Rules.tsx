@@ -2,9 +2,9 @@ import React, { useState } from "react";
 import { TRICKS, type TrickId } from "../../../../packages/spots/src/index.ts";
 import { Bone, Die, DogCard, TrickText, TrickTile, Yard } from "./parts.tsx";
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function Sheet({ title, onClose, children, off }: { title: string; onClose: () => void; children: React.ReactNode; off?: boolean }) {
   return (
-    <div className="sp-sheet-bg" onClick={onClose}>
+    <div className="sp-sheet-bg" onClick={onClose} hidden={off}>
       <div className="sp-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
         <div className="sp-sheet-head"><b>{title}</b><button type="button" className="sp-x" onClick={onClose}>关闭</button></div>
         <div className="sp-sheet-body">{children}</div>
