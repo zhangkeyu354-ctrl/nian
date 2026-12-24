@@ -120,7 +120,7 @@ function Pack({ title, ids, look, p, can, me }: { title: string; ids: string[]; 
 /** 牌下面一条：现在就能打，还是差几个材料。 */
 function Can({ id, can, me }: { id: string; can: string[]; me: PlayerState }) {
   if (can.includes(id)) return <span className="ag-can" data-ok="">{metaOf(id)?.type === "major" ? "现在能建" : "现在能打"}</span>;
-  const lack = lacks(metaOf(id), me); return lack ? <span className="ag-can">差 <Pile of={lack} size={16}/></span> : null;
+  const lack = lacks(metaOf(id), me); return lack ? <span className="ag-can">差 <Pile of={lack} size={16}/></span> : metaOf(id)?.type === "major" ? <span className="ag-can" data-enough="">材料够了</span> : null;
 }
 const place0 = (id: string | null, v: AgView) => id ? v.spaces.find(s => s.id === id) ?? null : null;
 /** 电脑上鼠标停在一张小牌上，旁边直接摊开整张。 */
