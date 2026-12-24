@@ -96,4 +96,10 @@ describe("大富翁联机房间", () => {
     for (const m of MINIS) { const t = table(2, m.all ? 1 : 0), f = t.room.file, who = m.all ? [0, 1, 2] : [0, 1]; f.state!.pend = { k: "mini", p: -1, game: m.id, who, seed: 7, got: {}, bets: {}, all: m.all, ...(m.id === "sealed" ? { prize: "car" as const } : {}) }; const play = human(t);
       let n = 0; while (f.state!.pend?.k === "mini" && n++ < 1500) { t.P.forEach((p, i) => { t.room.caught(p, f.rev); play(i); }); go(250); t.room.tick(); } expect(n, m.name).toBeLessThan(1500); }
   }, 60_000);
+  it("自己选人物：一人一个，能取消，开局用上；初始资金只能选给出的几档", () => {
+    const t = table(3, 1), P = (i: number) => t.room.file.players[i]!, go = (i: number, a: object) => t.room.action(P(i), t.room.file.seq[P(i).id]! + 1, t.room.file.gameEpoch, a as any), no = (i: number, a: object, why: string) => expect(() => go(i, a)).toThrow(why); t.room.file.state = null;
+    go(0, { type: "LOOK", look: 5 }); no(1, { type: "LOOK", look: 5 }, "已经被别人选了"); no(1, { type: "LOOK", look: 8 }, "没有这个人物"); no(1, { type: "LOOK", look: "1" }, "没有这个人物"); go(0, { type: "LOOK", look: 2 }); go(1, { type: "LOOK", look: 5 }); go(2, { type: "LOOK", look: 7 }); go(2, { type: "LOOK", look: null });
+    expect(t.room.snap().players.map((p) => p.look)).toEqual([2, 5, undefined, undefined]); no(0, { type: "SET", settings: { cash: 12345 } }, "设置无效"); no(1, { type: "SET", settings: { cash: 20000 } }, "只有房主"); go(0, { type: "SET", settings: { cash: 20000, roles: true } });
+    go(0, { type: "START" }); const s = t.room.file.state!; expect(s.looks!.slice(0, 2)).toEqual([2, 5]); expect(new Set(s.looks).size).toBe(4); expect(s.players.every((P) => P.cash === 20000)).toBe(true); no(0, { type: "LOOK", look: 1 }, "已经开始");
+  });
 });

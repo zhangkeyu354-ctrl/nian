@@ -132,6 +132,10 @@ export const ROLES: { id: RoleId; name: string; text: string }[] = [
   { id: "land", name: "地产商", text: "买地便宜一成" }, { id: "bank", name: "金融家", text: "存款利息翻倍，卖股票不收手续费" }, { id: "thief", name: "小偷", text: "路过别人时顺走 6 点券" }, { id: "luck", name: "幸运儿", text: "命运扣的钱减半" },
   { id: "eng", name: "工程师", text: "加盖便宜一成五" }, { id: "shop", name: "商人", text: "百货和黑市的道具打八五折" }, { id: "magic", name: "魔术师", text: "能多带 2 张道具，每 6 轮变出 1 张" }, { id: "walk", name: "旅行家", text: "目的地奖励多一半" },
 ];
+/** 八个人物，每人固定一个技能；编号就是 art.ts 里的画。 */
+export const LOOKS: { name: string; role: RoleId }[] = [
+  { name: "小条", role: "walk" }, { name: "紫薯", role: "land" }, { name: "阿柴", role: "shop" }, { name: "闪电", role: "thief" }, { name: "圆子", role: "magic" }, { name: "豆包", role: "bank" }, { name: "海带", role: "eng" }, { name: "年糕", role: "luck" },
+];
 export const ROLE = Object.fromEntries(ROLES.map((g) => [g.id, g])) as Record<RoleId, (typeof ROLES)[number]>;
 /** 赛马：每局打乱顺序。chance 加起来是 100，pay 是押 1 赔几。 */
 export const HORSES: { chance: number; pay: number }[] = [{ chance: 34, pay: 2.6 }, { chance: 25, pay: 3.5 }, { chance: 19, pay: 4.6 }, { chance: 13, pay: 6.6 }, { chance: 9, pay: 9 }];

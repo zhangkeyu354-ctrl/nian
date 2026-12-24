@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAPS, STREETS, TILES } from "../src/map.ts";
-import { CARD, CARDS, CHANCES, FATES, FREE, MINIS, NEWS, SALE, TOOLS } from "../src/content.ts";
-import { chairman, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
+import { CARD, CARDS, CHANCES, FATES, FREE, LOOKS, MINIS, NEWS, SALE, TOOLS } from "../src/content.ts";
+import { chairman, targetOf, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
 import { botAct } from "../src/bot.ts";
 import { PIECE, SCENE } from "../trial/stage/yard.ts";
 import { SPOTS } from "../trial/stage/spots.ts";
@@ -161,5 +161,16 @@ it("账单一分不差：每次现金变动都记下来，走势每轮一笔，�
 describe("街景", () => {
   it("每家店每一级都有新东西，位置表和配置对得上", () => {
     MAPS.forEach((m, id) => { for (const t of m.props) { const q = SCENE[TILES[t].name]; if (TILES[t].kind === "big") continue; expect(q?.add.length, TILES[t].name).toBe(5); const names = new Set(q.add.flat().map((v) => v[0])); for (const k of names) expect(PIECE(k), `${TILES[t].name} ${k}`).toBeTypeOf("function"); const at = SPOTS[id][t] ?? []; for (const [k] of at) expect(names.has(k), `${TILES[t].name} ${k} 要重跑 spots.cjs`).toBe(true); expect(new Set(at.map((v) => v[4])).size, TILES[t].name).toBe(5); } });
+  });
+});
+
+describe("选人物和初始资金", () => {
+  it("选了谁就是谁，没选的分剩下的，技能跟着人物走", () => {
+    for (let seed = 1; seed < 30; seed++) { const s = begin(8, seed, { looks: [6, undefined, 0], mode: { roles: true } }); expect(s.looks![0]).toBe(6); expect(s.looks![2]).toBe(0); expect(new Set(s.looks).size).toBe(8); s.players.forEach((P, i) => expect(P.role).toBe(LOOKS[s.looks![i]].role)); }
+    expect(new Set(LOOKS.map((l) => l.role)).size).toBe(8); expect(begin(2, 1, { looks: [3] }).players[0].role).toBeNull(); expect(() => begin(2, 1, { looks: [3, 3] })).toThrow("重复");
+  });
+  it("初始资金每档都生效，抢先达标的目标跟着加", () => {
+    for (const cash of RULES.cashes) { const s = begin(3, 2, { mode: { cash, goal: true } }); s.players.forEach((P) => expect(P.cash).toBe(cash)); expect(targetOf(s.mode) - cash).toBe(RULES.target - RULES.cash); }
+    expect(begin(2, 1).players[0].cash).toBe(RULES.cash);
   });
 });

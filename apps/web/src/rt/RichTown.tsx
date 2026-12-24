@@ -1,5 +1,5 @@
-import {useEffect,useRef,useState,type ReactNode} from "react";
-import {MAPS,RULES,ROUNDS,SHORT,teamCount,teamSeats} from "../../../../packages/rich-town/src/index.ts";
+import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {LOOKS,MAPS,ROLE,RULES,ROUNDS,SHORT,targetOf,teamCount,teamSeats} from "../../../../packages/rich-town/src/index.ts";
 import type {RichAction,RichFull,RichSettings,RichSnapshot} from "../../../../packages/shared/src/rich-town-protocol.ts";
 import type {Board} from "../../../../packages/rich-town/trial/main.ts";
 import {TokenRoomLifecycle} from "../TokenRoomLifecycle.tsx";
@@ -7,7 +7,9 @@ import {getNickname,setNickname,NICKNAME_MAX} from "../nickname.ts";
 import {useRichRoom,type RichFeed} from "./net.ts";
 import "./rt.css";
 
-const END:Record<RichSettings["end"],[string,string]>={round:["比总资产","打满轮数，总资产最多的赢"],goal:["抢先达标",`谁的总资产先到 ${RULES.target.toLocaleString("en-US")} 元谁赢`],knock:["破产出局","没钱付账就出局，剩最后一个赢"]};
+const END:Record<RichSettings["end"],[string,string]>={round:["比总资产","打满轮数，总资产最多的赢"],goal:["抢先达标",""],knock:["破产出局","没钱付账就出局，剩最后一个赢"]};
+const yuan=(n:number)=>n.toLocaleString("en-US");
+const winBy=(g:RichSettings)=>g.end==="goal"?`${g.team?"两人合计":"谁的"}总资产先到 ${yuan(targetOf({cash:g.cash,team:g.team}))} 元${g.team?"就赢":"谁赢"}`:END[g.end][1];
 const rounds=(g:RichSettings,n:number,len=g.len)=>len==="short"?SHORT:len==="long"?Math.round((ROUNDS[n]??ROUNDS[4])*1.5):ROUNDS[n]??ROUNDS[4];
 declare const __HALL_COVER_V__:Record<string,string>;
 const WIDE="/assets/hall/rt-wide.webp"+(typeof __HALL_COVER_V__!=="undefined"&&__HALL_COVER_V__["rt-wide"]?"?v="+__HALL_COVER_V__["rt-wide"]:"");
@@ -55,6 +57,7 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
  const snap=useRef<RichSnapshot|null>(null);snap.current=s;const api=useRef(room);api.current=room;
  const [name,changeName]=useState(getNickname()||""),[code,setCode]=useState(""),[rules,setRules]=useState(false),[menu,setMenu]=useState(false),[picked,setPicked]=useState<string|null>(null);
  const me=s&&s.mySeat!==null?s.players[s.mySeat]:undefined,host=!!me&&me.id===s?.hostId,n=s?.players.length??0;
+ const faces=useMemo(()=>board?.faces()??[],[board]);
  const named=()=>{setNickname(name);return name};
  // 棋盘在内嵌页里，画面搭好会说一声
  useEffect(()=>{
@@ -111,14 +114,16 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
         <b>{p.name}</b><small>{p.bot?"电脑":p.id===s.hostId?"房主":!p.connected?"不在线":p.ready?"准备好了":"还没准备"}</small>
         {host&&p.bot&&<button type="button" aria-label={"移走"+p.name} disabled={busy} onClick={()=>void room.act({type:"REMOVE_BOT",target:p.id})}>×</button>}
        </li>)}{host&&n<8&&<li className="rt-add"><button type="button" data-testid="rt-add-bot" disabled={busy} onClick={()=>void room.act({type:"ADD_BOT"})}>＋ 加电脑</button></li>}</ul>
+      {g&&me&&<Looks s={s} me={me.id} busy={busy} faces={faces} act={room.act}/>}
       {g?.team&&(n<3?<p className="rt-dim">再来几个人就能选队，两人一队要 4、6 或 8 个人</p>:<Teams s={s} me={me?.id} host={host} busy={busy} act={room.act}/>)}
-      {g&&!host&&<div className="rt-sum"><b>这一局</b>{[MAPS[g.map]?.name,END[g.end][0]+"，"+END[g.end][1],...(g.end==="round"?[`打 ${rounds(g,n)} 轮`]:[]),g.team?"两人一队":"各打各的",...(g.roles?["有角色技能"]:[])].map(x=><span key={x}>{x}</span>)}</div>}
+      {g&&!host&&<div className="rt-sum"><b>这一局</b>{[MAPS[g.map]?.name,END[g.end][0]+"，"+winBy(g),`每人 ${yuan(g.cash??RULES.cash)} 元开局`,...(g.end==="round"?[`打 ${rounds(g,n)} 轮`]:[]),g.team?"两人一队":"各打各的",...(g.roles?["有角色技能"]:[])].map(x=><span key={x}>{x}</span>)}</div>}
       {g&&host&&<div className="rt-set">
        <Pick label="地图" value={g.map} disabled={busy} options={MAPS.map(m=>[m.id,m.name])} change={v=>set({map:v})}/>
        <p className="rt-dim">{MAPS[g.map]?.text}</p>
        <Pick label="怎么算赢" value={g.end} disabled={busy} options={(Object.keys(END) as RichSettings["end"][]).map(k=>[k,END[k][0]])} change={v=>set({end:v})}/>
-       <p className="rt-dim">{END[g.end][1]}</p>
+       <p className="rt-dim">{winBy(g)}</p>
        {g.end==="round"&&<Pick label="多长" value={g.len} disabled={busy} options={(["short","normal","long"] as const).map(k=>[k,`${{short:"短局",normal:"标准",long:"长局"}[k]} ${rounds(g,n,k)} 轮`])} change={v=>set({len:v})}/>}
+       <Pick label="初始资金" value={g.cash??RULES.cash} disabled={busy} options={RULES.cashes.map(v=>[v,v%10000?v<10000?v/1000+"千":v/10000+"万":v/10000+"万"])} change={v=>set({cash:v})}/>
        <Pick label="两人一队" value={g.team} disabled={busy} options={[[false,"不分队"],[true,"分队"]]} change={v=>set({team:v})}/>
        <Pick label="角色技能" value={g.roles} disabled={busy} options={[[false,"不要"],[true,"要"]]} change={v=>set({roles:v})}/>
       </div>}
@@ -149,6 +154,16 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
   {rules&&<Rules close={()=>setRules(false)}/>}
   </TokenRoomLifecycle>
  </div>
+}
+/** 候场选人物：一人一个，没选的开局随机。 */
+function Looks({s,me,busy,faces,act}:{s:RichSnapshot;me:string;busy:boolean;faces:string[];act:(a:RichAction)=>unknown}){
+ return <section className="rt-looks" aria-label="选人物">
+  <p className="rt-dim">选个人物，再点一次取消，没选的开局随机。{s.settings.roles?"每人的技能不一样":"房主打开“角色技能”，技能才有用"}</p>
+  <div>{LOOKS.map((l,i)=>{const at=s.players.findIndex(p=>p.look===i),mine=at>=0&&s.players[at]!.id===me;
+   return <button key={i} type="button" data-testid={"rt-look-"+i} aria-pressed={mine} disabled={busy||at>=0&&!mine} onClick={()=>void act({type:"LOOK",look:mine?null:i})}>
+    {faces[i]?<img src={faces[i]} alt=""/>:<i/>}<b>{l.name}</b>{at>=0&&<em style={{background:COLOR[at]}}>{mine?"你":s.players[at]!.name}</em>}<small data-off={s.settings.roles?undefined:""}>{ROLE[l.role].name}：{ROLE[l.role].text}</small>
+   </button>})}</div>
+ </section>
 }
 /** 候场选队伍：每队两个位子，没选的先按自动补位的样子摆出来。 */
 function Teams({s,me,host,busy,act}:{s:RichSnapshot;me?:string;host:boolean;busy:boolean;act:(a:RichAction)=>unknown}){

@@ -21,11 +21,16 @@ const CH: (() => void)[] = [
   () => { leg(-18, -30, 28, -3, RED, -1); leg(18, -30, 28, 3, RED); sh(S([[-42, -30], [-46, -70], [-34, -104], [-46, -146], [-40, -190], [40, -192], [47, -148], [34, -106], [46, -70], [44, -30], [22, -22], [10, -32], [-8, -20], [-24, -28]]), "#fff3dc", 6.4, { n: 5 }); sh(S([[-38, -92], [0, -86], [38, -94], [38, -112], [0, -104], [-38, -110]]), RED, 5, { s: 0 }); sh(S([[0, -98], [-20, -112], [-24, -90]], true, 5), RED, 4, { s: 0 }); sh(S([[0, -98], [20, -114], [24, -90]], true, 5), RED, 4, { s: 0 }); for (const d of [-1, 1]) { if (pose === "sad") eye(d * 17, -160, 14); else ln([[d * 26, -156], [d * 17, -166], [d * 8, -156]], 5); blush(d * 32, -142); } sh(S([[-11, -140], [11, -140], [7, -126], [-7, -126]]), RED, 4, { s: 0 }); arm([[-42, -76], [-66, -90], [-70, -118]]); arm([[42, -76], [66, -64], [72, -40]]); },
 ];
 /** 每个人头顶的高度、头像取景的中心 */
-export const TALL = [238, 258, 226, 200, 246, 212, 234, 194], FACE_Y = [138, 132, 150, 108, 172, 90, 160, 152];
-export const drawChar = (i: number, p: Pose = "a") => { pose = p; CH[i](); if (p === "sad") for (const [x, y] of [[-66, -170], [66, -160], [74, -136]]) sh(S([[x, y - 11], [x + 7, y + 3], [x, y + 9], [x - 7, y + 3]], true, 5), "#8fd0ff", 3, { s: 0 }); pose = "a"; };
+const TALL = [238, 258, 226, 200, 246, 212, 234, 194], FACE_Y = [138, 132, 150, 108, 172, 90, 160, 152];
+/** 每个座位用哪个人物。换了以后，图按 worn() 分开存。 */
+let W = [0, 1, 2, 3, 4, 5, 6, 7];
+export const wear = (l?: number[]) => { W = [0, 1, 2, 3, 4, 5, 6, 7]; l?.forEach((x, i) => (W[i] = x)); };
+export const worn = (i: number) => W[i];
+export const tall = (i: number) => TALL[W[i]];
+export const drawChar = (i: number, p: Pose = "a") => { pose = p; CH[W[i]](); if (p === "sad") for (const [x, y] of [[-66, -170], [66, -160], [74, -136]]) sh(S([[x, y - 11], [x + 7, y + 3], [x, y + 9], [x - 7, y + 3]], true, 5), "#8fd0ff", 3, { s: 0 }); pose = "a"; };
 /** 脚下的颜色圈 */
 export const ring = (t: number) => { const p: Pt[] = []; for (let i = 0; i < 46; i++) { const a = (i / 46) * 14.2, r = 52 + Math.sin(i * 0.9) * 2.5 + (a > 6.28 ? 5 : 0); p.push([Math.cos(a) * r, 4 + Math.sin(a) * r * 0.36]); } line(S(p, false, 4), TEAM[t][0], 6); };
-export const head = (i: number, x: number, y: number, r: number) => { c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.clip(); c.fillStyle = TEAM[i][1]; c.fillRect(x - r, y - r, r * 2, r * 2); c.translate(x, y); c.scale(r / 73, r / 73); c.translate(0, FACE_Y[i]); drawChar(i); c.restore(); };
+export const head = (i: number, x: number, y: number, r: number) => { c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.clip(); c.fillStyle = TEAM[i][1]; c.fillRect(x - r, y - r, r * 2, r * 2); c.translate(x, y); c.scale(r / 73, r / 73); c.translate(0, FACE_Y[W[i]]); drawChar(i); c.restore(); };
 
 /* ---------- 路上的东西 ---------- */
 const halo = (y: number) => ink(E(0, y, 26, 8), 4.6, "#f0b02a");

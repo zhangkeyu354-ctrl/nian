@@ -2,7 +2,7 @@
 // 画面全是手绘的纸片：地面是带颜色的面片，人、房子、树是立着的贴图，按远近一张盖一张。
 import * as T from "three";
 import { CARD, GOD, STREETS, TILES, mapOf, type Ev, type State, type TileId } from "../../src/index.ts";
-import { ART, TALL, drawChar, head, ring, type Pose } from "./art.ts";
+import { ART, drawChar, head, ring, tall, wear, worn, type Pose } from "./art.ts";
 import { cardFace } from "../cardart.ts";
 import { snd } from "../sound.ts";
 import { GLOOM, JOY, type Look, type Move } from "./acting.ts";
@@ -50,11 +50,12 @@ export class Stage {
   private setWorld(map: number) { if (this.mapId === map) return false; if (this.world) this.scene.remove(this.world.group); this.world = buildWorld(map); this.scene.add(this.world.group); this.mapId = map; return true; }
   private wipe() { for (const t in this.houses) this.clearLot(t); for (const c of [...this.dyn.children]) (c as Card).free ? (c as Card).free() : this.dyn.remove(c); this.houses = {}; dropAll("yard:"); this.marks = {}; this.crooks = {}; this.pawns = []; this.roadKey = ""; this.roadG.clear(); this.hint.clear(); this.hints = []; this.tags.innerHTML = ""; }
   load(s: State) {
+    wear(s.looks);
     this.setWorld(s.map); this.tw.forEach((x) => x.ok()); this.tw = []; this.wipe(); this.user = null; this.dice.forEach((d) => (d.visible = false));
     this.pawns = s.players.map((P, i) => { const card = new Card(this.body(i, "a"), KC), r = new Card(cut("ring" + i, () => ring(i)), KC); this.dyn.add(r, card); const tag = document.createElement("div"); tag.className = "tag3"; tag.style.setProperty("--c", OWNER[i]); this.tags.append(tag); return { p: V(), card, ring: r, who: i, tile: P.pos, pose: "", until: 0, sq: 1, size: 1, look: null, tag, petKey: "", moving: false, gone: !!P.out }; });
     this.sync(s); this.arrange(true); const p = s.cur; this.follow(p); this.c.at.copy(this.pawns[p].p); this.lead.copy(this.c.at);
   }
-  private body(i: number, pose: Pose) { return cut(`c${i}:${pose}`, () => drawChar(i, pose)); }
+  private body(i: number, pose: Pose) { return cut(`c${worn(i)}:${pose}`, () => drawChar(i, pose)); }
   node(t: TileId) { return this.world!.node[t]; }
   private lotAt(t: TileId) { const l = this.world!.lot[t]; return l ? l.c : this.node(t).p; }
   /** 同一格站几个人就散开一点。 */
@@ -158,7 +159,7 @@ export class Stage {
   /** 房子挡住人就变淡：轮到的人淡得多，旁边的人淡一点；看全图时只管轮到的人，免得一片都淡。 */
   private hide(dt: number) { const slope = 1 / Math.tan(this.c.el), hot = this.pawns.filter((q, i) => !q.gone && (q.moving || this.info(i).on || this.user?.p === i)), who = this.c.dist > 30 ? hot : this.pawns.filter((q) => !q.gone); for (const t in this.houses) { const h = this.houses[t]; if (!h.card) continue; const o = h.card.position; let want = 1; if (h.tall) for (const q of who) if (o.z > q.p.z + 0.2 && Math.abs(o.x - q.p.x) < h.w + (hot.includes(q) ? 0.4 : -0.1) && o.z - h.tall * slope < q.p.z + 0.3) want = Math.min(want, hot.includes(q) ? 0.3 : 0.5); if (Math.abs(want - h.dim) < 0.005) continue; h.dim += (want - h.dim) * Math.min(1, dt * 9); if (Math.abs(want - h.dim) < 0.01) h.dim = want; fade(h.card.solo(), h.dim); } }
   info: (p: number) => { sub: string; on: boolean } = () => ({ sub: "", on: false }); bubbles: Record<number, { t: string; end: number; mood: string }> = {};
-  private labels() { const far = this.c.dist > 30; this.pawns.forEach((q, i) => { const p = q.gone ? null : this.px(V(q.p.x, q.p.y + q.size * (TALL[i] * KC + 0.4), q.p.z)); if (!p || p.x < -60 || p.x > this.w + 60 || p.y < 0 || p.y > this.h) { q.tag.style.display = "none"; return; } const n = this.info(i), crowd = !n.on && this.pawns.filter((o) => o.tile === q.tile && !o.gone).length > 4; if (crowd) { q.tag.style.display = "none"; return; } const b = this.bubbles[i], say = b && b.end > this.time ? b : null, html = `${say ? `<i class="say ${say.mood}">${say.t}</i>` : ""}<b>${this.names[i]}</b>${n.sub ? `<em>${n.sub}</em>` : ""}`; if (q.tag.dataset.h !== html) { q.tag.dataset.h = html; q.tag.innerHTML = html; } q.tag.className = `tag3${far ? " far" : ""}${n.on ? " on" : ""}`; q.tag.style.display = ""; q.tag.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; }); }
+  private labels() { const far = this.c.dist > 30; this.pawns.forEach((q, i) => { const p = q.gone ? null : this.px(V(q.p.x, q.p.y + q.size * (tall(i) * KC + 0.4), q.p.z)); if (!p || p.x < -60 || p.x > this.w + 60 || p.y < 0 || p.y > this.h) { q.tag.style.display = "none"; return; } const n = this.info(i), crowd = !n.on && this.pawns.filter((o) => o.tile === q.tile && !o.gone).length > 4; if (crowd) { q.tag.style.display = "none"; return; } const b = this.bubbles[i], say = b && b.end > this.time ? b : null, html = `${say ? `<i class="say ${say.mood}">${say.t}</i>` : ""}<b>${this.names[i]}</b>${n.sub ? `<em>${n.sub}</em>` : ""}`; if (q.tag.dataset.h !== html) { q.tag.dataset.h = html; q.tag.innerHTML = html; } q.tag.className = `tag3${far ? " far" : ""}${n.on ? " on" : ""}`; q.tag.style.display = ""; q.tag.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; }); }
   say(p: number, t: string, mood: string) { this.bubbles[p] = { t, mood, end: this.time + 2.4 }; }
   render() { this.r.render(this.scene, this.cam); }
 
@@ -189,7 +190,7 @@ export class Stage {
   hostLine = "";
   private async collect(o: number, at: T.Vector3) {
     const m = JOY[o], v = V(at.x - 2.1, 0, at.z + 1), c = new Card(this.body(o, "up"), KC); c.solo(); c.renderOrder = TOPMOST - 60; this.scene.add(c); const d = document.createElement("div"); d.className = "tag3 on"; d.innerHTML = `${this.hostLine ? `<i class="say good">${this.hostLine}</i>` : ""}<b>${this.names[o]}</b>`; this.hostLine = ""; this.tags.append(d);
-    let done = false; const pin = () => { const p = this.px(V(v.x, TALL[o] * KC + 0.5, v.z)); d.style.display = p ? "" : "none"; if (p) d.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; };
+    let done = false; const pin = () => { const p = this.px(V(v.x, tall(o) * KC + 0.5, v.z)); d.style.display = p ? "" : "none"; if (p) d.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; };
     this.puffs(v, 4, 1); await this.tween(200, (k) => { this.strike(c, o, { pose: "up" }, v, Math.max(0.05, back(k))); pin(); }); await this.tween(m.ms, (k) => { this.strike(c, o, { pose: "up", ...m.f(k) }, v); pin(); if (!done && m.at !== undefined && k >= m.at) { done = true; this.spice(m, v); } }); await this.tween(420, pin); d.remove(); this.puffs(v, 4, 1); await this.tween(150, (k) => this.strike(c, o, { pose: "up" }, v, Math.max(0.05, 1 - k))); c.free();
   }
 
@@ -209,7 +210,7 @@ export class Stage {
     await this.tween(480, (k) => { q.p.y = ease(k) * 4.4; q.size = 1 - ease(k) * 0.72; q.sq = 1 + Math.sin(k * 24) * 0.07; }); ray?.free(); if (car) { const m = car; void this.tween(360, (k) => m.position.set(a.x + k * k * 9, 4.8 + k * k * 9, a.z)).then(() => m.free()); }
     q.tile = t; const n = this.node(t).p; q.p.set(n.x, 5, n.z); this.follow(p); await this.sleep(620); snd("fall"); await this.tween(420, (k) => { q.size = 0.28 + 0.72 * Math.min(1, k * 2); q.p.y = 5 * (1 - k * k); q.sq = 1; }); q.size = 1; snd("land"); this.puffs(q.p, 6, 1.5); await this.tween(160, (k) => (q.sq = 1 - Math.sin(k * Math.PI) * 0.2)); this.settle(p); await this.sleep(160);
   }
-  private aura(p: number, good: boolean) { snd(good ? "good" : "bad"); const q = this.pawns[p], v = q.p, m = this.prop(good ? "shine" : "gloom", good ? shine : gloom, good ? 1 : 1.15); void this.tween(1000, (k) => { const s = Math.max(0.05, back(Math.min(1, k * 3.5))); if (good) { m.position.set(v.x, v.y + 1.4, v.z); m.solo().rotation = k * 0.7; m.renderOrder = q.card.renderOrder - 3; } else m.position.set(v.x + Math.sin(k * 9) * 0.06, v.y + TALL[p] * KC + 0.75, v.z); m.size(s, s); fade(m.solo(), k > 0.75 ? (1 - k) * 4 : 1); }).then(() => m.free()); if (good) this.burst(V(v.x, 1.6, v.z), ["#ffc52e", PAPER], 12, 4.5, 6, 0.9); return good ? this.cheer(p) : this.slump(p); }
+  private aura(p: number, good: boolean) { snd(good ? "good" : "bad"); const q = this.pawns[p], v = q.p, m = this.prop(good ? "shine" : "gloom", good ? shine : gloom, good ? 1 : 1.15); void this.tween(1000, (k) => { const s = Math.max(0.05, back(Math.min(1, k * 3.5))); if (good) { m.position.set(v.x, v.y + 1.4, v.z); m.solo().rotation = k * 0.7; m.renderOrder = q.card.renderOrder - 3; } else m.position.set(v.x + Math.sin(k * 9) * 0.06, v.y + tall(p) * KC + 0.75, v.z); m.size(s, s); fade(m.solo(), k > 0.75 ? (1 - k) * 4 : 1); }).then(() => m.free()); if (good) this.burst(V(v.x, 1.6, v.z), ["#ffc52e", PAPER], 12, 4.5, 6, 0.9); return good ? this.cheer(p) : this.slump(p); }
 
   /* ---------- 按事件演出 ---------- */
   /** 每种事件怎么拍、放什么效果。n 是用来飘字的金额。 */

@@ -1,5 +1,5 @@
 // 小游戏用的手绘小图。画一次存起来反复用：spr() 贴到画布上，pic() 做成网页里的图片，tone() 给按钮换颜色。
-import { ART, drawChar, head, type Pose } from "./stage/art.ts";
+import { ART, drawChar, head, worn, type Pose } from "./stage/art.ts";
 import type { CardId } from "../src/index.ts";
 import { PICS } from "./cardart.ts";
 import { die } from "./stage/fx.ts";
@@ -61,7 +61,9 @@ const draws = (k: string): (() => void) => {
 const horse = (col: string, st: boolean) => { const k = col === PAPER ? "#b9bcc9" : "#5b3a22", l = st ? [[-34, -50], [-18, -14], [22, 16], [36, 52]] : [[-34, -20], [-20, -36], [22, 34], [34, 20]]; for (const [x, q] of l) ink(O([x, -30], [(x + q) / 2 + 2, -14], [q, 0]), 8); ln([[-46, -52], [-62, -46], [-70, -26]], 9, k); sm([[-48, -56], [0, -60], [36, -60], [52, -92], [68, -98], [92, -72], [84, -62], [66, -66], [48, -28], [0, -24], [-44, -28]], col, 5.4); for (let i = 0; i < 4; i++) ink(O([56 - i * 7, -96 + i * 11], [42 - i * 7, -94 + i * 11]), 6, k); po([[58, -94], [62, -110], [70, -96]], col, 4); dot(70, -82, 4); };
 const store = new Map<string, HTMLCanvasElement>(), RES = 2;
 /** 画好的一张图：半宽 w，从 -up 到 down。 */
-const made = (k: string, w = 130, up = 160, down = 40) => { const id = [k, w, up].join(); let e = store.get(id); if (!e) { e = document.createElement("canvas"); e.width = w * 2 * RES; e.height = (up + down) * RES; const x = e.getContext("2d")!, old = use(x); x.scale(RES, RES); x.translate(w, up); let h = 7; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) % 99991; seed(h + 3); draws(k)(); if (old) use(old); store.set(id, e); } return e; };
+/** 人物按长相分开存，座位换了人物也不会拿到旧图 */
+const as = (k: string) => (/^(char|head):/.test(k) ? k + "@" + worn(+k.split(":")[1]) : k);
+const made = (k: string, w = 130, up = 160, down = 40) => { const id = [as(k), w, up].join(); let e = store.get(id); if (!e) { e = document.createElement("canvas"); e.width = w * 2 * RES; e.height = (up + down) * RES; const x = e.getContext("2d")!, old = use(x); x.scale(RES, RES); x.translate(w, up); let h = 7; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) % 99991; seed(h + 3); draws(k)(); if (old) use(old); store.set(id, e); } return e; };
 /** 在画布上贴一张，脚底中点放在 (x,y)。 */
 export const spr = (x: X, k: string, px: number, py: number, s = 1, rot = 0, w = 130, up = 160, down = 40) => { const e = made(k, w, up, down); x.save(); x.translate(px, py); if (rot) x.rotate(rot); x.scale(s, s); x.drawImage(e, -w, -up, w * 2, up + down); x.restore(); };
 /** 用完就扔，免得越积越多。 */
@@ -69,7 +71,7 @@ export const forget = (head: string) => { for (const k of store.keys()) if (k.st
 const urls = new Map<string, [string, number]>();
 /** 网页里的一张图，高 h 像素（负数表示按原图的几倍）。边上的空白自动裁掉。 */
 export const pic = (k: string, h: number, css = "") => {
-  let u = urls.get(k); if (!u) { const e = k.startsWith("wire") ? made(k, 310, 30, 30) : /^(cave|goal|watch)$/.test(k) ? made(k, 200, 230, 20) : made(k), x = e.getContext("2d")!, d = x.getImageData(0, 0, e.width, e.height).data; let a = e.width, b = e.height, r = 0, q = 0; for (let i = 0; i < e.height; i += 2) for (let j = 0; j < e.width; j += 2) if (d[(i * e.width + j) * 4 + 3]) { a = Math.min(a, j); r = Math.max(r, j); b = Math.min(b, i); q = Math.max(q, i); } const t = document.createElement("canvas"); t.width = r - a + 5; t.height = q - b + 5; t.getContext("2d")!.drawImage(e, 2 - a, 2 - b); urls.set(k, (u = [t.toDataURL("image/png"), t.height / RES])); }
+  const id = as(k); let u = urls.get(id); if (!u) { const e = k.startsWith("wire") ? made(k, 310, 30, 30) : /^(cave|goal|watch)$/.test(k) ? made(k, 200, 230, 20) : made(k), x = e.getContext("2d")!, d = x.getImageData(0, 0, e.width, e.height).data; let a = e.width, b = e.height, r = 0, q = 0; for (let i = 0; i < e.height; i += 2) for (let j = 0; j < e.width; j += 2) if (d[(i * e.width + j) * 4 + 3]) { a = Math.min(a, j); r = Math.max(r, j); b = Math.min(b, i); q = Math.max(q, i); } const t = document.createElement("canvas"); t.width = r - a + 5; t.height = q - b + 5; t.getContext("2d")!.drawImage(e, 2 - a, 2 - b); urls.set(id, (u = [t.toDataURL("image/png"), t.height / RES])); }
   return `<img src="${u[0]}" alt="" draggable="false" style="height:${h < 0 ? Math.round(-h * u[1]) : h}px;pointer-events:none;vertical-align:middle;${css}">`;
 };
 /** 给一个按钮换颜色，空着就换回来。 */

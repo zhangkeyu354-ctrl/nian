@@ -1,6 +1,6 @@
 // 大富翁联机整局检查：几个手机大小的窗口从开房间一路打到结算，中途刷新一个人，最后核对每个人看到的账是否一样。
 // 用法：先 npm run build 并启动服务器（PORT=3400），然后 npx tsx scripts/verify-rt-online.mts 真人数 电脑数 地图 [截图目录]
-// 环境变量：RELOADS 中途刷新几次，默认 1；ENTRY_TEST_URL 服务器地址；MAX 最多跑多少毫秒；TEAM=1 两人一队；ROLES=1 角色技能；FAST=0 用真实的动画速度；CUT=1 最后一个人每次交小游戏成绩时断网 4 秒；SLOW=1 最后一个人画面慢，别人先比完小游戏。
+// 环境变量：RELOADS 中途刷新几次，默认 1；ENTRY_TEST_URL 服务器地址；MAX 最多跑多少毫秒；TEAM=1 两人一队；ROLES=1 角色技能，前两个人自己选人物；CASH=2万 换初始资金；FAST=0 用真实的动画速度；CUT=1 最后一个人每次交小游戏成绩时断网 4 秒；SLOW=1 最后一个人画面慢，别人先比完小游戏。
 import {chromium,type Page} from 'playwright';
 import {mkdirSync} from 'node:fs';
 const base=process.env.ENTRY_TEST_URL??'http://127.0.0.1:3400',N=Number(process.argv[2]??2),B=Number(process.argv[3]??0),map=Number(process.argv[4]??0),dir=process.argv[5],MAX=Number(process.env.MAX??420_000),fast=process.env.FAST!=='0',RELOADS=Number(process.env.RELOADS??1);
@@ -31,10 +31,10 @@ for(const g of guests){await g.p.goto(`${base}/?game=rt&room=${code}`);await g.p
 const seg=(label:string)=>host.p.getByRole('button',{name:label});
 if(map)await seg('海岛').first().click().catch(()=>bad.push('换不了地图'));
 for(let i=0;i<B;i++){await host.p.getByTestId('rt-add-bot').click();await host.p.waitForFunction(n=>document.querySelectorAll('.rt-seats li:not(.rt-add)').length>=n,N+i+1)}
-await seg('短局').first().click();if(process.env.TEAM){await host.p.getByRole('button',{name:'分队',exact:true}).click();for(const x of people.slice(0,2)){await x.p.getByTestId('rt-team-1').click();await x.p.locator('[data-testid="rt-team-1"][aria-pressed="true"]').waitFor()}for(const x of people)if(await x.p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))bad.push(x.name+' 候场横向溢出')}if(process.env.ROLES)await host.p.getByRole('button',{name:'要',exact:true}).click();
+await seg('短局').first().click();if(process.env.TEAM){await host.p.getByRole('button',{name:'分队',exact:true}).click();for(const x of people.slice(0,2)){await x.p.getByTestId('rt-team-1').click();await x.p.locator('[data-testid="rt-team-1"][aria-pressed="true"]').waitFor()}for(const x of people)if(await x.p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))bad.push(x.name+' 候场横向溢出')}if(process.env.ROLES){await host.p.getByRole('button',{name:'要',exact:true}).click();for(const [i,x] of people.slice(0,2).entries()){await x.p.getByTestId('rt-look-'+(6-i)).click();await x.p.locator(`[data-testid="rt-look-${6-i}"][aria-pressed="true"]`).waitFor();if(await x.p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))bad.push(x.name+' 选人物横向溢出')}}if(process.env.CASH)await host.p.getByRole('button',{name:process.env.CASH,exact:true}).click();
 await shot(host.p,'候场');await host.p.locator('[data-testid="rt-start"]:enabled').click();
 const ready=(p:Page)=>p.waitForFunction(()=>!!(document.querySelector('.rt-board') as HTMLIFrameElement)?.contentWindow&&!!((document.querySelector('.rt-board') as HTMLIFrameElement).contentWindow as any).T?.s,undefined,{timeout:30_000});
-await Promise.all(people.map(x=>ready(x.p)));if(process.env.TEAM){const t=await host.p.frameLocator('.rt-board').locator('body').evaluate(()=>(window as any).T.s.mode.teams);if(t[0]!==1||t[1]!==1)bad.push('选的队没生效 '+t)}await shot(host.p,'开局');await Promise.all(people.map((x,i)=>drive(x.p,!(process.env.SLOW&&i===N-1))));
+await Promise.all(people.map(x=>ready(x.p)));if(process.env.TEAM){const t=await host.p.frameLocator('.rt-board').locator('body').evaluate(()=>(window as any).T.s.mode.teams);if(t[0]!==1||t[1]!==1)bad.push('选的队没生效 '+t)}if(process.env.ROLES){const t=await host.p.frameLocator('.rt-board').locator('body').evaluate(()=>(window as any).T.s.looks);if(t[0]!==6||N>1&&t[1]!==5)bad.push('选的人物没生效 '+t)}await shot(host.p,'开局');await Promise.all(people.map((x,i)=>drive(x.p,!(process.env.SLOW&&i===N-1))));
 let again=0,last='',since=Date.now(),said=0;const seen=new Set<string>(),shots=new Set<string>();
 for(;;){
  await host.p.waitForTimeout(400);const l=await Promise.all(people.map(x=>look(x.p).catch(()=>null))),h=l[0];for(const x of l)x?.seen.forEach(k=>seen.add(k));
