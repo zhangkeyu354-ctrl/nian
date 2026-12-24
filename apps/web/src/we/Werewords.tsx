@@ -1,3 +1,4 @@
+import { useScrollTop } from "../scroll-top.ts";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { HostKickList } from "../KickButton.tsx";
@@ -28,6 +29,8 @@ export function Werewords(credentials: { code?: string; token?: string } = {}) {
 function Room({ code, token }: { code: string; token?: string }) {
   const net = useWe(code, token), { snap } = net;
   const app = useRef<HTMLDivElement>(null);
+  // 要排在量高度前面：没回到顶部就量，会把牌桌量高一截
+  useScrollTop(snap && (snap.phase === "lobby" || snap.phase === "finished" ? snap.phase : "game"));
   // 派对房顶上有语音栏，手机弹出键盘时屏幕会变矮：按真正剩下的高度排，底下的按钮永远看得见
   useLayoutEffect(() => {
     const fit = () => {

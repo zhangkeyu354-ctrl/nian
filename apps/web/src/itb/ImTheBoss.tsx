@@ -1,3 +1,4 @@
+import { useScrollTop } from "../scroll-top.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
@@ -342,6 +343,7 @@ export function ImTheBoss(credentials: { code?: string; token?: string } = {}) {
 
   const self = snap?.players.find(x => x.id === snap.self);
   const state = snap?.state;
+  useScrollTop(snap && (!state ? "lobby" : state.phase === "finished" ? "finished" : "game"));
   const me = state?.seats.find(x => x.id === snap?.self);
   const displayMarker = animMarker ?? state?.marker ?? null;
   const current = state && displayMarker !== null ? BOARD[displayMarker] : null;

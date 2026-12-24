@@ -1,3 +1,4 @@
+import { useScrollTop } from "../scroll-top.ts";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import { beats,classify,createDeck,enumerateLegalPlays,RANKS,SUITS } from '../../../../packages/black-a-510k/src/rules.js';
@@ -87,6 +88,7 @@ function GameRoom({code,token}:{code:string;token?:string}){
   const canPlay=snap?.phase==='PLAY'&&self!==null&&round?.currentActor===self;
   const canExchange=snap?.phase==='EXCHANGE'&&self!==null&&self===exchange?.pair?.winner;
   useRoomErrorToast(localError||error);
+  useScrollTop(snap&&(snap.phase==='LOBBY'||snap.phase==='RESULT'?snap.phase:'game'));
   const turnBannerRef=useRef<HTMLDivElement>(null);
   const {turnFlash}=useTurnAlert(canPlay||canExchange,{bannerRef:turnBannerRef});
   const target=round?.lastPlay?.cards??null;
