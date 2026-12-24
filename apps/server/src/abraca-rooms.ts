@@ -111,7 +111,8 @@ export class AbracaRoom {
     }
   }
   remove(id: string) { this.transact(() => { const f = this.file; f.players = f.players.filter(p => p.id !== id); if (f.settings.starterId === id) f.settings.starterId = null; if (f.hostId === id) f.hostId = f.players.find(p => !p.bot)?.id ?? null; }); this.connections.delete(id); }
-  private trackAway() { for (const p of this.file.players) if (this.live(p)) this.away.delete(p.id); else if (!this.away.has(p.id)) this.away.set(p.id, this.now()); }
+  /** 全桌都不在时不算任何人掉线多久：从有人回来起，还没到的人重新等满时间。 */
+  private trackAway() { const empty = !this.humansHere(); for (const p of this.file.players) if (this.live(p)) this.away.delete(p.id); else if (empty || !this.away.has(p.id)) this.away.set(p.id, this.now()); }
   /** 这一步从什么时候开始等；结算页整页算一步 */
   private started() {
     const s = this.file.state, key = this.file.match + ":" + (this.phase === "review" ? "r" + this.rules.round(s) : this.file.version);
