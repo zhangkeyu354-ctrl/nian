@@ -277,8 +277,8 @@
  .ll-table .ll-word{align-self:center}.ll-word>.ll-guess-call:not(:last-child){display:none}
  .ll-last:has(.ll-word>:nth-child(2)) .ll-drop{width:min(74cqw,calc((100cqh - 38px)*.705),168px)}
  .ll-self .ll-seat-call{top:50%;left:100%;translate:0 -50%}
- /* 牌堆靠上放，下面那句长的「谁猜谁是什么」才不会压到张数 */
- .ll-table .ll-deck-prop{width:46px}.ll-table .ll-deck{gap:0;align-self:start}.ll-table .ll-deck-count{position:relative;margin-top:-9px}
+ /* 张数压在牌堆上沿，下面那句「谁猜谁是什么」换成几行都碰不到它 */
+ .ll-table .ll-deck-prop{width:46px}.ll-table .ll-deck{gap:0;align-self:start}.ll-table .ll-deck>*{grid-area:1/1}.ll-table .ll-deck-count{position:relative;z-index:1;align-self:start;margin-top:-5px}
  .ll-guess-panel{inset:-32px 0 57px;padding:5px 7px}
  .ll-guesses button>span{bottom:14px;font-size:12px}.ll-guesses button>b{font-size:14px;min-width:18px}
  .ll-app .ll-table:has(.ll-rail:is([data-count="6"],[data-count="7"],[data-count="8"])){grid-template-rows:auto auto minmax(88px,1fr) auto minmax(216px,3.4fr)}

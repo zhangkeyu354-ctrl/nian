@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import {
@@ -106,7 +107,7 @@ export class RRRoom {
       : null;
   }
   claim(name: string) {
-    const clean = name.trim().slice(0, 12);
+    const clean = cutName(name, 12);
     if (!clean) fail("NAME_REQUIRED");
     if (this.file.players.length >= MAX_PLAYERS) fail("ROOM_FULL");
     const playerId =
@@ -464,7 +465,7 @@ export function attachReflexRace(
       RR_EVENTS.claim,
       guarded((req: { code: string; name: string }) => {
         const room = find(req?.code) ?? fail("NO_ROOM");
-        const name = String(req.name ?? "").trim().slice(0, 12);
+        const name = cutName(String(req.name ?? ""), 12);
         if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
         const token = room.claim(name);
         store.save(room);

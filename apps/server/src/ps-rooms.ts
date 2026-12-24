@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
@@ -101,7 +102,7 @@ export class PSRoom {
     ensure(typeof name === "string" && name.trim().length > 0, "请填写昵称");
     ensure(this.file.players.length < this.file.count, "房间已满");
     return this.transaction(() => {
-      const p = { id: randomBytes(12).toString("hex"), token: randomBytes(32).toString("hex"), name: name.trim().slice(0, 12), ready: false };
+      const p = { id: randomBytes(12).toString("hex"), token: randomBytes(32).toString("hex"), name: cutName(name, 12), ready: false };
       this.file.players.push(p);
       this.file.version++;
       return { token: p.token, playerId: p.id };
@@ -345,7 +346,7 @@ export function attachPresages(io: Server, directory: string, opts: { maxRooms: 
     handle(E.claim, (req) => {
       const r = find(req.code);
       ensure(!r.me(socket.data.psToken), "已经入座");
-      const name = String(req.name ?? "").trim().slice(0, 12);
+      const name = cutName(String(req.name ?? ""), 12);
       if (lifecycle.forRoom(r).request(name, socket)) return { pending: true };
       const claim = r.claim(req.name);
       attach(r, claim.token);

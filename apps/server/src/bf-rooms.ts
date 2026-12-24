@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -184,7 +185,7 @@ export class BFRoom {
     return !!this.state && (this.state.phase === "won" || this.state.phase === "lost");
   }
   claim(name: string) {
-    const clean = name.trim().slice(0, 12);
+    const clean = cutName(name, 12);
     if (!clean) fail("NAME_REQUIRED");
     if (this.file.players.length >= MAX_PEOPLE) fail("ROOM_FULL");
     const playerId = "p" + (this.file.players.length + 1) + randomBytes(2).toString("hex");
@@ -654,7 +655,7 @@ export function attachBossFighters(io: Server, dataDir: string, opts: { maxRooms
     }));
     socket.on(BF_EVENTS.claim, guarded((req: { code: string; name: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
-      const name = String(req.name ?? "").trim().slice(0, 12);
+      const name = cutName(String(req.name ?? ""), 12);
       if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
       const token = room.claim(name);
       store.save(room);

@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import type { Server, Socket } from "socket.io";
 import { CS_EVENTS, type CSNightAction } from "../../../packages/shared/src/cs-protocol.ts";
 import type { GameCommand } from "../../../packages/crime-scene/src/game.ts";
@@ -77,7 +78,7 @@ export function attachCrimeScene(io: Server, dataDir: string, options: { maxRoom
     }));
     socket.on(CS_EVENTS.claim, guarded((request: { code: string; name: string }) => {
       const room = find(request?.code);
-      const name = String(request?.name ?? "").trim().slice(0, 12);
+      const name = cutName(String(request?.name ?? ""), 12);
       if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
       const token = room.claim(name);
       attach(room, token);

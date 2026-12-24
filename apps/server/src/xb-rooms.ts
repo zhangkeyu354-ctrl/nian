@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { TOPICS } from "../../../packages/xiabaiwang/src/topics.ts";
 import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
@@ -78,9 +79,7 @@ export class XBRoom {
     if (this.file.state) throw Error("游戏已开始，只能使用原设备身份重连");
     if (this.file.players.length >= XB_RULES.maxPlayers)
       throw Error("房间已满");
-    name = String(name ?? "")
-      .trim()
-      .slice(0, 16);
+    name = cutName(String(name ?? ""), 16);
     if (!name) throw Error("请填写昵称");
     token = randomBytes(24).toString("base64url");
     this.file.players.push({ id: randomBytes(8).toString("hex"), name, token });
@@ -401,7 +400,7 @@ export function attachXiabaiwang(
           leave();
           return { replaced: true };
         }
-        const name = String(req.name ?? "").trim().slice(0, 16);
+        const name = cutName(String(req.name ?? ""), 16);
         if (!supplied && lifecycle.forRoom(r).request(name, socket)) return { pending: true };
         const token = r.join(req.name, supplied);
         leave();

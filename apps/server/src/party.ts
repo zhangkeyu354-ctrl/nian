@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,7 +8,6 @@ import { registerPartyOwnership } from "./token-room-lifecycle.ts";
 
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 /** 按位数截名字，刚好截在表情中间时丢掉剩下的半个，免得别人看到问号。 */
-const cutName = (name: string, max: number) => name.trim().slice(0, max).replace(/[\ud800-\udbff]$/, "");
 const IDLE = 2 * 60 * 60_000;
 export interface PartyAdapter {
   game: string;

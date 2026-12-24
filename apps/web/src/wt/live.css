@@ -320,3 +320,6 @@
 .wt-world.wt-live .wt-tight :is(.wt-night-center,.wt-table-center) h2 { min-width:0; font-size:15px; letter-spacing:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .wt-world.wt-live .wt-tight :is(.wt-night-center,.wt-table-center) .wt-timer { width:32px; height:32px; margin:0; }
 .wt-world.wt-live .wt-tight :is(.wt-night-center,.wt-table-center) .wt-timer b { font-size:13px; }
+
+/* a name never leaves its plaque: WitchTown.tsx shrinks it first, then it is cut with an ellipsis */
+.wt-world.wt-live .wt-table-space .wt-seat .wt-seat-name { max-width:100%; overflow:hidden; text-overflow:ellipsis; }

@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes,randomInt,randomUUID } from 'node:crypto';
@@ -87,7 +88,7 @@ export class BARoom {
   private mutate<T>(fn:()=>T):T{const old=structuredClone(this.file);try{const x=fn();this.save();return x}catch(error){this.file=old;throw error}}
   claim(name:string){return this.mutate(()=>{
     assert(this.file.phase==='LOBBY'&&this.file.roundId===0,'cannot claim seat during series');
-    assert(this.file.players.length<4,'room full');const clean=String(name).trim().slice(0,16);assert(clean,'name required');
+    assert(this.file.players.length<4,'room full');const clean=cutName(String(name), 16);assert(clean,'name required');
     const p:Player={id:randomUUID(),token:randomBytes(24).toString('base64url'),name:clean,ready:false};
     this.file.players.push(p);this.file.hostId??=p.id;this.file.version++;
     return {token:p.token,playerId:p.id,seat:this.file.players.length-1};
@@ -323,7 +324,7 @@ export function attachBlackA510K(io:Server,directory:string,opts:{maxRooms:numbe
     handle(BA_EVENTS.join,req=>{const r=find(req.code);const token=typeof req.token==='string'&&r.file.players.some(p=>p.token===req.token)?req.token:undefined;const raw=typeof req.token==='string'?req.token:undefined;const isK=!token&&r.isKicked(raw);attach(r,isK?raw:token);broadcast(r);return {snapshot:r.snapshot((isK?raw:token)??null),replaced:!!req.token&&!token&&!isK}});
     handle(BA_EVENTS.claim, req => {
       const room = find(req.code);
-      const name = String(req.name ?? "").trim().slice(0, 16);
+      const name = cutName(String(req.name ?? ""), 16);
       if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
       const claim = room.claim(name);
       attach(room, claim.token);

@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import {
   mkdirSync,
@@ -181,7 +182,7 @@ export class Room {
 
   /** preset 房间：认领预设座位。lobby 房间：以昵称加入成为玩家。返回凭证。 */
   claim(seatId: string | undefined, name: string): string {
-    const clean = name.trim().slice(0, 16) || null;
+    const clean = cutName(name, 16) || null;
     const token = randomBytes(18).toString("base64url");
     if (this.file.mode === "preset") {
       const seat = this.file.seats.find((s) => s.seatId === seatId);

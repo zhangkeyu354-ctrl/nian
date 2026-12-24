@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { attachedRoomReclaim } from "./reclaim.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -98,7 +99,7 @@ export class CNRoom {
     return token ? (this.file.players.find((p) => p.token === token)?.playerId ?? null) : null;
   }
   claim(name: string) {
-    const clean = name.trim().slice(0, 12);
+    const clean = cutName(name, 12);
     if (!clean) fail("NAME_REQUIRED");
     if (this.file.players.length >= MAX_PLAYERS) fail("ROOM_FULL");
     const playerId = "p" + (this.file.players.length + 1) + randomBytes(2).toString("hex");
@@ -446,7 +447,7 @@ export function attachCodenames(
       CN_EVENTS.claim,
       guarded((req: { code: string; name: string }) => {
         const room = find(req?.code) ?? fail("NO_ROOM");
-        const name = String(req.name ?? "").trim().slice(0, 12);
+        const name = cutName(String(req.name ?? ""), 12);
         try {
           if (reclaims.forRoom(room).request(name, socket)) return { pending: true };
         } catch (error) {

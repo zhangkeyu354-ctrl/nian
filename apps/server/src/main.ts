@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { coffeeParty } from "./party-adapters/cr.ts";
 import { attachCr } from "./cr-rooms.ts";
 import { attachAbraca } from "./abraca-rooms.ts";
@@ -1184,7 +1185,7 @@ io.on("connection", (socket) => {
       const room = store.rooms.get(String(req?.code ?? "").toUpperCase());
       if (!room) return ack({ ok: false, ...errorText(new Error("NO_ROOM")) });
       try {
-        const name = String(req.name ?? "").trim().slice(0, 16);
+        const name = cutName(String(req.name ?? ""), 16);
         if (room.file.mode !== "preset") {
           try {
             if (dbdReclaims.forRoom(room).request(name, socket)) return ack({ ok: true, pending: true });

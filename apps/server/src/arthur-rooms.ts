@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
@@ -165,7 +166,7 @@ export class ArthurRoom<S extends { phase: string }> {
       const p = {
         id: randomBytes(12).toString("hex"),
         token: randomBytes(32).toString("hex"),
-        name: (name as string).trim().slice(0, 18),
+        name: cutName(name as string, 18),
         ready: false,
       };
       this.file.players.push(p);
@@ -540,9 +541,7 @@ export function attachArthur<S extends { phase: string }>(
       const r = find(req.code);
       ensure(!r.file.party, "请从原房间入座");
       ensure(!r.me(socket.data[mode + "Token"]), "已经入座");
-      const name = String(req.name ?? "")
-        .trim()
-        .slice(0, 12);
+      const name = cutName(String(req.name ?? ""), 12);
       if (lifecycle.forRoom(r).request(name, socket)) return { pending: true };
       const claim = r.claim(req.name);
       attach(r, claim.token);

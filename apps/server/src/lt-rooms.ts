@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -478,7 +479,7 @@ export function attachLiarsTavern(io: Server, dataDir: string, opts: { maxRooms:
     }));
     socket.on(LT_EVENTS.claim, guarded((req: { code: string; name: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
-      const name = String(req.name ?? "").trim().slice(0, 12);
+      const name = cutName(String(req.name ?? ""), 12);
       if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
       const token = room.claim(name);
       store.save(room);

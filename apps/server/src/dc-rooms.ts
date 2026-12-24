@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
@@ -94,7 +95,7 @@ export class DCRoom {
     ensure(typeof name === "string" && name.trim().length > 0, "请填写昵称");
     ensure(this.file.players.length < this.file.settings.count, "房间已满");
     return this.transaction(this.options.clock?.() ?? Date.now(), () => {
-      const p = { id: randomBytes(12).toString("hex"), token: randomBytes(32).toString("hex"), name: name.trim().slice(0, 12), ready: false, team: (this.file.players.filter((x) => x.team === 0).length <= this.file.players.filter((x) => x.team === 1).length ? 0 : 1) as Team };
+      const p = { id: randomBytes(12).toString("hex"), token: randomBytes(32).toString("hex"), name: cutName(name, 12), ready: false, team: (this.file.players.filter((x) => x.team === 0).length <= this.file.players.filter((x) => x.team === 1).length ? 0 : 1) as Team };
       this.file.players.push(p);
       this.file.seq[p.id] = 0;
       this.file.hostId ??= p.id;
@@ -373,7 +374,7 @@ export function attachDecrypto(
     handle(DC_EVENTS.claim, ["code", "name"], (req) => {
       const r = find(req.code);
       ensure(!r.me(socket.data.dcToken), "已经入座");
-      const name = String(req.name ?? "").trim().slice(0, 12);
+      const name = cutName(String(req.name ?? ""), 12);
       if (lifecycle.forRoom(r).request(name, socket)) return { pending: true };
       const claim = r.claim(req.name);
       attach(r, claim.token);

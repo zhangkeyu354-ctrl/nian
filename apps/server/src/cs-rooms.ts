@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -47,7 +48,7 @@ export class CrimeSceneRoom {
 
   claim(name: string): string {
     if (this.file.stage !== "lobby" || this.file.players.length >= 12) throw new Error("房间已满或对局已开始");
-    const clean = name.trim().slice(0, 12);
+    const clean = cutName(name, 12);
     if (!clean) throw new Error("请填写昵称");
     const player = { id: randomBytes(8).toString("hex"), token: randomBytes(24).toString("base64url"), name: clean };
     this.file.players.push(player);

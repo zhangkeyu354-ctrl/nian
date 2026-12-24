@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import {randomBytes,randomInt} from "node:crypto";
 import {mkdirSync,readdirSync,readFileSync,renameSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
@@ -81,7 +82,7 @@ export class RichRoom{
  addBots(n:number){if(n>0)this.change(()=>{for(let i=0;i<n&&this.file.players.length<MAX;i++)this.newBot()})}
  claim(name:unknown){
   ensure(typeof name==="string"&&name.trim(),"请输入昵称");
-  const n=name.trim().slice(0,16);
+  const n=cutName(name, 16);
   ensure(!this.file.state,"这一局已经开始，请以原席位回来");ensure(this.file.players.length<MAX,"这桌已坐满");
   ensure(!this.file.players.some(p=>p.name===n),"这个昵称已有人使用");
   return this.change(()=>{
@@ -398,7 +399,7 @@ export function attachRichTown(io:Server,dir:string,opts:{idleMs:number;maxRooms
   listen(E.join,req=>{const r=find(req.code),p=credential(r,req.token);ensure(req.token===undefined||p,"入座凭证已失效，请回原房号接回座位");connect(r,p);broadcast(r);return {snapshot:r.snap(p?.token),full:r.full(p?r.file.players.indexOf(p):-1)}});
   listen(E.claim,req=>{
    const r=find(req.code);ensure(!(s.data.rtRoom===r&&r.me(s.data.rtToken)),"已经入座");
-   const name=typeof req.name==="string"?req.name.trim().slice(0,16):"";
+   const name=typeof req.name==="string"?cutName(req.name, 16):"";
    if(name&&lifecycle.forRoom(r).request(name,s))return {pending:true};
    ensure(!r.file.party,"请从房间入口入座");
    const seat=r.claim(name);connect(r,r.me(seat.token));broadcast(r);return {...seat,snapshot:r.snap(seat.token),full:null}

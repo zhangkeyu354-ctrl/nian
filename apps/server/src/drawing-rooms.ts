@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
@@ -139,12 +140,13 @@ export class DrawingRoom {
   claim(name: unknown) {
     if (this.file.game) throw Error("对局已开始");
     if (this.file.players.length >= this.file.count) throw Error("房间已满");
-    if (typeof name !== "string" || !name.trim() || name.trim().length > 12)
-      throw Error("昵称需要1–12字");
+    // 派对房的名字最长 16 位，超出的截掉；拒收的话整桌都开不了局
+    const clean = typeof name === "string" ? cutName(name, 12) : "";
+    if (!clean) throw Error("请填写昵称");
     const p = {
       id: randomBytes(12).toString("hex"),
       token: randomBytes(32).toString("hex"),
-      name: name.trim(),
+      name: clean,
       ready: false,
     };
     this.file.players.push(p);

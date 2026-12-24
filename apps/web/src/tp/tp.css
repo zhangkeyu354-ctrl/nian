@@ -458,5 +458,6 @@
   .tp-on .tp-cup, .tp-on.won .tp-cup { height: 54px; margin-left: -6px; }
   .tp-heroes { padding-top: 30px; }
   .tp-frame .tp-cup, .tp-frame.dud .tp-cup { top: -30px; right: -6px; bottom: auto; height: 60px; }
+  .tp-heroes.many { row-gap: 32px; }
   .tp-heroes.many .tp-cup, .tp-heroes.many .tp-frame.dud .tp-cup { top: -26px; bottom: auto; height: 50px; }
 }

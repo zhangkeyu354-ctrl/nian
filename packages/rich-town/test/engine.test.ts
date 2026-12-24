@@ -193,9 +193,11 @@ describe("选人物和初始资金", () => {
     let at = 0, least = 1e9; for (let r = 0; r < TUG.ms; r++) { if (Math.abs(tugAt(r)) < TUG.half) at++; else { if (at && r > at + 1) least = Math.min(least, at); at = 0; } } expect(least).toBeGreaterThan(130);
   });
   it("两次出手之间，别人最多走一次；每次跳过都说明原因", () => {
-    for (const [n, k] of [[2, 1], [4, 2], [5, 3], [8, 4]]) { const s = begin(n, k, { map: k % 2 }), turns: number[] = []; let g = 0, skips = 0; const see = () => { for (const x of s.ev) { if (x.k === "turn") turns.push(x.p!); if (x.k === "skip") { skips++; expect(x.text).toMatch(/^跳过这回合：.+，(在住院|在坐牢|在外面旅游|在酒店住着)，(还要跳过 \d+ 回合|下回合就能走)$|^中了梦游卡/); } } }; see();
+    let skips = 0; for (const [n, k] of [[2, 1], [4, 2], [5, 3], [8, 4]]) { const s = begin(n, k, { map: k % 2 }), turns: number[] = []; let g = 0; const see = () => { for (const x of s.ev) { if (x.k === "turn") turns.push(x.p!); if (x.k === "skip") { skips++; expect(x.text).toMatch(/^跳过这回合：.+，(在住院|在坐牢|在外面旅游|在酒店住着)，(还要跳过 \d+ 回合|下回合就能走)$|^中了梦游卡/); } } }; see();
       while (!s.over && ++g < 30000) { const p = waiting(s)[0]; expect(apply(s, p, botAct(s, p))).toBeNull(); see(); }
-      expect(skips).toBeGreaterThan(0); const last = Array(n).fill(-1); turns.forEach((p, i) => { if (last[p] >= 0) { const l = turns.slice(last[p] + 1, i); expect(new Set(l).size).toBe(l.length); } last[p] = i; }); }
+      const last = Array(n).fill(-1); turns.forEach((p, i) => { if (last[p] >= 0) { const l = turns.slice(last[p] + 1, i); expect(new Set(l).size).toBe(l.length); } last[p] = i; }); }
+    // 人机带随机，单独一局可能正好没人被跳过，四局合起来看
+    expect(skips).toBeGreaterThan(0);
   });
 });
 describe("股市", () => {

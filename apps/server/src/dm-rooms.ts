@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
@@ -93,9 +94,7 @@ export class DMRoom {
   }
   claim(name: string) {
     if (this.file.state) throw Error("对局已开始");
-    const clean = String(name ?? "")
-      .trim()
-      .slice(0, 12);
+    const clean = cutName(String(name ?? ""), 12);
     if (!clean) throw Error("请填写昵称");
     if (this.file.players.length >= this.file.count) throw Error("房间已满");
     const p = {
@@ -367,7 +366,7 @@ export function attachDyingMessage(
     handle(DM_EVENTS.claim, (req) => {
       const r = find(req.code);
       if (r.me(socket.data.dmToken)) throw Error("已经入座");
-      const name = String(req.name ?? "").trim().slice(0, 12);
+      const name = cutName(String(req.name ?? ""), 12);
       if (lifecycle.forRoom(r).request(name, socket)) return { pending: true };
       const claim = r.claim(req.name);
       attach(r, claim.token);

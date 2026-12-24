@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import {
   mkdirSync,
@@ -159,7 +160,7 @@ export class SCRoom {
       const p = {
         id: randomBytes(12).toString("hex"),
         token: randomBytes(32).toString("hex"),
-        name: name.trim().slice(0, 12),
+        name: cutName(name, 12),
         ready: false,
         disconnectedAt: null,
       };
@@ -477,7 +478,7 @@ export function attachSoClover(io: Server, directory: string, opts: Options) {
       const r = find(req.code);
       ensure(!r.me(socket.data.scToken), "已经入座");
       // 换设备用同一个昵称回来：先请原设备 / 房主确认，接回原座位（和其他游戏一致）
-      const name = String(req.name ?? "").trim().slice(0, 12);
+      const name = cutName(String(req.name ?? ""), 12);
       if (lifecycle.forRoom(r).request(name, socket)) return { pending: true };
       const seat = r.claim(req.name);
       attach(r, seat.token);

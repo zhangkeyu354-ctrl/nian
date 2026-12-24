@@ -1,3 +1,4 @@
+import { cutName } from "./name.ts";
 import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { reserveRoomSlot, RoomCapacityError, type RoomCapacity } from "./room-capacity.ts";
 import { randomBytes, randomInt } from "node:crypto";
@@ -578,7 +579,7 @@ export function attachLaCuenta(io: Server, dataDir: string, opts: { maxRooms: nu
     }));
     socket.on(LC_EVENTS.claim, guarded((req: { code: string; name: string }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
-      const name = String(req.name ?? "").trim().slice(0, 12);
+      const name = cutName(String(req.name ?? ""), 12);
       if (lifecycle.forRoom(room).request(name, socket)) return { pending: true };
       const token = room.claim(name);
       if (room.file.stage === "game") { room.file.stage = "lobby"; room.state = null; room.file.vote = null; room.file.kicked = []; }
