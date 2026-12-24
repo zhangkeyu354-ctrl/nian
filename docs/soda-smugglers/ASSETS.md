@@ -90,3 +90,9 @@
 | `apps/web/public/assets/soda-smugglers/event-night.webp` | ZH-P2：用户提供中文版完整事件卡照片，原生分辨率，不冒充高清重绘 | 122×190 | `2e8938b0aa561e78ab1f59bad82b7ec151b9e8ac0144a77bf902012b87856fe8` |
 | `apps/web/public/assets/soda-smugglers/event-dog.webp` | ZH-P2：用户提供中文版完整事件卡照片，原生分辨率，不冒充高清重绘 | 122×190 | `55c0404cc275b14a7bc2614931a55aed69c4c51024528f940598957004165427` |
 | `apps/web/public/assets/soda-smugglers/box-logo.webp` | https://bitewinggames.com/wp-content/uploads/2021/06/BoxAndLogo_Soda.png（中文版高清包装未找到，官方回退） | 1860×1895 | `c2e33a55f0f1fc738d04a03542a7c30029b5bfa1a61f0edb1c977580368e1465` |
+
+## 2026-12-24 界面升级后的变动
+
+- `suitcase-0..3.webp` 网页不再直接用，原图移到 `art-originals/soda-smugglers/`；`suitcase-back.webp` 和自绘的 `scene-night.svg` 已删除。
+- 新增的图都由 `scripts/ss-art/cutout.py` 从上面四张官方牌面抠出，没有重画：`case-open.webp`（空箱）、`bottle-pow/granny/gorilla.webp`（三种汽水）、`card-0..3.webp`（缩小的手牌）。要改大小或裁切就改脚本再跑一次（需要 Pillow、numpy、scipy）。
+- 八只动物和警长制服是 `apps/web/src/ss/Critter.tsx` 里的矢量图，照封面的画法新画，不是官方角色。

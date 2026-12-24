@@ -130,3 +130,46 @@ export function winnerTitles(players: StatPlayer[]) {
       : [];
   });
 }
+/** 合计超过几瓶算走私 */
+export const limitOf = (event: EventId | null) =>
+  event === "birthday" ? 2 : event === "desperate" ? 0 : 1;
+interface RoundView {
+  round: number;
+  guard: number;
+  event: EventId | null;
+  history: PublicAction[];
+}
+/** 这位旅客这一轮的结局；还没结算就没有 */
+export function outcomeOf(v: RoundView, seat: number) {
+  const i = v.history.findLastIndex(
+    (a) =>
+      a.round === v.round &&
+      a.target === seat &&
+      ["RELEASE", "CONFISCATE", "WRONGFUL"].includes(a.type),
+  );
+  if (i < 0) return null;
+  const a = v.history[i];
+  const sum = (a.bottles ?? []).reduce((x, y) => x + y, 0);
+  if (a.type === "CONFISCATE") return { word: "被抓了", tone: "caught" };
+  if (a.type === "WRONGFUL") return { word: "被冤枉", tone: "clear" };
+  return sum > limitOf(v.event)
+    ? { word: "走私成功", tone: "gold" }
+    : { word: "过关", tone: "clear" };
+}
+/** 这一轮瓶盖多了还是少了，只算公开记录 */
+export function roundDelta(v: RoundView, seat: number) {
+  let n = 0;
+  for (const a of v.history) {
+    if (a.round !== v.round) continue;
+    const amount = a.amount ?? 0,
+      boss = a.seat === seat,
+      mine = a.target === seat;
+    if (a.type === "ACCEPT") n += boss ? amount : mine ? -amount : 0;
+    else if (a.type === "CONFISCATE" || a.type === "BIRTHDAY_BONUS")
+      n += boss ? amount : 0;
+    else if (a.type === "DESPERATE_PAYMENT") n -= boss ? amount : 0;
+    else if (a.type === "RELEASE" || a.type === "WRONGFUL")
+      n += mine ? amount + (a.penalty ?? 0) : boss ? -(a.penalty ?? 0) : 0;
+  }
+  return n;
+}

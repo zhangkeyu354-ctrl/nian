@@ -76,10 +76,10 @@ async function start() {
   );
   child.stdout!.on("data", (b) => (logs += b));
   child.stderr!.on("data", (b) => (logs += b));
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 400; i++) {
     try {
       const h = await fetch(base + "/api/health").then((r) => r.json());
-      if (typeof h.ssRooms === "number") return;
+      if (h.ok) return;
     } catch {}
     if (child.exitCode !== null) throw Error("server exited");
     await delay(50);
@@ -213,20 +213,40 @@ async function clearOverlays(p: Page) {
   }
   throw Error("reveal queue did not clear");
 }
+/** 每一步都看：没有横向溢出，能按的按钮都在屏幕里、没被别的东西盖住 */
+async function layout(p: Page, name: string) {
+  if (await p.getByTestId("ss-skip").count()) return;
+  const bad = await p.evaluate(() => {
+    const out: string[] = [];
+    if (document.documentElement.scrollWidth > innerWidth + 1) out.push("横向溢出");
+    if (document.querySelector(".ss-intro, .ss-modal:not([hidden])")) return out;
+    for (const b of document.querySelectorAll<HTMLElement>(".ss-world button:not(:disabled), .ss-world .ss-name")) {
+      const r = b.getBoundingClientRect(), id = b.dataset.testid || b.textContent || "";
+      if (!r.width || b.closest(".ss-ranks")) continue;
+      if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) out.push("出屏 " + id);
+      else if (b.tagName === "BUTTON" && !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) out.push("被盖住 " + id);
+    }
+    return out;
+  });
+  if (bad.length) await p.screenshot({ path: "output/playwright/ss-layout-fail.png" });
+  assert.deepEqual(bad, [], name);
+  layoutChecks++;
+}
+let layoutChecks = 0;
 async function execute(p: Page, a: SSAction) {
   await clearOverlays(p);
-  if ("target" in a && typeof a.target === "number")
-    await p.getByTestId(`ss-seat-${a.target}`).click();
+  await p.waitForTimeout(350);
+  await layout(p, a.type);
   if ("useEvent" in a && a.useEvent)
     await p.getByTestId("ss-mode-event").click();
-  else if (
-    ["ACCEPT", "INSPECT", "ARREST"].includes(a.type) &&
-    (await p.getByTestId("ss-mode-normal").count())
-  )
-    await p.getByTestId("ss-mode-normal").click();
-  if (a.type === "INSPECT" && a.index !== undefined)
-    await p.getByTestId(`ss-box-${a.index}`).click();
-  if (a.type === "REVEAL_DOG") await p.getByTestId(`ss-box-${a.index}`).click();
+  if ("target" in a && typeof a.target === "number")
+    await p
+      .getByTestId(
+        a.type === "INSPECT" && a.index !== undefined
+          ? `ss-box-${a.target}-${a.index}`
+          : `ss-public-bribe-${a.target}`,
+      )
+      .click();
   switch (a.type) {
     case "SUBMIT":
       for (const id of [...a.luggage, a.bribe])
@@ -246,9 +266,6 @@ async function execute(p: Page, a: SSAction) {
           ? `ss-dog-${a.target}`
           : `${a.useEvent ? "ss-event-inspect" : "ss-inspect"}-${a.target}-${a.index}`,
       );
-      break;
-    case "REVEAL_DOG":
-      await clickChanged(p, `ss-reveal-dog-${a.index}`);
       break;
     case "ARREST":
       await clickChanged(
@@ -271,9 +288,10 @@ async function execute(p: Page, a: SSAction) {
 }
 try {
   await start();
-  browser = await chromium.launch({ headless: true });
-  for (const n of [3, 5, 8])
-    for (const events of [false, true]) {
+  browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROME });
+  // N=5 EVENTS=1 只跑一种，几份可以同时跑
+  for (const n of process.env.N ? [Number(process.env.N)] : [3, 5, 8])
+    for (const events of process.env.EVENTS ? [process.env.EVENTS === "1"] : [false, true]) {
       const contexts: BrowserContext[] = [],
         pages: Page[] = [],
         frames: string[][] = [];
@@ -299,10 +317,10 @@ try {
       await pages[0].goto(base + "/?game=ss");
       await pages[0].getByTestId("ss-name").fill("十字长名字联机验收一");
       await pages[0].getByTestId("ss-create").click();
-      await pages[0].getByTestId("ss-count").waitFor();
+      await pages[0].getByTestId("ss-count-3").waitFor();
       const code = (await snapshot(pages[0])).code;
       if (n !== 3) {
-        await pages[0].getByTestId("ss-count").selectOption(String(n));
+        await pages[0].getByTestId(`ss-count-${n}`).click();
         await pages[0].waitForFunction(
           (n) =>
             JSON.parse(window.render_game_to_text?.() ?? "null").count === n,
@@ -311,7 +329,12 @@ try {
       }
       assert.equal((await snapshot(pages[0])).events, false);
       assert.equal((await snapshot(pages[0])).seconds, 0);
-      await clickChanged(pages[0], "ss-random-guard");
+      await pages[0].getByTestId("ss-first-guard").selectOption("random");
+      await pages[0].waitForFunction(
+        () =>
+          JSON.parse(window.render_game_to_text?.() ?? "null").firstGuard ===
+          "random",
+      );
       assert.equal((await snapshot(pages[0])).firstGuard, "random");
       await pages[0].getByTestId("ss-first-guard").selectOption("0");
       await pages[0].waitForFunction(
@@ -319,7 +342,7 @@ try {
           JSON.parse(window.render_game_to_text?.() ?? "null").firstGuard === 0,
       );
       for (const seconds of [60, 120, 0]) {
-        await pages[0].getByTestId("ss-seconds").selectOption(String(seconds));
+        await pages[0].getByTestId(`ss-seconds-${seconds}`).click();
         await pages[0].waitForFunction(
           (seconds) =>
             JSON.parse(window.render_game_to_text?.() ?? "null").seconds ===
@@ -328,7 +351,7 @@ try {
         );
       }
       if (events) {
-        await clickChanged(pages[0], "ss-events");
+        await clickChanged(pages[0], "ss-events-1");
         await pages[0].waitForFunction(
           () =>
             JSON.parse(window.render_game_to_text?.() ?? "null").events ===
@@ -577,6 +600,7 @@ try {
       checks: checks.length,
       networkChecks,
       domChecks,
+      layoutChecks,
     }),
   );
 } finally {

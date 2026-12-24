@@ -1,3 +1,4 @@
+import { showMs } from "./show.ts";
 /** Server-only deterministic state. Clients receive only viewForSS projections. */
 export type EventId =
   | "inspection"
@@ -61,6 +62,8 @@ export interface PublicAction {
   type: string;
   seat: number;
   target?: number;
+  /** 检查打开的是第几个箱子；旧存档没有 */
+  index?: number;
   bottles?: number[];
   amount?: number;
   penalty?: number;
@@ -311,6 +314,7 @@ function projectViewSS(s: SSState, seat: number) {
       stats: p.stats,
       submitted: p.submitted,
       settled: p.settled,
+      revealed: p.revealed,
       hand:
         own && i === seat
           ? p.hand.map((id) => ({ id, bottles: bottlesSS(id) }))
@@ -583,6 +587,7 @@ function inspect(
         type: "DOG_REVEAL",
         seat: s.guard,
         target,
+        index: max,
         bottles: [values[max]],
         useEvent: true,
       });
@@ -605,6 +610,7 @@ function inspect(
     type: "INSPECT",
     seat: s.guard,
     target,
+    index,
     bottles: [bottlesSS(p.luggage[index!])],
     useEvent,
   });
@@ -786,6 +792,9 @@ export function reduceSS(state: SSState, cmd: Command): SSState {
   const next = structuredClone(state);
   applyCommand(next, cmd);
   autoAdvance(next, cmd.now);
+  // 开箱、抓人要演几秒，倒计时跟着往后推，不占思考时间
+  if (next.deadline !== null)
+    next.deadline += showMs(next.history.slice(state.history.length));
   if (cmd.type !== "NEXT_ROUND" && cmd.type !== "TIMEOUT")
     state.players.forEach((p, i) => {
       if (i === cmd.actor) return;

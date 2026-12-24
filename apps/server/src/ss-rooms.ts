@@ -19,6 +19,7 @@ import {
   type SSState,
   type Command,
 } from "../../../packages/soda-smugglers/src/index.ts";
+import { FINAL_MS, showMs } from "../../../packages/soda-smugglers/src/show.ts";
 import {
   SS_EVENTS as E,
   type SSAction,
@@ -64,6 +65,13 @@ const GAME = new Set([
 export class SSRoom {
   get code() { return this.file.code; }
   connections = new Map<string, number>();
+  /** 终局演出演到几点；派对房等它演完再弹总结算 */
+  showUntil = 0;
+  private noteFinal(before: SSState | null) {
+    const after = this.file.state;
+    if (after?.phase === "FINISHED" && before?.phase !== "FINISHED")
+      this.showUntil = Date.now() + showMs(after.history.slice(before?.history.length ?? 0)) + FINAL_MS;
+  }
   constructor(
     public file: SSFile,
     public directory: string,
@@ -164,7 +172,8 @@ export class SSRoom {
     const seat = this.file.players.findIndex((p) => p.id === me.id);
     if (["SET_SETTINGS", "RANDOM_GUARD", "START", "REMATCH", "KICK"].includes(c.type))
       ensure(seat === 0, "只有房主可以操作");
-    return this.transaction(() => {
+    const before = this.file.state;
+    const done = this.transaction(() => {
       if (c.type === "REMATCH") {
         ensure(this.file.state?.phase === "FINISHED", "本局尚未结束");
         this.file.state = null;
@@ -261,11 +270,13 @@ export class SSRoom {
       this.file.version++;
       return { changed: true };
     });
+    this.noteFinal(before);
+    return done;
   }
   tick(now = Date.now()) {
     const s = this.file.state;
     if (!s || s.deadline === null || now < s.deadline) return false;
-    return this.transaction(() => {
+    const done = this.transaction(() => {
       this.file.state = reduceSS(s, {
         type: "TIMEOUT",
         actor: "server",
@@ -275,6 +286,8 @@ export class SSRoom {
       this.file.version++;
       return true;
     });
+    this.noteFinal(s);
+    return done;
   }
   snapshot(token?: string, now = Date.now()): SSSnapshot {
     const me = this.me(token);
