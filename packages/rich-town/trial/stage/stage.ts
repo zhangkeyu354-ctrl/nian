@@ -15,13 +15,13 @@ import { U, buildWorld, pad, type Bit, type World } from "./world.ts";
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), ease = (k: number) => k * k * (3 - 2 * k), out = (k: number) => 1 - (1 - k) ** 3, back = (k: number) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
 /** 镜头：看着哪儿、俯角、多远。方向永远不变，只平移。 */
 interface Shot { at: T.Vector3 | (() => T.Vector3); el: number; dist: number; k?: number; /** 开始页自己平移，不听视角的 */ free?: boolean }
-/** 视角：低跟得近，中拉远一点跟着，高一直停在整张地图。 */
-export type Level = 0 | 1 | 2;
+/** 视角：低、中、高都跟着人，一档比一档远；3 是全图，一直停在整张地图。 */
+export type Level = 0 | 1 | 2 | 3;
 interface View { at: T.Vector3; el: number; dist: number; p?: number; map?: boolean }
 interface Pawn { p: T.Vector3; card: Card; ring: Card; who: number; tile: TileId; pose: Pose | ""; until: number; sq: number; size: number; /** 正在演的动作，只管画成什么样，不改人站在哪 */ look: Look | null; show?: object; tag: HTMLElement; pet?: Card; petKey: string; moving: boolean; gone: boolean }
 interface House { key: string; card?: Card; badge?: Card; pad: T.Mesh; tall: number; w: number; dim: number; cutKey: string; yard: Bit[] }
 export const SUPPORT = (() => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2")); } catch { return false; } })();
-const EL = 0.67, FAR = 19, MID_EL = 0.78, MID = 30, KC = K * 1.02, TOPMOST = 9000;
+const EL = 0.67, FAR = 19, TILT = [EL, 0.78, 0.86], AWAY = [FAR, 30, 45], KC = K * 1.02, TOPMOST = 9000;
 const BRIGHT = ["#ff5b4a", "#ffc52e", "#3f8efc", "#3fb96b", "#ff86b8"];
 
 export class Stage {
@@ -56,7 +56,7 @@ export class Stage {
     wear(s.looks);
     this.setWorld(s.map); this.tw.forEach((x) => x.ok()); this.tw = []; this.wipe(); this.user = null; this.dice.forEach((d) => (d.visible = false));
     this.pawns = s.players.map((P, i) => { const card = new Card(this.body(i, "a"), KC), r = new Card(cut("ring" + i, () => ring(i)), KC); this.dyn.add(r, card); const tag = document.createElement("div"); tag.className = "tag3"; tag.style.setProperty("--c", OWNER[i]); this.tags.append(tag); return { p: V(), card, ring: r, who: i, tile: P.pos, pose: "", until: 0, sq: 1, size: 1, look: null, tag, petKey: "", moving: false, gone: !!P.out }; });
-    this.sync(s); this.arrange(true); const p = s.cur; this.follow(p); this.c.at.copy(this.level === 2 ? this.all().at : this.pawns[p].p); this.lead.copy(this.c.at);
+    this.sync(s); this.arrange(true); const p = s.cur; this.follow(p); this.c.at.copy(this.level === 3 ? this.all().at : this.pawns[p].p); this.lead.copy(this.c.at);
   }
   private body(i: number, pose: Pose) { return cut(`c${worn(i)}:${pose}`, () => drawChar(i, pose)); }
   node(t: TileId) { return this.world!.node[t]; }
@@ -118,12 +118,12 @@ export class Stage {
   }
   /** 全图，可以拖动、放大。 */
   overview() { this.user = { ...this.fit(Object.values(this.world!.node).map((n) => n.p)), map: true }; this.onView(); }
-  /** 高视角停的位置。窗口和让开的边没变就不重算，镜头才一动不动。 */
+  /** 全图停的位置。窗口和让开的边没变就不重算，镜头才一动不动。 */
   private all(): View { const P = this.pad, key = [this.mapId, this.w, this.h, P.t, P.b, P.r, P.l].join(); if (this.whole.key !== key) this.whole = { key, v: this.fit(Object.values(this.world!.node).map((n) => n.p)) }; return this.whole.v!; }
   /** 换视角：手动拖开的也收回来。 */
   setLevel(l: Level) { this.level = l; this.user = null; this.onView(); }
-  /** 点头像、点目的地时凑近看，中视角也按中的远近。 */
-  private near() { return this.level === 1 ? { el: MID_EL, dist: MID } : { el: EL, dist: FAR }; }
+  /** 点头像、点目的地时凑近看，按选的远近；全图里按低的看。 */
+  private near() { const l = this.level % 3; return { el: TILT[l], dist: AWAY[l] }; }
   watch(p: number) { this.user = { at: this.pawns[p].p.clone(), ...this.near(), p }; this.onView(); }
   visit(t: TileId) { this.user = { at: this.node(t).p.clone(), ...this.near() }; this.onView(); }
   release() { if (this.user) { this.user = null; this.onView(); } }
@@ -144,7 +144,7 @@ export class Stage {
   private tap(cx: number, cy: number) { const b = rect(this.host), x = cx - b.left, y = cy - b.top; let best = 46, tile: TileId | null = null, who = -1; const at = (v: T.Vector3, f: () => void) => { const q = this.px(v); if (!q) return; const d = Math.hypot(q.x - x, q.y - y); if (d < best) { best = d; f(); } };
     if (this.hints.length) { best = 60; for (const h of this.hints) at(h.at, () => (tile = h.t)); } else { for (const t in this.world!.node) { at(this.node(t).p, () => (tile = t)); const L = this.world!.lot[t]; if (L) { at(V(L.c.x, 0.3, L.c.z), () => (tile = t)); const h = this.houses[t]; if (h?.tall) at(V(L.c.x, h.tall * 0.5, L.c.z), () => (tile = t)); } } best = Math.min(best, 30); this.pawns.forEach((q, i) => !q.gone && at(V(q.p.x, q.p.y + 1.4, q.p.z), () => { who = i; tile = null; })); } if (tile || who >= 0) this.onTap(tile, who); }
   /** 在这些格子上插箭头，等人点。颜色按顺序。 */
-  mark(l: TileId[], near = false, cols = ["#ffc52e"]) { this.hint.clear(); this.hints = l.map((t, i) => { const L = this.world!.lot[t], v = near || !L ? this.node(t).p : L.c, c = cols[i % cols.length], h = near || !L ? 0 : this.houses[t]?.tall ?? 0, y = h ? h + 0.1 : near || !L ? 0.5 : 1.7, m = new Card(cut("ar" + c, arrow(c)), K * 1.05); m.at(v.x, y, v.z); m.renderOrder = TOPMOST - 200 + i; m.userData.y = y; m.name = "arrow"; const f = new Flat(); seed(i + 3); const e = E(0, 0, near || !L ? 84 : 142, near || !L ? 62 : 124); f.ink(e, 13, INK, { taper: 0 }).ink(e, 7, c, { taper: 0, wob: 0 }); const r = f.mesh(30); r.position.set(v.x, 0, v.z); this.hint.add(m, r); return { t, at: V(v.x, near ? 1 : 0.5 + h * 0.5, v.z) }; }); /* 高视角本来就看得到所有格子，大屏不用动；手机上格子太小点不准，还是凑近 */ if (l.length && !near && (this.level < 2 || view.small)) { this.user = { ...this.fit(this.hints.map((h) => h.at)), map: true }; this.onView(); } }
+  mark(l: TileId[], near = false, cols = ["#ffc52e"]) { this.hint.clear(); this.hints = l.map((t, i) => { const L = this.world!.lot[t], v = near || !L ? this.node(t).p : L.c, c = cols[i % cols.length], h = near || !L ? 0 : this.houses[t]?.tall ?? 0, y = h ? h + 0.1 : near || !L ? 0.5 : 1.7, m = new Card(cut("ar" + c, arrow(c)), K * 1.05); m.at(v.x, y, v.z); m.renderOrder = TOPMOST - 200 + i; m.userData.y = y; m.name = "arrow"; const f = new Flat(); seed(i + 3); const e = E(0, 0, near || !L ? 84 : 142, near || !L ? 62 : 124); f.ink(e, 13, INK, { taper: 0 }).ink(e, 7, c, { taper: 0, wob: 0 }); const r = f.mesh(30); r.position.set(v.x, 0, v.z); this.hint.add(m, r); return { t, at: V(v.x, near ? 1 : 0.5 + h * 0.5, v.z) }; }); /* 全图本来就看得到所有格子，大屏不用动；手机上格子太小点不准，还是凑近 */ if (l.length && !near && (this.level < 3 || view.small)) { this.user = { ...this.fit(this.hints.map((h) => h.at)), map: true }; this.onView(); } }
   unmark() { if (!this.hints.length) return; this.hint.clear(); this.hints = []; }
   /** 路口：镜头退一点，两个方向各立一支箭头。 */
   fork(p: number, l: TileId[]) { this.follow(p, FAR * 1.12, 0.72); this.mark(l, true, ["#ff5b4a", "#3fb96b", "#3f8efc"]); }
@@ -160,12 +160,12 @@ export class Stage {
     for (const b of this.bits) { if (b.life <= 0) continue; b.life -= dt; if (b.life <= 0) { b.m.visible = false; continue; } b.v.y -= b.g * dt; b.m.position.addScaledVector(b.v, dt); if (b.m.position.y < 0.05 && b.g > 0) { b.m.position.y = 0.05; b.v.multiplyScalar(0.35); } const s = b.s * Math.min(1, (b.life / b.max) * 3); b.m.size(s * Math.max(0.25, Math.abs(Math.cos(b.life * 9))), s); }
     this.camera(dt); this.hide(dt); this.labels();
   }
-  /** 看整张地图时人放大一点，不然找不到谁在哪。 */
-  private bulk() { return T.MathUtils.clamp(this.c.dist / 50, 1, 1.9); }
+  /** 镜头远的时候人放大一点，不然找不到谁在哪。 */
+  private bulk() { return T.MathUtils.clamp(this.c.dist / 34, 1, 2); }
   /** 镜头远的时候，骰子放大多少才看得清。 */
   private zoomed() { return Math.max(1, (this.c.dist / 24) ** 0.85); }
   /** 演出要看的地方，按玩家选的视角换远近。 */
-  private aimed(): Shot { const S = this.shot; return S.free || !this.level ? S : this.level === 2 ? { ...this.all(), k: 4 } : { ...S, el: Math.max(MID_EL, S.el), dist: Math.max(MID, S.dist) }; }
+  private aimed(): Shot { const S = this.shot; return S.free || !this.level ? S : this.level === 3 ? { ...this.all(), k: 4 } : { ...S, el: Math.max(TILT[this.level], S.el), dist: Math.max(AWAY[this.level], S.dist) }; }
   private camera(dt: number) {
     const g = this.user, S = this.aimed(), at = g ? (g.p !== undefined ? V(this.pawns[g.p].p.x, 1.1, this.pawns[g.p].p.z) : g.at) : typeof S.at === "function" ? S.at() : S.at, el = g ? g.el : S.el, dist = g ? g.dist : S.dist, k = 1 - Math.exp(-dt * (g ? 9 : (S.k ?? 4) / Math.sqrt(this.speed))); /* 先把目标磨平，免得一格一格地顿 */ this.lead.lerp(at, 1 - Math.exp(-dt * 14)); this.c.at.lerp(this.lead, k); this.c.el += (el - this.c.el) * k; this.c.dist += (dist - this.c.dist) * k;
     const P = this.padNow, z = 1 - Math.exp(-dt * 7); P.t += (this.pad.t - P.t) * z; P.b += (this.pad.b - P.b) * z; P.r += (this.pad.r - P.r) * z; P.l += (this.pad.l - P.l) * z; const c = this.c; this.cam.fov = this.fov(); this.cam.position.set(c.at.x, c.at.y + c.dist * Math.sin(c.el), c.at.z + c.dist * Math.cos(c.el)); this.cam.lookAt(c.at); this.cam.setViewOffset(this.w, this.h, (P.r - P.l) / 2, (P.b - P.t) / 2, this.w, this.h); this.cam.updateMatrixWorld();

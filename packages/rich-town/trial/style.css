@@ -76,4 +76,4 @@ input[type=range]{width:100%;height:34px;accent-color:#ffc52e}details{border-top
 /* 视角三档，竖着叠成一条，高的在上面 */
 #view .high{display:flex;align-items:flex-end;gap:6px}#view .more{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 #view .see{display:flex;flex-direction:column;align-items:stretch;width:54px;background:var(--paper);border:3px solid var(--ink);border-radius:var(--wob);padding:5px 3px 3px;font:400 15px/1 var(--hand)}#view .see span{text-align:center;color:var(--dim);margin-bottom:3px}#view .see button{border:0;border-image:none;background:none;min-height:42px;padding:0 0 2px;font-size:19px;border-radius:12px}#view .see [aria-pressed=true]{background:#ffc52e;box-shadow:inset 0 0 0 2.5px var(--ink)}
-.small #view .see{width:48px;border-width:2.4px;padding:3px 2px 2px;font-size:12px}.small #view .see button{min-height:34px;font-size:16px}
+.small #view .see{width:48px;border-width:2.4px;padding:3px 2px 2px;font-size:12px}.small #view .see button{min-height:32px;font-size:16px}#view .see [data-v=see3]{font-size:17px}.small #view .see [data-v=see3]{font-size:14px}
