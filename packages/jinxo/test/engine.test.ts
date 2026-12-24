@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createJX, reduceJX, timeoutJX, scoreBoard, viewForJX, type JXState, type JXCommand } from "../src/index.ts";
+import { TOPIC_CARDS, normalize, createJX, reduceJX, timeoutJX, scoreBoard, viewForJX, type JXState, type JXCommand } from "../src/index.ts";
 
 type Payload = JXCommand extends infer T ? (T extends unknown ? Omit<T, "seat" | "seq"> : never) : never;
 const act = (s: JXState, seat: number, c: Payload) => reduceJX(s, { ...c, seat, seq: s.seq[seat] + 1 } as JXCommand);
@@ -156,5 +156,20 @@ describe("话题卡都玩过，换一张", () => {
     s = act(s, ch, { type: "REDRAW_TOPIC" });
     expect(() => act(s, ch, { type: "REDRAW_TOPIC" })).toThrow(/2 次/);
     expect(viewForJX(s, ch).swapsLeft[ch]).toBe(0);
+  });
+});
+
+describe("JinxO 题库", () => {
+  it("每卡三题，卡号和题目都不重复，停用的卡号不再出现", () => {
+    const topics = TOPIC_CARDS.flatMap((c) => c.topics);
+    expect(TOPIC_CARDS.every((c) => c.topics.length === 3 && c.topics.every((t) => t.trim()))).toBe(true);
+    expect(new Set(TOPIC_CARDS.map((c) => c.id)).size).toBe(TOPIC_CARDS.length);
+    expect(new Set(topics.map(normalize)).size).toBe(topics.length);
+    expect(TOPIC_CARDS.filter((c) => /^jx(2(?!00)|3|4|500)/.test(c.id))).toEqual([]);
+  });
+  it("所有卡都抽得到", () => {
+    const drawn = new Set<string>();
+    for (let seed = 0; seed < TOPIC_CARDS.length; seed++) drawn.add(createJX(names, { seed, avoid: [...drawn] }).card!.id);
+    expect(drawn.size).toBe(TOPIC_CARDS.length);
   });
 });
