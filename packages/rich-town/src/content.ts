@@ -168,9 +168,9 @@ export const CHANCES: { text: string; options: { text: string; fx: Fx }[] }[] = 
   { text: "你发现一间旧仓库", options: [{ text: "付 200 元翻找，拿一张道具和 20 点券", fx: { cash: -200, card: 1, pt: 20 } }, { text: "上报，奖励 300 元", fx: { cash: 300 } }] },
   { text: "电台邀请你上节目", options: [{ text: "上节目，拿 35 点券", fx: { pt: 35 } }, { text: "接广告，拿 450 元", fx: { cash: 450 } }] },
 ];
-export type NewsId = "boom" | "slump" | "gift" | "wealthTax" | "typhoon" | "festival" | "roadwork" | "subsidy" | "sale" | "gods" | "auction" | "coins" | "rentUp" | "rentDown" | "interest" | "race" | "ballotTax" | "ballotGift" | "fund" | "closed" | "newRoad" | "strangers";
+export type NewsId = "boom" | "slump" | "gift" | "wealthTax" | "typhoon" | "festival" | "roadwork" | "subsidy" | "sale" | "gods" | "auction" | "coins" | "rentUp" | "rentDown" | "interest" | "race" | "ballotTax" | "ballotGift" | "fund" | "closed" | "newRoad" | "strangers" | "gala" | "demolish" | "eleven" | "tickets";
 export const NEWS: { id: NewsId; title: string; text: string }[] = [
-  { id: "boom", title: "股市大涨", text: "所有公司股价涨 8%，涨到涨停为止" }, { id: "slump", title: "股市回落", text: "所有公司股价跌 8%，跌到跌停为止" },
+  { id: "boom", title: "股市大涨", text: "所有公司股价涨 12%，涨到涨停为止" }, { id: "slump", title: "股市回落", text: "所有公司股价跌 12%，跌到跌停为止" },
   { id: "gift", title: "全城发红包", text: "每人拿 400 元" }, { id: "wealthTax", title: "富人多交税", text: "总资产最高的人交 800 元进奖金池" },
   { id: "typhoon", title: "台风过境", text: "随机一条街每块地少一层楼" }, { id: "festival", title: "美食节", text: "随机一条街租金加五成，持续 3 轮" },
   { id: "roadwork", title: "道路施工", text: "随机一条街 2 轮不能收租" }, { id: "subsidy", title: "创业补助", text: "总资产最少的人拿 800 元" },
@@ -181,7 +181,11 @@ export const NEWS: { id: NewsId; title: string; text: string }[] = [
   { id: "ballotTax", title: "全民公投：谁来交税", text: "大家投票，得票最多的人交 600 元" }, { id: "ballotGift", title: "全民公投：谁该拿补助", text: "大家投票，得票最多的人拿 600 元" },
   { id: "fund", title: "集体投资", text: "每人决定出不出 500 元。过半的人出钱，出钱的人各拿回 900；不够就只退 250" }, { id: "closed", title: "修路封道", text: "一个路口有条路封 3 轮" },
   { id: "newRoad", title: "新路通车", text: "开通一条近道，4 轮" }, { id: "strangers", title: "怪人出没", text: "路上多出两个怪人" },
+  { id: "gala", title: "慈善晚会", text: "每人秘密捐一笔钱，全给总资产最少的人。捐最多的人得一位好神仙和一张道具" }, { id: "demolish", title: "城市拆迁", text: "一块有主的地被收走，按现值的一倍半赔钱" },
+  { id: "eleven", title: "双十一", text: "商场和连锁店租金翻倍，持续 3 轮" }, { id: "tickets", title: "全民彩票", text: "每人白送一个乐透号码，中了照样拿走奖金池" },
 ];
+/** 每 5 轮一次的公共事件从这里抽，上一轮先预告。只要影响全场、提前知道有用的；一局里没轮完一遍不重复。 */
+export const PUBLIC: NewsId[] = ["gala", "demolish", "eleven", "tickets", "typhoon", "festival", "roadwork", "rentUp", "rentDown", "sale", "boom", "slump", "wealthTax", "subsidy", "auction", "fund", "ballotTax", "closed", "newRoad"];
 export const MAGICS: { id: string; text: string; bad: boolean }[] = [
   { id: "pay", text: "交 500 元进奖金池", bad: true }, { id: "bad", text: "被坏神仙附身", bad: true }, { id: "lose", text: "丢掉一张道具", bad: true },
   { id: "treat", text: "请其他人每人 150 元", bad: true }, { id: "pt", text: "失去 30 点券", bad: true }, { id: "cash", text: "得到 500 元", bad: false },

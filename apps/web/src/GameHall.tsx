@@ -114,6 +114,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 
 export const GAMES: Game[] = [
   { id: "sp", added: "2026-12-02", updated: "2026-12-25", title: "狗运当骰", en: "Spots", min: 1, max: 4, tag: "骰子 · 推运气", time: "20 分钟", blurb: "掷骰子填满狗狗身上的斑点，放不下的只能埋进院子——院子超过 7 点就「爆院」，没完成的狗全部清空！选把戏、花骨头重掷，先完成 6 只狗的人赢。可以单人挑战 Aila。", art: <SpotsCover />, bg: "#fbf5e9", fill: true, online: "/?game=sp", join: (c) => "/?game=sp&room=" + c.toUpperCase() },
+  { id: "rt", added: "2026-12-23", title: "大富翁", min: 2, max: 8, tag: "棋盘 · 经营", time: "30–90 分钟", blurb: "绕着手绘小镇掷骰子，买地盖楼收租，炒股票、用道具坑朋友，路上还有三十多款小游戏大家一起比。两张地图，47 种道具，人不够可以加电脑。手机横过来玩。", art: img("/assets/hall/rt-card.webp"), bg: "#cfe6b4", fill: true, online: "/?game=rt", join: (c) => "/?game=rt&room=" + c.toUpperCase() },
   { id: "dbd", updated: "2026-12-25", title: "黎明杀机", en: "桌游版", min: 3, max: 5, tag: "非对称对抗", blurb: "逃生者修好发电机逃出大门，杀手要把他们挂上钩子。每个人只看得到自己的秘密移动牌。", art: <img src="/assets/brand_lantern-252.webp" alt="" style={{ width: 84, height: 84 }} />, bg: "#2a2420", online: "/?online=1", join: (c) => `/?room=${c}`, extra: <a href="/?hotseat=1">同一台设备轮流玩</a> },
   { id: "fv", added: "2026-12-24", title: "Flip 7 复仇版", en: "Flip 7: With a Vengeance", min: 3, max: 10, tag: "运气 · 互坑", time: "20 分钟", blurb: "《Flip 7》的续作，照样一张张翻牌赌胆，但这回谁都别想安心：偷牌、换牌、弃牌、逼人连翻四张，停了牌也躲不掉。倒霉 7 清空你面前的牌，归零让你一分没有，凑满 7 张才能翻身。可开残酷模式，分数能打成负的。人不够可以加电脑。", art: img("/assets/hall/fv-card.webp"), bg: "#7a1424", fill: true, online: "/?game=fv", join: (c) => "/?game=fv&room=" + c.toUpperCase() },
   { id: "ss", updated: "2026-12-24", title: "汽水走私犯", en: "Soda Smugglers", min: 3, max: 8, tag: "吹牛 · 推理", blurb: "秘密装好手提箱，和缉私警长斗智，带着汽水顺利过关。", art: img("/assets/soda-smugglers/box-logo.webp", "contain"), bg: "#3d2b4a", online: "/?game=ss", join: (c) => "/?game=ss&room=" + c.toUpperCase() },
@@ -137,7 +138,6 @@ export const GAMES: Game[] = [
   { id: "rk", updated: "2026-12-23", title: "拉密", en: "Rummikub", min: 2, max: 6, tag: "数字组合", blurb: "同色连成顺子，同数凑成一组。拆开桌面的可能，把手中的牌全部打出去。", art: img("/assets/rummikub/box-classic.webp", "contain"), bg: "#1f4d3a", online: "/?game=rk", join: (c) => "/?game=rk&room=" + c.toUpperCase() },
   { id: "sk", added: "2026-11-19", updated: "2026-12-23", title: "骷髅王", en: "Skull King", min: 2, max: 8, tag: "猜墩 · 卡牌", time: "30 分钟", blurb: "每轮先猜自己能赢几墩，正好猜中才得分。海盗压数字、骷髅王压海盗、美人鱼诱捕骷髅王。", art: img("/assets/skullking/board/cover.webp"), bg: "#2a1a10", fill: true, online: "/?game=sk", join: (c) => "/?game=sk&room=" + c.toUpperCase() },
   { id: "xb", updated: "2026-12-23", title: "瞎掰王", min: 3, max: 10, tag: "冷知识 · 语音推理", blurb: "谁知道真正答案，谁又在一本正经地瞎掰？配合语音，一起找出老实人。", art: img("/assets/xiabaiwang-v4/host-1.webp"), bg: "#1b1d2b", fill: true, online: "/?game=xb", join: (c) => "/?game=xb&room=" + c.toUpperCase() },
-  { id: "rt", added: "2026-12-23", title: "大富翁", min: 2, max: 8, tag: "棋盘 · 经营", time: "30–90 分钟", blurb: "绕着手绘小镇掷骰子，买地盖楼收租，炒股票、用道具坑朋友，路上还有三十多款小游戏大家一起比。两张地图，47 种道具，人不够可以加电脑。手机横过来玩。", art: img("/assets/hall/rt-card.webp"), bg: "#cfe6b4", fill: true, online: "/?game=rt", join: (c) => "/?game=rt&room=" + c.toUpperCase() },
   { id: "fl", added: "2026-12-04", updated: "2026-12-23", title: "Flip 7", en: "Flip 7", min: 2, max: 10, tag: "运气 · 胆量", time: "20 分钟", blurb: "一张一张翻牌，数字越多分越高——可翻到和自己重复的数字就爆牌，本轮白干。凑满 7 张不同数字直接 +15！冻结对手、逼人连抽三张、第二次机会救命，先到 200 分的人获胜。", art: <Flip7Cover />, bg: "#123b52", fill: true, online: "/?game=fl", join: (c) => "/?game=fl&room=" + c.toUpperCase() },
   { id: "dd", added: "2026-12-01", updated: "2026-12-23", title: "秒懂", en: "Doodle Dash", min: 3, max: 7, tag: "派对 · 抢画", time: "20 分钟", blurb: "一人猜，其余人同时画同一个词。第一个画完拿金色圆柱，第二个拿骰子狂掷，掷出「停」所有人立刻放下笔。先翻最快那幅画，在哪一组猜中，那组画手和猜词者一起得分。", art: <DoodleDashCover />, bg: "#ffcb2e", fill: true, online: "/?game=dd", join: (c) => "/?game=dd&room=" + c.toUpperCase() },
   { id: "ek", added: "2026-12-18", updated: "2026-12-23", title: "炸弹猫", min: 2, max: 10, tag: "纸牌 · 派对", time: "15 分钟", blurb: "先出牌再摸牌，摸到炸弹猫就得拆除，拆不掉就出局，最后没炸的人赢。基础、双人、派对等 12 种版本可选，房主可在开局前用人机补位。", art: img("/assets/hall/ek-card.webp"), bg: "#46614d", fill: true, online: "/?game=ek", join: (code: string) => "/?game=ek&room=" + encodeURIComponent(code.toUpperCase()) },
@@ -358,6 +358,8 @@ function FavoriteShelf({ games, onOpen }: { games: Game[]; onOpen: (g: Game, rec
 
 function Detail({ g, origin, closing, onClose, publicRooms }: { g: Game; origin?: { x: number; y: number } | null; closing: boolean; onClose: () => void; publicRooms: Room[] }) {
   const playing = publicRooms.filter(room => room.status === "IN_GAME" && (room.game === g.id || room.game === "cs" && g.id === "crime-scene") && room.occupied < room.capacity);
+  const partyId = g.id === "crime-scene" ? "cs" : g.id;
+  const recruiting = publicRooms.find(room => room.recruit && room.game === partyId && room.occupied < room.capacity);
   const fav = useFavorites().includes(g.id);
   const [czBusy, setCzBusy] = useState(false);
   const [czError, setCzError] = useState("");
@@ -480,6 +482,9 @@ function Detail({ g, origin, closing, onClose, publicRooms }: { g: Game; origin?
           </button>
         </div>
         {czError && <p role="alert" className="hall2-msg">{czError} <a href={g.online}>游戏入口</a></p>}
+        {recruiting
+          ? <a className="hall-recruit on" href={"/?party=" + recruiting.code + "&invite=1"}><b>有人在等人玩这款 · 加入</b><small>{recruiting.online} 人在房间里</small></a>
+          : <a className="hall-recruit" data-testid="hall-recruit" href={"/?party=new&choose=1&public=1&want=" + partyId}><b>公开招人</b><small>没人一起玩？开一间显示在大厅的房</small></a>}
         {playing.length > 0 && <a className="pl-join" href={"/?party=" + playing[0].code + "&invite=1"}>有 {playing.length} 个公开房在玩这个 · 加入</a>}
         {g.extra && <p className="hall-extra">{g.extra}</p>}
         <RuleSources game={g} />
@@ -809,7 +814,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           <section className="hall-room-help-questions" aria-label="开房后的常见问题">
             <details>
               <summary>怎么叫朋友进来？</summary>
-              <p>发房号、邀请链接或二维码。只想约熟人就用私密房：大厅不展示，但拿到邀请的人仍能加入。公开房会出现在大厅。</p>
+              <p>发房号、邀请链接或二维码。只想约熟人就用私密房：大厅不展示，但拿到邀请的人仍能加入。公开房会出现在大厅，谁都能进。开房时直接选，开好后也能在「房间设置」里改。</p>
             </details>
             <details>
               <summary>怎么选游戏、接着玩？</summary>

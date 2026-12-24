@@ -29,6 +29,12 @@ export function micFailureHint(name: string, wechat: boolean, ios: boolean): str
     case "NotReadableError": case "AbortError": case "TrackStartError":
       return "麦克风正被其他应用占用（比如微信通话），先挂断或改用只听";
     case "NotFoundError": return "没有找到麦克风";
-    default: return "麦克风暂时不可用，现在可以继续只听。";
+    // 浏览器没给网页麦克风接口：重试、挂断重进都没用，只能换浏览器
+    case "NotSupportedError":
+      return wechat ? "这里不能用麦克风，现在只能听。先更新微信；还不行就点右上角 ··· 选「在浏览器打开」。"
+        : `这个浏览器不能用麦克风，现在只能听。想说话请复制房间链接，换 ${ios ? "Safari" : "Edge 或 Chrome"} 打开。`;
+    case "TrackEnded": return "麦克风断开了，现在只能听。检查一下麦克风或耳机，再点「重试开麦」。";
+    // 代号留给玩家截图反馈时查原因
+    default: return `麦克风没打开，现在只能听。可以再试一次，或换个浏览器。（错误代号：${name}）`;
   }
 }

@@ -285,3 +285,25 @@ it.each(["avalon", "quest"])("requires a current host confirmation to end an unf
   expect(after.snapshot.members.every((m: PartyMemberView) => m.points === 0)).toBe(true);
   expect((await emit(host, "party:back", { ...owner, endArthurCode })).ok).toBe(false);
 });
+
+it("公开招人：大厅显示想玩的游戏，翻看别的游戏不变，名单变化会推给开着大厅的人", async () => {
+  const { client, store } = await setup(); const watcher = await client(), a = await client(), b = await client();
+  const pushes: any[] = []; watcher.on("party:public-changed", v => pushes.push(v)); watcher.emit("party:public-watch");
+  const until = (check: () => boolean) => expect.poll(check, { timeout: 4000 }).toBe(true);
+  const hidden = await emit(b, "party:create", { name: "乙", publicRoom: false, game: "test" });
+  expect(store.get(hidden.code).recruitGame).toBeUndefined();
+  const first = await emit(a, "party:create", { name: "甲", publicRoom: true, game: "test" });
+  expect(first.snapshot.recruitGame).toBe("test");
+  await until(() => pushes.at(-1)?.rooms.length === 1);
+  expect(pushes.at(-1).rooms[0]).toMatchObject({ code: first.code, game: "test", min: 2, online: 1, recruit: true });
+  const auth = { code: first.code, token: first.token };
+  await emit(a, "party:looking", { ...auth, game: null });
+  expect(store.listPublic()[0].game).toBe("test");
+  expect((await emit(a, "party:recruit-stop", auth)).ok).toBe(true);
+  expect(store.listPublic()[0]).not.toHaveProperty("recruit");
+  a.disconnect();
+  await until(() => pushes.at(-1)?.rooms.length === 0);
+  const c = await client();
+  const odd = await emit(c, "party:create", { name: "丙", publicRoom: true, game: "nope" });
+  expect(odd.ok).toBe(true); expect(odd.snapshot.recruitGame).toBeNull();
+});

@@ -86,3 +86,12 @@
  .party-shell.in-game .party-voice-choice-compact .party-voice-choice-actions{flex:1 1 auto}
  .party-shell.in-game .party-voice-choice-compact .party-voice-choice-actions button{min-height:44px}
 }
+
+/* 开房时选公开或私密：两格并排，比房型小一号 */
+.party-shell .party-entry-gate .entry-open{grid-template-columns:1fr 1fr}
+.party-shell .party-entry-gate label.entry-open-opt{align-items:flex-start;gap:.55rem;padding:.7rem .75rem;min-height:56px}
+.party-shell .party-entry-gate label.entry-open-opt span{min-width:0}
+.party-recruit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0;padding:12px 14px;border:1px solid #f0c06655;border-radius:14px;background:#f0c06614;color:#f2e2c9}
+.party-recruit>div{flex:1 1 100%;display:grid;gap:3px}.party-recruit small{color:#d9c19c;font-size:12px}
+.party-shell .party-recruit button{min-height:44px;padding:0 14px}
+.party-shell .party-recruit .party-recruit-stop{background:none;border-color:transparent;box-shadow:none;color:#d9c19c}

@@ -1,7 +1,7 @@
 // 电脑对手：看几步以内的得失做决定。style 用来模拟不同打法，查有没有一种打法稳赢。
 import { STREETS, TILES, type TileId } from "./map.ts";
 import { CARD, CHANCES, GOD, MAGICS, MINIS, type BigType, type CardId, type Fx } from "./content.ts";
-import { RULES, ahead, allied, alive, barred, bjTotal, blast, buildCost, buyCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, destPrize, freeShares, halted, handCap, hasSet, lotValue, mapOf, nearGod, maxDice, mindScores, nextOf, owned, ranks, rentFor, rentOf, scapegoats, siteLots, streetsOf, sweepable, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
+import { RULES, ahead, allied, alive, barred, bjTotal, blast, buildCost, buyCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, destPrize, freeShares, halted, inside, handCap, hasSet, lotValue, mapOf, nearGod, maxDice, mindScores, nextOf, owned, ranks, rentFor, rentOf, scapegoats, siteLots, streetsOf, sweepable, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
 export interface Style { build?: number; stock?: number; buy?: boolean; cards?: boolean; route?: "big" | "mid" | "small"; dice?: number; bigType?: BigType; skill?: number; trade?: boolean; chain?: boolean; /** 只保这个恶人；none 是谁也不保 */ crook?: string; random?: boolean; /** 从来不买也不用的道具 */ ban?: CardId[] }
 const R = Math.random;
 let rand = R; export const setRandom = (f: () => number) => (rand = f);
@@ -69,6 +69,7 @@ export function botAct(s: State, p: number, st: Style = {}): Action {
     case "vote": return { a: "vote", to: d.kind === "tax" ? (rand() < 0.75 ? top : foes[Math.floor(rand() * foes.length)]) : d.kind === "gift" ? (rand() < 0.6 ? p : foes.at(-1)!) : rand() < 0.6 ? p : foes[Math.floor(rand() * foes.length)] };
     case "policy": { const me = ranks(s).indexOf(p), n = alive(s).length, val: Record<string, number> = { rent: me === 0 ? 5 : 2, cheap: 3, gift: 2, poor: me >= n - 2 ? 9 : -2, rich: me === 0 ? -5 : 4, cut: 1, sale: 2, calm: 1 }; return { a: "sign", id: [...d.ids].sort((a, b) => val[b] - val[a])[0] }; }
     case "fund": return { a: "fund", yes: P.cash > 1500 && rand() < 0.62 };
+    case "gala": { const last = ranks(s).at(-1) === p; return { a: "give", n: P.cash < 1500 || rand() < 0.25 ? 0 : Math.min(RULES.show.give, Math.round(P.cash * (last ? 0.04 : 0.02 + rand() * 0.1) / 50) * 50) }; }
     case "mini": return d.who.includes(p) ? { a: "score", score: d.game === "sealed" ? Math.floor(Math.min(P.pt, 60) * rand() * 0.9) : d.game === "betray" ? 8 + Math.floor(rand() * 25) : botScore(d.game, st.skill ?? 1) } : { a: "bet", bet: d.who[Math.floor(rand() * 2)] };
     case "auction": { const v = lotValue(s, d.tile) * (0.75 + rand() * 0.45); return { a: "bid", bid: P.cash - v > 1000 && st.buy !== false && v >= (d.min ?? 0) ? Math.round(v / 10) * 10 : 0 }; }
     default: return { a: "ok" };
@@ -79,7 +80,7 @@ export const botScore = (_g: string, skill: number) => Math.pow(rand(), 1 / skil
 /** 买哪家的股份：挑花得起、差得最少就能当老板的那家；已经是老板就守住。 */
 function wantStock(s: State, p: number, money: number, only?: number): { co: number; n: number } | null {
   const P = s.players[p]; let best: { co: number; n: number } | null = null, bv = 1e9;
-  for (const c of only === undefined ? [0, 1, 2, 3, 4] : [only]) { const top = Math.max(0, ...s.players.map((Q, i) => (i === p ? 0 : Q.stocks[c]))), lead = P.stocks[c] - top; if (chairman(s, c) === p && lead > 4) continue; if (only === undefined && halted(s, c) > 0) continue; const n = Math.min(freeShares(s, c), RULES.stock.maxEach - P.stocks[c], top - P.stocks[c] + 5); if (n <= 0 || n + P.stocks[c] <= top || n * s.price[c] > money) continue; const v = n * s.price[c] * (0.8 + rand() * 0.4); if (v < bv) { bv = v; best = { co: c, n }; } }
+  for (const c of only === undefined ? [0, 1, 2, 3, 4] : [only]) { const top = Math.max(0, ...s.players.map((Q, i) => (i === p ? 0 : Q.stocks[c]))), lead = P.stocks[c] - top; if (chairman(s, c) === p && lead > 4) continue; const tip = inside(s, p, c); if (tip !== null && tip < -150) continue; if (only === undefined && halted(s, c) > 0) continue; const n = Math.min(freeShares(s, c), RULES.stock.maxEach - P.stocks[c], top - P.stocks[c] + 5); if (n <= 0 || n + P.stocks[c] <= top || n * s.price[c] > money) continue; const v = n * s.price[c] * (0.8 + rand() * 0.4) * (tip !== null && tip > 150 ? 0.7 : 1); if (v < bv) { bv = v; best = { co: c, n }; } }
   return best;
 }
 function pickCard(s: State, p: number, top: number, st: Style): Action | null {
