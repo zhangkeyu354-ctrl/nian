@@ -76,6 +76,7 @@
     "verify:party-public-browsers": "tsx scripts/verify-party-public-browsers.ts",
     "verify:itb-protocol": "vitest run packages/im-the-boss/test",
     "verify:itb-browsers": "tsx scripts/verify-itb-browsers.ts",
+    "verify:site-stats": "tsx scripts/verify-site-stats.mts",
     "verify:refresh": "tsx scripts/verify-refresh-rejoin.mts",
     "verify:rt-online": "tsx scripts/verify-rt-online.mts",
     "verify:cr-browsers": "tsx scripts/verify-cr-browsers.mts",

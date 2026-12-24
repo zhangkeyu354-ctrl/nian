@@ -37,6 +37,7 @@
 
 - 改动任何游戏的房间存档或规则引擎状态结构时，必须让旧存档还能正常读回：新增字段必须提供向后兼容的默认值，不得因旧存档缺少新字段而报错或丢局。
 - 改了存档格式后，必须先把线上版本检出到另一个目录并 `npm ci`，再通过 `SMOOTH_FROM=<旧版本目录> SMOOTH_BATCH=3 npx tsx scripts/verify-smooth-update.mts <受影响游戏代号>` 实测跨版本重启接回。
+- 上线新游戏时，在 `apps/server/test/table-state.test.ts` 的 `END` 里登记这款游戏整局打完时的状态，否则状态页数不到它打完几局。改统计后跑 `npm run verify:site-stats`。
 - 上线新游戏时，除注册进 `attachParty([...])` 外，还必须把它的房间表登记进 `apps/server/src/main.ts` 的 `allStores()`，否则平滑更新重启时会被 `party.releaseLost` 误判为未能接回并退回房间。
 
 ## 新游戏必须接入派对房（2026-12-04 起，用户裁定）

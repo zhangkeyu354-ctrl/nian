@@ -18,5 +18,6 @@ describe("每日统计认得全部游戏", () => {
   it("房间大厅和语音不算开局", () => {
     expect(statsGameName("party:1234", () => undefined)).toBeNull();
     expect(statsGameName("voice:1234:2", () => undefined)).toBeNull();
+    expect(statsGameName("party-public-watch", () => undefined)).toBeNull();
   });
 });
