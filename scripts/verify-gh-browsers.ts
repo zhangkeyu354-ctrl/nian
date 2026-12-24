@@ -45,6 +45,8 @@ async function check(p: Page, where: string) {
     const panel = document.querySelector<HTMLElement>(".gh-panel"); if (panel && panel.scrollHeight > panel.clientHeight + 2) out.push(`操作台要滚动 ${panel.scrollHeight - panel.clientHeight}px（${panel.querySelector("h2")?.textContent}）`);
     // 派对房顶栏还要占掉约 50px，最小的屏幕上看客人介绍时四层楼看得清就行
     const home = document.querySelector(".gh-home")?.getBoundingClientRect(); if (home && home.height < (app.height < 600 ? 68 : innerHeight < 700 ? 88 : 112)) out.push(`酒店只剩 ${Math.round(home.height)}px`);
+    const stock = document.querySelector<HTMLElement>(".gh-watch-side p"); if (stock && stock.offsetWidth && stock.scrollWidth > stock.clientWidth + 1) out.push(`对手食材超出 ${stock.scrollWidth - stock.clientWidth}px`);
+    for (const t of document.querySelectorAll<HTMLElement>(".gh-table:not(.empty)")) { const c = t.querySelector<HTMLElement>(".gh-chips"); if (c && (c.scrollHeight > c.clientHeight + 2 || c.getBoundingClientRect().bottom > t.getBoundingClientRect().bottom + 1)) out.push(`客人奖励被切：${c.textContent}`); }
     for (const b of document.querySelectorAll<HTMLElement>(".gh-app button")) {
       const r = b.getBoundingClientRect(); if (!r.width) continue; const side = b.closest(".gh-dos,.gh-todos,.gh-opts,.gh-tabs");
       if (!side && (r.left < -1 || r.right > innerWidth + 1)) out.push(`按钮出屏：${b.textContent}`);
