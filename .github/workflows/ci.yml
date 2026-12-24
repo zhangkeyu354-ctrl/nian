@@ -1,18 +1,63 @@
-# 每次推到 main：把合在一起之后的完整代码跑一遍全部测试并构建一次网站。
-# 自动部署（deploy-when-idle.yml）只会上线通过这里的最新版本。
+# 每次推到 main：看从上次通过的版本以来改了什么，只查该查的（分档见 docs/测试规则.md，由 scripts/check.mts 判断）。
+# - 只改公告、文档、大厅卡片：相关的几项测试 + 打包。
+# - 改了游戏或公用代码：整套测试（分四份同时跑）+ 打包 + 用浏览器真的开局、断线、乱点。
+# 全部通过才算通过；自动部署（deploy-when-idle.yml）和人工部署都只该用通过的版本。
 name: ci
 on:
   push:
     branches: [main]
   workflow_dispatch: {}
+permissions:
+  contents: read
+  actions: read
 concurrency:
   group: ci-${{ github.sha }}
 jobs:
-  test:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 5
+    outputs:
+      test: ${{ steps.plan.outputs.test }}
+      play: ${{ steps.plan.outputs.play }}
+      games: ${{ steps.plan.outputs.games }}
+      base: ${{ steps.base.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # 和「上次通过的版本」比，不和上一个提交比：不然前一次没通过、这次只改公告，就会误报成通过
+      - name: 上次通过的版本
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHA=$(gh run list --workflow ci.yml --branch main --status success -L 1 --json headSha -q '.[0].headSha' || true)
+          if [ -z "$SHA" ] || ! git merge-base --is-ancestor "$SHA" HEAD; then SHA=""; fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"; echo "上次通过：${SHA:-找不到，全部都查}"
+      - name: 决定查什么
+        id: plan
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+        run: |
+          if [ -n "$BASE" ] && [ "$BASE" != "$(git rev-parse HEAD)" ]; then node scripts/check.mts --plan --base "$BASE"
+          else node scripts/check.mts --plan --full --base HEAD; fi
+  test:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.test) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -20,7 +65,43 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
-      - name: 单元测试
-        run: npm test
+      - name: 只查相关的
+        if: matrix.part == 'short'
+        run: npm run check -- --base "${{ needs.plan.outputs.base }}"
+      - name: 整套测试的其中一份
+        if: matrix.part != 'short'
+        run: npm test -- --shard=${{ matrix.part }}
       - name: 构建网站
-        run: npm run build
+        if: matrix.part == '1/4'
+        run: npm run typecheck && npm run build
+  play:
+    needs: plan
+    if: needs.plan.outputs.play != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.play) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: 像玩家一样开局、断线、乱点
+        run: npm run verify:play -- "${{ needs.plan.outputs.games }}"
+        env:
+          PLAY_SHARD: ${{ matrix.part }}
+          PLAY_WORKERS: "3"
+          PLAY_OUT: play-shots
+      - name: 没通过时留下截图
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-shots-${{ strategy.job-index }}
+          path: play-shots
+          retention-days: 7

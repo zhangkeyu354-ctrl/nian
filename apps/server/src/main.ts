@@ -377,6 +377,12 @@ const http = createServer((req, res) => {
     });
     return;
   }
+  // 只给本机自动检查（scripts/verify-play.mts）用：某个房号的牌桌开局没有、局面有没有自己变。线上不设 DBD_PLAY_CHECK，这个地址不存在
+  if (process.env.DBD_PLAY_CHECK === "1" && url.pathname === "/api/play-check") {
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.end(JSON.stringify(playCheck(url.searchParams.get("room") ?? "")));
+    return;
+  }
   if (url.pathname === "/api/ping") {
     void stats.handlePing(req, res);
     return;
@@ -1362,6 +1368,15 @@ function stateOfRoom(name: string): TableState {
   const at = name.indexOf(":"), key = at < 0 ? "dbd" : name.slice(0, at), code = name.slice(at + 1);
   const s = (allStores() as Record<string, unknown>)[key] as { rooms?: Map<string, unknown>; get?(code: string): unknown } | undefined;
   return tableState(key, s?.rooms?.get(code) ?? s?.get?.(code));
+}
+function playCheck(code: string) {
+  for (const [key, s] of Object.entries(allStores())) {
+    if (key === "party") continue;
+    const store = s as { rooms?: Map<string, unknown>; get?(code: string): unknown } | undefined;
+    const room = (store?.rooms?.get(code) ?? store?.get?.(code)) as { file?: unknown; state?: unknown } | undefined;
+    if (room) return { state: tableState(key, room), table: { file: room.file, state: room.state } };
+  }
+  return { state: "none" };
 }
 setInterval(() => {
   const now = Date.now(), tables: TableSeen[] = [], seated = new Set<string>();

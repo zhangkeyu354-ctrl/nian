@@ -28,7 +28,7 @@
 ## 5. 协作规则（多个 AI 同时改同一个仓库）
 1. 开工前 `git pull origin main`；只改自己负责的部分。
 2. 大改动开分支（如 `magical-athlete`），做完、测试通过后再合并到 `main`。
-3. 推送 `main` 前必须全部通过：`npm test`、`npm run typecheck`、`npm run verify:replays`、`npm run verify:mobile-interfaces`；动了服务器/房间再加 `verify:lan-protocol`、`verify:lan-browsers`、`verify:lan-lobby`（先 `npm run build`；部分脚本需要先开 `npm run dev`）。
+3. 推送 `main` 前 `npm run check` 必须通过（只查这次改到的，分档见 `docs/测试规则.md`）。改了黎明杀机再加 `npm run verify:replays`、`npm run verify:mobile-interfaces`；动了它的服务器/房间再加 `verify:lan-protocol`、`verify:lan-browsers`、`verify:lan-lobby`（先 `npm run build`；部分脚本需要先开 `npm run dev`）。
 4. 规则有歧义：写进 `docs/RULE_QUESTIONS.md` 问用户。
 5. 做完在 `docs/handoff/` 写清楚改了什么，方便别的 AI 接手。
 

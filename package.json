@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "check": "tsx scripts/check.mts",
+    "verify:play": "tsx scripts/verify-play.mts",
     "verify:hall": "tsx scripts/verify-hall-behavior.mts",
     "verify:ss-protocol": "tsx scripts/verify-ss-protocol.ts",
     "verify:ss-browsers": "tsx scripts/verify-ss-browsers.ts",
