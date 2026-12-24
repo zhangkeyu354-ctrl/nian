@@ -169,6 +169,7 @@
 .mi-die[data-on]::after { content: ""; position: absolute; right: -7px; top: -7px; width: 24px; height: 24px; border-radius: 50%; background: var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M43.500 23.500a14.500 14.500 0 1 0 3 9.500' stroke='%23fbefd5' stroke-width='8' fill='none'/%3E%3Cpath d='M50 13v16.500L35 26Z' fill='%23fbefd5'/%3E%3C/svg%3E") center / 100%; }
 .mi-dice[data-picking] .mi-die:not([data-used]), .mi-dice[data-done] .mi-die { opacity: .38; }
 .mi-app .mi-die[data-used] { transform: translateY(-7px) scale(1.07); }
+.mi-app .mi-dice[data-many] .mi-die:is([data-used], [data-on]) { transform: translateY(-4px) scale(1.05); }
 .mi-becomes, .mi-app .mi-twin { position: absolute; right: -8px; top: -9px; min-width: 28px; height: 28px; border-radius: 50%; background: var(--paper); color: var(--ink); display: grid; place-items: center; font-size: 13px; font-weight: 800; }
 .mi-app .mi-twin { right: auto; left: -20px; top: auto; bottom: 0; min-width: 26px; padding: 0; height: 22px; border-radius: 4px; background: var(--mango); }
 
@@ -453,11 +454,21 @@
   .mi-stall[data-n="5"] .mi-plate > span { gap: 1px; }
 }
 @container mi (width < 380px) {
+  .mi-market .mi-card-art svg { width: 16px; height: 16px; }
+  .mi-market .mi-card-art b { font-size: 13px; letter-spacing: -.4px; }
+  .mi-market .mi-card-art:is([data-n="3"], [data-n="4"]) b { font-size: 12px; }
+  .mi-cell > i[data-b="S"] svg { width: 19px; height: 19px; }
   .mi-market .mi-card-art:is([data-n="3"], [data-n="4"]) svg { width: 14px; height: 14px; }
   .mi-market .mi-card strong { font-size: 12px; }
   .mi-meter { gap: 9px; }
 }
-@container mi (height < 780px) and (width < 760px) {
+@container mi (width < 340px) {
+  .mi-market { padding: 2px 6px 0; gap: 4px; }
+  .mi-market .mi-card-art svg { width: 14px; height: 14px; }
+  .mi-market .mi-card-art b { font-size: 12px; }
+  .mi-market .mi-card strong { letter-spacing: -.9px; }
+}
+@container mi (height < 780px) and ((width < 640px) or ((width < 760px) and (height >= 480px))) {
   .mi-row { --row: 30px; }
   .mi-dock { height: 114px; }
   .mi-tray { height: 80px; }
@@ -466,7 +477,7 @@
   .mi-crowd > span { flex-basis: 136px; }
   .mi-podium .mi-crowd > [data-win] { flex-basis: 150px; }
 }
-@container mi (height < 700px) and (width < 760px) {
+@container mi (height < 700px) and ((width < 640px) or ((width < 760px) and (height >= 480px))) {
   .mi-lobby .mi-marquee { flex: 0 0 108px; height: 108px; border-bottom-width: 10px; }
   .mi-hero h2 { left: 16px; top: 6px; width: 1em; font-size: 44px; line-height: 1; word-break: break-all; }
   .mi-hero h2 br { display: none; }
@@ -505,9 +516,47 @@
   .mi-dock .mi-line p { font-size: 13px; }
 }
 
+/* 派对房顶上还开着「规则速览」：每一段都收一点，能力牌的名字和价钱露全，仓鼠还探得出头 */
+@container mi (height < 600px) and (width < 640px) {
+  .mi-top, .mi-app[data-party] .mi-top { height: 32px; }
+  .mi-app .mi-tool, .mi-app[data-party] .mi-tool { min-height: 32px; }
+  .mi-row { --row: 22px; }
+  .mi-cell > b { font-size: 15px; }
+  .mi-side { padding-top: 3px; }
+  .mi-meter { height: 23px; margin-bottom: 2px; }
+  .mi-app .mi-market .mi-card, .mi-market .mi-back, .mi-empty { height: 52px; }
+  .mi-market .mi-card { grid-template-rows: 0 minmax(0, 1fr) 28px; }
+  .mi-market .mi-card > strong { height: 28px; line-height: 18px; }
+  .mi-back > span { bottom: 28px; }
+  .mi-back small { bottom: 12px; line-height: 14px; }
+  .mi-tray { height: 60px; }
+  .mi-dice:not([data-many]) { --die: min((100cqw - 20px) / var(--c1) - var(--gap), 100cqh - 18px, var(--cap)); }
+  .mi-dice[data-many] { --gap: 4px; --die: min((100cqw - 16px) / var(--c1) - var(--gap), 100cqh - 18px, var(--cap)); flex-wrap: nowrap; padding-inline: 0; }
+  .mi-hand { height: 32px; margin-top: 3px; }
+  .mi-app .mi-hand button, .mi-chip { height: 30px; }
+  .mi-chip > strong { line-height: 30px; }
+  .mi-dock { height: 102px; margin-top: 3px; padding: 1px 10px 4px; }
+  .mi-dock > h2 { line-height: 1.2; }
+  .mi-app .mi-dock .mi-btn.pick { min-height: 48px; }
+}
+/* 再矮：还没牌时收起手牌那行，有按钮时收起小字 */
+@container mi (height < 505px) and (width < 640px) {
+  .mi-hand:has(> p) { display: none; }
+  .mi-dock:not(.look) { height: 84px; }
+  .mi-row { --row: 21px; }
+  .mi-dock:has(.mi-btns > *) > p { display: none; }
+}
+/* 实在放不下（最小的手机又开着规则速览）：牌桌往下滑，操作台吸在屏幕底 */
+@container mi (height < 470px) and (width < 640px) {
+  .mi-play { grid-template-rows: auto auto; overflow-y: auto; }
+  .mi-stall { grid-template-rows: auto 52px auto; }
+  .mi-dock { position: sticky; bottom: 0; z-index: 4; }
+}
+
 /* ── 横屏和电脑：海报在左，记分纸在右 ── */
-@container mi (width >= 760px) {
+@container mi ((width >= 760px) or ((width >= 640px) and (height < 480px))) {
   .mi-play { grid-template: minmax(0, 1fr) / minmax(0, 1.25fr) minmax(380px, 1fr); }
+  .mi-counter::after { display: none; }
   .mi-side { margin-top: -44px; padding: 58px 22px 0; }
   .mi-top { z-index: 6; }
   .mi-row { --row: clamp(24px, 7.8cqh, 66px); }
@@ -545,12 +594,14 @@
   .mi-app :is(.mi-lobby, .mi-final) > footer { grid-row: 12; align-self: end; bottom: 0; margin: 0; padding: 12px 0 20px; }
   #mi-room-actions[data-open] { position: absolute; z-index: 5; left: 0; width: 55%; bottom: 10px; padding: 0; background: none; }
 }
-@container mi (width >= 760px) and (height < 480px) {
+@container mi (width >= 640px) and (height < 480px) {
   .mi-top { height: 34px; }
   .mi-app .mi-tool { min-height: 34px; }
   .mi-side { margin-top: -34px; padding: 36px 12px 0; }
   .mi-row { --row: 25px; }
   .mi-cell > b { font-size: 16px; }
+  .mi-cell:has(> i[data-b="S"]) > b { font-size: 14px; }
+  .mi-cell > i[data-b="S"] svg { width: 19px; height: 19px; }
   .mi-need i { width: 12px; height: 12px; }
   .mi-meter { height: 24px; margin-bottom: 3px; }
   .mi-side .mi-foot { height: 18px; }
@@ -581,14 +632,53 @@
   :is(.mi-entry, .mi-lobby) > :nth-child(2), .mi-final > header { margin-top: 42px; }
   .mi-app :is(.mi-lobby, .mi-final) > footer { padding: 7px 0 10px; }
 }
+/* 小手机横过来：记分纸让出一点宽度，牌名和名牌才放得下 */
+@container mi (640px <= width < 760px) and (height < 480px) {
+  .mi-play { grid-template-columns: minmax(0, 1fr) 320px; }
+  .mi-side { padding-left: 8px; padding-right: 8px; }
+  .mi-app .mi-row { grid-template-columns: 72px repeat(6, minmax(0, 1fr)) minmax(0, 1fr); }
+  .mi-banner { right: 320px; }
+  .mi-market { padding: 0 6px; gap: 4px; }
+  .mi-market .mi-card-art svg { width: 16px; height: 16px; }
+  .mi-market .mi-card-art b { font-size: 12px; letter-spacing: -.4px; }
+  .mi-market .mi-card-art:is([data-n="3"], [data-n="4"]) svg { width: 14px; height: 14px; }
+  .mi-market .mi-card strong { font-size: 12px; }
+  .mi-stall[data-n="5"] .mi-plate { padding: 0 1px; gap: 0 4px; font-size: 12px; }
+  .mi-stall[data-n="5"] .mi-plate svg { width: 11px; height: 11px; }
+  .mi-stall[data-n="5"] .mi-plate > span { gap: 1px; }
+}
+/* 三星格最挤：格子窄时数字和星都小一号 */
+@container mi ((width < 340px) or ((640px <= width < 760px) and (height < 480px))) {
+  .mi-cell > b, .mi-cell:has(> i[data-b="S"]) > b { font-size: 14px; letter-spacing: -.8px; }
+  .mi-cell > i[data-b="S"] svg { width: 17px; height: 17px; }
+  .mi-cell > i:not([data-b="S"]) svg { width: 12px; height: 12px; }
+}
 /* 派对房横屏、顶上还开着规则速览或语音提示条：再矮一截，收紧记分纸，保住「掷骰子」这排按钮 */
-@container mi (width >= 760px) and (height < 325px) {
+@container mi (width >= 640px) and (height < 325px) {
   .mi-side { padding-top: 34px; }
   .mi-row { --row: 21px; }
   .mi-side .mi-foot { display: none; }
   .mi-side:has(.mi-hand) .mi-row { --row: 19px; }
-  .mi-side:has(.mi-hand) .mi-dock { height: 80px; }
+  .mi-side:has(.mi-hand) .mi-dock { height: 75px; }
+  .mi-app .mi-dock .mi-btn.pick { min-height: 44px; }
+  .mi-hand { flex: none; }
   .mi-side:has(.mi-hand) .mi-dock:not(.look) > p { display: none; }
+}
+@container mi (width >= 640px) and (height < 285px) {
+  .mi-side { padding-top: 31px; }
+  .mi-side:has(.mi-hand) .mi-row { --row: 17px; }
+  .mi-meter { height: 21px; margin-bottom: 1px; }
+  .mi-hand:has(> p) { display: none; }
+  .mi-side:has(.mi-hand) .mi-dock { height: 66px; padding-top: 0; padding-bottom: 3px; }
+  .mi-dock > h2 { font-size: 17px; line-height: 19px; }
+  .mi-hand { height: 28px; margin-top: 0; }
+  .mi-app .mi-hand button, .mi-chip { height: 27px; }
+  .mi-chip > strong { line-height: 27px; }
+  .mi-btns { padding: 0 0 2px; }
+  .mi-app .mi-dock .mi-btn, .mi-app .mi-dock .mi-btn.pick { min-height: 40px; }
+  .mi-dock .mi-line p { font-size: 12px; line-height: 1.2; }
+  .mi-dock .mi-line small { display: none; }
+  .mi-app .mi-btn.pick { flex-direction: row; justify-content: center; gap: 8px; }
 }
 @container mi (width >= 1000px) and (height >= 600px) {
   .mi-top h1 { font-size: 28px; }
