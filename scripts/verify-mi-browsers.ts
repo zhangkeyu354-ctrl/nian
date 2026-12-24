@@ -1,7 +1,8 @@
 // 美味水果串浏览器验收：先 npm run build 再运行。两部 390×844 手机，只用界面点击：
 //   普通房：建房、加入、开局、打完、中途刷新、看对手、结算、再来一局。派对房：选游戏、开局、打完、回派对房结算。单人：和亚瑟打完一局。
+//   满座：派对房 1 人加 4 个电脑，开着「规则速览」，换着小屏和横屏量版式。
 // 每换一种画面就检查：没有横向溢出，牌桌一屏放下，骰子在盘里，字不小于 12px，控制台零报错。
-// MI_ONLY=normal / party / solo 只跑一段；MI_OUT、MI_SEED、MI_SIZE=360x640、MI_LEVEL=0/1/2 可改；MI_ALL=1 每种画面都截图。
+// MI_ONLY=normal / party / solo / crowd 只跑一段；MI_OUT、MI_SEED、MI_SIZE=360x640、MI_LEVEL=0/1/2 可改；MI_ALL=1 每种画面都截图。
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, openSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,14 +41,17 @@ async function check(p: Page, where: string) {
     const play = document.querySelector<HTMLElement>(".mi-play"), side = document.querySelector<HTMLElement>(".mi-side");
     if (play && play.scrollHeight > play.clientHeight + 2) out.push(`牌桌放不下，多 ${play.scrollHeight - play.clientHeight}px`);
     if (side && side.scrollHeight > side.clientHeight + 2) out.push(`记分纸那栏放不下，多 ${side.scrollHeight - side.clientHeight}px`);
-    const guests = document.querySelector(".mi-guests")?.getBoundingClientRect(); if (guests && guests.height < 52) out.push(`仓鼠只剩 ${Math.round(guests.height)}px 高`);
-    const tray = document.querySelector(".mi-tray")?.getBoundingClientRect(); if (tray) for (const d of document.querySelectorAll<HTMLElement>(".mi-tray .mi-die")) { const r = d.getBoundingClientRect(); /* 弹出来的途中会缩小，按排版的宽度算 */ if (d.offsetWidth < 30 || r.left < tray.left || r.right > tray.right || r.top < tray.top - 8 || r.bottom > tray.bottom + 4) { out.push(`骰子出盘或太小：${d.offsetWidth}px`); break; } }
+    const guests = document.querySelector(".mi-guests")?.getBoundingClientRect(); if (guests && guests.height < (root.clientHeight < 505 ? 36 : 52)) out.push(`仓鼠只剩 ${Math.round(guests.height)}px 高`);
+    const tray = document.querySelector(".mi-tray")?.getBoundingClientRect(); if (tray) for (const d of document.querySelectorAll<HTMLElement>(".mi-tray .mi-die")) { const r = d.getBoundingClientRect(); /* 弹出来的途中会缩小，按排版的宽度算 */ if (d.offsetWidth < 30 || r.left < tray.left || r.right > tray.right || r.top < tray.top - 8 || r.bottom > tray.bottom + 4) { out.push(`骰子出盘或太小：${d.offsetWidth}px，共 ${document.querySelectorAll(".mi-tray .mi-die").length} 颗，上 ${Math.round(r.top - tray.top)} 下 ${Math.round(tray.bottom - r.bottom)}`); break; } }
     for (const b of document.querySelectorAll<HTMLElement>(".mi-app button")) {
       const r = b.getBoundingClientRect(); if (!r.width || b.closest(".mi-hand")) continue;
       if (r.left < -1 || r.right > innerWidth + 1) out.push(`按钮出屏：${b.textContent}`);
       if (b.scrollWidth > b.clientWidth + 2 && !b.matches(".mi-die, .mi-guest, .mi-slot")) out.push(`按钮字放不下：${b.textContent}`);
     }
     for (const c of document.querySelectorAll<HTMLElement>(".mi-market .mi-card")) if ([...c.children].filter(x => getComputedStyle(x).visibility !== "hidden").some(x => x.scrollWidth > x.clientWidth + 1 || x.scrollHeight > x.clientHeight + 2)) { out.push(`能力牌放不下：${c.textContent}`); }
+    const plate = document.querySelector(".mi-plate")?.getBoundingClientRect(); if (plate) for (const e of document.querySelectorAll(".mi-slot:not([data-on]) > em")) if (e.getBoundingClientRect().bottom > plate.top) { out.push("能力牌的价钱被名牌盖住"); break; }
+    const dock = document.querySelector<HTMLElement>(".mi-dock"); if (dock && (dock.scrollHeight > dock.clientHeight + 1 || dock.getBoundingClientRect().bottom > innerHeight + 1)) out.push("操作台放不下");
+    for (const c of document.querySelectorAll(".mi-side .mi-cell:not([data-m]):has(> i)")) { const box = c.getBoundingClientRect(), n = c.querySelector("b")!.getBoundingClientRect(), i = c.querySelector("i")!.getBoundingClientRect(); if (n.left < box.left - 1 || i.right > box.right + 2) { out.push(`记分格挤出去了：${c.textContent}`); break; } }
     for (const el of document.querySelectorAll<HTMLElement>(".mi-app *")) if ([...el.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim()) && parseFloat(getComputedStyle(el).fontSize) < 12) { out.push(`字小于 12px：${el.className || el.tagName} ${el.textContent!.slice(0, 12)}`); break; }
     return out;
   });
@@ -81,7 +85,7 @@ async function step(p: Page): Promise<string> {
 }
 const title = (p: Page) => p.evaluate(() => document.querySelector(".mi-dock h2, .mi-dock.look strong")?.textContent ?? "");
 async function drive(pages: [Page, string][], until: () => Promise<boolean>, tag: string, each?: () => Promise<void>) {
-  let idle = Date.now(), n = 0, last = ""; const seen = new Set<string>();
+  let idle = Date.now(), n = 0, last = "", heads = ""; const seen = new Set<string>();
   while (!await until()) {
     let acted = false;
     for (const [p, who] of pages) {
@@ -89,6 +93,8 @@ async function drive(pages: [Page, string][], until: () => Promise<boolean>, tag
       if (head && !seen.has(who + key)) { seen.add(who + key); await check(p, `${tag}${who} ${head}`); if (process.env.MI_ALL) await shot(p, `${tag}${who}-${String(++n).padStart(2, "0")}-${key.replace(/[^\p{L}#]/gu, "").slice(0, 16)}`); }
       try { const did = await step(p); if (did) { if (who + head + did !== last) { last = who + head + did; acted = true; } if (process.env.MI_DEBUG) console.log(Math.round(performance.now()), who, head, "→", did); } } catch (e) { if (process.env.MI_DEBUG) console.log(who, String(e).slice(0, 160)); /* 画面正在变，下一圈再试 */ }
     }
+    // 电脑多时好几回合都不用自己动手，操作台上的话在变就算有进展
+    const now = (await Promise.all(pages.map(([p]) => title(p)))).join(); if (now !== heads) { heads = now; idle = Date.now(); }
     if (acted) idle = Date.now(); else await pages[0][0].waitForTimeout(80);
     if (Date.now() - idle > 40_000) { for (const [p, who] of pages) await p.screenshot({ path: `${out}/卡住-${who}.png` }); throw new Error(tag + "40 秒没有进展"); }
     await each?.();
@@ -128,9 +134,22 @@ async function solo() {
   await a.getByTestId("mi-level-" + (process.env.MI_LEVEL ?? 1)).click(); await a.waitForTimeout(400); await shot(a, "30-单人-准备"); await a.getByTestId("mi-start").click(); await a.locator(".mi-play").waitFor(); await a.locator('.mi-banner[data-kind="arthur"]').waitFor({ timeout: 9000 }); await shot(a, "31-单人-亚瑟掷骰");
   await drive([[a, "单人"]], async () => await a.locator(".mi-final").count() > 0, "单人"); await a.waitForTimeout(3600); await check(a, "单人结算"); await shot(a, "32-单人-结算"); await a.getByTestId("mi-again").click(); await a.locator(".mi-alone").waitFor(); results.push("单人：选难度、亚瑟先走、打完整局、结算、再来一局"); await a.context().close();
 }
+async function crowd() {
+  const a = await phone("满座"); await a.setViewportSize({ width: 360, height: 640 }); await a.goto(base + "/?party=new"); await a.locator(".party-lobby").waitFor({ timeout: 20000 });
+  await a.locator('.party-games button[data-game="mi"]').click(); await a.waitForTimeout(300); await a.locator(".party-detail .party-start-button").click(); await a.locator(".mi-lobby").waitFor({ timeout: 20000 });
+  for (let n = 2; n <= 5; n++) { await a.getByTestId("mi-add-bot").click(); await a.locator(`.mi-people li:not(.add):nth-child(${n})`).waitFor(); }
+  await a.getByTestId("mi-start").click(); await a.locator(".mi-play").waitFor(); await a.locator(".party-brief-bar").waitFor(); await a.waitForTimeout(1200);
+  for (const [w, h] of [[360, 640], [360, 600], [390, 664], [390, 844], [667, 375], [740, 360], [844, 390]]) { await a.setViewportSize({ width: w, height: h }); await a.waitForTimeout(200); await check(a, `满座 ${w}×${h}`); await shot(a, `40-满座-${w}x${h}`); }
+  await a.setViewportSize({ width: 360, height: 640 });
+  // 手里有牌、轮到自己时横过来，是最挤的时候
+  await drive([[a, "满座"]], async () => await a.locator(".mi-hand button").count() > 0 && await a.getByTestId("mi-roll").count() > 0, "满座");
+  await a.getByTestId("mi-roll").click(); await a.locator('.mi-play[data-phase="roll"] .mi-dock .mi-btns .mi-btn').first().waitFor(); await a.waitForTimeout(1500);
+  for (const [w, h] of [[740, 360], [667, 375], [844, 390], [360, 600], [360, 640]]) { await a.setViewportSize({ width: w, height: h }); await a.waitForTimeout(200); await check(a, `满座有牌 ${w}×${h}`); await shot(a, `41-满座有牌-${w}x${h}`); }
+  results.push("满座：5 人开着规则速览，七种屏幕版式，再打到手里有牌"); await a.context().close();
+}
 process.on("SIGTERM", () => { server.kill("SIGKILL"); process.exit(1); });
 let fail: unknown;
-try { if (!only || only === "normal") await normal(); if (!only || only === "party") await party(); if (!only || only === "solo") await solo(); } catch (e) { fail = e; }
+try { if (!only || only === "normal") await normal(); if (!only || only === "party") await party(); if (!only || only === "solo") await solo(); if (!only || only === "crowd") await crowd(); } catch (e) { fail = e; }
 await browser.close(); server.kill("SIGKILL");
 for (const r of results) console.log("✓", r);
 for (const l of layout) console.log("版式：", l);
