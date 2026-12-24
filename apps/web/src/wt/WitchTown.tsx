@@ -144,10 +144,10 @@ function describe(e: any, nameOf: (id?: string) => string) {
 
 /* ================================================================ app */
 /** 名字按座位宽度缩小，尽量整个放得下；最小 10 号，再长就由样式收成省略号 */
-function nameSize(name: string, seat: { seatW: number; dense: boolean }, gavel: boolean) {
+function nameSize(name: string, seat: { seatW: number; dense: boolean }, gavel: boolean, most = seat.dense ? 13 : 14) {
   const room = seat.seatW - (seat.dense ? 14 : 45) - (gavel ? 15 : 0);
   const width = [...name].reduce((sum, c) => sum + (c.charCodeAt(0) < 0x2e80 ? 0.62 : 1), 0);
-  return Math.max(10, Math.min(seat.dense ? 13 : 14, Math.floor(room / width * 2) / 2));
+  return Math.max(10, Math.min(most, Math.floor(room / width * 2) / 2));
 }
 
 export function WitchTown(party: { code?: string; token?: string } = {}) {
@@ -606,7 +606,7 @@ function Table({ snap, act, busy, conn, say, name, setName, claim, roomAction }:
           const selected = sel ? sel.targetId === p.id || sel.recipientId === p.id : nightSel === p.id;
           const active = snap.stage === "game" && (v?.turnPlayerId === p.id && phase === "day" || pending?.actorId === p.id || pending?.playerId === p.id);
           return <React.Fragment key={k}><button data-testid={`wt-seat-${i}`} data-player={p.id} className={`wt-seat ${p.id === me ? "wt-self" : ""} ${active ? "wt-active" : ""} ${pickable ? "wt-pickable" : ""} ${selected ? "wt-selected" : ""} ${!p.alive ? "wt-dead-seat" : ""} ${recentHit ? (hit > 0 ? "wt-hit" : "wt-shake") : ""} ${acc >= th - 1 && snap.stage === "game" && p.alive ? "wt-near" : ""} ${lobbyP && !lobbyP.connected ? "wt-away" : ""}`} style={style} onClick={() => seatTap(p)} aria-label={`${i + 1}号${p.name}，${charName(p.character)}，${acc}/${th}点指控`}>
-            <span className="wt-seat-person">{!layout.dense && <span className="wt-seat-face"><Portrait index={i}/></span>}<span className="wt-seat-text"><span className="wt-seat-name" style={{ fontSize: nameSize(p.name, layout, hasGavel) }}>{p.name}</span>{!layout.dense && <span className="wt-seat-role">{snap.stage === "lobby" ? (lobbyP?.ready ? "已准备" : "未准备") : charName(p.character)}</span>}</span>{hasGavel && <span className="wt-gavel-chip" title="警长木槌"><Sigil kind="constable"/></span>}</span>
+            <span className="wt-seat-person">{!layout.dense && <span className="wt-seat-face"><Portrait index={i}/></span>}<span className="wt-seat-text"><span className="wt-seat-name" style={{ fontSize: nameSize(p.name, layout, hasGavel) }}>{p.name}</span>{!layout.dense && <span className="wt-seat-role" style={snap.stage === "game" ? { fontSize: nameSize(charName(p.character), layout, hasGavel, 12) } : undefined}>{snap.stage === "lobby" ? (lobbyP?.ready ? "已准备" : "未准备") : charName(p.character)}</span>}</span>{hasGavel && <span className="wt-gavel-chip" title="警长木槌"><Sigil kind="constable"/></span>}</span>
             {snap.stage === "game" ? <span className="wt-accuse-row"><span className={`wt-accuse ${acc >= th ? "is-full" : ""}`}><i style={{ width: `${Math.min(100, acc / th * 100)}%` }}/></span><b key={acc} className={acc ? "wt-bump" : ""}>{acc}/{th}</b></span> : <span className="wt-accuse-row"><b>{lobbyP?.host ? "房主" : ""}</b></span>}
             {snap.stage === "game" && <span className="wt-seat-public">{!layout.dense && <span className="wt-hand-count" title={`手牌${p.handCount}张`}>▤{p.handCount}</span>}{blues.slice(0, blueIcons).map(c => <span key={c.id} className="wt-effect-token" title={cardInfo(c.kind).name}><Sigil kind={c.kind === "black_cat" ? "cat" : c.kind}/></span>)}{blues.length > blueIcons && <span className="wt-more" title={`另有${blues.length-blueIcons}张蓝牌，点座位查看全部`}>+{blues.length - blueIcons}</span>}<span className={`wt-tryal-counts ${p.revealedTryals.includes("witch") ? "is-witch" : ""}`} title={`已公开${p.revealedTryals.length}张 / 隐藏${p.hiddenTryalCount}张审判牌`} aria-label={`已公开${p.revealedTryals.length}张，隐藏${p.hiddenTryalCount}张审判牌`}>{p.revealedTryals.length}/{p.hiddenTryalCount}</span></span>}
             {p.id === me && <i className="wt-me-tag wt-me-inside">我</i>}

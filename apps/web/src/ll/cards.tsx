@@ -16,7 +16,7 @@ export function CardFace({card,people,mode,small=false}:{card:number;people:numb
  return <span className="ll-face" data-small={small||undefined}>
   <span className="ll-card-head"><b>{value}</b><strong>{name}</strong><CourtMark rank={art}/></span>
   <span className="ll-card-engraving"><CourtPortrait rank={art} variant={card>=10?card:undefined}/>{!small&&<span className="ll-card-pips" aria-label={qty+" 张同角色牌"}>{Array.from({length:qty},(_,i)=><i key={i}/>)}</span>}</span>
-  {!small&&<span className="ll-card-rule">{rule}</span>}
+  {!small&&<span className="ll-card-rule" data-long={rule.length>36||undefined}>{rule}</span>}
  </span>;
 }
 /** 牌背：酒红底烫金菱格，正中一枚火漆 */

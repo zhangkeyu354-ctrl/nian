@@ -118,9 +118,9 @@ function draw() { acts = $("dlg").classList.contains("on") ? acts : []; drawPlay
 /** 等人做决定的时候，镜头该看哪儿。 */
 function aim() { const d = s.pend; if (!st || !d || s.over) return; if (d !== seen && !picking) { seen = d; if (d.p === I) st.release(); if (d.p >= 0) { if (d.k === "fork" && d.p === I) st.fork(I, d.options); else { st.unmark(); if ((d.k === "buy" || d.k === "rent" || d.k === "build") && TILES[d.tile].price) st.look(d.tile); else if (d.k === "act") st.follow(d.p, d.p !== I ? 13.5 : 14.5); else if (d.k !== "fork") st.face(d.p); } } } }
 function fit() { insets(!!st?.user?.map); }
-/** 全图让开的边：左边是视角按钮，右边是面板。头像条只会算高不会算矮，手机上先留出状态那一行，不然头像条一高一矮地图就跟着动。换窗口大小时重新量。 */
+/** 全图让开的边：横着拿时左边是视角按钮，右边是面板。头像条只会算高不会算矮，手机上先留出状态那一行，不然头像条一高一矮地图就跟着动。换窗口大小时重新量。 */
 let edge = { key: "", t: 0 };
-function steady() { const key = `${view.w}x${view.h}`, t = rect($("ps")).bottom; if (edge.key !== key) edge = { key, t: t + (view.small ? 16 : 0) }; edge.t = Math.max(edge.t, t); st!.inset(edge.t, 0, view.w - rect($("side")).left, rect($("view").querySelector(".see")!).right); }
+function steady() { const key = `${view.w}x${view.h}`, t = rect($("ps")).bottom; if (edge.key !== key) edge = { key, t: t + (view.small ? 16 : 0) }; edge.t = Math.max(edge.t, t); const see = rect($("view").querySelector(".see")!); /* 竖着拿：左右都不让，地图用满宽度，停在头像和视角按钮之间 */ if (view.h > view.w) st!.inset(edge.t, view.h - see.top, 0, 0); else st!.inset(edge.t, 0, view.w - rect($("side")).left, see.right); }
 /** 界面挡住多少，镜头就让开多少。只有几个按钮的时候少让一点，看全图时全让开。 */
 function insets(full: boolean) { if (!st) return; if (st.level === 3 && !st.user) { steady(); return; } if (full && view.small && !picking) { st.inset(rect($("ps")).bottom * 0.7, 0, 0); return; } const p = rect($("side")), t = rect($("ps")).bottom, k = !full && $("pn").className ? 0.55 : 1; st.inset(view.small && !full ? t * 0.55 : t, 0, (view.w - p.left) * k); }
 const me = () => s.players[I] ?? s.players[0];

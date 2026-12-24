@@ -29,6 +29,8 @@
 .ll-face .ll-card-pips{position:absolute;left:3cqw;top:3cqw;display:grid;gap:1.6cqw}
 .ll-face .ll-card-pips i{width:3.4cqw;height:3.4cqw;border-radius:50%;background:#ffeec6;box-shadow:0 0 0 1px #6d3547}
 .ll-face .ll-card-rule{padding:4cqw 2.5cqw 2cqw;font:600 max(11px,7.2cqw)/1.4 system-ui,"PingFang SC","Noto Sans SC",sans-serif;color:#4a3431}
+/* 牌小、说明又长（间谍、王子）时缩一号，不让最后一行被牌底切掉 */
+@container (max-width:100px){.ll-face .ll-card-rule[data-long]{font-size:10px;line-height:1.2;padding-inline:1.5cqw}}
 .ll-face[data-small]{aspect-ratio:5/7;height:auto;padding:3%}
 .ll-face[data-small] .ll-card-head{gap:4cqw;padding:0 2cqw 2cqw;grid-template-columns:auto minmax(0,1fr)}
 .ll-face[data-small] .ll-card-head>.ll-court-mark{display:none}

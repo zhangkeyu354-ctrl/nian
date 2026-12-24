@@ -32,7 +32,7 @@
 .un-top-tools .un-btn { min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 11px; border-width: 1.5px; background: #150f33d9; color: var(--un-ink); border-color: #ffffff40; box-shadow: none; }
 
 /* ---------- 座位 ---------- */
-.un-opp { position: absolute; z-index: 3; width: var(--seat); translate: -50% -50%; display: grid; justify-items: center; transition: opacity .3s; }
+.un-opp { position: absolute; z-index: 3; width: var(--seat); translate: -50% -50%; display: grid; /* 名字再长也不撑宽座位，免得压到旁边那家 */ grid-template-columns: minmax(0, 1fr); justify-items: center; transition: opacity .3s; }
 .un-opp.tappable { cursor: pointer; }
 .un-opp.tappable:active { transform: scale(.97); }
 .un-opp.tappable:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 12px; }
