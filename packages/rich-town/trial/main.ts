@@ -5,7 +5,7 @@ import { playTable } from "./table.ts";
 import { PLAY, botMini, show, tomb, tombFall } from "./minis.ts";
 import type { Ctx } from "./minis2.ts";
 import { layout, rect, view } from "./turn.ts";
-import { SUPPORT, Stage, portraits } from "./stage/stage.ts";
+import { SUPPORT, Stage, portraits, type Level } from "./stage/stage.ts";
 import { dice, pic, seeded, self, shout } from "./doodle.ts";
 import { backdrop } from "./scenes.ts";
 import { wear } from "./stage/art.ts"; import { cardFace, kindOf } from "./cardart.ts";
@@ -66,11 +66,15 @@ function drawPlayers() {
   $("ps").innerHTML = s.players.map((P, i) => `<button class="pl" style="--c:${C[i]};--f:var(--f-${st?.user?.p === i ? "see" : i === s.cur && !s.over ? "on" : "p"}${i})${P.out ? ";opacity:.45" : ""}" data-p="${i}" aria-label="看${NM[i]}">${face[i] ? `<img src="${face[i]}" alt="">` : ""}<span class="in"><b><span>${NM[i]}</span><small>${P.out ? "出局" : `${s.mode.team ? "甲乙丙丁"[teamOf(s, i)] + "队 " : ""}第${no(i)}`}</small></b><span class="m">${fm(P.cash)}</span></span><span class="s">${tagsOf(P, i) || (!view.small && s.n < 5 ? `点券 ${P.pt}` : "")}</span></button>`).join("");
   $("bar").innerHTML = `<span>第 ${Math.min(s.round + 1, s.rounds)} 轮，共 ${s.rounds} 轮</span><button data-v="dest">目的地 <b>${TILES[s.dest].name}</b></button><button data-v="pool">奖金池 <b>${fm(s.pool)}</b></button>${s.mayor >= 0 ? `<span>市长 <b>${NM[s.mayor]}</b></span>` : ""}`; viewBar();
 }
-/** 右下角的镜头按钮：看全图、回到棋子、看这个人的资料。 */
-function viewBar() { const u = st?.user, w = u?.p; /* 手机上看全图时先收起按钮，回到棋子再放出来 */ $("app").classList.toggle("peek", !!u?.map && view.small && !picking && !s.over); $("view").innerHTML = !st ? "" : `${w !== undefined ? `<button data-v="info" class="lit">${NM[w]}的资料</button>` : ""}${u ? `<button data-v="back" class="lit">回到棋子</button>` : ""}<div class="two">${u?.map ? "" : `<button data-v="map">全图</button>`}<button data-v="log" class="logbtn">日志</button><button data-v="book" class="bookbtn">账单</button></div>`; }
+/** 视角：低、中、高都跟着人，一档比一档远；全图一直停在整张地图。记在这台设备上，只管自己看。 */
+const LEVELS = ["低", "中", "高", "全图"], SEE = ["跟着人走，看得最近", "跟着人走，周围多看几步", "跟着人走，能看到附近几条街", "一直看整张地图，不跟着人跑"];
+const seeAs = (() => { try { const v = Number(localStorage.getItem("rich-town-view")); return (v === 1 || v === 2 || v === 3 ? v : 0) as Level; } catch { return 0 as Level; } })();
+function setSee(l: Level) { if (!st) return; try { localStorage.setItem("rich-town-view", String(l)); } catch { /* 存不了就算了 */ } st.setLevel(l); fit(); toast(`${LEVELS[l]}${l < 3 ? "视角" : ""}：${SEE[l]}`, 1500); }
+/** 左下角的镜头按钮：换视角、看全图、回到棋子、看这个人的资料。 */
+function viewBar() { const u = st?.user, w = u?.p; /* 手机上看全图时先收起按钮，回到棋子再放出来 */ $("app").classList.toggle("peek", !!u?.map && view.small && !picking && !s.over); const l = st?.level ?? 0, more = `${w !== undefined ? `<button data-v="info" class="lit">${NM[w]}的资料</button>` : ""}${u ? `<button data-v="back" class="lit">${l === 3 ? "回到全图" : "回到棋子"}</button>` : ""}`; $("view").innerHTML = !st ? "" : `<div class="high"><div class="see" role="group" aria-label="视角"><span>视角</span>${[3, 2, 1, 0].map((i) => `<button data-v="see${i}" aria-pressed="${l === i}" aria-label="${LEVELS[i]}，${SEE[i]}">${LEVELS[i]}</button>`).join("")}</div>${more ? `<div class="more">${more}</div>` : ""}</div><div class="two"><button data-v="log" class="logbtn">日志</button><button data-v="book" class="bookbtn">账单</button></div>`; }
 $("ps").onclick = (e) => { const p = (e.target as Element).closest("[data-p]")?.getAttribute("data-p"); if (!p) return; if (!st || picking || st.user?.p === +p || s.players[+p].out) playerInfo(+p); else { st.watch(+p); drawPlayers(); } };
 const poolTile = () => mapOf(s).tiles.find((t) => TILES[t].kind === "pool") ?? mapOf(s).start;
-for (const id of ["bar", "view"]) $(id).onclick = (e) => { const v = (e.target as Element).closest("[data-v]")?.getAttribute("data-v"); if (!v) return; if (v === "log") { showLog(); return; } if (v === "book") { showBook(); return; } if (!st) { if (v === "dest") tileInfo(s.dest); else if (v === "pool") tileInfo(poolTile()); return; } if (v === "map") { insets(true); st.overview(); } else if (v === "back") st.release(); else if (v === "info") playerInfo(st.user!.p!); else st.visit(v === "dest" ? s.dest : poolTile()); drawPlayers(); };
+for (const id of ["bar", "view"]) $(id).onclick = (e) => { const v = (e.target as Element).closest("[data-v]")?.getAttribute("data-v"); if (!v) return; if (v === "log") { showLog(); return; } if (v === "book") { showBook(); return; } if (!st) { if (v === "dest") tileInfo(s.dest); else if (v === "pool") tileInfo(poolTile()); return; } if (v.startsWith("see")) { setSee(+v[3] as Level); return; } if (v === "back") st.release(); else if (v === "info") playerInfo(st.user!.p!); else st.visit(v === "dest" ? s.dest : poolTile()); drawPlayers(); };
 let toastT = 0; function toast(t: string, ms = 1300) { const b = $("toast"); b.innerHTML = t; b.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => b.classList.remove("on"), fast ? ms * 0.5 : ms) as unknown as number; }
 type Btn = [string, () => void, string?, boolean?];
 let acts: (() => void)[] = []; const B = ([t, f, c, off]: Btn) => { acts.push(f); return `<button class="${c ?? ""}" data-f="${acts.length - 1}" ${off ? "disabled" : ""}>${t}</button>`; };
@@ -107,8 +111,11 @@ function draw() { acts = $("dlg").classList.contains("on") ? acts : []; drawPlay
 /** 等人做决定的时候，镜头该看哪儿。 */
 function aim() { const d = s.pend; if (!st || !d || s.over) return; if (d !== seen && !picking) { seen = d; if (d.p === I) st.release(); if (d.p >= 0) { if (d.k === "fork" && d.p === I) st.fork(I, d.options); else { st.unmark(); if ((d.k === "buy" || d.k === "rent" || d.k === "build") && TILES[d.tile].price) st.look(d.tile); else if (d.k === "act") st.follow(d.p, d.p !== I ? 13.5 : 14.5); else if (d.k !== "fork") st.face(d.p); } } } }
 function fit() { insets(!!st?.user?.map); }
+/** 全图让开的边：左边是视角按钮，右边是面板。头像条只会算高不会算矮，手机上先留出状态那一行，不然头像条一高一矮地图就跟着动。换窗口大小时重新量。 */
+let edge = { key: "", t: 0 };
+function steady() { const key = `${view.w}x${view.h}`, t = rect($("ps")).bottom; if (edge.key !== key) edge = { key, t: t + (view.small ? 16 : 0) }; edge.t = Math.max(edge.t, t); st!.inset(edge.t, 0, view.w - rect($("side")).left, rect($("view").querySelector(".see")!).right); }
 /** 界面挡住多少，镜头就让开多少。只有几个按钮的时候少让一点，看全图时全让开。 */
-function insets(full: boolean) { if (!st) return; if (full && view.small && !picking) { st.inset(rect($("ps")).bottom * 0.7, 0, 0); return; } const p = rect($("side")), t = rect($("ps")).bottom, k = !full && $("pn").className ? 0.55 : 1; st.inset(view.small && !full ? t * 0.55 : t, 0, (view.w - p.left) * k); }
+function insets(full: boolean) { if (!st) return; if (st.level === 3 && !st.user) { steady(); return; } if (full && view.small && !picking) { st.inset(rect($("ps")).bottom * 0.7, 0, 0); return; } const p = rect($("side")), t = rect($("ps")).bottom, k = !full && $("pn").className ? 0.55 : 1; st.inset(view.small && !full ? t * 0.55 : t, 0, (view.w - p.left) * k); }
 const me = () => s.players[I] ?? s.players[0];
 
 async function act(p: number, a: Action) {
@@ -156,7 +163,7 @@ function crowd(mine?: Action) { if (net) { if (mine) void send(mine); return; } 
 
 /* ---------- 第一次碰到时的一句话 ---------- */
 const TIPS: Record<string, string> = {
-  act: "点下面掷骰子，点数就是步数", act2: "掷骰子之前可以先用道具，点“道具”看看手里有什么", act3: "点上面的头像能看别人在哪，点“全图”看整张地图", act4: "“更多”里能买股票，股票也算你的钱",
+  act: "点下面掷骰子，点数就是步数", act2: "掷骰子之前可以先用道具，点“道具”看看手里有什么", act3: "点上面的头像能看别人在哪。左下角能换视角，选“全图”就一直看着整张地图", act4: "“更多”里能买股票，股票也算你的钱",
   buy: "买下来，别人停在这里就要给你付租", build: "要自己走到这块地才能盖，楼越高租越贵", rent: "停在别人的地上要付租，免租卡可以躲一次", fork: "大圈工资多但路远，小圈能早点回银行", bank: "每次路过银行都发工资，存款月底还能多一成",
   firm: "买得最多的人当老板，月底按股份分钱", site: "只有在这里，才能给不在脚下的地加盖", shop: "道具要用点券买，点券在路上捡，玩小游戏也能挣", free: "被关的人不能收租，恶人放出来会去找别人麻烦", magic: "可以给自己挑好的，也可以给别人挑坏的",
   lotto: "买的号码一直有效，中了就把奖金池全拿走", stake: "这里用点券玩，不花现金", duel: "挑一个人比一场小游戏", react: "这几张能挡住别人的坏招，用不用随你", metro: "坐地铁是去别处最快的办法", task: "任务有期限，挑顺路能做完的接",
@@ -464,7 +471,7 @@ addEventListener("resize", () => { layout(); st?.resize(); if (s) { drawMap(); f
 async function boot() {
   face = portraits(8);
   if (SUPPORT && location.hash !== "#flat") try {
-    await document.fonts.load("40px Stage", "银行").catch(() => {}); document.body.classList.add("d3"); st = new Stage($("map"), $("tags"), NM); st.onView = () => s && drawPlayers();
+    await document.fonts.load("40px Stage", "银行").catch(() => {}); document.body.classList.add("d3"); st = new Stage($("map"), $("tags"), NM); st.level = seeAs; st.onView = () => { if (!s) return; drawPlayers(); fit(); };
     st.info = (p) => { const P = s?.players[p]; return { sub: lead.p === p && lead.left ? `还剩 ${lead.left} 步` : P?.bomb ? `炸弹 ${P.bomb}` : P?.stuck ? `停 ${P.stuck} 回合` : "", on: !!s && s.cur === p && !s.over }; };
     st.onTap = (t, p) => { if (!s) return; if (picking) { if (t && picking.ok.has(t)) { const f = picking.f; picking = null; seen = null; st!.unmark(); st!.release(); f(t); } return; } const d = s.pend; if (!busy && t && d?.k === "fork" && d.p === I) { void act(I, { a: "go", to: t }); return; } if (p >= 0) { st!.watch(p); drawPlayers(); } else if (t) tileInfo(t); };
   } catch (e) { console.warn(e); st = null; $("map").innerHTML = $("tags").innerHTML = ""; document.body.classList.remove("d3"); }
