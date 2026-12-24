@@ -41,6 +41,8 @@ export interface AgView {
   log: LogLine[]; interaction: Interaction; scores: Score[] | null;
   /** 现在能走的行动格；只有轮到自己才有 */
   open: string[];
+  /** 现在派一个人就能打出的手牌、能建的主要改良；只有轮到自己才有 */
+  playable: string[];
   capacities: Record<string, Record<string, number>>;
   draft: DraftProgress | null; parents: { mother: string[]; father: string[] } | null;
   season: unknown; moor: unknown;

@@ -4,8 +4,8 @@ import { hand } from "./num.tsx";
 import { cue } from "./sfx.ts";
 
 /** 把自己的小人拖到行动格上。小人可以从「轮到你」旁边拿，也可以直接从自家门口拿。松手就算派过去，走错了能撤销。 */
-export function useSend(root: RefObject<HTMLElement | null>, on: boolean, me: string | undefined, send: (id: string) => Promise<boolean>) {
-  const go = useRef(send); go.current = send;
+export function useSend(root: RefObject<HTMLElement | null>, on: boolean, me: string | undefined, send: (id: string) => Promise<boolean>, why?: (id: string) => string | null) {
+  const go = useRef(send); go.current = send; const ask = useRef(why); ask.current = why;
   useEffect(() => {
     const el = root.current; if (!el || !on || !me) return; const app = el.closest<HTMLElement>(".ag-app")!;
     let man: HTMLElement | null = null, src: HTMLElement | null = null, over: HTMLElement | null = null, x0 = 0, y0 = 0, moved = false, id = -1;
@@ -25,7 +25,7 @@ export function useSend(root: RefObject<HTMLElement | null>, on: boolean, me: st
       if (e.pointerId !== id) return; id = -1; const to = over, m = man, from = src; over?.removeAttribute("data-over"); over = man = src = null; delete app.dataset.dragging; if (!moved || !m) return;
       const back = () => { const r = from?.getBoundingClientRect(), o = app.getBoundingClientRect(); if (from) delete from.dataset.away; if (r?.width) m.animate([{ transform: m.style.transform }, { transform: `translate(${r.left - o.left + r.width / 2 - 26}px,${r.top - o.top + r.height / 2 - 26}px) scale(.6)` }], { duration: 220, easing: "ease-in" }).onfinish = () => m.remove(); else m.remove(); };
       if (e.type === "pointerup" && to?.dataset.open !== undefined) { const r = m.getBoundingClientRect(); hand.at = { left: r.left, top: r.top, width: r.width, height: r.height }; hand.off = () => { if (from) delete from.dataset.away; m.remove(); hand.off = null; }; void go.current(to.dataset.space!).then(ok => { if (!ok) { hand.at = hand.off = null; back(); } else setTimeout(() => hand.off?.(), 1500); }); }
-      else { if (to) { cue("bad"); rejectFeedback(to.dataset.taken !== undefined ? "这格已经有人了" : "现在去不了这格"); } back(); }
+      else { if (to) { cue("bad"); rejectFeedback(to.dataset.taken !== undefined ? "这格已经有人了" : ask.current?.(to.dataset.space!) ?? "现在去不了这格"); } back(); }
     };
     el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
     return () => { man?.remove(); if (src) delete src.dataset.away; delete app.dataset.dragging; el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", end); el.removeEventListener("pointercancel", end); };

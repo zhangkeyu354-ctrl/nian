@@ -2458,6 +2458,8 @@ export class GameCore {
       if (activeIds.has(action.id) && action.allowAnytimeReentry !== true) continue
       if (action.idleOnly && (this.engineStack.depth() > 0 || options.nestedWindow)) continue
       if (observationGated({ type: 'leaf', actionId: action.id })) continue
+      // 一只牲口都没有就不用提
+      if (action.id === 'reorganize' && !animalKeysForState(this.state).some((key) => (player.resources[key] ?? 0) > 0)) continue
       const doable = this.hookDispatcher.applyIsDoable(
         { actionHooks: this.actionHooks, state: this.state, player, space, actionId: action.id, actionContext },
         action,
@@ -2537,7 +2539,7 @@ export class GameCore {
   private pausingAnytimeEntryIds(): string[] {
     const player = this.getActiveInteractionContext()?.player
     return this.buildAnytimeEntries().filter(({ descriptor, flow }) => {
-      if (descriptor.id === 'discard-goods') return false
+      if (descriptor.id === 'discard-goods' || descriptor.id === 'reorganize') return false
       if (descriptor.id === 'water-cut') return player?.improvements.includes('Major_Joinery') === true && player.resources.wood === 0
       if (descriptor.id !== 'exchange' || !player) return true
       const leaf = flow.children[0]
