@@ -35,6 +35,15 @@ export const catalog: Catalog = {
     { section: "base", name: "规则程序", kind: "community", note: "在开源项目 Open Agricola 上改成联机版，按 Apache-2.0 许可使用，作者 titanxxh 和各位贡献者。", sources: [{ title: "Open Agricola", url: "https://github.com/titanxxh/open-agricola" }] },
     { section: "base", name: "中文卡文", kind: "community", note: "来自 Open Agricola 的中文翻译，少量词句由本站统一。", sources: [{ title: "Open Agricola 中文翻译", url: "https://github.com/titanxxh/open-agricola-i18n" }] },
   ],
+  lv: [
+    { section: "base", name: "豪华版 Royale（2019）· 2–5 人", kind: "official", note: "三轮、大骰、筹码、中立骰和 16 种特别玩法，照出版社英文规则书；写得不清楚的地方再看德文版。", sources: [{ title: "Ravensburger · Las Vegas Royale 英文规则书", url: "https://product-files.ravensburger.cloud/manuals/664467.pdf", locator: "全文，第 5–8 页是特别玩法" }, { title: "Ravensburger · 德文规则书", url: "https://www.ravensburger.org/spielanleitungen/ecm/Spielanleitungen/26918%20anl%202362054.pdf", locator: "第 5–8 页" }] },
+    { section: "base", name: "经典版（2012）· 2–5 人", kind: "official", note: "四轮、每人 8 颗骰子、每家凑够 5 万，照出版社英文规则书。6–8 人照林荫大道扩展。", sources: [{ title: "Ravensburger · Las Vegas 英文规则书", url: "https://www.ravensburger.org/spielanleitungen/ecm/Spielanleitungen/26938_Vegas_EN.pdf", locator: "全文" }] },
+    { section: "base", name: "新版（2025）· 2–6 人", kind: "official", note: "三轮、每家两张钞票、可加老虎机。英文和德文规则书对下一轮谁先手写法不同，照德文版往左传一位。", sources: [{ title: "Ravensburger · 新版英文规则书", url: "https://product-files.ravensburger.cloud/manuals/691322.pdf" }, { title: "Ravensburger · 新版德文规则书", url: "https://product-files.ravensburger.cloud/manuals/691302.pdf" }] },
+    { section: "variant", name: "林荫大道扩展", kind: "official", note: "大钞和彩虹钞、大骰子、踢人骰、老虎机、目标钞票、行动牌，可以任意搭配。照德文规则书。", sources: [{ title: "Las Vegas Boulevard 德文规则书", url: "https://www.spiele4us.de/wp-content/uploads/2022/10/las-vegas-boulevard-erweiterung-n000700180.pdf", locator: "全文" }] },
+    { section: "variant", name: "行动牌用在豪华版", kind: "community", note: "港版豪华版多带十张行动牌，效果和林荫大道的十张对应，照实物照片和中文转写核对。", sources: [{ title: "栢龙玩具 · 港版商品页", url: "https://www.broadwaygamesonline.com/products/las-vegas-royale" }] },
+    { section: "house", name: "规则书没写清的地方", kind: "site", note: "掷出的点数全放不了，就免费跳过。老虎机按骰子点数算总和，大骰不加倍，完全一样就一起出局。关进酒吧先扣小骰。中立骰和灰骰不会成为倒霉鬼。豪华版最后几家第一名是中立骰时，往前一家找先手。被挤下座位的骰子，如果原来那家挂着禁止牌，就回到主人手里。踢人骰可以选择不踢，也不能踢别的踢人骰。包场牌一被追平就收回。", sources: [] },
+    { section: "house", name: "没有做的部分", kind: "site", note: "单人变体、隐藏双色骰、法国版扩展、每人两张行动牌没有做。赌场中文名和说明是本站写的。", sources: [] },
+  ],
   mi: [
     { section: "base", name: "规则 · 2–5 人", kind: "official", note: "掷骰、串水果、划叉、买牌和结束都照出版社规则书和常见问题。", sources: [{ title: "KYF Edition · Miams 规则和常见问题", url: "https://kyf-edition.com/miams/", locator: "规则书全文、网页常见问题" }, { title: "Pegasus · 德文规则书", url: "https://www.pegasus.de/", locator: "Miams，2026 年版" }] },
     { section: "base", name: "六张记分纸", kind: "official", note: "每格的爱心和奖励，照出版社公开的记分纸逐格核对。", sources: [{ title: "KYF Edition · 记分纸", url: "https://kyf-edition.com/miams/", locator: "MI_NotePad_Front，6 页" }] },
