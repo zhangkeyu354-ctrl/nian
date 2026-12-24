@@ -2,11 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import type { GameState } from "../../../packages/shared/src/types.ts";
 import { maps } from "../../../packages/game-engine/src/data.ts";
 import {
-  actorName,
   cardNames,
-  propNames,
-  categoryNames,
-  propLabel,
   boardVisuals,
 } from "../../../packages/game-engine/src/index.ts";
 import { MotionIcon } from "./MotionIcon.tsx";
@@ -19,6 +15,7 @@ import { BoardMotion } from "./BoardMotion.tsx";
 import { BoardFx } from "./BoardFx.tsx";
 import { threatFor } from "./experience-model.ts";
 import { actorColor } from "./playerColors.ts";
+import { standeeSpot } from "./dbd/standee-layout.ts";
 // 路线颜色：提高饱和度与亮度，并在下面垫一条深色描边，保证在棋盘上清楚可辨（2026-10-21）
 const colors: Record<string, string> = {
   blue: "#33a8ff",
@@ -60,10 +57,8 @@ export function Board({
   const layout0 = BOARD_LAYOUT[map.id];
   const W = layout0.width, height = layout0.height;
   const settings = useSettings();
-  const [expanded, setExpanded] = useState(false);
   const [overview, setOverview] = useState(false);
   const [noStandee, setNoStandee] = useState<Set<string>>(() => new Set());
-  const [toolsOpen, setToolsOpen] = useState(false);
   const [size, setSize] = useState({ width: W, height });
   const yScale = 1;
   const [view, setView] = useState({ x: 0, y: 0, w: W, h: height });
@@ -74,14 +69,6 @@ export function Board({
     pointers = useRef(new Map<number, { x: number; y: number }>()),
     last = useRef<{ x: number; y: number; distance: number } | null>(null),
     drag = useRef(false);
-  useEffect(() => {
-    if (!expanded && !overview) return;
-    const old = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = old;
-    };
-  }, [expanded, overview]);
   // 镜头平滑移动（2026-10-21）：自动定位时不再"跳"过去；关闭动画时直接到位
   const anim = useRef(0);
   function moveView(target: { x: number; y: number; w: number; h: number }) {
@@ -104,19 +91,13 @@ export function Board({
     };
     anim.current = requestAnimationFrame(step);
   }
-  // 手机左上角的进度浮签压在地图上：镜头只用它下面那块，最上排的房间名才露得出来
-  function topInset() {
-    const pill = phone && !expanded && !overview ? document.querySelector(".phone-progress-pill") : null;
-    if (!pill || !el.current) return 0;
-    return Math.max(0, Math.min(size.height * 0.4, pill.getBoundingClientRect().bottom + 6 - el.current.getBoundingClientRect().top));
-  }
+  // 地图最上面留一条给播报和危险提示，镜头只用它下面那块，最上排的房间名才露得出来
+  const topInset = () => Math.min(44, size.height * 0.1);
   const reset = () => {
-    cancelAnimationFrame(anim.current);
     const inset = topInset();
-    if (!inset) return setView({ x: 0, y: 0, w: W, h: height });
     const aspect = size.width / Math.max(1, size.height - inset);
     const w = Math.max(W, height * aspect), usable = w / aspect, h = (w * size.height) / size.width;
-    setView({ x: (W - w) / 2, y: (height - usable) / 2 - (h - usable), w, h });
+    moveView({ x: (W - w) / 2, y: (height - usable) / 2 - (h - usable), w, h });
   };
   // 定位：让当前房间及其全部相邻房间同时可见（保留四周安全边距）
   function focus(id = focusRoom) {
@@ -211,10 +192,7 @@ export function Board({
     return () => node.removeEventListener("wheel", f);
   }, [height, size]);
   function pointer(e: React.PointerEvent, kind: string) {
-    const rotated = expanded && window.innerHeight > window.innerWidth;
-    const point = rotated
-      ? { x: e.clientY, y: -e.clientX }
-      : { x: e.clientX, y: e.clientY };
+    const point = { x: e.clientX, y: e.clientY };
     if (kind === "down") {
       pointers.current.set(e.pointerId, point);
       drag.current = false;
@@ -242,7 +220,6 @@ export function Board({
       const dx = center.x - prev.x,
         dy = center.y - prev.y;
       if (Math.abs(dx) + Math.abs(dy) > 2) drag.current = true;
-      const rect = el.current!.getBoundingClientRect();
       cancelAnimationFrame(anim.current);
       setView((v) => {
         const factor =
@@ -268,54 +245,25 @@ export function Board({
   const props = visuals.props;
   return (
     <div
-      className={
-        "board-shell" +
-        (overview ? " board-overview" : "") +
-        (expanded ? " board-expanded" : "") +
-        (toolsOpen ? " tools-open" : " tools-collapsed")
-      }
+      className={"board-shell" + (overview ? " board-overview" : "")}
     >
-      <div className="board-top">
-        <span>{map.name_zh}</span>
-        <div className="zoom-controls">
-          <TapButton onClick={() => focus()} aria-label="定位当前角色">
-            定位
-          </TapButton>
-          {overview && (
-            <TapButton onClick={() => setOverview(false)} aria-label="返回行动">
-              返回
-            </TapButton>
-          )}
-          <TapButton
-            onClick={() => setExpanded((v) => !v)}
-            aria-label="横屏查看棋盘"
-          >
-            {expanded ? "退出横屏" : "横屏"}
-          </TapButton>
-          <TapButton
-            className="tools-toggle"
-            aria-label="显示图例与房间列表"
-            aria-expanded={toolsOpen}
-            onClick={() => setToolsOpen((v) => !v)}
-          >
-            {toolsOpen ? "收起" : "图例"}
-          </TapButton>
-          <TapButton aria-label="缩小地图" onClick={() => zoom(1.25)}>
-            −
-          </TapButton>
-          <TapButton
-            onClick={() => {
-              if (phone) setOverview(true);
-              reset();
-            }}
-            aria-label="复位地图"
-          >
-            全图
-          </TapButton>
-          <TapButton aria-label="放大地图" onClick={() => zoom(0.8)}>
-            ＋
-          </TapButton>
-        </div>
+      <div className="zoom-controls">
+        <TapButton
+          aria-label={overview ? "返回行动" : "复位地图"}
+          aria-pressed={overview}
+          onClick={() => setOverview(!overview)}
+        >
+          {overview ? "放大看" : "看全图"}
+        </TapButton>
+        <TapButton
+          aria-label="定位当前角色"
+          onClick={() => {
+            setOverview(false);
+            focus();
+          }}
+        >
+          定位
+        </TapButton>
       </div>
       <div
         className="map-viewport"
@@ -479,12 +427,7 @@ export function Board({
             const y = sourceY * yScale;
             const occupants = visuals.actors.filter((a) => a.room === n.id);
             const slots = props.filter((p) => p.room === n.id);
-            // 棋子行：避开左上角出生标记；人多时缩小，避免与道具行或彼此重叠
-            const crowded = occupants.length > 4;
-            const tokenSize = crowded ? 58 : 72;
-            const tokenGap = crowded ? 43 : 52;
             const showSpawn = state.phase === "SETUP" && !!n.spawn_faces.length;
-            const tokenStart = n.spawn_faces.length ? -62 : -92;
             const slotGap = Math.min(51, 250 / Math.max(1, slots.length));
             const slotHit = Math.min(62, slotGap);
             const slotIcon = Math.min(56, slotGap - 2);
@@ -657,10 +600,13 @@ export function Board({
                       </g>
                     )}
                   </g>
-                  {occupants.map((a, i) => (
+                  {occupants.map((a, i) => {
+                    const spot = standeeSpot(i, occupants.length), tokenSize = spot.size;
+                    const name = a.id === state.killerId ? "杀手" : a.label.split("·")[0].slice(0, occupants.length > 2 ? 2 : 4), plate = Math.max(46, name.length * 19 + 10);
+                    return (
                     <g
                       key={a.id}
-                      transform={`translate(${tokenStart + i * tokenGap} 10)`}
+                      transform={`translate(${spot.x} ${spot.y})`}
                       data-actor={a.id}
                       data-actor-state={a.state}
                       role={actorInteractive ? "button" : "img"}
@@ -670,7 +616,7 @@ export function Board({
                       onClick={(e) => {
                         e.stopPropagation();
                         click(() =>
-                          phone && reachable
+                          (phone || !actionable.includes(a.id)) && reachable
                             ? onRoom(n.id)
                             : tiny
                               ? phone
@@ -688,9 +634,9 @@ export function Board({
                     >
                       <rect
                         x={-tokenSize / 2 + 4}
-                        y={tokenSize / 2 - (tokenSize / 2 + 82) - 6}
+                        y={tokenSize / 2 - spot.height - 6}
                         width={tokenSize - 8}
-                        height={(tokenSize / 2 + 82) + 30}
+                        height={spot.height + 28}
                         rx="8"
                         fill="transparent"
                         stroke={actionable.includes(a.id) ? "#e6d294" : "none"}
@@ -708,8 +654,8 @@ export function Board({
                         }
                         cx="0"
                         cy={tokenSize / 2 - 3}
-                        rx={tokenSize * (a.id === state.killerId ? 0.78 : 0.56)}
-                        ry={tokenSize * (a.id === state.killerId ? 0.24 : 0.18)}
+                        rx={tokenSize * (a.id === state.killerId ? 0.6 : 0.5)}
+                        ry={tokenSize * (a.id === state.killerId ? 0.19 : 0.16)}
                         fill={actorColor(state, a.id)}
                         stroke={actorColor(state, a.id)}
                       />
@@ -730,9 +676,9 @@ export function Board({
                             className="standee-img"
                             href={`/assets/mobile/standee/${a.asset}.webp`}
                             x={-tokenSize * 0.6}
-                            y={tokenSize / 2 - 4 - (tokenSize / 2 + 82)}
+                            y={tokenSize / 2 - 4 - spot.height}
                             width={tokenSize * 1.2}
-                            height={(tokenSize / 2 + 82)}
+                            height={spot.height}
                             preserveAspectRatio="xMidYMax meet"
                             onError={() => setNoStandee((o) => new Set(o).add(a.asset))}
                           />
@@ -741,18 +687,13 @@ export function Board({
                           )}
                         </g>
                       )}
-                      <text
-                        y={tokenSize / 2 + 22}
-                        textAnchor="middle"
-                        fill={actorColor(state, a.id)}
-                        fontSize="19"
-                        fontWeight="700"
-                        stroke="#071012"
-                        strokeWidth="3"
-                        paintOrder="stroke"
-                      >
-                        {a.label.replace("·", "").slice(0, occupants.length > 2 ? 1 : 3)}
-                      </text>
+                      {/* 名牌：贴在底座上，颜色就是这个人的颜色；受伤时带一道红边 */}
+                      <g className={"name-plate" + (a.wounded ? " is-wounded" : "")} transform={`translate(0 ${tokenSize / 2 + 8})`}>
+                        <rect x={-plate / 2} y="-12" width={plate} height="24" rx="6" fill={actorColor(state, a.id)} />
+                        <text y="7" textAnchor="middle" fontSize="19" fontWeight="800" fill={a.id === state.killerId ? "#fff" : "#0b1113"}>
+                          {name}
+                        </text>
+                      </g>
                       <title>
                         {a.label} ·{" "}
                         {a.state === "hooked"
@@ -764,7 +705,8 @@ export function Board({
                               : "健康"}
                       </title>
                     </g>
-                  ))}
+                    );
+                  })}
                 </g>
                 {slots.map((p, i) => {
                   const px = (i - (slots.length - 1) / 2) * slotGap;
@@ -787,7 +729,7 @@ export function Board({
                       onClick={(e) => {
                         e.stopPropagation();
                         click(() =>
-                          phone && reachable
+                          (phone || !available) && reachable
                             ? onRoom(n.id)
                             : tiny && !available
                               ? phone
@@ -973,48 +915,6 @@ export function Board({
             pointerEvents="none"
           />
         </svg>
-      </div>
-      <div className="board-navigation">
-        <label>
-          查看房间
-          <select
-            aria-label="查看房间"
-            value=""
-            onChange={(e) =>
-              size.width < 950
-                ? zoomRoom(e.target.value)
-                : focus(e.target.value)
-            }
-          >
-            <option value="">选择房间并定位</option>
-            {map.nodes.map((n) => (
-              <option key={n.id} value={n.id}>
-                {n.name_zh}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span>点击亮框道具执行操作 · 拖动与双指缩放</span>
-      </div>
-      <div className="board-legend">
-        <span>
-          <MotionIcon card="blue" size={24} />
-          潜行（蓝）
-        </span>
-        <span>
-          <MotionIcon card="green" size={24} />
-          冲刺（绿）
-        </span>
-        <span>
-          <MotionIcon card="red" size={24} />
-          蹲伏（红）
-        </span>
-        <span>
-          <MotionIcon card="yellow" size={24} />
-          翻越（黄）· 单向箭头
-        </span>
-        <span>锯齿框：可破坏墙壁</span>
-        <span>拖动 / 双指缩放</span>
       </div>
     </div>
   );

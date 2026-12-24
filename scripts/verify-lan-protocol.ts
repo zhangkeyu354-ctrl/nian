@@ -207,8 +207,9 @@ for (const seed of [1701, 2903, 4111]) {
 
 // 服务器重启后，房间从存档恢复到同一状态
 const lastCode = (report.at(-1) as any).code;
+// 服务器收到关闭信号后会先提示玩家、存盘，约 2 秒才退出
 server!.kill();
-await new Promise((r) => setTimeout(r, 300));
+await new Promise((r) => server!.once("exit", r));
 await startServer();
 const after = client();
 const restored = await emit<any>(after.s, EVENTS.join, { code: lastCode });

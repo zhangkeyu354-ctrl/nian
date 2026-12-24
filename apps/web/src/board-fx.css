@@ -79,18 +79,8 @@
 
 /* 顶部动作播报：大字、一句话、不挡操作 */
 .action-callouts { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: min(92vw, 520px); }
-.action-callout { display: flex; align-items: center; gap: 12px; padding: 10px 22px 10px 14px; border-radius: 14px; background: linear-gradient(90deg, rgba(10,12,14,.92), rgba(10,12,14,.78)); border-left: 6px solid var(--c); box-shadow: 0 10px 30px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08); color: #fff; font-weight: 900; font-size: 20px; letter-spacing: .5px; animation: ac-in 2.4s cubic-bezier(.2,1.3,.4,1) forwards; }
-.action-callout .ac-icon { font-size: 28px; width: 38px; text-align: center; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
-.action-callout.tone-danger { background: linear-gradient(90deg, rgba(90,6,6,.95), rgba(30,4,4,.85)); border-left-color: #ff3b30; box-shadow: 0 10px 30px rgba(120,0,0,.5); }
-.action-callout.tone-good { background: linear-gradient(90deg, rgba(10,70,36,.95), rgba(6,30,18,.85)); border-left-color: #4cff8a; }
-.action-callout.tone-info { font-size: 16px; padding: 7px 16px 7px 10px; opacity: .92; }
-.action-callout.tone-info .ac-icon { font-size: 20px; }
-@keyframes ac-in { 0% { opacity: 0; transform: translateY(-14px) scale(.85); } 10% { opacity: 1; transform: none; } 82% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
-[data-motion="off"] .action-callout { animation: none; }
-body:has(.major-notice) .action-callouts { opacity: 0; }
-@media (max-width: 600px) { .action-callouts { top: 30%; } .action-callout { font-size: 17px; } .action-callout .ac-icon { font-size: 22px; } }
-body:has(.dice-overlay) .action-callouts, body:has(.verdict-banner) .action-callouts { opacity: 0; }
-body:has(.action-callout) .toast-feedback { opacity: 0; }
+@media (max-width: 600px) { .action-callouts { top: 30%; } }
+body:has(.dice-overlay) .action-callouts { opacity: 0; }
 
 /* Kenney CC0 粒子贴图（2026-11-05）：叠加发光，配合原有矢量特效 */
 .fx-p { opacity: 0; transform-box: fill-box; transform-origin: center; mix-blend-mode: screen; }

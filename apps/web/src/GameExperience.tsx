@@ -1,39 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import type { GameState } from "../../../packages/shared/src/types.ts";
-import {
-  majorNotices,
-  threatFor,
-  type MajorNotice,
-} from "./experience-model.ts";
+import { threatFor } from "./experience-model.ts";
 import { useSettings } from "./Settings.tsx";
 import { playCue, setMusic } from "./game-sound.ts";
 export function GameExperience({
   state,
   seat,
   masked,
-  error,
-  pending,
-  busy,
 }: {
   state: GameState;
   seat: string | null;
   masked: boolean;
-  error: string;
-  pending: boolean;
-  busy: boolean;
 }) {
   const settings = useSettings();
   const previous = useRef(state);
   const danger = threatFor(state, masked ? null : seat);
   const previousDanger = useRef<string>(danger.level);
-  const [notices, setNotices] = useState<MajorNotice[]>([]);
   const [hurt, setHurt] = useState(false);
   useEffect(() => {
     const prev = previous.current;
     previous.current = state;
     if (prev === state) return;
     const fresh = state.events.slice(prev.events.length);
-    setNotices((q) => [...q, ...majorNotices(state, fresh)].slice(-5));
     if (
       fresh.some(
         (e) =>
@@ -44,9 +32,8 @@ export function GameExperience({
       setHurt(true);
     for (const e of fresh) {
       const cue =
-        e.type === "DICE_ROLLED" || e.type === "SPAWNED"
-          ? "dice"
-          : e.type === "CHECK_RESOLVED"
+        // 骰子声在骰盘开始滚的时候放
+        e.type === "CHECK_RESOLVED"
             ? e.data.kind === "carry" && e.data.result !== "great_success"
               ? "failure"
               : String(e.data.result)
@@ -56,14 +43,6 @@ export function GameExperience({
       if (cue && !masked) playCue(cue, settings.sound, settings.vibration);
     }
   }, [state, seat, masked, settings.sound, settings.vibration]);
-  useEffect(() => {
-    if (!notices.length || busy) return;
-    const t = setTimeout(
-      () => setNotices((q) => q.slice(1)),
-      settings.effectiveAnimations ? 1900 : 1700,
-    );
-    return () => clearTimeout(t);
-  }, [notices[0]?.seq, settings.effectiveAnimations, busy]);
   useEffect(() => {
     if (!hurt) return;
     const t = setTimeout(() => setHurt(false), 1000);
@@ -98,38 +77,12 @@ export function GameExperience({
           }
         >
           <span>
-            {danger.level === "same" ? "杀手就在这里" : "杀手正在附近"}
+            {danger.level === "same" ? "杀手和你同一个房间" : "杀手就在隔壁"}
           </span>
         </div>
       )}
       {hurt && (
         <div className="injury-edge" data-testid="injury-stamp">
-          <strong>受伤</strong>
-        </div>
-      )}
-      {!!notices.length && !busy && (
-        <div
-          className={"major-notice notice-" + notices[0].kind}
-          key={notices[0].seq}
-          data-testid="major-notice"
-          role="status"
-        >
-          <span aria-hidden="true">{notices[0].icon}</span>
-          <div>
-            <strong>{notices[0].title}</strong>
-            <p>{notices[0].detail}</p>
-          </div>
-        </div>
-      )}
-      {pending && (
-        <div className="send-status" role="status">
-          <i />
-          正在发送…
-        </div>
-      )}
-      {!!error && (
-        <div key={error} className="command-rejected" role="status">
-          {error}
         </div>
       )}
     </>
