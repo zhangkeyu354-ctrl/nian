@@ -35,6 +35,14 @@ export const catalog: Catalog = {
     { section: "base", name: "规则程序", kind: "community", note: "在开源项目 Open Agricola 上改成联机版，按 Apache-2.0 许可使用，作者 titanxxh 和各位贡献者。", sources: [{ title: "Open Agricola", url: "https://github.com/titanxxh/open-agricola" }] },
     { section: "base", name: "中文卡文", kind: "community", note: "来自 Open Agricola 的中文翻译，少量词句由本站统一。", sources: [{ title: "Open Agricola 中文翻译", url: "https://github.com/titanxxh/open-agricola-i18n" }] },
   ],
+  mi: [
+    { section: "base", name: "规则 · 2–5 人", kind: "official", note: "掷骰、串水果、划叉、买牌和结束都照出版社规则书和常见问题。", sources: [{ title: "KYF Edition · Miams 规则和常见问题", url: "https://kyf-edition.com/miams/", locator: "规则书全文、网页常见问题" }, { title: "Pegasus · 德文规则书", url: "https://www.pegasus.de/", locator: "Miams，2026 年版" }] },
+    { section: "base", name: "六张记分纸", kind: "official", note: "每格的爱心和奖励，照出版社公开的记分纸逐格核对。", sources: [{ title: "KYF Edition · 记分纸", url: "https://kyf-edition.com/miams/", locator: "MI_NotePad_Front，6 页" }] },
+    { section: "base", name: "42 张能力牌", kind: "secondary", note: "照牌面图鉴整理，部分牌再和实物照片、出版社常见问题对过。中文牌名和说明是本站写的。", sources: [{ title: "Kuribodo · 42 张牌图鉴", url: "https://kuribodo.com/bga_miams/" }, { title: "Board Game Arena · 规则说明", url: "https://ja.doc.boardgamearena.com/Gamehelpmiams" }] },
+    { section: "variant", name: "一个人玩 · 和亚瑟比", kind: "official", note: "三档难度照规则书的单人玩法。", sources: [{ title: "KYF Edition · Miams 规则书", url: "https://kyf-edition.com/miams/", locator: "单人模式" }] },
+    { section: "house", name: "规则书没写清的地方", kind: "site", note: "红骰和重掷标记各只有 12 枚，拿完就没有。牌堆抽完不重洗。抽到或捡回的牌马上能用，市场买的下回合生效。盲抽也能打折，但不算黄牌或粉牌免费。“六个同”有 6 个以上就算。“捡粉牌”不能捡回自己。“纸上加倍”也算首列奖和安慰奖。用粉牌数水果时，数进去的棉花糖就定下来了。", sources: [] },
+    { section: "house", name: "界面上的帮忙", kind: "site", note: "棉花糖和能变的水果由网站自动安排，先保证串得成，再让黄牌拿得最多。60 秒没划叉由电脑代划。", sources: [] },
+  ],
   gh: [
     { section: "base", name: "基础版 · 2–4 人", kind: "official", note: "56 位客人、48 名员工、骰子行动、皇帝和目标，照 2022 年修订的英文规则书。", sources: [{ title: "Lookout Games · 2022 英文规则书", url: "https://www.lookout-spiele.de/upload/en_grandaustriahotel.html_GAH_Retail21_Rules_152_EN_WEB.pdf", locator: "全文，员工附录" }] },
     { section: "variant", name: "华尔兹：舞会、名人、各家酒店、万能钥匙等五个模块", kind: "official", note: "五个模块可以任意搭配，照扩展规则书。", sources: [{ title: "Lookout Games · Let's Waltz 英文规则书", url: "https://www.lookout-spiele.de/upload/en_gah_letswaltz.html_GAH_Lets_Walz_Retail_Rules_163_EN_WEB.pdf", locator: "模块 1–5、员工附录" }] },
