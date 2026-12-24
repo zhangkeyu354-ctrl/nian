@@ -59,7 +59,7 @@ describe("农场主房间", () => {
     for (let i = 0; i < 3000 && room.phase !== "over"; i++) { f.pass(AG_BOT_MS + 1); room.tick(AG_BOT_MS, true); }
     const party = agricolaParty(f.store); expect(party.result(room.code)).toBeNull();
     const now = Date.now(), clock = vi.spyOn(Date, "now").mockReturnValue(now + PARTY_FINAL_MS + 50), end = party.result(room.code)!; clock.mockRestore(); expect(end.finished).toBe(true); expect([...end.ranking].sort()).toEqual([0, 1]);
-    const v = room.snapshot().view!, best = v.scores!.reduce((a, b) => b.total > a.total ? b : a); expect(room.file.players[end.ranking[0]].name).toBe(best.playerName);
+    const v = room.snapshot().view!, top = Math.max(...v.scores!.map(x => x.total)); expect(v.scores!.find(x => x.playerName === room.file.players[end.ranking[0]].name)!.total).toBe(top); // 同分再比剩下的建材，所以只比分数，不比名字
     expect(new AgRooms(f.dir, f.clock).get(room.code)!.phase).toBe("over");
   }, 40_000);
   it("真实连接：入座、开局、冒用座位和旧版本被拒；派对房抢不了座", async () => {
