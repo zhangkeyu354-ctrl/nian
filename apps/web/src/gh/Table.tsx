@@ -71,8 +71,9 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
     const whites = s.dice.some(d => d.v === v && d.c == null), colored = s.dice.find(d => d.v === v && d.c != null)?.c ?? null;
     cue("tap"); setSel({ k: "die", v, color: whites || !n ? null : colored, as: v === 6 ? 1 : v, boost: false, ...(n ? {} : { from: near[0] }) });
   };
-  const tapGuest = (slot: number) => { if (s.queue[slot] == null) return; if (askedGuest) return void doTodo({ slot }); cue("tap"); setSel(sel?.k === "guest" && sel.slot === slot ? null : { k: "guest", slot }); };
-  const tapTable = (i: number) => { if (todo?.kind === "fill") { if (total(missing(p.cafe[i]))) return void doTodo({ table: i }); return reject("这位客人已经上齐了"); } if (todo || me < 0) return; cue("tap"); setSel(sel?.k === "table" && sel.i === i ? null : { k: "table", i }); };
+  // 点客人只是看介绍，按了确定才算数：接客会补一张新牌，按错了撤不回来
+  const tapGuest = (slot: number) => { if (s.queue[slot] == null) return; cue("tap"); setSel(sel?.k === "guest" && sel.slot === slot ? null : { k: "guest", slot }); };
+  const tapTable = (i: number) => { if (todo?.kind === "fill") { if (!total(missing(p.cafe[i]))) return reject("这位客人已经上齐了"); } else if (todo || me < 0) return; cue("tap"); setSel(sel?.k === "table" && sel.i === i ? null : { k: "table", i }); };
   const leaving = sel?.k === "table" && myTurn && !todo && p.cafe[sel.i] && complete(s, me, p.cafe[sel.i]) ? sel.i : -1;
   const marks = useMemo(() => {
     const m = new Map<number, string>(); if (!mine) return m;
@@ -123,7 +124,7 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
     {others ? <Opening snap={snap} me={me} mine={mine} names={names} send={send} busy={busy} todo={todo}/> : <>
       <Scene round={s.round}><b className="gh-round">第 {s.round} 轮<small>{TIME[s.round]}</small></b><span className="gh-visit" data-now={[3, 5, 7].includes(s.round) || undefined}><Icon k="emperor" size={17}/>{[3, 5, 7].includes(s.round) ? "这轮结束皇帝来访" : `第 ${s.round < 3 ? 3 : s.round < 5 ? 5 : 7} 轮后皇帝来访`}</span></Scene>
       <section className="gh-queue" aria-label="排队的客人">{s.queue.map((id, slot) => id == null ? <div key={slot} className="gh-guest none" data-slot={slot}/> :
-        <div key={slot + ":" + id} className="gh-queue-in" data-drag={"guest:" + slot}><GuestCard id={id} slot={slot} price={guestCost(s, who, slot, askedGuest)} geared={s.solo?.gears.includes(id)} picked={sel?.k === "guest" && sel.slot === slot || askedGuest} onClick={() => tapGuest(slot)}/></div>)}</section>
+        <div key={slot + ":" + id} className="gh-queue-in" data-drag={"guest:" + slot}><GuestCard id={id} slot={slot} price={guestCost(s, who, slot, askedGuest)} geared={s.solo?.gears.includes(id)} picked={sel?.k === "guest" ? sel.slot === slot : askedGuest} onClick={() => tapGuest(slot)}/></div>)}</section>
       <section className="gh-counter" aria-label="骰子">
         {[1, 2, 3, 4, 5, 6].map(v => {
           const dice = s.dice.filter(d => d.v === v).sort((a, b) => (a.c ?? -1) - (b.c ?? -1)), n = dice.length;
@@ -145,7 +146,7 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
       <section className="gh-home" data-who={who} aria-label={me >= 0 ? "我的酒店" : names[who] + "的酒店"}>
         <div className="gh-hotel-wrap" data-cells>{<HotelDrop><Hotel s={s} who={who} marks={marks} onCell={tapCell}/></HotelDrop>}</div>
         <div className="gh-cafe" data-drop="cafe" data-four={tables(p) > 3 || undefined}>{Array.from({ length: tables(p) }, (_, i) => <div key={i} className="gh-table-in" data-drop={"table:" + i} data-drag={p.cafe[i] && complete(s, who, p.cafe[i]) ? "table:" + i : undefined}>
-          <CafeTable s={s} who={who} t={p.cafe[i]} i={i} plan={plan(i)} picked={sel?.k === "table" && sel.i === i} hot={todo?.kind === "fill" && !!p.cafe[i] && total(missing(p.cafe[i])) > 0} onClick={() => tapTable(i)} onTake={placing || serving ? k => takeBack(i, k) : undefined}/></div>)}</div>
+          <CafeTable s={s} who={who} t={p.cafe[i]} i={i} plan={plan(i)} picked={sel?.k === "table" && sel.i === i} hot={todo?.kind === "fill" && sel?.k !== "table" && !!p.cafe[i] && total(missing(p.cafe[i])) > 0} onClick={() => tapTable(i)} onTake={placing || serving ? k => takeBack(i, k) : undefined}/></div>)}</div>
       </section>
       <section className="gh-stock" data-who={who} aria-label="厨房和钱">
         <span data-res="money"><Icon k="coin"/><Num v={p.money} k={who + ":money"}/></span>
@@ -220,10 +221,11 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
       <div className="gh-seg" role="group" aria-label="餐饮">{FOOD.map(i => <button type="button" key={i} aria-pressed={k.item === i} onClick={() => setSel({ ...k, item: i })}><ItemToken k={i}/>{ITEM_NAME[i].slice(-2)}</button>)}</div>
       <div className="gh-row-btns"><button type="button" className="gh-btn quiet" onClick={() => setSel(null)}>不拿</button><button type="button" className="gh-btn main" disabled={busy} onClick={() => void send({ type: "KEY", item: k.item, as: k.as })}>拿走钥匙</button></div></>;
   }
-  function guestPanel(slot: number) {
-    const g = guest(s.queue[slot]!), cost = guestCost(s, who, slot), why = whyGuest(slot);
-    return <>{head(<><i className="gh-dot" data-color={g.color}/>{g.name}，{g.vp} 分</>, <>要{orderText(g.order)}。{g.color === "G" ? "能住任何颜色的房间" : `要住${COLOR_NAME[g.color]}色房间`}{g.roomOnly ? "，不能去舞厅" : ""}</>)}<p className="gh-reward">送走时：{fxLine(g.fx)}</p>
-      <div className="gh-row-btns"><button type="button" className="gh-btn quiet" onClick={() => setSel(null)}>再看看</button><button type="button" className="gh-btn main" data-testid="gh-host" disabled={busy || !!why} onClick={() => void send({ type: "GUEST", slot })}>{why || (cost ? `接待，付 ${cost} 克朗` : "免费接待")}</button></div></>;
+  /** ask 是正在等玩家选客人的奖励；手上有别的待办时也能点客人看介绍，只是不能接。 */
+  function guestPanel(slot: number, ask?: Todo, tabs?: ReactNode) {
+    const g = guest(s.queue[slot]!), cost = guestCost(s, who, slot, !!ask), why = ask ? cost > p.money ? `还差 ${cost - p.money} 克朗` : "" : todo ? "先做完手上的事" : whyGuest(slot);
+    return <>{tabs}{head(<><i className="gh-dot" data-color={g.color}/>{g.name}，{g.vp} 分</>, <>要{orderText(g.order)}。{g.color === "G" ? "能住任何颜色的房间" : `要住${COLOR_NAME[g.color]}色房间`}{g.roomOnly ? "，不能去舞厅" : ""}</>)}<p className="gh-reward">送走时：{fxLine(g.fx)}</p>
+      <div className="gh-row-btns"><button type="button" className="gh-btn quiet" onClick={() => setSel(null)}>再看看</button><button type="button" className="gh-btn main" data-testid="gh-host" disabled={busy || !!why} onClick={() => void (ask ? doTodo({ slot }) : send({ type: "GUEST", slot }))}>{why || (ask?.setup ? "就选这位" : cost ? `接待，付 ${cost} 克朗` : "免费接待")}</button></div></>;
   }
   function tablePanel(i: number) {
     const t = p.cafe[i], g = guest(t.id), ok = leaving === i, rooms = checkinCells(p, t.id).length, ball = ok && s.opts.m1 && !g.roomOnly, seats = ball ? danceSeats(s, me).length : 0, miss = missing(t);
@@ -238,6 +240,7 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
     const skip = !t.must && <button type="button" className="gh-btn quiet" data-testid="gh-skip" disabled={busy} onClick={() => void send({ type: "SKIP", id: t.id })}>{t.n > 1 && t.kind === "room" || s.phase === "turn" && t.kind === "room" ? "不准备了" : "不用这个奖励"}</button>;
     const wrap = (title: ReactNode, sub: ReactNode, body: ReactNode, ...btn: ReactNode[]) => <>{tabs}{head(title, sub)}{body}<div className="gh-row-btns">{undo()}{skip}{btn}</div></>;
     const discount = (d?: number) => d === undefined || d === 0 ? "照价" : d >= 99 ? "免费" : `便宜 ${d} 克朗`;
+    if (sel?.k === "guest" && s.queue[sel.slot] != null) return guestPanel(sel.slot, t.kind === "guest" ? t : undefined, tabs);
     switch (t.kind) {
       case "place": {
         const rest = ITEMS.filter(k => left[k] > 0), n = total(left as never);
@@ -250,8 +253,14 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
       case "split": return <Split key={t.id} tabs={tabs} undo={undo()} n={t.n} money={p.money} busy={busy} ok={money => doTodo({ money })}/>;
       case "room": return wrap(t.setup ? `开局准备房间，还要 ${t.n} 间` : `准备房间，还能 ${t.n} 间`, `${t.disc ? discount(t.disc) + "。" : ""}点亮着的格子，要挨着已有的房间${t.occ ? "，准备好直接住满" : ""}`, null);
       case "occ": return wrap(`选 ${t.n} 间空房变成住客房`, t.src, null);
-      case "guest": return wrap(t.fill ? "免费接 1 位客人，点单直接上齐"  : s.solo?.gears.length ? "点 1 位客人，带齿轮的要付 1 克朗" : "点 1 位客人，免费接待", t.setup ? "这是开局的第一位客人" : `${t.src}，还能接 ${t.n} 位`, null);
-      case "fill": return wrap("点 1 位客人，点单直接上齐", t.src, null);
+      case "guest": return wrap(t.fill ? "选 1 位客人免费接待，点单直接上齐" : s.solo?.gears.length ? "选 1 位客人，带齿轮的要付 1 克朗" : "选 1 位客人，免费接待", (t.setup ? "这是开局的第一位客人" : `${t.src}，还能接 ${t.n} 位`) + "。点一下先看介绍", null);
+      case "fill": {
+        const at = sel?.k === "table" ? p.cafe[sel.i] : undefined, i = sel?.k === "table" ? sel.i : -1;
+        if (!at) return wrap("选咖啡厅里 1 位客人，点单直接上齐", t.src, null);
+        const g = guest(at.id), miss = missing(at);
+        return <>{tabs}{head(<><i className="gh-dot" data-color={g.color}/>{g.name}，{g.vp} 分</>, `还差${ITEMS.filter(k => miss[k]).map(k => ITEM_NAME[k] + (miss[k] > 1 ? "×" + miss[k] : "")).join("、")}`)}<p className="gh-reward">送走时：{fxLine(g.fx)}</p>
+          <div className="gh-row-btns"><button type="button" className="gh-btn quiet" onClick={() => setSel(null)}>再看看</button><button type="button" className="gh-btn main" data-testid="gh-ok" disabled={busy} onClick={() => doTodo({ table: i })}>给这位上齐</button></div></>;
+      }
       case "demolish": return wrap("选 1 间房拆掉", t.src, null);
       case "hire": return wrap(`雇 1 名员工（${discount(t.disc)}）`, t.src === "雇员工" ? "从手牌里选" : t.src, null, <button type="button" key="see" className="gh-btn main" onClick={() => setHush(false)}>看手牌选人</button>);
       case "draw3": return wrap("从 3 名员工里雇 1 名", discount(t.disc), null, <button type="button" key="see" className="gh-btn main" onClick={() => setHush(false)}>看这 3 名员工</button>);

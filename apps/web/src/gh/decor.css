@@ -78,3 +78,6 @@
 /* 矮屏：屋顶压低，把高度让给房间 */
 @container gh (height < 760px) and (width < 760px) { .gh-top { height: 42px; } .gh-app .gh-play > .gh-home .gh-hotel { grid-template-rows: 10px repeat(4, minmax(0, 1fr)) 2px; } .gh-home .gh-roof { height: 10px; } .gh-home :is(.gh-attic, .gh-smoke) { display: none; } .gh-floor-no { height: 14px; font-size: 12px; line-height: 1; } .gh-app .gh-home .gh-room > small { height: 13px; line-height: 11px; top: 1px; } .gh-panel { margin-top: 4px; } }
 @container gh (width >= 560px) and (height < 520px) { .gh-play { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, .8fr); } .gh-home { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+
+/* 奖励要选咖啡厅里的客人时，能选的那几桌描一圈黄边 */
+.gh-app .gh-table[data-hot] { box-shadow: 0 0 0 3px var(--brass), 0 2px 0 3px var(--ink); }
