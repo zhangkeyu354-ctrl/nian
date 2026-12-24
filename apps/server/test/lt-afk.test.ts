@@ -1,8 +1,9 @@
+import { RETURN_MS } from "../src/empty-table.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { LTRoomStore } from "../src/lt-rooms.ts";
+import { LTRoom, LTRoomStore } from "../src/lt-rooms.ts";
 
 const dirs: string[] = [];
 function makeRoom(n = 4) {
@@ -128,5 +129,18 @@ describe("骗子酒馆 挂机接替与投票", () => {
     expect(r.file.kicked).toEqual([]);
     expect(r.snapshot(null, Date.now(), oldTok).kicked).toBeUndefined();
     expect(r.idByToken(newTok)).toBeTruthy();
+  });
+});
+
+describe("全桌掉线再陆续回来", () => {
+  it("骗子酒馆：先回来的人不会触发代打，这一步至少再留 25 秒，重启后也还在", () => {
+    const store = new LTRoomStore(mkdtempSync(join(tmpdir(), "lt-back-"))), r = store.create(), tokens = ["甲", "乙"].map(n => r.claim(n)); r.lobby(tokens[0]!, { type: "START" });
+    const ids = tokens.map(t => r.idByToken(t)!), now = r.state!.deadline! + 60_000;
+    expect(r.present).toBe(false); ids.forEach(id => { r.connections.set(id, 0); r.awaySince.set(id, now - 90_000); }); expect(r.present).toBe(false);
+    r.awaySince.delete(ids[0]!); expect(r.welcomeBack(now)).toBe(true); r.connections.set(ids[0]!, 1); expect(r.present).toBe(true);
+    expect(r.tick(now + RETURN_MS - 1)).toBe(false); expect(r.botTick(now + RETURN_MS - 1)).toBe(false); expect(r.file.commands).toHaveLength(0);
+    const again = new LTRoom(structuredClone(r.file)); expect(again.state!.deadline).toBe(now + RETURN_MS);
+    const { deadlineHold: _, ...old } = structuredClone(r.file); expect(new LTRoom(old).state!.deadline).toBe(now - 60_000);
+    expect(r.tick(now + RETURN_MS)).toBe(true); expect(new LTRoom(structuredClone(r.file)).state!.deadline).toBe(r.state!.deadline);
   });
 });

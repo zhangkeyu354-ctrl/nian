@@ -1,3 +1,4 @@
+import { RETURN_MS } from "../src/empty-table.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -113,5 +114,17 @@ describe("一智千金挂机托管", () => {
     expect(room.file.kicked).toEqual([]);
     expect(room.file.vote).toBeNull();
     expect(room.isKicked(tokens[1])).toBe(false);
+  });
+});
+
+describe("全桌掉线再陆续回来", () => {
+  it("一智千金：只剩 5 秒时有人先回来，至少再留 25 秒；时间本来就够的不变", () => {
+    let now = 1_000_000; const r = WWRoom.create("ABCD", mkdtempSync(join(tmpdir(), "ww-back-")), { clock: () => now }), a = r.claim("甲"), b = r.claim("乙"), c = r.claim("丙");
+    r.action(a.token, 1, { type: "SET_SETTINGS", count: 3 } as never, now); r.action(a.token, 2, { type: "READY" } as never, now);
+    for (const x of [b, c]) r.action(x.token, 1, { type: "READY" } as never, now);
+    r.action(a.token, 3, { type: "START" } as never, now);
+    const full = r.file.deadline!; expect(r.file.state!.phase).toBe("ANSWER"); r.welcomeBack(now); expect(r.file.deadline).toBe(full);
+    now = full - 5000; r.welcomeBack(now); now += RETURN_MS - 1000; expect(r.tick(now)).toBe(false); expect(r.file.state!.phase).toBe("ANSWER");
+    now += 1000; expect(r.tick(now)).toBe(true); expect(r.file.state!.phase).toBe("BET");
   });
 });

@@ -1,4 +1,5 @@
 import { cutName } from "./name.ts";
+import { afterEmpty } from "./empty-table.ts";
 import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -36,6 +37,8 @@ export interface LTRoomFile {
   commands: Command[];
   vote?: LTVoteState | null;
   kicked?: string[];
+  /** 全桌掉线后有人回来，这一步的倒计时延到 until；at 是当时走到第几步，走了下一步就作废 */
+  deadlineHold?: { at: number; until: number };
 }
 
 const VOTE_MS = 60_000;
@@ -51,8 +54,23 @@ export class LTRoom {
     if (file.stage === "game") {
       let s = this.create();
       for (const c of file.commands) s = reduceLT(s, c);
+      const hold = file.deadlineHold;
+      if (hold && hold.at === file.commands.length && s.deadline !== null) s.deadline = Math.max(s.deadline, hold.until);
       this.state = s;
     }
+  }
+  /** 有没有真人连着 */
+  get present() { return [...this.connections.values()].some((n) => n > 0); }
+  /** 全桌都掉线后第一个人回来：先别替还没连上的人出牌。 */
+  welcomeBack(at = Date.now()) {
+    for (const id of this.awaySince.keys()) this.awaySince.set(id, at);
+    const s = this.state;
+    if (!s || s.phase !== "PLAY" || s.deadline === null) return false;
+    const until = afterEmpty(s.deadline, at);
+    if (until === s.deadline) return false;
+    s.deadline = until;
+    this.file.deadlineHold = { at: this.file.commands.length, until };
+    return true;
   }
   get code() { return this.file.code; }
   private create() {
@@ -401,7 +419,8 @@ export function attachLiarsTavern(io: Server, dataDir: string, opts: { maxRooms:
     if (room.timer) clearTimeout(room.timer);
     room.timer = null;
     const s = room.state;
-    if (!s || s.phase === "FINISHED") return;
+    // 没有真人在场就停住，免得没人看着就把这局打完；有人回来时 attach 会再排
+    if (!s || s.phase === "FINISHED" || !room.present) return;
     const now = Date.now();
     const timeout = s.deadline === null ? Infinity : Math.max(0, s.deadline - now) + 50;
     const delay = Math.min(timeout, room.botDelay(now) ?? Infinity);
@@ -443,8 +462,10 @@ export function attachLiarsTavern(io: Server, dataDir: string, opts: { maxRooms:
         socket.leave(sockRoom(socket.data.ltRoom.code));
         socket.data.ltSeat = null;
       }
+      const empty = !room.present;
       if (seat && socket.data.ltSeat !== seat) room.connections.set(seat, (room.connections.get(seat) ?? 0) + 1);
       if (seat) room.awaySince.delete(seat);
+      if (seat && empty && room.welcomeBack()) store.save(room);
       socket.data.ltRoom = room;
       socket.data.ltSeat = seat;
       socket.join(sockRoom(room.code));
