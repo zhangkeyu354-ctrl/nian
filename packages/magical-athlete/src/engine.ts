@@ -89,6 +89,7 @@ export function createMAGame(opts: CreateMAOptions): MAState {
     ...(opts.settings?.secondWindPreview === true ? { secondWindPreview: true } : {}),
     ...(opts.settings?.secondWindPreview === true && opts.settings?.secondWindOnly === true ? { secondWindOnly: true } : {}),
     ...(opts.settings?.twistMatchDeck === true ? { twistMatchDeck: true as const } : {}),
+    ...(opts.settings?.deadlockProof === true ? { deadlockProof: true as const } : {}),
     races,
     variant,
     deal,
@@ -292,6 +293,8 @@ interface Ctx {
   unforcedEpoch?: number;
   romanticSeen?: Map<string, string>;
   provingForcedTurn?: boolean;
+  /** 证明死局时：任何真正随机的骰子都算「还能脱困」 */
+  provingDeadlock?: boolean;
   proofRolls?: number[];
   proofRollIndex?: number;
   unforcedDie?: boolean;
@@ -312,7 +315,7 @@ function ask(s: MAState, c: Ctx, d: Decision): string {
 
 /** Semantic state, excluding only replay/display metadata. */
 function stateKey(s: MAState, includeScores = true) {
-  const { lastRoll: _roll, stalemateSeen: _seen, ...r } = race(s);
+  const { lastRoll: _roll, stalemateSeen: _seen, turnsSeen: _turns, ...r } = race(s);
   return JSON.stringify({
     ...s, log: [], version: 0, turn: null, pending: null,
     players: includeScores ? s.players : s.players.map(p => ({ ...p, chips: [] })),
@@ -1134,7 +1137,11 @@ function racerDie(s: MAState, c: Ctx, t: Token) {
       c.unforcedDie = true;
       c.unforcedEpoch = (c.unforcedEpoch ?? 0) + 1;
     }
+    if (!stunner && c.provingDeadlock) throw new ProofBudget();
+    const rng = s.rng;
     let raw = d6(s);
+    // 被锁成 1 的骰子不影响局面；还原随机数，这样随机数一变就说明用到了别的随机
+    if (c.provingDeadlock) s.rng = rng;
     if (!stunner && c.provingForcedTurn) {
       const index = c.proofRollIndex ?? 0;
       if (index >= 12) throw new ProofBudget();
@@ -2162,7 +2169,7 @@ function turnUnit(s: MAState, c: Ctx) {
 }
 
 function forcedTurnKey(s: MAState, ignoreCurrent = false, ignoreAwards = false) {
-  const { forcedCycle: _anchor, forcedCycleBlocked: _blocked, stalemateSeen: _stalemate, ...r } = race(s);
+  const { forcedCycle: _anchor, forcedCycleBlocked: _blocked, stalemateSeen: _stalemate, turnsSeen: _turns, ...r } = race(s);
   // USER_RULING 2026-10-29: added star/skill awards do not prevent a forced
   // repeat. Keep every score value that can change a later legal outcome.
   const sensitive = ignoreAwards
@@ -2469,12 +2476,13 @@ function setupUnit(s: MAState, c: Ctx) {
 // ---------------------------------------------------------------- 单元调度
 const strip = (s: MAState) => JSON.stringify({ ...s, turn: null, pending: null });
 
-function runUnit(snapshot: string, answers: string[], provingForcedTurn = false, proofRolls?: number[]): {
+function runUnit(snapshot: string, answers: string[], provingForcedTurn = false, proofRolls?: number[], provingDeadlock = false): {
   s: MAState; need: Decision | null; unforcedDie?: boolean; continuation?: boolean; proofDie?: boolean;
 } {
   const s: MAState = JSON.parse(snapshot);
   const c: Ctx = {
     provingForcedTurn,
+    provingDeadlock,
     proofRolls,
     answers,
     i: 0,
@@ -2613,10 +2621,74 @@ function checkpointStalemate(s: MAState): MAState {
   return s;
 }
 
+const DEADLOCK_BUDGET = 256;
+function digest(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+/**
+ * 死局证明（2026-11-25 房规：完整局面重复、且没有选择可以脱困，就结束本场）。
+ * 从当前回合开头出发，走遍每个选择；只有全部分支都没有随机骰、没有得分变化、没有结束比赛，
+ * 而且都能绕回现在这个完整局面，才算死局。走不完或拿不准时一律当作还能继续。
+ */
+function provenDeadlock(s: MAState): boolean {
+  const r = race(s);
+  if (!s.settings.deadlockProof || !r.setup || s.forcedRolls?.length) return false;
+  if (!r.twist?.fixedDice && !holders(s, "sw_stunner").length) return false;
+  // 先看这个局面本场是否出现过，出现过才值得花时间证明；摘要撞了也只是多证明一次
+  const seen = r.turnsSeen ?? [];
+  const mark = digest(stateKey({ ...s, rng: 0 }));
+  if (!seen.includes(mark)) {
+    r.turnsSeen = [...seen.slice(-63), mark];
+    return false;
+  }
+  const start: MAState = JSON.parse(strip(s));
+  start.log = [];
+  const key = (x: MAState) => stateKey(x);
+  const chips = JSON.stringify(start.players.map((p) => p.chips));
+  const initial = key(start);
+  const nodes = new Map([[initial, strip(start)]]);
+  const cameFrom = new Map<string, Set<string>>();
+  const paths = [{ node: initial, answers: [] as string[] }];
+  for (let budget = 0; paths.length; budget++) {
+    if (budget >= DEADLOCK_BUDGET) return false;
+    const { node, answers } = paths.pop()!;
+    let res: ReturnType<typeof runUnit>;
+    try {
+      res = runUnit(nodes.get(node)!, answers, false, undefined, true);
+    } catch {
+      return false;
+    }
+    if (res.s.rng !== start.rng || res.s.phase !== "race" || race(res.s).over || race(res.s).index !== r.index ||
+      JSON.stringify(res.s.players.map((p) => p.chips)) !== chips) return false;
+    if (res.need) {
+      for (const option of res.need.options) paths.push({ node, answers: [...answers, option.value] });
+      continue;
+    }
+    const next = key(res.s);
+    if (!cameFrom.has(next)) cameFrom.set(next, new Set());
+    cameFrom.get(next)!.add(node);
+    if (!nodes.has(next)) {
+      res.s.log = [];
+      nodes.set(next, strip(res.s));
+      paths.push({ node: next, answers: [] });
+    }
+  }
+  const returns = new Set([initial]);
+  for (const node of returns) for (const from of cameFrom.get(node) ?? []) returns.add(from);
+  return returns.size === nodes.size;
+}
+
 /** 自动推进到下一个需要有人选择的地方 */
 function advance(s: MAState): MAState {
   for (let guard = 0; guard < 1000; guard++) {
     if (s.phase !== "race" || !s.race || s.race.over) return s;
+    if (provenDeadlock(s)) {
+      log(s, "所有人的骰子都被锁住，怎么选都会回到同样的局面；本场结束，已得分与已冲线名次保留。未冲线者不获奖牌。");
+      endRace(s);
+      continue;
+    }
     const snapshot = strip(s);
     const res = runUnit(snapshot, []);
     if (res.need) {

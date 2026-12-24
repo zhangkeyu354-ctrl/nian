@@ -40,6 +40,8 @@ export interface Token {
 export interface RaceState {
   /** Server-only exact states seen at mandatory decision boundaries this race. */
   stalemateSeen?: string[];
+  /** 本场各回合开头的局面摘要，只在 deadlockProof 开着时记，用来发现局面重复 */
+  turnsSeen?: number[];
   /** Stable identifier; the finale shares index with its scheduled race. */
   instanceId?: string;
   twist?: { triggered: boolean; remaining: number[]; drawn: number[]; reversed?: boolean; chips?: number[]; fixedDice?: Record<string, number>; monster?: { pos: number; finished?: boolean }; finalePending?: boolean };
@@ -171,6 +173,8 @@ export interface Settings {
   secondWindOnly?: boolean;
   /** 2026-11-26 用户要求：Twist 事件整局（Match）共用一副 13 张牌、不放回。缺省 = 旧房间每场重开 13 张（保证旧存档重放一致） */
   twistMatchDeck?: true;
+  /** 2026-12-24：骰子全被锁住的死局自动结束本场。缺省 = 旧房间不检查（保证旧存档重放一致） */
+  deadlockProof?: true;
   races: number;
   /** standard：每人每场 1 名；double：2 人局 / 3 人双选手变体，每人每场 2 名 */
   variant: "standard" | "double";

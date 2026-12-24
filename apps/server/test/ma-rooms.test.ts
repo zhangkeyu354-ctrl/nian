@@ -21,6 +21,7 @@ describe("魔法运动员房间", () => {
     expect(restored.state).toEqual(room.state);
     expect(restored.file.bananaBackwardPass).toBe(true);
     expect(restored.state!.settings.independentMasterminds).toBe(true);
+    expect(restored.state!.settings.deadlockProof).toBe(true);
   });
 
   it("旧存档缺少香蕉版本字段时，重放保持旧规则和旧状态结构", () => {
@@ -32,9 +33,11 @@ describe("魔法运动员房间", () => {
     const oldFile = structuredClone(room.file);
     delete oldFile.bananaBackwardPass;
     delete oldFile.independentMasterminds;
+    delete oldFile.deadlockProof;
     const restored = new MARoom(oldFile);
     expect(restored.state!.settings).not.toHaveProperty("bananaBackwardPass");
     expect(restored.state!.settings).not.toHaveProperty("independentMasterminds");
+    expect(restored.state!.settings).not.toHaveProperty("deadlockProof");
     const d = restored.state!.draft!;
     const token = restored.file.players.find(p => p.playerId === d.order[d.step])!.token;
     restored.apply(token, 0, { type: "DRAFT", racer: d.pool[0] });

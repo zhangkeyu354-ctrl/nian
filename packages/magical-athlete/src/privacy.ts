@@ -17,6 +17,7 @@ export function viewForMA(s: MAState, playerId: string | null): MAView {
     delete v.race.forcedCycle;
     delete v.race.forcedCycleBlocked;
     delete v.race.insertionResume;
+    delete v.race.turnsSeen;
   }
   for (const p of v.players)
     if (p.id !== playerId) p.choices = p.choices.map(() => HIDDEN_CHOICE);

@@ -61,6 +61,8 @@ export interface MARoomFile {
   /** Absent on old saves: replay with the old forward-only Banana rule. */
   bananaBackwardPass?: boolean;
   independentMasterminds?: boolean;
+  /** 2026-12-24 起新开的局才有：骰子全被锁住的死局自动结束本场 */
+  deadlockProof?: boolean;
   /** Persisted deadline for a private Swap Meet answer. */
   swapMeetDeadline?: number;
   seed: number;
@@ -102,6 +104,7 @@ export class MARoom {
         ...(this.file.secondWind === true ? { secondWindPreview: true } : {}),
         ...(this.file.secondWind === true && this.file.secondWindOnly === true ? { secondWindOnly: true } : {}),
         ...(this.file.twistMatchDeck === true ? { twistMatchDeck: true } : {}),
+        ...(this.file.deadlockProof === true ? { deadlockProof: true } : {}),
       },
     });
   }
@@ -257,6 +260,7 @@ export class MARoom {
       this.file.bananaBackwardPass = true;
       this.file.independentMasterminds = true;
       this.file.twistMatchDeck = true;
+      this.file.deadlockProof = true;
       this.state = this.create();
     } else throw new Error("BAD_ACTION");
   }
