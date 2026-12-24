@@ -209,7 +209,16 @@ export function useStaged(live: GhSnapshot | null, root: RefObject<HTMLElement |
       if (mine && mine !== turn.current && !s!.turn.die && events[0]?.t !== "undo") {
         cue("turn"); haptic("turn");
         // 单人局只有一个对手，来回很快，不用每次都喊
-        if (fresh && !s!.solo && !document.hidden) { const one: Banner = { id: id.current++, kind: "turn", title: turn.current ? "又轮到你了" : "轮到你了", text: `拿第 ${s!.players[me].dice.length + 1} 颗骰子`, seat: me }; setBanner(one); setTimeout(() => setBanner(x => x?.id === one.id ? null : x), 1100); }
+        if (fresh && !s!.solo && !document.hidden) {
+          const one: Banner = { id: id.current++, kind: "turn", title: turn.current ? "又轮到你了" : "轮到你了", text: `拿第 ${s!.players[me].dice.length + 1} 颗骰子`, seat: me };
+          // 掷骰子的画面还没收，就等它收了再喊；等的时候已经拿了骰子，就不用喊了
+          const call = () => {
+            if (!alive.current || turn.current !== mine) return;
+            if (el?.querySelector(".gh-felt")) { setTimeout(call, 80); return; }
+            setBanner(one); setTimeout(() => setBanner(x => x?.id === one.id ? null : x), 1100);
+          };
+          queueMicrotask(call);
+        }
       }
       turn.current = mine;
     }
