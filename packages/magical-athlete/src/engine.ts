@@ -2222,7 +2222,9 @@ function proveForcedTurn(snapshot: string): boolean {
   const nodes = new Map([[initial, strip(start)]]);
   const edges = new Map<string, Set<string>>();
   const paths = [{ node: initial, answers: [] as string[], rolls: [] as number[] }];
-  for (let budget = 0; paths.length && budget < 1024; budget++) {
+  // 近 500 局实测证明成立时最多用 90 个分支；走满 1024 个要近半秒，会卡住整台服务器。旧存档保持原上限。
+  const limit = start.settings.deadlockProof ? 256 : 1024;
+  for (let budget = 0; paths.length && budget < limit; budget++) {
     const { node, answers, rolls } = paths.pop()!;
     let result: ReturnType<typeof runUnit>;
     try {

@@ -15,7 +15,11 @@ function playOut(room: MARoom, hostToken: string, hostId: string) {
     else if (s.phase === "choose") {
       const me = s.players.find((p) => p.id === hostId)!;
       room.apply(hostToken, v, { type: "CHOOSE", racer: me.hand.find((r) => !me.used.includes(r))! });
-    } else if (s.pending?.player === hostId) room.apply(hostToken, v, { type: "ANSWER", value: s.pending.options[0].value });
+    } else if (s.pending?.player === hostId) {
+      // 真人连着选了很多次也会收手（例如一直喊决斗、谁也没挪动）
+      const stop = s.turn!.answers.length >= 24 && s.pending.options.find((o) => o.value === "no");
+      room.apply(hostToken, v, { type: "ANSWER", value: (stop || s.pending.options[0]).value });
+    }
     else throw new Error("卡住了：" + JSON.stringify(s.pending ?? s.phase));
   }
   throw new Error("步数过多");

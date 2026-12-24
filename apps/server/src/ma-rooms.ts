@@ -28,6 +28,8 @@ const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_PLAYERS = 8;
 const MIN_PLAYERS = 2;
 const RACES = 4;
+/** 人机在同一回合里最多随便选这么多次，之后有「不用」就选「不用」 */
+const BOT_PATIENCE = 24;
 const SWAP_MEET_TIMEOUT_MS = 60_000;
 const DEFAULT_SCHEDULE: TrackId[] = ["mild", "wild", "mild", "wild"];
 
@@ -314,7 +316,9 @@ export class MARoom {
       const free = bot?.hand.filter((r) => !bot.used.includes(r)) ?? [];
       if (bot && free.length) cmd = { type: "CHOOSE", player: bot.id, racer: pick(free) };
     } else if (s.pending && this.isBot(s.pending.player) && s.pending.options.length) {
-      cmd = { type: "ANSWER", player: s.pending.player, value: pick(s.pending.options).value };
+      // 同一回合已经选了很多次（比如决斗者一直喊决斗、谁也没挪动）：能不用技能就不用，免得大家干等
+      const stop = (s.turn?.answers.length ?? 0) >= BOT_PATIENCE && s.pending.options.find((o) => o.value === "no");
+      cmd = { type: "ANSWER", player: s.pending.player, value: (stop || pick(s.pending.options)).value };
     }
     if (!cmd) return false;
     this.state = reduceMA(s, cmd);
