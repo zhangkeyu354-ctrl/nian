@@ -7,13 +7,12 @@ import "./scene-fx.css";
  * 场景氛围（2026-11-05，CC0 素材）：
  * - 背景：按地图换一张昏暗场景图；对局结束换成胜负背景
  * - 雾：棋盘上缓慢飘动的烟雾层
- * - 转场：新一轮开始 / 杀手回合开始 / 对局结束时，播放一次遮罩转场
+ * - 转场：新一轮开始 / 对局结束时，播放一次遮罩转场
  * 只看公开状态；全部不接收点击；关闭动画时只保留静态背景。
  */
 const T = "/assets/cc0/transitions/";
 const KINDS = {
   round: { file: "Dissolve01_17", color: "#0b0f12", label: "" },
-  killer: { file: "Slash02_17", color: "#3a0406", label: "" },
   over: { file: "Melt01_15", color: "#050505", label: "" },
 } as const;
 type K = keyof typeof KINDS;
@@ -33,7 +32,6 @@ export function SceneFx({ state }: { state: GameState }) {
     if (old === state || !effectiveAnimations) return;
     let k: K | null = null;
     if (state.winner && !old.winner) k = "over";
-    else if (state.turn?.actorId === state.killerId && old.turn?.actorId !== state.killerId) k = "killer";
     else if (state.round !== old.round && state.round > 1) k = "round";
     if (!k) return;
     const id = Date.now();
@@ -50,12 +48,6 @@ export function SceneFx({ state }: { state: GameState }) {
         aria-hidden="true"
         style={{ backgroundImage: `url(/assets/cc0/bg/${bg}.webp)` }}
       />
-      {state.winner && (
-        <div className={"scene-over scene-over-" + state.winner} aria-hidden="true" style={{ backgroundImage: `linear-gradient(180deg, rgba(5,6,7,.15), rgba(5,6,7,.75)), url(/assets/cc0/bg/${bg}.webp)` }}>
-          <strong>{state.winner === "killer" ? "献祭完成" : "逃出生天"}</strong>
-          <span>{state.winner === "killer" ? "杀手获胜" : "逃生者获胜"}</span>
-        </div>
-      )}
       {run && (
         <div
           key={run.id}

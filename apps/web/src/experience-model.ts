@@ -1,8 +1,5 @@
-import type { GameState, Event } from "../../../packages/shared/src/types.ts";
-import {
-  actorName,
-  boardVisuals,
-} from "../../../packages/game-engine/src/index.ts";
+import type { GameState } from "../../../packages/shared/src/types.ts";
+import { boardVisuals } from "../../../packages/game-engine/src/index.ts";
 export interface Motion {
   seq: number;
   actorId: string;
@@ -56,42 +53,4 @@ export function skillReason(
   if (used.includes(skill.id)) return "本轮已用过";
   if (blood < skill.cost) return "血点不足";
   return "时机未到";
-}
-export interface MajorNotice {
-  seq: number;
-  kind: string;
-  title: string;
-  actorId: string;
-  detail: string;
-  icon: string;
-}
-export function majorNotices(s: GameState, events: Event[]): MajorNotice[] {
-  const names: Record<string, [string, string]> = {
-    WOUNDED: ["受伤", "✕"],
-    HOOKED: ["挂上钩子", "♜"],
-    ESCAPED: ["逃脱成功", "↗"],
-    SACRIFICE_PROGRESS: ["献祭进度推进", "✦"],
-    GENERATOR_COMPLETED: ["发电机完成", "⚙"],
-    EXIT_GATE_OPENED: ["出口大门开启", "↗"],
-    GAME_OVER: [s.winner === "survivor" ? "逃脱成功" : "献祭完成", "✦"],
-  };
-  return events
-    .filter((e) => names[e.type])
-    .filter(
-      (e) =>
-        e.type !== "WOUNDED" || !s.actors[String(e.data.actorId)]?.lockerId,
-    )
-    .map((e) => ({
-      seq: e.seq,
-      kind: e.type,
-      title: names[e.type][0],
-      icon: names[e.type][1],
-      actorId: String(e.data.actorId ?? ""),
-      detail:
-        e.type === "GENERATOR_COMPLETED"
-          ? `${s.completedGenerators}/4 台发电机`
-          : e.type === "SACRIFICE_PROGRESS"
-            ? `${s.sacrifice}/8 献祭进度`
-            : actorName(String(e.data.actorId ?? "")),
-    }));
 }

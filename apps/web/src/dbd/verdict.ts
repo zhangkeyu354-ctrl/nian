@@ -1,8 +1,5 @@
-import React, { useEffect } from "react";
-import type { Event, GameState } from "../../../packages/shared/src/types.ts";
-import { actorName } from "../../../packages/game-engine/src/index.ts";
-import { checkNames } from "./labels.ts";
-import { actorColor } from "./playerColors.ts";
+import type { Event, GameState } from "../../../../packages/shared/src/types.ts";
+import { actorName } from "../../../../packages/game-engine/src/index.ts";
 
 /** 一次检定的大号结果播报：大成功 / 成功 / 失败 + 后果（2026-10-21） */
 export interface VerdictInfo {
@@ -29,8 +26,8 @@ export function verdictsFrom(s: GameState, events: Event[]): VerdictInfo[] {
     for (let j = i + 1; j < events.length && events[j].type !== "CHECK_RESOLVED"; j++) {
       const x = events[j];
       if (x.type === "PROP_PROGRESS") details.push(`进度 ${x.data.progress}/3`);
-      if (x.type === "GENERATOR_COMPLETED") details.push("发电机修好了！");
-      if (x.type === "ESCAPED") details.push(`${actorName(String(x.data.actorId))} 逃脱！`);
+      if (x.type === "GENERATOR_COMPLETED") details.push("发电机修好了");
+      if (x.type === "ESCAPED") details.push(`${actorName(String(x.data.actorId))} 挣脱了`);
       if (x.type === "SURVIVOR_BECOMES_HEALTHY") details.push(`${actorName(String(x.data.actorId))} 恢复健康`);
       if (x.type === "WOUNDED") details.push(`${actorName(String(x.data.actorId))} 受伤`);
       if (x.type === "BLOODPOINTS" && Number(x.data.delta) > 0)
@@ -48,44 +45,4 @@ export function verdictsFrom(s: GameState, events: Event[]): VerdictInfo[] {
     });
   });
   return out;
-}
-
-const WORDS: Record<string, string> = {
-  great_success: "大成功！",
-  success: "成功",
-  failure: "失败",
-};
-
-export function VerdictBanner({
-  state,
-  verdict,
-  onDone,
-  animate,
-}: {
-  state: GameState;
-  verdict: VerdictInfo;
-  onDone: () => void;
-  animate: boolean;
-}) {
-  useEffect(() => {
-    const t = setTimeout(onDone, animate ? 2600 : 2200);
-    return () => clearTimeout(t);
-  }, [verdict.seq]);
-  const who = verdict.kind === "locker" ? "被占用的储物柜" : actorName(verdict.actorId);
-  return (
-    <div
-      className={"verdict-banner verdict-" + verdict.result}
-      data-testid="verdict"
-      data-result={verdict.result}
-      role="status"
-      aria-live="assertive"
-      onClick={onDone}
-    >
-      <small style={{ color: actorColor(state, verdict.actorId) }}>
-        {who} · {checkNames[verdict.kind] ?? "检定"}
-      </small>
-      <strong>{verdict.kind === "carry" ? (verdict.result === "great_success" ? "挣脱成功！" : "挣脱失败") : (WORDS[verdict.result] ?? "已结算")}</strong>
-      {!!verdict.details.length && <p>{verdict.details.join("　")}</p>}
-    </div>
-  );
 }

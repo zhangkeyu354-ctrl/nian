@@ -3,15 +3,15 @@ import { SeatReclaimDialog } from "./SeatReclaimDialog.tsx";
 import { useRoomDissolve } from "./RoomDissolve.tsx";
 import React, { useEffect, useState } from "react";
 import { KickButton } from "./KickButton.tsx";
-import { maps, chars } from "../../../packages/game-engine/src/data.ts";
+import { maps } from "../../../packages/game-engine/src/data.ts";
 import { actorName } from "../../../packages/game-engine/src/index.ts";
 import { App } from "./App.tsx";
 import { SettingsButton } from "./Settings.tsx";
 import { Token } from "./Token.tsx";
-import { usePhone } from "./MobileDock.tsx";
+import { usePhone } from "./phone-experience.ts";
+import { Draft } from "./dbd/Draft.tsx";
 import { TapButton } from "./TapButton.tsx";
 import { useRoomErrorToast, useTurnAlert } from "./feel/index.ts";
-import { CharacterDetail, characterInfo } from "./CharacterDetail.tsx";
 import { createRoom, useRoom, type NetBinding } from "./net.ts";
 
 const params = () => new URLSearchParams(location.search);
@@ -447,156 +447,6 @@ function LobbyRoom({
 }
 
 /** 选角色：杀手三选一，逃生者每个名额二选一 */
-function DraftRoom({
-  room,
-  code,
-  roomAction,
-}: {
-  room: ReturnType<typeof useRoom>;
-  code: string;
-  roomAction?: React.ReactNode;
-}) {
-  const [error, setError] = useState("");
-  const snap = room.snap!;
-  const l = snap.lobby;
-  const d = l.draft!;
-  const name = (id: string) =>
-    l.players.find((p) => p.playerId === id)?.name ?? "玩家";
-  const mine = d.slots.filter((s) => s.playerId === snap.mySeat);
-  const [slotIndex, setSlotIndex] = useState(0);
-  /** 每个名额当前正在查看的角色（先看技能再确认） */
-  const [looking, setLooking] = useState<Record<string, string>>({});
-  const phone = usePhone();
-  const mapName = maps.maps.find((m) => m.id === d.mapId)?.name_zh;
-  return (
-    <main className="lobby room-flow dbd-lobby">
-      <Brand line={`房间 ${code} · 地图：${mapName}`} />
-      <section className="setup" data-testid="draft-room">
-        <div className="room-title"><p className="draft-banner">
-          杀手是 <strong>{name(d.killerPlayer)}</strong>
-          {d.killerPlayer === snap.mySeat && "（你）"}
-        </p>{roomAction}</div>
-        {phone && mine.length > 1 && (
-          <div className="draft-tabs">
-            {mine.map((s, i) => (
-              <TapButton
-                key={s.slotId}
-                onClick={() => setSlotIndex(i)}
-                aria-pressed={slotIndex === i}
-              >
-                第 {i + 1} 名{s.pick ? " · 已选" : " · 待选"}
-              </TapButton>
-            ))}
-          </div>
-        )}
-        {mine.map(
-          (s, i) =>
-            (!phone || slotIndex === i) && (
-              <div key={s.slotId} className="draft-slot">
-                <h2>
-                  {s.side === "killer"
-                    ? "选你的杀手（三选一）"
-                    : mine.length > 1
-                      ? `选你的第 ${i + 1} 名逃生者（二选一）`
-                      : "选你的逃生者（二选一）"}
-                </h2>
-                <div className="draft-options">
-                  {(s.options ?? []).map((c) => {
-                    const seen = s.pick ?? looking[s.slotId] ?? s.options![0];
-                    return (
-                      <TapButton
-                        key={c}
-                        data-testid={`look-${s.slotId}-${c}`}
-                        className={
-                          "draft-option" +
-                          (s.pick === c ? " on" : "") +
-                          (seen === c ? " looking" : "")
-                        }
-                        aria-pressed={seen === c}
-                        disabled={!!s.pick}
-                        onClick={() =>
-                          setLooking((v) => ({ ...v, [s.slotId]: c }))
-                        }
-                      >
-                        <Token
-                          token={{
-                            id: c,
-                            kind: "actor",
-                            state: "healthy",
-                            asset: "portrait_" + c,
-                            label: actorName(c),
-                            location: "room",
-                          }}
-                          size={72}
-                        />
-                        <strong>{actorName(c)}</strong>
-                        <small>
-                          {characterInfo(c)?.subtitle ??
-                            (s.side === "killer" ? "杀手" : "逃生者")}
-                        </small>
-                        <span className="draft-skill-names">
-                          {characterInfo(c)?.perks.map((p) => (
-                            <small key={p.id}>
-                              {p.name} · {p.cost}血点
-                            </small>
-                          ))}
-                        </span>
-                        <small>
-                          {chars.characters.find((x) => x.id === c)?.power
-                            ?.name_zh ?? ""}
-                        </small>
-                      </TapButton>
-                    );
-                  })}
-                </div>
-                {(() => {
-                  const c = s.pick ?? looking[s.slotId] ?? s.options?.[0];
-                  if (!c) return null;
-                  return (
-                    <>
-                      <CharacterDetail id={c} />
-                      {!s.pick && (
-                        <TapButton
-                          className="primary draft-confirm"
-                          data-testid={`pick-${s.slotId}-${c}`}
-                          onClick={async () => {
-                            const err = await room.lobby({
-                              type: "PICK",
-                              slotId: s.slotId,
-                              characterId: c,
-                            });
-                            setError(err ?? "");
-                          }}
-                        >
-                          选择 {actorName(c)}
-                        </TapButton>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
-            ),
-        )}
-        <h2 className="draft-status-title">大家的选择</h2>
-        <ul className="player-list">
-          {d.slots.map((s) => (
-            <li key={s.slotId}>
-              <strong>{name(s.playerId)}</strong>
-              <span className={"tag " + s.side}>{sideName[s.side]}</span>
-              <span>{s.pick ? actorName(s.pick) : "选择中…"}</span>
-            </li>
-          ))}
-        </ul>
-        {error && (
-          <div role="alert" className="error">
-            {error}
-          </div>
-        )}
-      </section>
-    </main>
-  );
-}
-
 function SeatPicker({
   room,
   code,
@@ -763,7 +613,7 @@ function RoomContent({ room, code, roomAction }: { room: ReturnType<typeof useRo
   if (l.mode === "lobby" && !room.snap.mySeat)
     return <JoinRoom room={room} code={code} />;
   if (l.stage === "lobby") return <LobbyRoom room={room} code={code} roomAction={roomAction} />;
-  if (l.stage === "draft") return <DraftRoom room={room} code={code} roomAction={roomAction} />;
+  if (l.stage === "draft") return <Draft room={room} roomAction={roomAction} />;
   if (!room.snap.view || !room.snap.mySeat)
     return (
       <main className="lobby room-flow dbd-lobby">
