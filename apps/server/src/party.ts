@@ -33,7 +33,7 @@ export interface PartyAdapter {
   };
 }
 interface Member { id: string; name: string; token: string; online: boolean; away?: boolean; seat?: number; offlineAt?: number; points: number; activeSeat?: PartyGameSeat }
-interface PartyFile { czDeckKey?: string; selectedGame?: string | null; code: string; members: Member[]; hostId: string; status: { type: "LOBBY" } | { type: "IN_GAME"; game: string; code: string; seatMemberIds: string[]; awards?: Record<string, number>; briefed?: string[] }; updatedAt: number; version?: number; nextPriority: string[]; publicRoom: boolean; description: string; mode: "voice" | "text"; modeVersion: number }
+interface PartyFile { czDeckKey?: string; selectedGame?: string | null; /** 「公开招人」想玩的游戏；房主随便翻看别的游戏时不变 */ recruitGame?: string | null; code: string; members: Member[]; hostId: string; status: { type: "LOBBY" } | { type: "IN_GAME"; game: string; code: string; seatMemberIds: string[]; awards?: Record<string, number>; briefed?: string[] }; updatedAt: number; version?: number; nextPriority: string[]; publicRoom: boolean; description: string; mode: "voice" | "text"; modeVersion: number }
 interface Chat { id: string; memberId: string; text: string; at: number }
 type Ack = (value: Record<string, unknown>) => void;
 
@@ -108,13 +108,13 @@ export class PartyStore {
     return { room, member };
   }
   publicView(room: PartyFile) {
-    return { code: room.code, version: room.version ?? 0, hostId: room.hostId, status: room.status, publicRoom: room.publicRoom, description: room.description, mode: room.mode, modeVersion: room.modeVersion, members: room.members.map(({ id, name, online, away, seat, offlineAt, points }) => ({ id, name, online, away: !!away, seat: seat ?? 0, ...(!online && offlineAt ? { offlineAt } : {}), points })), chat: this.chats.get(room.code) ?? [], games: [...this.adapters.values()].map(({ game, min, max, bots }) => ({ game, min, max, bots })) };
+    return { code: room.code, version: room.version ?? 0, hostId: room.hostId, status: room.status, publicRoom: room.publicRoom, recruitGame: room.recruitGame ?? null, description: room.description, mode: room.mode, modeVersion: room.modeVersion, members: room.members.map(({ id, name, online, away, seat, offlineAt, points }) => ({ id, name, online, away: !!away, seat: seat ?? 0, ...(!online && offlineAt ? { offlineAt } : {}), points })), chat: this.chats.get(room.code) ?? [], games: [...this.adapters.values()].map(({ game, min, max, bots }) => ({ game, min, max, bots })) };
   }
   get capacity() {
     return Math.max(10, ...Array.from(this.adapters.values(), adapter => adapter.max + 1));
   }
   listPublic() {
-    return [...this.rooms.values()].filter(room => room.publicRoom && room.members.some(member => member.online)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100).map(room => { const game = room.status.type === "IN_GAME" ? room.status.game : room.selectedGame ?? null; return ({ code: room.code, description: room.description, mode: room.mode, modeVersion: room.modeVersion, online: room.members.filter(member => member.online).length, occupied: room.members.length, capacity: this.capacity, status: room.status.type === "LOBBY" ? "LOBBY" : "IN_GAME", game, min: game ? this.adapters.get(game)?.min : undefined }); });
+    return [...this.rooms.values()].filter(room => room.publicRoom && room.members.some(member => member.online)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100).map(room => { const game = room.status.type === "IN_GAME" ? room.status.game : room.recruitGame ?? room.selectedGame ?? null; return ({ code: room.code, description: room.description, mode: room.mode, modeVersion: room.modeVersion, online: room.members.filter(member => member.online).length, occupied: room.members.length, capacity: this.capacity, status: room.status.type === "LOBBY" ? "LOBBY" : "IN_GAME", game, min: game ? this.adapters.get(game)?.min : undefined, ...(room.status.type === "LOBBY" && room.recruitGame ? { recruit: true } : {}) }); });
   }
   transfer(room: PartyFile, now = Date.now()) {
     const host = room.members.find(m => m.id === room.hostId);
@@ -187,7 +187,22 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
     return reclaim;
   };
   const lastViews = new Map<string, Record<string, unknown>>();
+  // 大厅名单有变化才通知开着大厅的人，一秒最多一次；名单随通知发过去，不用每个人再来查
+  let publicTimer: NodeJS.Timeout | null = null, publicSeen = "[]";
+  const notifyPublic = () => {
+    if (publicTimer) return;
+    publicTimer = setTimeout(() => {
+      publicTimer = null;
+      const rooms = store.listPublic();
+      const seen = JSON.stringify([...rooms].sort((a, b) => a.code < b.code ? -1 : 1));
+      if (seen === publicSeen) return;
+      publicSeen = seen;
+      io.to("party-public-watch").emit("party:public-changed", { rooms });
+    }, 1000);
+    publicTimer.unref();
+  };
   const publish = (room: PartyFile) => {
+    notifyPublic();
     const status = room.status;
     if (status.type === "IN_GAME" && status.seatMemberIds.includes(room.hostId)) {
       const seat = room.members.find(m => m.id === room.hostId)?.activeSeat;
@@ -234,11 +249,12 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
     room.status = { ...status, awards };
     store.save(room);
   };
-  const timer = setInterval(() => { store.prune(); for (const room of store.rooms.values()) { settle(room); publish(room); } for (const code of lastViews.keys()) if (!store.rooms.has(code)) lastViews.delete(code); }, 5_000);
+  const timer = setInterval(() => { store.prune(); notifyPublic(); for (const room of store.rooms.values()) { settle(room); publish(room); } for (const code of lastViews.keys()) if (!store.rooms.has(code)) lastViews.delete(code); }, 5_000);
   timer.unref();
   // Stop pending writes before a closed server releases its room directory.
   io.httpServer?.once("close", () => {
     clearInterval(timer);
+    if (publicTimer) clearTimeout(publicTimer);
     for (const swap of swaps.values()) clearTimeout(swap.timer);
     swaps.clear();
   });
@@ -284,6 +300,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       io.to("party-entry:" + room.code).emit("party:entry-closed", {code:room.code});
       store.rooms.delete(room.code);
       store.chats.delete(room.code);
+      notifyPublic();
       lastViews.delete(room.code);
       reclaims.get(room)?.cancel();
       for (const member of room.members) {
@@ -297,7 +314,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       return {};
     });
     socket.on("party:public-watch", () => socket.join("party-public-watch"));
-    handle("party:create", req => { const { room, member } = store.create(String(req?.name ?? ""), req?.mode === "voice" ? "voice" : "text", code=>io.sockets.adapter.rooms.has("party-entry:"+code)); room.publicRoom = req?.publicRoom === true; bind(room, member); return { code: room.code, token: member.token, memberId: member.id, snapshot: store.publicView(room) }; });
+    handle("party:create", req => { const { room, member } = store.create(String(req?.name ?? ""), req?.mode === "voice" ? "voice" : "text", code=>io.sockets.adapter.rooms.has("party-entry:"+code)); room.publicRoom = req?.publicRoom === true; if (room.publicRoom && store.adapters.has(req?.game)) room.recruitGame = req.game; bind(room, member); return { code: room.code, token: member.token, memberId: member.id, snapshot: store.publicView(room) }; });
     // 邀请页只需要房型；不开座，不暴露成员、聊天或房间状态。
     handle("party:entry-mode", req => { const room = store.get(String(req?.code ?? "")); watchEntry(room); return { mode:room.mode, modeVersion:room.modeVersion }; });
     handle("room:version:party", req => { const { room } = auth(req); return { version: room.version ?? 0 }; });
@@ -397,11 +414,11 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
         if (room.mode === "text") store.revokeVoice(room.code);
         io.to("party:" + room.code).to("party-entry:" + room.code).emit("party:mode", { code: room.code, mode: room.mode, modeVersion: room.modeVersion });
       }
-      if (before.publicRoom || room.publicRoom) io.to("party-public-watch").emit("party:public-changed");
       publish(room);
       return { mode: room.mode, modeVersion: room.modeVersion };
     });
-    handle("party:looking", req => { const { room, member } = auth(req); if (room.hostId !== member.id || room.status.type !== "LOBBY") throw Error("只有房主可以选游戏"); if (req.game !== null && !store.adapters.has(req.game)) throw Error("游戏尚未接入房间"); room.selectedGame = req.game; store.save(room); socket.to("party:" + room.code).emit("party:looking", { game: req.game }); return {}; });
+    handle("party:recruit-stop", req => { const { room, member } = auth(req); if (room.hostId !== member.id) throw Error("只有房主可以修改"); room.recruitGame = null; store.save(room); publish(room); return {}; });
+    handle("party:looking", req => { const { room, member } = auth(req); if (room.hostId !== member.id || room.status.type !== "LOBBY") throw Error("只有房主可以选游戏"); if (req.game !== null && !store.adapters.has(req.game)) throw Error("游戏尚未接入房间"); room.selectedGame = req.game; store.save(room); notifyPublic(); socket.to("party:" + room.code).emit("party:looking", { game: req.game }); return {}; });
     handle("party:chat", req => { const { room, member } = auth(req); if (room.status.type === "IN_GAME" && room.status.game === "di") throw Error("画里有鬼本局请使用分组聊天"); const value = String(req.text ?? "").trim().slice(0, 300); if (!value) throw Error("消息为空"); const list = store.chats.get(room.code) ?? []; list.push({ id: randomBytes(8).toString("hex"), memberId: member.id, text: value, at: Date.now() }); store.chats.set(room.code, list.slice(-50)); store.save(room); publish(room); return {}; });
     handle("party:pause", req => {
       const { room, member } = auth(req);
@@ -452,6 +469,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       const result = adapter.start(playing.map(m => ({ name: m.name })), { addBots, settings: req.settings, short, ...(deckScope ? { deckScope } : {}), ...((adapter.syncWaitingHost || adapter.syncHostSeat) ? { hostIndex: playing.findIndex(m => m.id === room.hostId) } : {}) });
       if (result.seats.length !== playing.length) throw Error("游戏适配器返回的座位数不符");
       io.to("party:" + room.code).emit("party:launch", { game: adapter.game, at: Date.now() });
+      if (room.recruitGame !== adapter.game) room.recruitGame = null;
       room.nextPriority = waiting.map(m => m.id); room.status = { type: "IN_GAME", game: adapter.game, code: result.code, seatMemberIds: playing.map(m => m.id) };
       playing.forEach((m, i) => {
         if (adapter.game === "ek") delete m.away;

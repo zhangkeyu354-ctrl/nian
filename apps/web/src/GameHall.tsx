@@ -358,6 +358,8 @@ function FavoriteShelf({ games, onOpen }: { games: Game[]; onOpen: (g: Game, rec
 
 function Detail({ g, origin, closing, onClose, publicRooms }: { g: Game; origin?: { x: number; y: number } | null; closing: boolean; onClose: () => void; publicRooms: Room[] }) {
   const playing = publicRooms.filter(room => room.status === "IN_GAME" && (room.game === g.id || room.game === "cs" && g.id === "crime-scene") && room.occupied < room.capacity);
+  const partyId = g.id === "crime-scene" ? "cs" : g.id;
+  const recruiting = publicRooms.find(room => room.recruit && room.game === partyId && room.occupied < room.capacity);
   const fav = useFavorites().includes(g.id);
   const [czBusy, setCzBusy] = useState(false);
   const [czError, setCzError] = useState("");
@@ -480,6 +482,9 @@ function Detail({ g, origin, closing, onClose, publicRooms }: { g: Game; origin?
           </button>
         </div>
         {czError && <p role="alert" className="hall2-msg">{czError} <a href={g.online}>游戏入口</a></p>}
+        {recruiting
+          ? <a className="hall-recruit on" href={"/?party=" + recruiting.code + "&invite=1"}><b>有人在等人玩这款 · 加入</b><small>{recruiting.online} 人在房间里</small></a>
+          : <a className="hall-recruit" data-testid="hall-recruit" href={"/?party=new&choose=1&public=1&want=" + partyId}><b>公开招人</b><small>没人一起玩？开一间显示在大厅的房</small></a>}
         {playing.length > 0 && <a className="pl-join" href={"/?party=" + playing[0].code + "&invite=1"}>有 {playing.length} 个公开房在玩这个 · 加入</a>}
         {g.extra && <p className="hall-extra">{g.extra}</p>}
         <RuleSources game={g} />
@@ -809,7 +814,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           <section className="hall-room-help-questions" aria-label="开房后的常见问题">
             <details>
               <summary>怎么叫朋友进来？</summary>
-              <p>发房号、邀请链接或二维码。只想约熟人就用私密房：大厅不展示，但拿到邀请的人仍能加入。公开房会出现在大厅。</p>
+              <p>发房号、邀请链接或二维码。只想约熟人就用私密房：大厅不展示，但拿到邀请的人仍能加入。公开房会出现在大厅，谁都能进。开房时直接选，开好后也能在「房间设置」里改。</p>
             </details>
             <details>
               <summary>怎么选游戏、接着玩？</summary>
