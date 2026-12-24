@@ -79,7 +79,7 @@ for (const seed of [1701, 2903]) {
       await p.locator("body").innerText(),
     ),
   );
-  assert((await p.locator("[data-actor] .asset-png").count()) > 0);
+  assert((await p.locator("[data-actor] .standee-img").count()) > 0);
   // 平面上的重叠检查：临时关掉 2.5D 倾斜（倾斜后外接矩形会变大，不代表真的重叠）
   const geometry = await p.locator(".route-badge").evaluateAll((els) => {
     const tilt = document.documentElement.dataset.tilt;
@@ -193,7 +193,8 @@ for (const seed of [1701, 2903]) {
       await p.screenshot({ path: `${out}/${seed}_竖屏拖动地图.png` });
     }
     // 全图验收截图：房间数、路线图标数、像素内容三项全部通过才算合格
-    await p.getByLabel("复位地图", { exact: true }).click();
+    if (await p.getByLabel("复位地图", { exact: true }).count())
+      await p.getByLabel("复位地图", { exact: true }).click();
     await p.waitForTimeout(300);
     const expected =
       s.mapId === "macmillan_estate"

@@ -113,6 +113,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
+  { id: "dbd", updated: "2026-12-24", title: "黎明杀机", en: "桌游版", min: 3, max: 5, tag: "非对称对抗", blurb: "逃生者修好发电机逃出大门，杀手要把他们挂上钩子。每个人只看得到自己的秘密移动牌。", art: <img src="/assets/brand_lantern-252.webp" alt="" style={{ width: 84, height: 84 }} />, bg: "#2a2420", online: "/?online=1", join: (c) => `/?room=${c}`, extra: <a href="/?hotseat=1">同一台设备轮流玩</a> },
   { id: "fv", added: "2026-12-24", title: "Flip 7 复仇版", en: "Flip 7: With a Vengeance", min: 3, max: 10, tag: "运气 · 互坑", time: "20 分钟", blurb: "《Flip 7》的续作，照样一张张翻牌赌胆，但这回谁都别想安心：偷牌、换牌、弃牌、逼人连翻四张，停了牌也躲不掉。倒霉 7 清空你面前的牌，归零让你一分没有，凑满 7 张才能翻身。可开残酷模式，分数能打成负的。人不够可以加电脑。", art: img("/assets/hall/fv-card.webp"), bg: "#7a1424", fill: true, online: "/?game=fv", join: (c) => "/?game=fv&room=" + c.toUpperCase() },
   { id: "ss", updated: "2026-12-24", title: "汽水走私犯", en: "Soda Smugglers", min: 3, max: 8, tag: "吹牛 · 推理", blurb: "秘密装好手提箱，和缉私警长斗智，带着汽水顺利过关。", art: img("/assets/soda-smugglers/box-logo.webp", "contain"), bg: "#3d2b4a", online: "/?game=ss", join: (c) => "/?game=ss&room=" + c.toUpperCase() },
   { id: "lv", added: "2026-12-24", title: "拉斯维加斯", en: "Las Vegas", min: 2, max: 8, tag: "骰子 · 抢钞票", time: "20–45 分钟", blurb: "掷一把骰子，挑一个点数全押进那家赌场。骰子最多的拿走最大的钞票，打平的谁都没有，只放一颗也可能捡到大钱。能选豪华版、经典版和 2025 新版，豪华版还有猜大小、彩池、包场等 16 种特别玩法。人不够能加电脑。", art: img("/assets/hall/lv-card.webp"), bg: "#7c3456", fill: true, online: "/?game=lv", join: (c) => "/?game=lv&room=" + c.toUpperCase() },
@@ -175,7 +176,6 @@ export const GAMES: Game[] = [
   { id: "fa", title: "纽约伪画家", min: 3, max: 10, tag: "画画 · 卧底", blurb: "大家轮流在同一张纸上画一笔，只有一人不知道题目。你能找出伪画家吗？", art: <FakeArtistCover logo={false} />, bg: "#b8325e", fill: true, online: "/?game=fa", join: (c) => "/?game=fa&room=" + c },
   { id: "rr", title: "眼疾手快", en: "Reflex Race", min: 2, max: 6, tag: "拼手速", blurb: "所有人同时看到一张图，抢先点出正确的物品。点对 +1，点错 −1。", art: <span className="box-rr-art"><ObjectArt obj={3} color={1} /><ObjectArt obj={2} color={0} /></span>, bg: "#2d5aa8", online: "/?game=rr", join: (c) => "/?game=rr&room=" + c },
   { id: "dm", title: "请留遗言", en: "Dying Message", min: 4, max: 10, tag: "圆桌推理", blurb: "死者留下一张真实线索，杀手混入假遗言。按座位轮流发言，从图片中找出杀手。", art: <img className="box-dm-art" src="/assets/dying-message/DM176.webp" alt="" />, bg: "#efe2c8", online: "/?game=dm", join: (c) => "/?game=dm&room=" + c },
-  { id: "dbd", title: "黎明杀机", en: "桌游版", min: 3, max: 5, tag: "非对称对抗", blurb: "逃生者修好发电机逃出大门，杀手要把他们挂上钩子。每个人只看得到自己的秘密移动牌。", art: <img src="/assets/brand_lantern-252.webp" alt="" style={{ width: 84, height: 84 }} />, bg: "#2a2420", online: "/?online=1", join: (c) => `/?room=${c}`, extra: <a href="/?hotseat=1">同一台设备轮流玩</a> },
   { id: "cn", title: "行动代号", en: "Codenames", min: 4, max: 16, tag: "组队 · 词语", blurb: "队长只能说一个词加一个数字，队友从 25 个词里找出自己人。踩中刺客直接输。", art: <span className="box-cn-art" style={{ width: "100%", height: "100%", display: "block" }} />, bg: "#26324f", fill: true, online: "/?game=cn", join: (c) => `/?game=cn&room=${c}` },
 ];
 

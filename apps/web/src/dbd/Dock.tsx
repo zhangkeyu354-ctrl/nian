@@ -60,7 +60,7 @@ export function instruction(state: GameState, id: string | null, control: Contro
     return control.actions.some((a) => a.roomId) ? `按「${cardShort(t.card!)}」走：点房间或下面的按钮` : `没有「${cardShort(t.card!)}」的路可走`;
   }
   if (t?.stage === "INTERACT")
-    return t.interactionSpent ? "这次行动做完了" : control.actions.some((a) => a.command.type === "INTERACT") ? "选一件事做，做完这次行动就结束" : "这里没有能做的事";
+    return t.interactionSpent ? "这次行动做完了" : control.actions.some((a) => a.command.type === "INTERACT") ? "选一件事做，做完这次行动就结束" : id === state.killerId ? "这里没有能动手的，可以用杀手力量" : "这里没有能做的事";
   return (t && stages[t.stage]) ?? "";
 }
 
@@ -91,7 +91,7 @@ function TurnSteps({ state }: { state: GameState }) {
   if (!t || state.phase !== "ACTING" || t.stage === "SELECT_BONUS") return null;
   const k = state.choice?.kind;
   const at =
-    t.stage === "MOVE" ? 0 : k === "REVEAL" ? 1 : state.roll || k === "ROLL_DICE" || k === "KEEP" ? 3 : t.stage === "INTERACT" && !t.interactionSpent ? 2 : 4;
+    t.stage === "MOVE" ? 0 : k === "REVEAL" ? 1 : state.roll || k === "ROLL_DICE" || k === "KEEP" ? 3 : k === "CARRY" || (t.stage === "INTERACT" && !t.interactionSpent) ? 2 : 4;
   return (
     <ol className="dt-steps" aria-label="回合步骤" data-step={at}>
       {["移动", "翻道具", "做事", "掷骰", "结束"].map((x, i) => (

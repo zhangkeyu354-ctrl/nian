@@ -45,6 +45,8 @@ export function Parameters({ state, kind, id, send, close }: { state: GameState;
     const seg = (l: string) => l.split(" · ");
     const inGroup = complete.filter((a) => group.every((g, i) => seg(a.label)[i] === g));
     const next = [...new Set(inGroup.filter((a) => seg(a.label).length > group.length + 1).map((a) => seg(a.label)[group.length]))];
+    const text = (a: (typeof inGroup)[number]) => seg(a.label).slice(group.length).join(" · ") || a.label;
+    const ends = (a: (typeof inGroup)[number]) => seg(text(a)).filter((x) => !x.includes("↔")).join();
     const grouped = inGroup.length > 8 && next.length > 1;
     return (
       <div className="phone-sheet" role="dialog" aria-modal="true" aria-label="选择技能目标">
@@ -75,7 +77,7 @@ export function Parameters({ state, kind, id, send, close }: { state: GameState;
             items={inGroup}
             render={(a, i) => (
               <TapButton key={i} data-command={JSON.stringify(a.command)} onClick={() => send(a.command)}>
-                {seg(a.label).slice(group.length).join(" · ") || a.label}
+                <RouteLabel text={text(a)} full={inGroup.filter((b) => ends(b) === ends(a)).length > 1} />
               </TapButton>
             )}
           />
@@ -125,5 +127,18 @@ export function Parameters({ state, kind, id, send, close }: { state: GameState;
         )}
       </div>
     </div>
+  );
+}
+
+/** 路线类的选项先说去哪，再说用哪张牌；同一张牌有两条路去同一个房间时才写明是哪条 */
+function RouteLabel({ text, full }: { text: string; full: boolean }) {
+  const parts = text.split(" · "), at = parts.findIndex((x) => x.includes("↔"));
+  if (at < 0) return <>{text}</>;
+  const rest = [...parts.slice(0, at).map((x) => `用${x.split("（")[0]}`), full ? `连着${parts[at].replaceAll(" ↔ ", "、")}的路` : ""].filter(Boolean);
+  return (
+    <>
+      <strong>去{parts.at(-1)}</strong>
+      {!!rest.length && <small>{rest.join("，")}</small>}
+    </>
   );
 }

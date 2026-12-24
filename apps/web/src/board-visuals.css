@@ -263,7 +263,6 @@ svg[data-zoom="far"] [data-actor] text { font-size: 22px; }
 svg[data-zoom="far"] .prop-node { opacity: .8; }
 /* 2.5D：棋子像立在棋盘上的立牌，有投影 */
 [data-actor] .visual-token { filter: drop-shadow(0 6px 4px rgba(0,0,0,.8)); }
-[data-actor] .asset-png { filter: brightness(1.18) contrast(1.08); }
 
 /* 2.5D 倾斜视角（2026-10-22）：整张地图像桌面上的棋盘，可在设置里关闭 */
 [data-tilt="on"] .map-viewport > svg {

@@ -213,6 +213,8 @@
 .dt-dice-pick { display: flex; align-items: center; gap: 5px; font-size: 12px; margin-top: auto; }
 .dt-dice-pick span { flex: 1; line-height: 1.2; color: var(--dim); }
 .dt-dice-pick button { flex: 0 0 48px; padding: 0; font-size: 17px; }
+.dt-root .phone-sheet button :is(strong, small) { display: block; }
+.dt-root .phone-sheet button small { font-weight: 500; font-size: 12px; color: var(--dim); }
 .dt-root .dt-dice-pick button[aria-pressed="true"] { background: var(--gold); color: #231704; border-color: #ffdf8f; }
 
 /* 自己的角色卡 */
@@ -320,6 +322,9 @@
   .dt-tray .die.cube-die { width: 56px; height: 56px; }
   .dt-tray .cube-die .die-art, .dt-tray .cube-die svg { width: 46px; height: 46px; }
   .dt-tray-result { min-height: 44px; }
+  .dt-dice-pick { flex-wrap: wrap; }
+  .dt-dice-pick span { flex: 0 0 100%; }
+  .dt-dice-pick button { flex: 1 1 0; }
   .dt-tray-result strong { font-size: 20px; }
   .dt-root .order-strip li > img:first-child { display: none; }
   .dt-pages .dock-grid { grid-auto-rows: minmax(40px, 56px); }

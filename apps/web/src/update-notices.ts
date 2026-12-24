@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-24-dbd-table", date: "2026-12-24", game: "黎明杀机", title: "黎明杀机大改：地图一直看得见，每张牌写明能去哪", text: "· 掷骰子不再遮住整个屏幕，骰子在地图下方滚，掷完再揭晓修好了没、打中没\n· 选移动牌时，牌上直接写能走到哪几个房间，走不了的牌一眼看得出\n· 轮到你时，能做的事、要花的血点和还剩几步都在同一块，不用来回找\n· 受伤、挂钩、修好发电机按先后一件一件演\n· 选角色时直接看到人物和全部技能；结算能看每个人修了几次、受了几次伤\n· 手机竖着、横着和电脑都重新排过，一屏看全" },
+  { id: "2026-12-24-dbd-table-dev", dev: true, date: "2026-12-24", game: "黎明杀机", title: "黎明杀机对局画面重做（Claude，站长要求）", text: "对局界面拆进 apps/web/src/dbd，手机和电脑共用一套；playback.ts 把每次更新排队演，掷骰时先停在掷骰前的局面。人机掷完骰子后多等一会儿再动（rooms.ts 的 justRolled）。规则和存档没改。做法见 docs/dbd/画面.md。" },
   { id: "2026-12-24-ll-hidden", date: "2026-12-24", game: "情书", title: "情书：刷新或转屏后，手里的牌不会少一张了", text: "· 之前轮到自己时刷新页面，或者发牌时把手机横过来，刚摸的那张可能一直看不见、点不到\n· 现在不管怎么刷新、转屏、开关语音条，两张牌都在" },
   { id: "2026-12-24-ll-hidden-dev", dev: true, date: "2026-12-24", game: "情书", title: "情书藏牌（Claude，全站测试复测发现）", text: "ll/director.ts 的 deal() 直接写 visibility 藏牌，没登记进 hid，演出中途换尺寸后就恢复不了。藏真牌一律走 hide()。检查脚本 scripts/verify-ll-interrupt.mts，分 voice、party、ordinary 三种房。" },
   { id: "2026-12-24-return-wait", date: "2026-12-24", game: "多款游戏", title: "全桌掉线后，会等大家回来", text: "美味水果串、拉斯维加斯、奥地利大饭店、狼人真言、谁是卧底、农场主、出包魔法师和我是谁：所有人都掉线后再陆续回来，后回来的人不会一进来就被跳过或代走了。" },
