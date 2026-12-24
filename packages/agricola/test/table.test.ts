@@ -36,6 +36,11 @@ describe("农场主整局", () => {
     expect(t.core.state.players[1].occupationPlayed.includes("E096_Elder" as never)).toBe(how === "打出");
     t.act(0, { t: "space", id: "forest" }); expect(t.core.state.players[0].resources.wood).toBeGreaterThan(0);
   });
+  it("新来的牲口都有地方住，就不再问一遍", () => {
+    let asked = 0, settled = 0;
+    for (let seed = 1; seed <= 6; seed++) { const t = AgTable.start(seed, { playerCount: 2, playerNames: ["甲", "乙"] }, true); for (let i = 0; i < 900 && !t.over; i++) { const q = t.core.getState().interaction, p = t.core.state.players[q.playerIndex ?? t.core.state.currentPlayerIndex].resources; if (q.stateId === "wait" && q.request?.kind === "animal-reorg") { asked++; const zones = q.request.zones as { animalCount: number }[]; if (zones.reduce((n, z) => n + z.animalCount, 0) === p.sheep + p.boar + p.cattle) settled++; } t.auto(t.waiting()[0], true); } }
+    expect(asked).toBeGreaterThan(0); expect(settled).toBe(0);
+  }, 60_000);
   it("没翻开的回合牌不发给网页", () => {
     const t = AgTable.start(7, { playerCount: 2 }), order = t.core.state.roundActionOrder as string[], v = t.view(0);
     expect(v.spaces.filter(s => s.opened).map(s => s.id)).toEqual([order[0]]); for (const id of order.slice(1)) expect(v.spaces.some(s => s.id === id)).toBe(false);

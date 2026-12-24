@@ -44,7 +44,7 @@ export class AgTable {
       const r = play(this.core, i.playerIndex ?? this.core.state.currentPlayerIndex, { t: "choice", value: one.value }); if (!r.ok) return; this.last = r;
     }
   }
-  private housed(zones: { animalCount?: number; animalCounts?: Partial<Record<string, number>> }[], seat: number) { const r = this.core.state.players[seat].resources, all = r.sheep + r.boar + r.cattle + r.horse; return all === zones.reduce((n, z) => n + (z.animalCounts ? Object.values(z.animalCounts).reduce<number>((a, b) => a + (b ?? 0), 0) : z.animalCount ?? 0), 0); }
+  private housed(zones: { animalCount?: number; animalCounts?: Partial<Record<string, number>> }[], seat: number) { const r = this.core.state.players[seat].resources, all = r.sheep + r.boar + r.cattle + (r.horse ?? 0); return all === zones.reduce((n, z) => n + (z.animalCounts ? Object.values(z.animalCounts).reduce<number>((a, b) => a + (b ?? 0), 0) : z.animalCount ?? 0), 0); }
   /** 电脑先想一会儿；一次最多占 ms 毫秒，返回想好了没有。 */
   ponder(seat: number, ms: number) { return ponder(this.core, seat, ms); }
   /** quick：不想，凭经验走一步。 */
