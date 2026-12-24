@@ -289,7 +289,7 @@ function fallback(s:State,p:number):Action[]{
  switch(d.k){
   case "act":return [{a:"roll",dice:1}];case "fork":return d.options.map(to=>({a:"go",to}));case "shop":return [{a:"leave"}];case "rent":return [{a:"pay"}];
   case "chance":return [0,1,2].map(i=>({a:"pick",i}));case "magic":return d.ids.map(id=>({a:"cast",id,to:p}));case "duel":return s.players.flatMap((q,to)=>to!==p&&!q.out?[{a:"vs",to}]:[]);
-  case "react":return [{a:"take"}];case "policy":return d.ids.map(id=>({a:"sign",id}));case "vote":return [{a:"vote",to:p}];case "fund":return [{a:"fund",yes:false}];case "horse":return [{a:"bet",h:0,n:0}];
+  case "react":return [{a:"take"}];case "policy":return d.ids.map(id=>({a:"sign",id}));case "vote":return [{a:"vote",to:p}];case "fund":return [{a:"fund",yes:false}];case "gala":return [{a:"give",n:0}];case "horse":return [{a:"bet",h:0,n:0}];
   case "auction":return [{a:"bid",bid:0}];case "bj":return [{a:"stand"}];case "mini":return [{a:"bet",bet:d.who[0]}];default:return [{a:"ok"},{a:"no"}]
  }
 }

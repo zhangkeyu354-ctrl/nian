@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAPS, STREETS, TILES } from "../src/map.ts";
-import { CARD, CARDS, CHANCES, FATES, FREE, LOOKS, MINIS, NEWS, SALE, TOOLS } from "../src/content.ts";
-import { ahead, halted, chairman, barred, place, turnOrder, targetOf, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
+import { CARD, CARDS, CHANCES, FATES, FREE, LOOKS, MINIS, NEWS, PUBLIC, SALE, TOOLS } from "../src/content.ts";
+import { firmOf, showAt, soonText, ahead, halted, chairman, barred, place, turnOrder, targetOf, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
 import type { GodId, RoleId } from "../src/content.ts";
 import { TUG, openTable, playTable, tugAt } from "../src/table.ts";
 import { botAct } from "../src/bot.ts";
@@ -22,7 +22,7 @@ describe("地图", () => {
       const len = ["", "small", "mid"].map((v) => { let t = M.start, shop = false, n = 0; do { const nx = TILES[t].next; t = nx.find((x) => v && M.via[x] === v) ?? nx[0]; shop ||= TILES[t].kind === "shop"; n++; } while (t !== M.start); expect(shop).toBe(true); return n; }); expect(len).toEqual(M.id ? [66, 28, 40] : [58, 34, 46]);
     }
   });
-  it("内容数量和站长挑的一致", () => { expect([CARDS.length, FATES.length, NEWS.length, CHANCES.length, MINIS.length]).toEqual([48, 24, 22, 12, 32]); });
+  it("内容数量和站长挑的一致", () => { expect([CARDS.length, FATES.length, NEWS.length, CHANCES.length, MINIS.length]).toEqual([48, 24, 26, 12, 32]); });
 });
 
 describe("规则", () => {
@@ -95,6 +95,24 @@ describe("规则", () => {
     apply(g.s, g.p, { a: "card", card: "doll" }); expect(note()).toContain("没有要清的东西");
   });
   it("住院和坐牢都停 2 回合，卡面写的和规则一样", () => { expect(Object.values(RULES.days)).toEqual([2, 2, 2]); for (const c of ["mine", "bomb", "frame", "missile"] as const) expect(CARD[c].text).toContain("2 回合"); });
+  it("公共事件每 5 轮一次，提前一轮预告，来的就是预告的那件", () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const s = begin(4, seed, { map: seed % 2 }), told: string[] = []; let soon = "", g = 0, at = 0;
+      while (!s.over && ++g < 20000) { const w = next(s); expect(apply(s, w, botAct(s, w, {}))).toBeNull(); for (const e of s.ev) { if (e.k === "news" && e.title === "预告") { soon = s.soon!.id; at = s.soon!.at; expect(soonText(s).length).toBeGreaterThan(4); } else if (e.k === "news" && soon && e.id === soon && e.p === undefined) { expect(s.round).toBe(at); told.push(soon); soon = ""; } } }
+      expect(told.length).toBe(Array.from({ length: s.rounds - 1 }, (_, i) => i + 1).filter(showAt).length); expect(new Set(told).size).toBe(told.length);
+    }
+    for (let no = 1; no <= 80; no++) if (showAt(no)) expect([no % RULES.mayorEvery, no % RULES.grand.every].includes(0)).toBe(false);
+  });
+  it("慈善晚会：钱给最穷的人，捐最多的得好神仙和道具；自己最穷时给倒数第二", () => {
+    const g = duo(31, [], []), s = g.s; s.props = {}; s.players.forEach((P, i) => { P.cash = 5000 + i * 1000; P.cards = []; }); s.pend = { k: "gala", p: -1, got: {} };
+    expect(apply(s, 3, { a: "give", n: 2100 })).toBeTruthy(); for (const [i, n] of [[1, 200], [2, 0], [3, 500], [0, 1000]]) expect(apply(s, i, { a: "give", n })).toBeNull();
+    expect(s.players.map((P) => P.cash).slice(1)).toEqual([5800 + 1700, 7000, 7500]); expect(s.players[0].god).toBeTruthy(); expect(s.players[0].cards.length).toBeGreaterThan(0);
+  });
+  it("街上盖楼，管这条街的公司轮末涨价，拆楼就跌；大地块看盖了什么", () => {
+    for (const S of STREETS) expect(S.co >= 0 && S.co < 5).toBe(true); for (const M of MAPS) expect(new Set(M.streets.map((i) => STREETS[i].co)).size).toBe(5);
+    const end = (lv: number, card: string) => { const g = duo(41, [card], []), t = STREETS[4].tiles[0]; g.s.props = { [t]: { owner: card === "build" ? g.p : g.q, lv } }; expect(apply(g.s, g.p, { a: "card", card, tile: t })).toBeNull(); return [firmOf(g.s, t), g.s.mkt!.work] as const; };
+    expect(end(0, "build")).toEqual([0, [1, 0, 0, 0, 0]]); expect(end(3, "monster")).toEqual([0, [-2, 0, 0, 0, 0]]);
+  });
   it("酒店按晚付钱，住几晚停几回合，住店时自己的地照样收租", () => {
     const seen = new Set<number>(); for (let k = 1; k <= 12; k++) { const { s, p, q, P } = duo(k, ["remote"], []), big = MAPS[0].props.find((t) => TILES[t].kind === "big")!, mine = MAPS[0].props[0]; s.props = { [big]: { owner: q, lv: 1, type: "hotel" }, [mine]: { owner: p, lv: 0 } }; P.pos = TILES[big].prev[0]; const one = rentOf(s, big), c = P.cash; expect(apply(s, p, { a: "card", card: "remote", n: 1 })).toBeNull(); const n = P.stuck; expect(P.where).toBe("hotel"); expect(c - P.cash).toBe(Math.min(RULES.rentCap, one * n)); expect(rentFor(s, q, mine)).toBeGreaterThan(0); seen.add(n); }
     expect([...seen].sort()).toEqual([1, 2, 3]); const { s, p, q, P } = duo(3, ["remote", "free"], []), big = MAPS[0].props.find((t) => TILES[t].kind === "big")!; s.props = { [big]: { owner: q, lv: 1, type: "hotel" } }; P.pos = TILES[big].prev[0]; apply(s, p, { a: "card", card: "remote", n: 1 }); expect(s.pend).toMatchObject({ k: "rent" }); apply(s, p, { a: "free" }); expect(P.stuck).toBe(0);
