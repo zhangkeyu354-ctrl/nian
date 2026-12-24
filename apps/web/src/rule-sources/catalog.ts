@@ -35,6 +35,12 @@ export const catalog: Catalog = {
     { section: "base", name: "规则程序", kind: "community", note: "在开源项目 Open Agricola 上改成联机版，按 Apache-2.0 许可使用，作者 titanxxh 和各位贡献者。", sources: [{ title: "Open Agricola", url: "https://github.com/titanxxh/open-agricola" }] },
     { section: "base", name: "中文卡文", kind: "community", note: "来自 Open Agricola 的中文翻译，少量词句由本站统一。", sources: [{ title: "Open Agricola 中文翻译", url: "https://github.com/titanxxh/open-agricola-i18n" }] },
   ],
+  ld: [
+    { section: "base", name: "合作玩法（入门、标准）· 2–10 人", kind: "official", note: "水壶 7 格、三个出发词、宝藏和出口、陷阱、诅咒和护身符，照出版社规则书。", sources: [{ title: "Floodgate · Landmarks 英文规则书", url: "https://cdn.shopify.com/s/files/1/2319/3985/files/Landmarks_-_Rulebook.pdf?v=1723060511", locator: "合作模式全文" }] },
+    { section: "variant", name: "双队对抗 · 4–10 人", kind: "official", note: "两位向导看同一张地图，先拿到 4 份宝藏的队赢。后出手的队多一枚护身符。", sources: [{ title: "Floodgate · Landmarks 英文规则书", url: "https://cdn.shopify.com/s/files/1/2319/3985/files/Landmarks_-_Rulebook.pdf?v=1723060511", locator: "对抗模式" }] },
+    { section: "house", name: "地图和出发词", kind: "site", note: "原版几百张地图卡没有全部公开。这里的地图是照原版的格子数量和规则新编的，每张都验算过走得通；另有 49 张抄自原版的公开照片。每局随机转个方向，三个出发词从本站词库另抽。", sources: [] },
+    { section: "house", name: "拍板、提异议和换人", kind: "site", note: "规则书只说大家商量。本站每一步轮流由一名探险者拍板，其他人点格子表态。觉得词犯规，翻开前可以提出来，由向导决定换不换，收回不多扣水。有人掉线 45 秒，或者 3 分钟没动，同伴可以替他。", sources: [] },
+  ],
   lv: [
     { section: "base", name: "豪华版 Royale（2019）· 2–5 人", kind: "official", note: "三轮、大骰、筹码、中立骰和 16 种特别玩法，照出版社英文规则书；写得不清楚的地方再看德文版。", sources: [{ title: "Ravensburger · Las Vegas Royale 英文规则书", url: "https://product-files.ravensburger.cloud/manuals/664467.pdf", locator: "全文，第 5–8 页是特别玩法" }, { title: "Ravensburger · 德文规则书", url: "https://www.ravensburger.org/spielanleitungen/ecm/Spielanleitungen/26918%20anl%202362054.pdf", locator: "第 5–8 页" }] },
     { section: "base", name: "经典版（2012）· 2–5 人", kind: "official", note: "四轮、每人 8 颗骰子、每家凑够 5 万，照出版社英文规则书。6–8 人照林荫大道扩展。", sources: [{ title: "Ravensburger · Las Vegas 英文规则书", url: "https://www.ravensburger.org/spielanleitungen/ecm/Spielanleitungen/26938_Vegas_EN.pdf", locator: "全文" }] },

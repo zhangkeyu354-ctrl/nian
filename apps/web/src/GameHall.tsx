@@ -68,15 +68,15 @@ export const SOLO_GAMES = ["fv", "lv", "mi", "ab", "aw", "ag", "gh", "rt", "lc",
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
  */
 export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
-  { key: "party", label: "派对聚会", games: ["fv", "lv", "ab", "aw", "we", "rt", "lc", "avalon", "quest", "ek", "di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
+  { key: "party", label: "派对聚会", games: ["ld", "fv", "lv", "ab", "aw", "we", "rt", "lc", "avalon", "quest", "ek", "di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
   { key: "role", label: "身份推理", games: ["ab", "aw", "we", "avalon", "quest", "ll", "di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
-  { key: "word", label: "文字猜词", games: ["we", "uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
+  { key: "word", label: "文字猜词", games: ["ld", "we", "uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
   { key: "card", label: "纸牌出牌", games: ["fv", "lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
   { key: "strategy", label: "策略烧脑", games: ["lv", "mi", "ag", "gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["fv", "lv", "mi", "ab", "aw", "rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
-  { key: "team", label: "合作组队", games: ["rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
-  { key: "duo", label: "两人也好玩", games: ["lv", "mi", "ab", "ag", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+  { key: "team", label: "合作组队", games: ["ld", "rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
+  { key: "duo", label: "两人也好玩", games: ["ld", "lv", "mi", "ab", "ag", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
@@ -113,6 +113,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
+  { id: "ld", added: "2026-12-25", title: "神秘导语", en: "Landmarks", min: 2, max: 10, tag: "猜词 · 丛林寻宝", time: "15–20 分钟", blurb: "只有向导看得到整座岛，一次只能给一个词。大家猜这个词该挨着哪个旧词，翻开丛林找宝藏，避开陷阱和诅咒，再赶在水喝完前离岛。人多可以分两队抢宝藏。", art: img("/assets/hall/ld-card.webp"), bg: "#0f6b78", fill: true, online: "/?game=ld", join: (c) => "/?game=ld&room=" + c.toUpperCase() },
   { id: "sp", added: "2026-12-02", updated: "2026-12-25", title: "狗运当骰", en: "Spots", min: 1, max: 4, tag: "骰子 · 推运气", time: "20 分钟", blurb: "掷骰子填满狗狗身上的斑点，放不下的只能埋进院子——院子超过 7 点就「爆院」，没完成的狗全部清空！选把戏、花骨头重掷，先完成 6 只狗的人赢。可以单人挑战 Aila。", art: <SpotsCover />, bg: "#fbf5e9", fill: true, online: "/?game=sp", join: (c) => "/?game=sp&room=" + c.toUpperCase() },
   { id: "rt", added: "2026-12-23", title: "大富翁", min: 2, max: 8, tag: "棋盘 · 经营", time: "30–90 分钟", blurb: "绕着手绘小镇掷骰子，买地盖楼收租，炒股票、用道具坑朋友，路上还有三十多款小游戏大家一起比。两张地图，47 种道具，人不够可以加电脑。手机横过来玩。", art: img("/assets/hall/rt-card.webp"), bg: "#cfe6b4", fill: true, online: "/?game=rt", join: (c) => "/?game=rt&room=" + c.toUpperCase() },
   { id: "dbd", updated: "2026-12-25", title: "黎明杀机", en: "桌游版", min: 3, max: 5, tag: "非对称对抗", blurb: "逃生者修好发电机逃出大门，杀手要把他们挂上钩子。每个人只看得到自己的秘密移动牌。", art: <img src="/assets/brand_lantern-252.webp" alt="" style={{ width: 84, height: 84 }} />, bg: "#2a2420", online: "/?online=1", join: (c) => `/?room=${c}`, extra: <a href="/?hotseat=1">同一台设备轮流玩</a> },

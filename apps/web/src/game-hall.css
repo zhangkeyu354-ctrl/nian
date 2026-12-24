@@ -257,7 +257,7 @@ body:has(.hall2)::before { content: ""; position: fixed; inset: 0; pointer-event
 @media (prefers-reduced-motion: reduce) { .cart-art::before, .hall-primary::after { animation: none; display: none; } }
 
 /* ===== 品牌：再来一局 ===== */
-@font-face { font-family: "Hall Title"; src: url("/assets/brand/title-v9.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Hall Title"; src: url("/assets/brand/title-v10.woff2") format("woff2"); font-display: swap; }
 .hall2-brand { gap: 8px; font-family: "Hall Title", "PingFang SC", sans-serif; font-weight: 400; font-size: 25px; letter-spacing: 2px; color: #f6e7c9; }
 .hall2-logo { width: 34px; height: 34px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); animation: logo-in .6s cubic-bezier(.2,1.4,.4,1) both; }
 @keyframes logo-in { from { transform: rotate(-30deg) scale(.6); opacity: 0; } }
