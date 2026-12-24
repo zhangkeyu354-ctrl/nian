@@ -144,7 +144,7 @@ await p.evaluate(() => {
   svg.insertBefore(under, firstRoom); svg.appendChild(over);
   svg.setAttribute("viewBox", "-140 -420 1300 1130");
   document.documentElement.dataset.tilt = "on";
-  document.querySelectorAll(".action-callouts,.major-notice,.phone-latest,.zoom-controls").forEach((e) => ((e as HTMLElement).style.display = "none"));
+  document.querySelectorAll(".dt-notes,.zoom-controls").forEach((e) => ((e as HTMLElement).style.display = "none"));
 });
 await p.waitForTimeout(800);
 await p.locator(".map-viewport").screenshot({ path: SP + "map_full.png" });

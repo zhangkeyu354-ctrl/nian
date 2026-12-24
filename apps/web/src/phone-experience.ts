@@ -1,6 +1,17 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSettings } from "./Settings.tsx";
 
+export function usePhone() {
+  const query = "(max-width: 700px), (pointer: coarse) and (max-height: 600px)";
+  const [phone, setPhone] = useState(() => matchMedia(query).matches);
+  useEffect(() => {
+    const m = matchMedia(query),
+      change = () => setPhone(m.matches);
+    m.addEventListener("change", change);
+    return () => m.removeEventListener("change", change);
+  }, []);
+  return phone;
+}
 // Presentation-only browser affordances. Never submit commands or cache state.
 export function usePhoneExperience(
   inGame: boolean,

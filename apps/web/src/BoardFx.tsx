@@ -18,7 +18,7 @@ export type Kind =
   | "hide" | "search" | "exit" | "sabotage" | "reveal" | "trap" | "escape"
   | "power" | "teleport" | "item" | "crow";
 export interface Fx { id: string; kind: Kind; x: number; y: number; color?: string }
-export interface Callout { id: string; icon: string; text: string; color: string; tone: string }
+export interface Callout { id: string; seq: number; type: string; who?: string; asset?: string; text: string; color: string; tone: string }
 const LIFE: Partial<Record<Kind, number>> = { hook: 1700, sacrifice: 1700, complete: 1900, escape: 1900, repair: 1500, cleanse: 1500, heal: 1500 };
 
 function roomPoint(s: GameState, room: string | null | undefined): [number, number] | null {
@@ -37,15 +37,15 @@ function pathPoint(s: GameState, pathId: string): [number, number] | null {
 const propRoom = (s: GameState, id: unknown) => s.props.find((p) => p.id === id)?.room;
 const targetRoom = (s: GameState, id: unknown) => propRoom(s, id) ?? s.actors[String(id)]?.room;
 const short = (id: string) => actorName(id).split("·")[0];
-const ROLL_FX: Record<string, [Kind, string, string]> = {
-  generator: ["repair", "🔧", "修理发电机"],
-  exit: ["exit", "🚪", "开启出口大门"],
-  heal: ["heal", "✚", "治疗"],
-  self_heal: ["heal", "✚", "自我治疗"],
-  totem: ["cleanse", "🕯", "净化厄咒图腾"],
-  locker: ["search", "🔦", "搜查储物柜"],
-  carry: ["lift", "💪", "挣扎脱身"],
-  beartrap: ["trap", "⚠", "被捕兽夹夹住"],
+const ROLL_FX: Record<string, [Kind, string]> = {
+  generator: ["repair", "修理发电机"],
+  exit: ["exit", "开启出口大门"],
+  heal: ["heal", "治疗"],
+  self_heal: ["heal", "自我治疗"],
+  totem: ["cleanse", "净化厄咒图腾"],
+  locker: ["search", "搜查储物柜"],
+  carry: ["lift", "挣扎脱身"],
+  beartrap: ["trap", "被捕兽夹夹住"],
 };
 
 export function fxFrom(before: GameState, after: GameState, events: Event[]) {
@@ -54,15 +54,15 @@ export function fxFrom(before: GameState, after: GameState, events: Event[]) {
   const add = (kind: Kind, at: [number, number] | null, key: string | number, color?: string) => {
     if (at) fx.push({ id: `${kind}-${key}`, kind, x: at[0], y: at[1], color });
   };
-  const say = (key: string | number, who: string, icon: string, text: string, tone = "info") =>
-    calls.push({ id: `c-${key}`, icon, text: `${who ? short(who) + " " : ""}${text}`, color: who ? actorColor(after, who) : "#ffe08a", tone });
+  const say = (key: string | number, seq: number, type: string, who: string, text: string, tone = "info", asset?: string) =>
+    calls.push({ id: `c-${key}`, seq, type, who: who || undefined, asset, text: `${who ? short(who) : ""}${text}`, color: who ? actorColor(after, who) : "#ffe08a", tone });
   // 检定开始（出现新的掷骰）：在目标处放出"正在做什么"的特效
   if (after.roll && after.roll !== before.roll && (!before.roll || before.roll.targetId !== after.roll.targetId || before.roll.kind !== after.roll.kind)) {
     const r = after.roll;
     const m = ROLL_FX[r.kind];
     if (m) {
       add(m[0], roomPoint(after, targetRoom(after, r.targetId) ?? after.actors[r.actorId]?.room), `roll-${after.events.length}`, actorColor(after, r.actorId));
-      say(`roll-${after.events.length}`, r.kind === "locker" ? "" : r.actorId, m[1], r.kind === "locker" ? "杀手搜查储物柜" : m[2], "act");
+      say(`roll-${after.events.length}`, after.events.length, "ROLL", r.kind === "locker" ? "" : r.actorId, r.kind === "locker" ? "杀手搜查储物柜" : m[1], "act", r.kind === "locker" ? "locker" : undefined);
     }
   }
   for (const e of events) {
@@ -73,71 +73,71 @@ export function fxFrom(before: GameState, after: GameState, events: Event[]) {
       case "WOUNDED":
         if (!after.actors[who]?.lockerId) {
           add("slash", roomPoint(after, after.actors[who]?.room), k);
-          say(k, who, "🩸", "受伤了！", "danger");
+          say(k, k, e.type, who, "受伤了", "danger");
         }
         break;
       case "HOOKED":
         add("hook", roomPoint(after, propRoom(after, d.hookId) ?? after.actors[who]?.room), k);
-        say(k, who, "🪝", "被挂上钩子！", "danger");
+        say(k, k, e.type, who, "被挂上钩子", "danger");
         break;
       case "SACRIFICE_PROGRESS":
         for (const a of Object.values(after.actors))
           if (a.hookId) add("sacrifice", roomPoint(after, propRoom(after, a.hookId)), `${k}-${a.id}`);
-        say(k, "", "☠", `献祭进度 ${after.sacrifice}/8`, "danger");
+        say(k, k, e.type, "", `献祭进度 ${after.sacrifice}/8`, "danger", "hook");
         break;
       case "AFTER_SACRIFICE":
         add("sacrifice", roomPoint(before, before.actors[who]?.room ?? propRoom(before, before.actors[who]?.hookId)), k);
-        say(k, who, "☠", "被献祭了", "danger");
+        say(k, k, e.type, who, "被献祭了", "danger");
         break;
       case "PALLET_PLACED":
         add("pallet", pathPoint(after, String(d.pathId)), k);
-        say(k, who, "🪵", "放下木板！", "act");
+        say(k, k, e.type, who, "放下木板", "act");
         break;
       case "PALLET_DESTROYED":
         add("break", pathPoint(after, String(d.pathId)), k);
-        say(k, who, "💥", "踢碎了木板", "danger");
+        say(k, k, e.type, who, "踢碎了木板", "danger");
         break;
       case "WALL_DESTROYED":
       case "WALL_REMOVED":
         add("break", pathPoint(after, String(d.pathId)), k);
-        say(k, who, "💥", "破坏了墙壁", "act");
+        say(k, k, e.type, who, "破坏了墙壁", "act");
         break;
       case "AFTER_CHEST":
         add("chest", roomPoint(after, propRoom(before, d.propId) ?? after.actors[who]?.room), k);
-        say(k, who, "📦", "打开了箱子", "act");
+        say(k, k, e.type, who, "打开了箱子", "act");
         break;
       case "ITEM_DRAWN":
-        if (!calls.some((c) => c.icon === "📦")) say(k, who, "🎁", "获得一件物品", "act");
+        if (!calls.some((c) => c.type === "AFTER_CHEST")) say(k, k, e.type, who, "获得一件物品", "act");
         break;
       case "PROP_PROGRESS":
         add("sparks", roomPoint(after, propRoom(after, d.propId)), k);
         break;
       case "GENERATOR_COMPLETED":
         add("complete", roomPoint(after, propRoom(after, d.propId)), k);
-        say(k, "", "⚡", `发电机修好了！${after.completedGenerators}/4`, "good");
+        say(k, k, e.type, "", `发电机修好了 ${after.completedGenerators}/4`, "good", "generator");
         break;
       case "GENERATOR_DAMAGED":
         add("sabotage", roomPoint(after, propRoom(after, d.propId)), k);
-        say(k, who, "🔨", "破坏了发电机", "danger");
+        say(k, k, e.type, who, "破坏了发电机", "danger");
         break;
       case "HIDDEN_IN_LOCKER":
         add("hide", roomPoint(after, propRoom(after, d.propId)), k);
-        say(k, "", "🚪", "有人躲进了储物柜", "act");
+        say(k, k, e.type, "", "有人躲进了储物柜", "act", "locker");
         break;
       case "PROP_REVEALED":
         add("reveal", roomPoint(after, propRoom(after, d.propId)), k);
         break;
       case "SURVIVOR_BECOMES_HEALTHY":
         add("healed", roomPoint(after, after.actors[who]?.room), k);
-        say(k, who, "💚", "恢复健康", "good");
+        say(k, k, e.type, who, "恢复健康", "good");
         break;
       case "BEAR_TRAP_PLACED":
         add("trap", pathPoint(after, String(d.pathId)), k);
-        say(k, after.killerId, "⚙", "放置了捕兽夹", "danger");
+        say(k, k, e.type, after.killerId, "放置了捕兽夹", "danger");
         break;
       case "ESCAPED":
         add("escape", roomPoint(before, before.actors[who]?.room), k);
-        say(k, who, "🏃", "逃脱了！", "good");
+        say(k, k, e.type, who, "挣脱了", "good");
         break;
       case "CHECK_RESOLVED":
         if (d.kind === "totem" && d.result !== "failure" && before.roll?.targetId)
@@ -145,19 +145,19 @@ export function fxFrom(before: GameState, after: GameState, events: Event[]) {
         break;
       case "POWER_USED":
         add("power", roomPoint(after, after.actors[who]?.room), k);
-        say(k, who, "🩸", "发动杀手力量", "danger");
+        say(k, k, e.type, who, "发动杀手力量", "danger");
         break;
       case "TELEPORTED":
         add("teleport", roomPoint(after, String(d.from)), `${k}-from`);
         add("teleport", roomPoint(after, String(d.to)), `${k}-to`);
-        say(k, who, "🌀", `瞬移到「${roomName(after, String(d.to))}」`, "danger");
+        say(k, k, e.type, who, `瞬移到「${roomName(after, String(d.to))}」`, "danger");
         break;
       case "ITEM_USED":
         add("item", roomPoint(after, after.actors[who]?.room), k);
-        say(k, who, "✨", "使用了物品", "act");
+        say(k, k, e.type, who, "使用了物品", "act");
         break;
       case "MOVED":
-        say(k, who, "👣", `进入「${roomName(after, String(d.to))}」`, who === after.killerId ? "danger" : "info");
+        say(k, k, e.type, who, `进入「${roomName(after, String(d.to))}」`, who === after.killerId ? "danger" : "info");
         break;
     }
   }
@@ -166,17 +166,17 @@ export function fxFrom(before: GameState, after: GameState, events: Event[]) {
   for (const a of boardVisuals(after).actors)
     if (a.state === "carried" && !was.has(a.id)) {
       add("lift", roomPoint(after, a.room), `${a.id}-${after.events.length}`);
-      say(`lift-${after.events.length}`, after.killerId, "💀", `扛起了${short(a.id)}`, "danger");
+      say(`lift-${after.events.length}`, after.events.length, "CARRIED", after.killerId, `扛起了${short(a.id)}`, "danger");
     }
   for (const id of after.survivors)
     if (before.actors[id]?.hookId && !after.actors[id]?.hookId && after.actors[id]?.room && !after.winner) {
       add("rescue", roomPoint(after, after.actors[id].room), `${id}-${after.events.length}`);
-      say(`rescue-${id}-${after.events.length}`, id, "🙌", "被救下钩子！", "good");
+      say(`rescue-${id}-${after.events.length}`, after.events.length, "RESCUED", id, "被救下钩子", "good");
     }
   for (const p of after.props)
     if (p.kind === "crow" && p.removed && !before.props.find((q) => q.id === p.id)?.removed) {
       add("crow", roomPoint(after, p.room), `${p.id}`);
-      say(`crow-${p.id}`, "", "🐦", "乌鸦被惊飞了", "act");
+      say(`crow-${p.id}`, after.events.length, "CROW", "", "乌鸦被惊飞了", "act", "crow");
     }
   return { fx, calls };
 }
@@ -424,7 +424,7 @@ export function BoardFx({ state }: { state: GameState }) {
     if (added.some((e) => e.type === "MOVED")) kinds.add("step");
     [...kinds].slice(0, 3).forEach((k, i) => setTimeout(() => playFxSound(k, sound), i * 140));
     if (!effectiveAnimations || !fresh.length) return;
-    setFx((q) => [...q, ...fresh].slice(-12));
+    setFx((q) => [...q.filter((x) => !fresh.some((f) => f.id === x.id)), ...fresh].slice(-12));
     for (const f of fresh) setTimeout(() => setFx((q) => q.filter((x) => x.id !== f.id)), LIFE[f.kind] ?? 1800);
   }, [state, effectiveAnimations, sound]);
   if (!fx.length) return null;
@@ -433,36 +433,6 @@ export function BoardFx({ state }: { state: GameState }) {
       <FxDefs />
       {fx.map((f) => <FxNode key={f.id} f={f} />)}
     </g>
-  );
-}
-
-/** 顶部动作播报：每个行动一句话 + 图标，所有人同时看到（2026-10-22） */
-export function ActionCallouts({ state }: { state: GameState }) {
-  const { effectiveAnimations } = useSettings();
-  const prev = useRef(state);
-  const [list, setList] = useState<Callout[]>([]);
-  useEffect(() => {
-    const old = prev.current;
-    prev.current = state;
-    if (old === state || state.events.length < old.events.length) return;
-    const { calls } = fxFrom(old, state, state.events.slice(old.events.length));
-    if (!calls.length) return;
-    // 同一批里重要的放前面，最多显示 3 条
-    const order = { danger: 0, good: 1, act: 2, info: 3 } as Record<string, number>;
-    const fresh = calls.sort((a, b) => order[a.tone] - order[b.tone]).slice(0, 3);
-    setList((q) => [...fresh, ...q].slice(0, 3));
-    for (const c of fresh) setTimeout(() => setList((q) => q.filter((x) => x.id !== c.id)), effectiveAnimations ? 2400 : 1800);
-  }, [state]);
-  if (!list.length) return null;
-  return (
-    <div className="action-callouts" aria-live="polite" data-testid="action-callouts">
-      {list.map((c) => (
-        <div key={c.id} className={"action-callout tone-" + c.tone} style={{ ["--c" as string]: c.color }}>
-          <span className="ac-icon">{c.icon}</span>
-          <span className="ac-text">{c.text}</span>
-        </div>
-      ))}
-    </div>
   );
 }
 

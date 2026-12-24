@@ -56,69 +56,12 @@
   color: #d6c693;
   margin-right: 15px;
 }
-.header-buttons {
-  display: flex;
-  gap: 8px;
-}
-.brand-lantern {
-  width: 42px;
-  height: 42px;
-}
-.tally,
-.handoff-symbol {
+.tally {
   letter-spacing: normal;
 }
 .tally svg {
   width: 120px;
   height: 120px;
-}
-.mini-tally svg {
-  width: 42px;
-  height: 42px;
-}
-.handoff-symbol svg {
-  width: 100px;
-  height: 100px;
-}
-.feedback-overlay {
-  position: fixed;
-  inset: 0;
-  background: #182722;
-  z-index: 35;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 28px;
-  gap: 25px;
-}
-.feedback-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  justify-content: center;
-  max-height: 76svh;
-  overflow: auto;
-}
-.feedback-card {
-  width: 230px;
-  text-align: center;
-  padding: 24px 16px;
-  background: #22372c;
-  border: 1px solid #61765b;
-  border-radius: 6px;
-}
-.feedback-card h2 {
-  font-size: 16px;
-  margin-top: 18px;
-  color: #e8dbad;
-}
-.effect-art {
-  position: relative;
-  display: inline-block;
-}
-.feedback-card .visual-token {
-  animation: effect-arrive 0.35s ease-out;
 }
 .fx-flip .visual-token {
   animation: tile-flip 0.36s ease-out;
@@ -131,32 +74,6 @@
 }
 .fx-hook .visual-token {
   animation: hook-drop 0.6s ease-out;
-}
-.hook-chain {
-  position: absolute;
-  height: 58px;
-  top: -23px;
-  left: 50%;
-  border-left: 3px dashed #af927b;
-  animation: hook-chain 0.6s ease-out;
-}
-.repair-meter {
-  height: 10px;
-  background: #405442;
-  margin-top: 16px;
-  overflow: hidden;
-  border-radius: 3px;
-}
-.repair-meter i {
-  display: block;
-  height: 100%;
-  background: #e3c777;
-  transform-origin: left;
-  animation: repair-growth 0.42s ease-out;
-}
-.completed-tray {
-  display: flex;
-  gap: 4px;
 }
 .fx-startle .visual-token {
   animation: crow-flight 0.42s ease-out;
@@ -252,14 +169,6 @@
     opacity: 0.12;
   }
 }
-@keyframes repair-growth {
-  from {
-    transform: scaleX(0.05);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
 @keyframes injury-flash {
   0%,
   45% {
@@ -280,14 +189,6 @@
   100% {
     transform: none;
     opacity: 1;
-  }
-}
-@keyframes hook-chain {
-  from {
-    height: 5px;
-  }
-  to {
-    height: 58px;
   }
 }
 @keyframes crow-flight {
@@ -323,16 +224,6 @@
     opacity: 1;
   }
 }
-@keyframes effect-arrive {
-  from {
-    transform: scale(0.8);
-    opacity: 0.1;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
 @keyframes victory-arrive {
   from {
     opacity: 0;
@@ -343,43 +234,8 @@
     transform: none;
   }
 }
-.flip-assembly {
-  position: relative;
-  width: 126px;
-  height: 126px;
-  transform-style: preserve-3d;
-  animation: card-turn 0.36s ease-in-out;
-}
-.flip-front,
-.flip-back {
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-}
-.flip-back {
-  transform: rotateY(180deg);
-}
 .fx-flip .visual-token {
   animation: none;
-}
-.fx-attack .effect-art::after {
-  content: "";
-  position: absolute;
-  inset: 7%;
-  border-radius: 50%;
-  background: #d84636;
-  opacity: 0;
-  pointer-events: none;
-  animation: portrait-red 0.36s ease-out;
-}
-@keyframes portrait-red {
-  0%,
-  35% {
-    opacity: 0.65;
-  }
-  100% {
-    opacity: 0;
-  }
 }
 html[data-motion="off"] *,
 html[data-motion="off"] *::before,
@@ -409,45 +265,14 @@ html[data-motion="off"] *::after {
   .state-gallery h1 {
     font-size: 26px;
   }
-  .feedback-card {
-    width: 160px;
-    padding: 16px 10px;
-  }
-  .feedback-card h2 {
-    font-size: 14px;
-  }
-  .effect-art .visual-token {
-    width: 90px;
-    height: 90px;
-  }
-  .feedback-overlay {
-    padding: 20px;
-    gap: 18px;
-  }
-  .header-buttons {
-    gap: 4px;
-  }
-  .game-header > button,
-  .header-buttons button {
-    padding: 6px 8px;
-    font-size: 11px;
-  }
   .brand h1 {
     font-size: 14px;
-  }
-  .mini-tally svg {
-    width: 27px;
-    height: 27px;
   }
   .lobby-settings {
     position: static;
     display: flex;
     justify-content: end;
     margin-bottom: 20px;
-  }
-  .completed-tray .visual-token {
-    width: 30px;
-    height: 30px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -456,14 +281,6 @@ html[data-motion="off"] *::after {
   *::after {
     animation: none !important;
     transition: none !important;
-  }
-}
-@keyframes card-turn {
-  from {
-    transform: perspective(500px) rotateY(-180deg);
-  }
-  to {
-    transform: perspective(500px) rotateY(0);
   }
 }
 .dice-overlay {

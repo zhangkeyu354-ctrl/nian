@@ -96,6 +96,8 @@ const pickOne = <T>(a: T[], rand: Rand) => a[rand(a.length)];
 
 export class Room {
   state: GameState | null = null;
+  /** 上一步有没有掷骰（人机据此多等一会儿） */
+  justRolled = false;
   connections = new Map<string, number>(); // seatId/playerId -> 在线连接数
   constructor(
     public file: RoomFile,
@@ -404,6 +406,7 @@ export class Room {
 
   private commit(command: Command) {
     const next = reduce(this.state!, command);
+    this.justRolled = next.events.slice(this.state!.events.length).some((e) => e.type === "DICE_ROLLED" || e.type === "SPAWNED");
     this.state = next;
     this.file.commands.push(command);
   }
