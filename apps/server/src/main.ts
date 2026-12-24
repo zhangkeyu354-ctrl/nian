@@ -80,6 +80,7 @@ import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
 import { createFeedback } from "./feedback.ts";
 import { createStats } from "./stats.ts";
+import { GAME_NAMES, gameCodeOfRoom, statsGameName } from "./game-names.ts";
 import { extname, join, normalize, resolve } from "node:path";
 import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -1244,27 +1245,8 @@ http.listen(PORT, HOST, async () => {
 });
 
 const STARTED_AT = Date.now();
-// 健康检查用：按 Socket.IO 房间统计「哪个游戏的房间里连着几个人」
-const GAME_PREFIX: Record<string, string> = {
-  ca: "卡斯卡迪亚之旅", di: "画里有鬼", scout:"马戏星探", rt:"大富翁",
-  ba: "双黑A五十K", bf: "魔王试炼", cn: "行动代号", cs: "犯罪现场", dm: "请留遗言", dp: "绘画派对", du: "反转王牌", kb: "卡里巴湖", nm: "牛头王", lt: "骗子酒馆", wm: "文字麻将", cb: "卡波", un: "UNO", lc: "买单",
-  ma: "魔法运动员", nd: "脑洞量表", rk: "拉密", rr: "眼疾手快", sk: "骷髅王", ss: "汽水走私犯", tc: "巨嘴鸟", hm: "自然和弦", az: "花砖物语", dd: "秒懂", ps: "奥秘小队", ta: "我们之中的威胁",
-  xb: "瞎掰王", wt: "女巫镇", nn: "忍者之夜", hd: "犯人在跳舞", fl: "Flip 7",
-};
-/** 全部游戏代号 → 中文名（2026-12-18 补全；新游戏上线时在这里加一行） */
-const GAME_NAMES: Record<string, string> = {
-  ...GAME_PREFIX, dbd: "黎明杀机", party: "房间", itb: "我是大老板", pkm: "璀璨宝石：宝可梦", ek: "炸弹猫", ca: "卡斯卡迪亚之旅", ll: "情书",
-  cr: "胡闹咖啡厅", gh: "奥地利大饭店", ab: "出包魔法师", aw: "出包魔法师：我是谁", ag: "农场主", uc: "谁是卧底", we: "狼人真言", cz: "猜字解底", sd: "璀璨宝石·对决", gm: "璀璨宝石", un: "UNO", cb: "卡波", lt: "骗子酒馆",
-  wm: "文字麻将", hw: "画物语", nm: "牛头王", sc: "幸运四叶草", sp: "狗运当骰", avalon:"阿瓦隆",quest:"亚瑟传奇",dc: "截码战", tw: "双胞胎", ww: "一智千金",
-  md: "喵电感应", jx: "JinxO", dp: "传情画意 / 纽约伪画家", cs: "犯罪现场", ba: "双黑A五十K",
-};
-/** Socket.IO 房间名 → 游戏代号；每个连接自带的私有房间返回 null。语音信令房间也返回 null（和派对房是同一批人） */
-function gameCodeOf(name: string): string | null {
-  if (io.sockets.sockets.has(name)) return null;
-  const m = /^([a-z]+):/.exec(name);
-  if (!m) return name.includes(":") ? null : "dbd";
-  return m[1] === "voice" ? null : m[1];
-}
+/** Socket.IO 房间名 → 游戏代号；每个连接自带的私有房间返回 null */
+const gameCodeOf = (name: string) => (io.sockets.sockets.has(name) ? null : gameCodeOfRoom(name));
 function livePlaying() {
   const out: Array<{ game: string; players: number; idleMinutes: number }> = [];
   const now = Date.now();
@@ -1331,8 +1313,7 @@ setInterval(() => {
     if (io.sockets.sockets.has(name) || members.size < 2) continue;
     const t = lastActive.get(name);
     if (!t || now - t > 2 * 60_000) continue;
-    const m = /^(scout|[a-z]{2,3}):/.exec(name);
-    const game = m ? (m[1] === "itb" ? "我是大老板" : GAME_PREFIX[m[1]]) : name.includes(":") ? undefined : "黎明杀机";
+    const game = statsGameName(name, (code) => dpStore.rooms.get(code)?.file.mode);
     if (game) active.push({ game, room: name });
   }
   stats.sample(active, io.of("/").sockets.size);

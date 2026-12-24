@@ -31,3 +31,27 @@ export function useSend(root: RefObject<HTMLElement | null>, on: boolean, me: st
     return () => { man?.remove(); if (src) delete src.dataset.away; delete app.dataset.dragging; el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", end); el.removeEventListener("pointercancel", end); };
   }, [on, me]);
 }
+
+/** 安置牲口：从托盘或围栏里拖一群，松手在哪一格就住哪一格；从围栏拖到外面就是先放回托盘。 */
+export function useDrove(root: RefObject<HTMLElement | null>, on: boolean, move: ((kind: string, from: string | null, to: string | null) => void) | undefined) {
+  const go = useRef(move); go.current = move;
+  useEffect(() => {
+    const el = root.current; if (!el || !on) return; const app = el.closest<HTMLElement>(".ag-app")!;
+    let kind = "", from: string | null = null, ghost: HTMLElement | null = null, over: HTMLElement | null = null, x0 = 0, y0 = 0, id = -1, size = 42;
+    const tile = (e: PointerEvent) => { for (const n of document.elementsFromPoint(e.clientX, e.clientY)) { const t = n.closest<HTMLElement>(".ag-farm [data-tile]"); if (t) return t; } return null; };
+    const drop = () => { id = -1; ghost?.remove(); ghost = null; over?.removeAttribute("data-over"); over = null; delete app.dataset.dragging; };
+    const down = (e: PointerEvent) => {
+      if (e.button || id >= 0) return; const chip = (e.target as Element).closest<HTMLElement>("[data-drove]"), at = chip ? null : tile(e); kind = chip?.dataset.drove ?? at?.querySelector<HTMLElement>("[data-beast]")?.dataset.beast ?? ""; if (!kind) return;
+      from = at?.dataset.tile ?? null; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; size = Math.max(42, (at?.getBoundingClientRect().width ?? 0) * .6);
+    };
+    const moving = (e: PointerEvent) => {
+      if (e.pointerId !== id || !ghost && Math.hypot(e.clientX - x0, e.clientY - y0) < 7) return;
+      if (!ghost) { try { el.setPointerCapture(id); } catch { /* 已经松手 */ } ghost = document.createElement("i"); ghost.className = "ag-bit ag-held"; ghost.dataset.bit = kind; ghost.style.width = ghost.style.height = size + "px"; app.querySelector(".ag-layer")!.append(ghost); app.dataset.dragging = "herd"; cue("pick"); }
+      const o = app.getBoundingClientRect(); ghost.style.transform = `translate(${e.clientX - o.left - size / 2}px,${e.clientY - o.top - size * .8}px) rotate(${Math.max(-12, Math.min(12, (e.movementX || 0) * 1.5))}deg)`;
+      const t = tile(e); if (t !== over) { over?.removeAttribute("data-over"); over = t; if (t?.dataset.mark) { t.dataset.over = "yes"; haptic("tap"); } }
+    };
+    const up = (e: PointerEvent) => { if (e.pointerId !== id) return; const was = ghost, to = tile(e)?.dataset.tile ?? null; drop(); if (was && e.type === "pointerup") go.current?.(kind, from, to); };
+    el.addEventListener("pointerdown", down); el.addEventListener("pointermove", moving); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+    return () => { drop(); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", moving); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); };
+  }, [on]);
+}

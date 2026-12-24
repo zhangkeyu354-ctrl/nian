@@ -4,7 +4,7 @@ import type { AgAction, AgSnapshot } from "../../../../packages/agricola/src/pro
 import { fill, room, tradeKey } from "../../../../packages/agricola/src/feed.ts";
 import { marketFee } from "../../../../packages/agricola/src/team.ts";
 import { keep, reach, roots, wet } from "../../../../packages/agricola/src/water.ts";
-import { key, ring, tileOf, type Dig, type Mark } from "./Farm.tsx";
+import { key, ring, tileOf, type Dig, type Mark, type Pens } from "./Farm.tsx";
 import type { AgNet, Price } from "./net.ts";
 import { Bit, Card, GOODS, ParentCard, Pile } from "./parts.tsx";
 import { cue } from "./sfx.ts";
@@ -36,14 +36,14 @@ const Row = ({ children }: { children: ReactNode }) => <div className="ag-row">{
 /** 选项背后有没有一张可以整张画出来的牌。 */
 const cardOf = (o: Option) => metaOf(o.value) ? o.value : (o.improvementPurchase as { cardId?: string } | undefined)?.cardId ?? (/^(occupations|minorImprovements|majorImprovements|cards)\.[^.]+\.name$/.test(o.labelKey) ? cardIdIn(o.labelKey) : undefined);
 
-export interface Asked { marks: Map<string, Mark>; onTile?: (k: string) => void; edges?: Set<string>; chosen?: Set<string>; onEdge?: (e: string) => void; dig?: Dig; zones?: Map<string, string>; panel: ReactNode; farm?: boolean; /** 要在谁家的农场上点；不写就是自己家 */ owner?: string }
+export interface Asked { marks: Map<string, Mark>; onTile?: (k: string) => void; edges?: Set<string>; chosen?: Set<string>; onEdge?: (e: string) => void; dig?: Dig; zones?: Map<string, string>; /** 安置牲口：现在的住法，和拖过去时怎么搬 */ pens?: Pens; drove?: (kind: string, from: string | null, to: string | null) => void; panel: ReactNode; farm?: boolean; /** 要在谁家的农场上点；不写就是自己家 */ owner?: string }
 type Props = { snap: AgSnapshot; me: PlayerState; seat: number; i: Interaction; act: Act; busy: boolean; net: AgNet; look: (id: string) => void };
 
 /** 一次提问要在农场上点什么、下面的面板画什么。换一个问题就从头来（外面用 requestKey 当 key 重置）。 */
 export function useAsk({ snap, me, i, act, busy, net, look }: Props): Asked | null {
   const q = i.request, sel = q?.selection, id = snap.match + "/" + (i.requestKey ?? i.stateId);
-  const [state, setState] = useState<{ id: string; tiles: string[]; edges: Record<string, boolean>; crops: Record<string, string>; pick: string | null; set: string[]; mate?: boolean }>({ id, tiles: [], edges: {}, crops: {}, pick: null, set: [] });
-  const d = state.id === id ? state : { id, tiles: [], edges: {}, crops: {}, pick: null, set: [] }, put = (x: Partial<typeof d>) => { cue("tap"); setState({ ...d, ...x }); };
+  const [state, setState] = useState<{ id: string; tiles: string[]; edges: Record<string, boolean>; crops: Record<string, string>; pick: string | null; set: string[]; mate?: boolean; pens?: Map<string, Count> }>({ id, tiles: [], edges: {}, crops: {}, pick: null, set: [] });
+  const d = state.id === id ? state : { id, tiles: [], edges: {}, crops: {}, pick: null, set: [] } as typeof state, put = (x: Partial<typeof d>) => { cue("tap"); setState({ ...d, ...x }); };
   // 组队时可以改在队友农场上弄；自己这边没地方弄，就直接看队友那边
   const own = q?.farm, stuck = !!own && (own.farmType === "plow" ? !own.selectableTiles.length : (own.farmType === "room" || own.farmType === "stable") && !own.maxSelections && !(own as { specialStablePositions?: Tile[] }).specialStablePositions?.length);
   const other = q?.partner, mate = other ? d.mate ?? stuck : false, f = mate ? other!.farm : own, land = mate ? snap.view!.players.find(p => p.id === other!.playerId) ?? me : me, extra = mate ? { partner: true } : {}, owner = mate ? land.id : undefined;
@@ -112,13 +112,13 @@ export function useAsk({ snap, me, i, act, busy, net, look }: Props): Asked | nu
   if (q.team) return { marks: none, panel: wrap(<Market key={id} mine={q.team.mine} theirs={q.team.theirs} name={snap.view!.players.find(p => p.id === q.team!.playerId)?.name ?? "队友"} busy={busy} send={x => choose("confirm", x)}/>) };
   switch (q.kind) {
     case "feed": case "heating": return { marks: none, panel: wrap(<Feed key={id} i={i} me={me} busy={busy} choose={choose}/>) };
-    case "animal-reorg": return animals({ i, me, busy, choose, wrap, id });
+    case "animal-reorg": return animals({ i, me, busy, choose, wrap, at: d.pens, pick: d.pick as Animal | null, set: (pens, pick) => setState({ ...d, pens, pick }) });
     case "solo-hand-selection": return { marks: none, panel: <KeepHand key={id} i={i} busy={busy} act={act} look={look}/> };
     case "resource-quantity-select": return { marks: none, panel: wrap(<Amount key={id} have={q.availableByResource as Amounts} least={q.requireAtLeastOne ? 1 : 0} busy={busy} send={resourceCounts => commit({ resourceCounts })}/>) };
     case "resource-batch-exchange-select": return { marks: none, panel: wrap(<Batch key={id} give={q.discardAvailableByResource as Amounts} get={q.receiveResources as string[]} most={q.maxTotal as number} least={q.requireAtLeastOne ? 1 : 0} busy={busy} send={resourceBatchExchange => commit({ resourceBatchExchange })}/>) };
-    case "confirm-next-player": return { marks: none, panel: wrap(<Row><Go disabled={busy} onClick={() => choose("confirm")}>结束回合</Go></Row>, "还能撤销，也可以先用随时能用的牌") };
+    case "confirm-next-player": return { marks: none, panel: wrap(<Row>{(snap.view!.undo || snap.view!.undoAll) && <button type="button" className="ag-btn" data-testid="ag-undo" disabled={busy} onClick={() => { cue("undo"); void act({ t: "undo", whole: !snap.view!.undo }); }}>撤销</button>}<Go disabled={busy} onClick={() => choose("confirm")}>结束回合</Go></Row>, "还能撤销，也可以先用随时能用的牌") };
     case "confirm-player-switch": { const to = snap.view!.players[q.toPlayerIndex as number]?.name ?? "下一位"; return { marks: none, panel: wrap(<Row><Go disabled={busy} onClick={() => choose("confirm")}>交给{to}</Go></Row>, null, `接下来${to}要做选择`) }; }
-    case "engine-blocked": return { marks: none, panel: wrap(null, maybe(String(q.reasonKey ?? "")) || "照这样走不下去了，请撤销，换个做法", "这一步卡住了") };
+    case "engine-blocked": return { marks: none, panel: wrap(<Row>{(snap.view!.undo || snap.view!.undoAll) && <Go disabled={busy} onClick={() => { cue("undo"); void act({ t: "undo", whole: snap.view!.undoAll }); }}>退回去，重新派人</Go>}</Row>, maybe(String(q.reasonKey ?? "")) || "照这样走不下去了，换个做法", "这一步卡住了") };
   }
   // 普通选项
   const multi = q.multiSelect as { valuePrefix: string; minSelections: number; maxSelections: number } | undefined, needed = Number(i.promptParams?.needed ?? 0);
@@ -212,31 +212,40 @@ export function ParentsPanel({ snap, act, busy }: { snap: AgSnapshot; act: Act; 
 
 /* ── 安置牲口 ── */
 type Z = Zone & { allowedAnimalType?: Animal | null; maxAnimalTypes?: number; displayOwnerName?: string };
-const count = (z: Z): Partial<Record<Animal, number>> => z.animalCounts && Object.values(z.animalCounts).some(Boolean) ? z.animalCounts : z.animalType ? { [z.animalType]: z.animalCount } : {};
-const total = (c: Partial<Record<Animal, number>>) => ANIMALS.reduce((n, a) => n + (c[a] ?? 0), 0);
-function animals({ i, me, busy, choose, wrap, id }: { i: Interaction; me: PlayerState; busy: boolean; choose: (v: string, p?: Record<string, unknown>) => void; wrap: (b: ReactNode, n?: ReactNode) => ReactNode; id: string }): Asked {
-  const zones = i.request!.zones as Z[], tag = new Map<string, string>(); let n = 0;
-  const names = new Map(zones.map(z => { const name = z.zoneType === "pasture" ? "牧场 " + "ABCDEFGHJK"[n++] : z.zoneType === "house" ? "屋里" : z.zoneType === "stable" ? "单独畜栏" : z.cardId ? cardName(z.cardId) : "牌上"; const p = me.pastures.find(x => x.id === z.id); if (p) tag.set(key(p.tiles[0]), name.slice(-1)); return [z.id, name]; }));
-  return { marks: new Map(), zones: tag, farm: true, panel: wrap(<Stalls key={id} i={i} zones={zones} names={names} me={me} busy={busy} choose={choose}/>) };
-}
-function Stalls({ i, zones, names, me, busy, choose }: { i: Interaction; zones: Z[]; names: Map<string, string>; me: PlayerState; busy: boolean; choose: (v: string, p?: Record<string, unknown>) => void }) {
-  const [at, setAt] = useState(() => new Map(zones.map(z => [z.id, count(z)]))), kinds = ANIMALS.filter(a => me.resources[a] > 0);
-  const [cook, setCook] = useState(false), offer = i.request!.reserveCooking as { catalog: Trade[]; available: Amounts } | undefined;
-  const left = (a: Animal) => me.resources[a] - [...at.values()].reduce((n, c) => n + (c[a] ?? 0), 0);
-  const fit = (z: Z, a: Animal) => {
-    const c = at.get(z.id)!, used = total(c); if (used >= z.capacity || left(a) <= 0) return false;
+type Count = Partial<Record<Animal, number>>;
+const count = (z: Z): Count => z.animalCounts && Object.values(z.animalCounts).some(Boolean) ? z.animalCounts : z.animalType ? { [z.animalType]: z.animalCount } : {};
+const total = (c: Count) => ANIMALS.reduce((n, a) => n + (c[a] ?? 0), 0);
+/** 牲口直接在农场上搬：拖一群过去，或者先点种类再点围栏一只一只放。牌上的位置不在农场里，用加减按钮。 */
+function animals({ i, me, busy, choose, wrap, at: held, pick, set }: { i: Interaction; me: PlayerState; busy: boolean; choose: (v: string, p?: Record<string, unknown>) => void; wrap: (b: ReactNode, n?: ReactNode) => ReactNode; at?: Map<string, Count>; pick: Animal | null; set: (at: Map<string, Count>, pick: Animal | null) => void }): Asked {
+  const zones = i.request!.zones as Z[], at = held ?? new Map(zones.map(z => [z.id, count(z)])), kinds = ANIMALS.filter(a => me.resources[a] > 0), offer = i.request!.reserveCooking as { catalog: Trade[] } | undefined;
+  const loose = (m: Map<string, Count>, a: Animal) => me.resources[a] - [...m.values()].reduce((n, c) => n + (c[a] ?? 0), 0);
+  const fits = (m: Map<string, Count>, z: Z, a: Animal) => {
+    const c = m.get(z.id)!, used = total(c); if (used >= z.capacity || loose(m, a) <= 0) return false;
     if (z.allowedAnimalType && z.allowedAnimalType !== a || z.allowedAnimalTypes && !z.allowedAnimalTypes.includes(a)) return false;
     const others = ANIMALS.filter(x => x !== a && c[x]).length; if (z.allowedAnimalType === null ? !c[a] && others >= (z.maxAnimalTypes ?? 9) : others) return false;
-    if (z.occupancyGroup && z.occupiedZoneLimit !== undefined && !used && zones.filter(x => x.occupancyGroup === z.occupancyGroup && total(at.get(x.id)!) > 0).length >= z.occupiedZoneLimit) return false;
-    return true;
+    return !(z.occupancyGroup && z.occupiedZoneLimit !== undefined && !used && zones.filter(x => x.occupancyGroup === z.occupancyGroup && total(m.get(x.id)!) > 0).length >= z.occupiedZoneLimit);
   };
-  const move = (z: Z, a: Animal, by: number) => { cue(by > 0 ? "animal" : "tap"); setAt(new Map(at).set(z.id, { ...at.get(z.id), [a]: (at.get(z.id)![a] ?? 0) + by })); };
-  const out = zones.map(z => { const c = at.get(z.id)!, k = ANIMALS.filter(a => c[a]), { animalCounts, ...rest } = z; void animalCounts; return { ...rest, animalType: k.length === 1 ? k[0] : null, animalCount: total(c), ...(z.allowedAnimalType === null ? { animalCounts: Object.fromEntries(k.map(a => [a, c[a]])) } : {}) }; });
-  const extra = kinds.filter(a => left(a) > 0), sales = offer?.catalog.filter(t => ANIMALS.some(a => t.from[a] && left(a) >= t.from[a]!)) ?? [];
-  // 房子有好几间也只能养一只时，每间都是一个位置；同一组里只留用着的和第一间空的
-  const shown = zones.filter((z, n) => total(at.get(z.id)!) || !z.occupancyGroup || zones.findIndex(x => x.occupancyGroup === z.occupancyGroup && !total(at.get(x.id)!)) === n && kinds.some(a => fit(z, a)));
-  return <div className="ag-stalls"><p>{extra.length ? <>还没安置：{extra.map(a => <span key={a}><Bit k={a}/>{left(a)}</span>)}</> : "全都住下了"}</p>
-    <ul className="ag-trades">{shown.map(z => { const c = at.get(z.id)!, able = kinds.filter(a => c[a] || fit(z, a)); return <li key={z.id}><span><b>{names.get(z.id)}</b><small>{total(c)}/{z.capacity}</small></span><span className="ag-kinds">{able.length ? able.map(a => <span key={a}><Bit k={a} size={24}/><Stepper n={c[a] ?? 0} max={(c[a] ?? 0) + (fit(z, a) ? 1 : 0)} set={x => move(z, a, x - (c[a] ?? 0))} label={good(a)}/></span>) : <small>空着</small>}</span></li>; })}</ul>
-    {cook && sales.map(t => <button type="button" key={tradeKey(t)} className="ag-option" disabled={busy} onClick={() => choose("cook-reserve", { zones: out, exchanges: [{ sourceId: t.sourceId, exchangeIndex: t.exchangeIndex, count: 1 }], requestKey: i.requestKey })}><Pile of={t.from}/>→<Pile of={t.to}/><small>{cardName(t.sourceId)}</small></button>)}
-    <Row>{extra.length > 0 && sales.length > 0 && <button type="button" className="ag-btn" onClick={() => setCook(!cook)}>先煮掉</button>}<Go disabled={busy} onClick={() => choose("confirm", { zones: out })}>{extra.length ? `放走 ${extra.map(a => left(a) + " " + good(a)).join("、")}` : "就这样住"}</Go></Row></div>;
+  const add = (m: Map<string, Count>, z: Z, a: Animal, by: number) => new Map(m).set(z.id, { ...m.get(z.id), [a]: (m.get(z.id)![a] ?? 0) + by });
+  // 农场上的每一格属于哪个围栏、畜栏或房间
+  const spot = new Map<string, Z>(); for (const z of zones) { const p = me.pastures.find(x => x.id === z.id); for (const t of p?.tiles ?? (z.farmPosition ? [z.farmPosition] : [])) spot.set(key(t), z); }
+  const inside = new Set([...spot.values()].map(z => z.id)), off = zones.filter(z => !inside.has(z.id)), extra = kinds.filter(a => loose(at, a) > 0), now = pick && loose(at, pick) > 0 ? pick : extra[0] ?? null;
+  const marks = new Map<string, Mark>(), tag = new Map<string, string>(), named = new Set<string>();
+  for (const [k, z] of spot) { const n = total(at.get(z.id)!), room = !!now && fits(at, z, now); if (room || n) marks.set(k, { quiet: !room }); if (!named.has(z.id) && (n || room)) { named.add(z.id); tag.set(k, `${n}/${z.capacity}`); } }
+  const tap = (k: string) => {
+    const z = spot.get(k); if (!z) return; const c = at.get(z.id)!;
+    if (now && fits(at, z, now)) { cue("animal", 0, ANIMALS.indexOf(now)); set(add(at, z, now, 1), now); } else { const a = ANIMALS.find(x => c[x]); if (a) { cue("pick"); set(add(at, z, a, -1), a); } }
+  };
+  const drove = (kind: string, from: string | null, to: string | null) => {
+    const a = kind as Animal, src = from ? spot.get(from) : undefined, dst = to ? spot.get(to) : undefined; if (src && src === dst) return; let m = at;
+    if (src) { const n = m.get(src.id)![a] ?? 0; m = add(m, src, a, -n); let moved = 0; if (dst) while (moved < n && fits(m, dst, a)) { m = add(m, dst, a, 1); moved++; } if (dst && !moved) return void cue("bad"); if (dst) while (moved++ < n) m = add(m, src, a, 1); }
+    else { if (!dst || !fits(m, dst, a)) return void cue("bad"); while (fits(m, dst, a)) m = add(m, dst, a, 1); }
+    cue("animal", 0, ANIMALS.indexOf(a)); set(m, a);
+  };
+  const out = () => zones.map(z => { const c = at.get(z.id)!, k = ANIMALS.filter(a => c[a]), { animalCounts, ...rest } = z; void animalCounts; return { ...rest, animalType: k.length === 1 ? k[0] : null, animalCount: total(c), ...(z.allowedAnimalType === null ? { animalCounts: Object.fromEntries(k.map(a => [a, c[a]])) } : {}) }; });
+  const sales = offer?.catalog.filter(t => ANIMALS.some(a => t.from[a] && loose(at, a) >= t.from[a]!)) ?? [];
+  return { farm: true, marks, zones: tag, onTile: tap, pens: at, drove, panel: wrap(<div className="ag-stalls">
+    <div className="ag-tray" role="group" aria-label="还没安置的牲口">{extra.length ? extra.map(a => <button type="button" key={a} data-drove={a} aria-pressed={now === a} aria-label={`${good(a)}，还有 ${loose(at, a)} 只没住下`} onClick={() => { cue("tap"); set(at, a); }}><Bit k={a} size={42}/><b>{loose(at, a)}</b></button>) : <p>都住下了</p>}</div>
+    {off.length > 0 && <ul className="ag-trades">{off.map(z => { const c = at.get(z.id)!, able = kinds.filter(a => c[a] || fits(at, z, a)); return <li key={z.id}><span><b>{z.cardId ? cardName(z.cardId) : "牌上"}</b><small>{total(c)}/{z.capacity}</small></span><span className="ag-kinds">{able.length ? able.map(a => <span key={a}><Bit k={a} size={24}/><Stepper n={c[a] ?? 0} max={(c[a] ?? 0) + (fits(at, z, a) ? 1 : 0)} set={x => set(add(at, z, a, x - (c[a] ?? 0)), a)} label={good(a)}/></span>) : <small>空着</small>}</span></li>; })}</ul>}
+    {sales.length > 0 && <div className="ag-options">{sales.map(t => <button type="button" key={tradeKey(t)} className="ag-option" disabled={busy} onClick={() => choose("cook-reserve", { zones: out(), exchanges: [{ sourceId: t.sourceId, exchangeIndex: t.exchangeIndex, count: 1 }], requestKey: i.requestKey })}><span><Pile of={t.from}/>→<Pile of={t.to}/></span><small>用{cardName(t.sourceId)}煮掉</small></button>)}</div>}
+    <Row><Go disabled={busy} onClick={() => choose("confirm", { zones: out() })}>{extra.length ? `放走 ${extra.map(a => loose(at, a) + " " + good(a)).join("、")}` : "就这样住"}</Go></Row></div>, "拖到围栏、畜栏或屋里，也可以点一格放一只") };
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { UPDATE_NOTICES } from "./update-notices.ts";
+import { GAMES } from "./GameHall.tsx";
 
 /** 网站状态页：/?view=status —— 现在有几个人在玩、各游戏房间数、线上版本 */
 const NAMES: Record<string, string> = {
@@ -196,10 +197,11 @@ function DailyStats({ adminKey }: { adminKey: string }) {
   const shown = days.slice(-range);
   const max = Math.max(1, ...days.map((d) => d.devices));
   const total = (d?: Day) => (d ? Object.values(d.rooms).reduce((a, b) => a + b, 0) : 0);
-  const games: Record<string, number> = {};
+  // 大厅里每款游戏都列出来，没人开的显示 0
+  const games: Record<string, number> = Object.fromEntries(GAMES.map((g) => [g.title, 0]));
   for (const d of shown) for (const [g, n] of Object.entries(d.rooms)) games[g] = (games[g] ?? 0) + n;
   const ranked = Object.entries(games).sort((a, b) => b[1] - a[1]);
-  const top = ranked[0]?.[1] ?? 1;
+  const top = Math.max(1, ranked[0]?.[1] ?? 0);
   const bar = { height: 8, borderRadius: 4, background: "currentColor", opacity: 0.75 } as const;
   return (
     <section className="status-card">
@@ -231,17 +233,18 @@ function DailyStats({ adminKey }: { adminKey: string }) {
               ))}
             </span>
           </p>
-          {ranked.length === 0 ? <p>这段时间还没有开局</p> : ranked.map(([g, n]) => (
-            <div key={g} style={{ display: "grid", gridTemplateColumns: "6.5em 1fr 2.5em", alignItems: "center", gap: 8, margin: "4px 0" }}>
+          {ranked.map(([g, n]) => (
+            <div key={g} style={{ display: "grid", gridTemplateColumns: "9.2em 1fr 2.5em", alignItems: "center", gap: 8, margin: "4px 0" }}>
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g}</span>
-              <div style={{ ...bar, width: `${Math.max(3, (n / top) * 100)}%` }} />
+              <div style={{ ...bar, width: n ? `${Math.max(3, (n / top) * 100)}%` : 0 }} />
               <span style={{ textAlign: "right" }}>{n}</span>
             </div>
           ))}
         </>
       )}
       <small>
-        只存每天的汇总数字，不存昵称、IP 或任何个人信息。「来访设备」按浏览器算，同一个人换手机或清空浏览器数据会多算一台；「开局」是至少 2 人在场并有操作的房间。
+        只存每天的汇总数字，不存昵称、IP 或任何个人信息。「来访设备」按浏览器算，同一个人换手机或清空浏览器数据会多算一台；「开局」是至少 2 人在场并有操作的房间，一个人玩的不算。
+        2026-12-24 这次更新前，有些游戏漏记了，之前的数字补不回来；「绘画派对」是以前传情画意和纽约伪画家合在一起的旧数字，现在两款分开记。
         {!data.saved && " 注意：服务器没配置永久保存，网站重启后数字会清零。"}
       </small>
     </section>
