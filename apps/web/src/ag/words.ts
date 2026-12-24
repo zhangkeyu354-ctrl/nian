@@ -9,8 +9,15 @@ let cards: Record<string, CardMeta> = {}, loading: Promise<void> | null = null;
 export function loadWords() {
   return loading ??= fetch(textUrl).then(r => { if (!r.ok) throw Error("卡牌文字没取到"); return r.json(); }).then((t: { messages: Record<string, string>; cards: Record<string, CardMeta> }) => { cards = Object.assign(t.cards, WATER_CARDS); Object.assign(t.messages, WATER_TEXT);
     // 行动格的名字全站用同一套
-    for (const [id, [name]] of Object.entries(SPACE)) t.messages[`actions.${id}.name`] = name; registerText(t.messages, t.cards); }).catch(e => { loading = null; throw e; });
+    for (const [id, [name]] of Object.entries(SPACE)) t.messages[`actions.${id}.name`] = name; Object.assign(t.messages, PLAIN); registerText(t.messages, t.cards); }).catch(e => { loading = null; throw e; });
 }
+/** 语言包里像程序术语的词，换成桌上会说的话。整句的改写在 Plain.tsx。 */
+const PLAIN: Record<string, string> = {
+  "ui.actionPreviewOptional": "可以", "ui.actionPreviewSequence": "", "ui.actionPreviewXor": "选一样", "ui.actionPreviewOr": "选几样都行", "ui.actionPreviewParallel": "", "ui.chooseQuantity": "数量随你", "ui.perUnit": "每段", "ui.improvementKinds.major": "主要改良", "ui.improvementKinds.minor": "小改良", "ui.ruleSelectCards": "选{types}", "ui.ruleConfirmLayoutCost": "围好以后会算出实际价钱",
+  "actions.plow.name": "犁田", "actions.pay.name": "付", "actions.gain.name": "拿", "actions.exchange.name": "换东西", "actions.place-farmer.name": "派一个人", "actions.activate-extra-turn.name": "马上多走一步", "actions.construct.name": "盖房间", "actions.family-growth.name": "家里添人", "actions.renovate-house.name": "翻修房子", "actions.breed.name": "牲口生崽", "actions.reorganize.name": "重新安置牲口",
+  "actions.special-effect.pop-card-stack-top.name": "从牌上拿东西", "actions.special-effect.move-resource-between-spaces.name": "把行动格上的东西挪走", "actions.special-effect.add-resource-to-space.name": "往行动格上放东西", "actions.special-effect.promote-first-newborn.name": "新生的孩子马上能干活", "actions.pop-card-stack.name": "从牌上拿掉一个", "actions.push-to-card-stack.name": "放到牌上", "actions.selection.name": "在农场上选格子", "actions.reap.name": "收一次田",
+  "ui.interactionSelectReplacement": "要不要换一种做法", "ui.interactionFurnisherCount": "要打几张改良", "ui.rulePaymentBudget": "最多付", "ui.ruleRecordedQuantity": "牌上记的数", "ui.ruleReserveForScoring": "留着算分", "actions.store-on-card.name": "放到牌上", "ui.ruleExchangeMaximum": "能换多少换多少，最多{maximum}次", "ui.ruleChooseUpTo": "最多换{maximum}次", "ui.ruleTakeFieldCrop": "从一块田里拿走",
+};
 export const wordsReady = () => !!Object.keys(cards).length;
 export const allCards = () => Object.values(cards);
 export const metaOf = (id: string): CardMeta | undefined => cards[id];

@@ -137,6 +137,13 @@ export function ahead(from: TileId, max: number, s?: State): TileId[] { const ou
 export const maxDice = (P: Player) => (P.car || 1);
 export const handCap = (_: Player) => RULES.hand;
 export const leader = (s: State) => s.players.map((_, i) => i).sort((a, b) => (s.players[a].out && s.players[b].out ? s.players[b].out - s.players[a].out : 0) || +!!s.players[a].out - +!!s.players[b].out || standing(s, b) - standing(s, a) || worth(s, b) - worth(s, a));
+/** 这一轮的出手先后，不算出局的人。 */
+export const turnOrder = (s: State) => s.players.map((_, k) => seatAt(s, s.first + s.round + k)).filter((p) => !s.players[p].out);
+/** 总资产名次，组队时是队伍的名次；一样多就并列，全场都一样时没有名次（0）。 */
+export function place(s: State, p: number): number {
+  const v = (i: number) => (s.players[i].out && !s.mode.team ? s.players[i].out - 1e15 : standing(s, i)), all = s.players.map((_, i) => v(i)); if (all.every((x) => x === all[0])) return 0;
+  return 1 + new Set(s.players.map((_, i) => i).filter((i) => all[i] > all[p]).map((i) => teamOf(s, i))).size;
+}
 /** 活着的人里的名次。 */
 export const ranks = (s: State) => leader(s).filter((p) => !s.players[p].out);
 /** 现在在等谁操作。 */

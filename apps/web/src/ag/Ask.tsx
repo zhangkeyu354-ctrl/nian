@@ -6,9 +6,10 @@ import { marketFee } from "../../../../packages/agricola/src/team.ts";
 import { keep, reach, roots, wet } from "../../../../packages/agricola/src/water.ts";
 import { key, ring, spotOf, tileOf, type Dig, type Mark, type Pens } from "./Farm.tsx";
 import type { AgNet, Price } from "./net.ts";
+import { Say } from "./Plain.tsx";
 import { Bit, Card, GOODS, ParentCard, Pile } from "./parts.tsx";
 import { cue } from "./sfx.ts";
-import { cardIdIn, cardName, maybe, metaOf, optionContent, Rich, say, spaceName, spaceText } from "./words.ts";
+import { cardIdIn, cardName, maybe, metaOf, Rich, say, spaceName, spaceText } from "./words.ts";
 
 export type Act = (a: AgAction) => Promise<boolean>;
 const ANIMALS: Animal[] = ["sheep", "boar", "cattle", "horse"];
@@ -60,7 +61,7 @@ export function useAsk({ snap, me, i, act, busy, net, look }: Props): Asked | nu
   const none = new Map<string, Mark>(), options = q.options ?? [], others = options.filter(o => o.value !== "confirm");
   const src = i.sourceCard && metaOf(i.sourceCard) ? i.sourceCard : undefined;
   const wrap = (body: ReactNode, note?: ReactNode, title = titleOf(i)) => <section className="ag-ask" data-kind={q.kind} data-testid="ag-ask"><header><h2><Rich text={title}/></h2>{src && <button type="button" className="ag-from" onClick={() => look(src)}>{cardName(src)}</button>}</header>{other && <div className="ag-seg" role="group" aria-label="在谁的农场上">{[false, true].map(x => <button type="button" key={String(x)} aria-pressed={mate === x} disabled={!x && stuck} onClick={() => { cue("tap"); setState({ id, tiles: [], edges: {}, crops: {}, pick: null, set: [], mate: x }); }}>{x ? `替${snap.view!.players.find(p => p.id === other.playerId)?.name ?? "队友"}弄` : "自己的农场"}</button>)}</div>}{note && <p>{note}</p>}{body}</section>;
-  const rest = others.map(o => <button type="button" key={o.value} className="ag-btn" disabled={busy || o.disabled} onClick={() => choose(o.value)}>{optionContent(o, i.sourceCard)}</button>);
+  const rest = others.map(o => <button type="button" key={o.value} className="ag-btn" disabled={busy || o.disabled} onClick={() => choose(o.value)}>{<Say o={o} src={i.sourceCard}/>}</button>);
   const toggle = (k: string, most: number) => put({ tiles: d.tiles.includes(k) ? d.tiles.filter(x => x !== k) : most === 1 ? [k] : d.tiles.length < most ? [...d.tiles, k] : d.tiles });
 
   if (f?.farmType === "plow" || f?.farmType === "room" || f?.farmType === "stable") {
@@ -124,7 +125,7 @@ export function useAsk({ snap, me, i, act, busy, net, look }: Props): Asked | nu
   const multi = q.multiSelect as { valuePrefix: string; minSelections: number; maxSelections: number } | undefined, needed = Number(i.promptParams?.needed ?? 0);
   if (multi || needed > 1) {
     const least = multi?.minSelections ?? needed, most = multi?.maxSelections ?? needed, n = d.set.length;
-    return { marks: none, panel: wrap(<><div className="ag-options">{options.map(o => <button type="button" key={o.value} className="ag-option" aria-pressed={d.set.includes(o.value)} disabled={busy || o.disabled} onClick={() => put({ set: d.set.includes(o.value) ? d.set.filter(x => x !== o.value) : d.set.length < most ? [...d.set, o.value] : d.set })}>{optionContent(o, i.sourceCard)}</button>)}</div><Row><Go disabled={busy || n < least} onClick={() => choose((multi?.valuePrefix ?? "") + options.filter(o => d.set.includes(o.value)).map(o => o.value).join(","))}>选好了 {n}/{most}</Go></Row></>) };
+    return { marks: none, panel: wrap(<><div className="ag-options">{options.map(o => <button type="button" key={o.value} className="ag-option" aria-pressed={d.set.includes(o.value)} disabled={busy || o.disabled} onClick={() => put({ set: d.set.includes(o.value) ? d.set.filter(x => x !== o.value) : d.set.length < most ? [...d.set, o.value] : d.set })}>{<Say o={o} src={i.sourceCard}/>}</button>)}</div><Row><Go disabled={busy || n < least} onClick={() => choose((multi?.valuePrefix ?? "") + options.filter(o => d.set.includes(o.value)).map(o => o.value).join(","))}>选好了 {n}/{most}</Go></Row></>) };
   }
   // 选项指着农场上某一格的，直接点那一格
   const marks = new Map<string, Mark>(), target = new Map<string, string>();
@@ -135,12 +136,12 @@ export function useAsk({ snap, me, i, act, busy, net, look }: Props): Asked | nu
   return { marks, onTile: k => put({ pick: target.get(k) ?? null }), farm: marks.size > 0, panel: wrap(<>
     {cards.length > 0 && <Hand ids={cards.map(o => cardOf(o)!)} on={picked && cardOf(picked) ? [cardOf(picked)!] : []} off={cards.filter(o => o.disabled).map(o => cardOf(o)!)} pick={c => put({ pick: cards.find(o => cardOf(o) === c)!.value })} look={look}/>}
     {acts.length > 0 && <div className="ag-options" data-many={acts.length > 4 || undefined}>{acts.map(o => <button type="button" key={o.value} className="ag-option" data-value={o.value} aria-pressed={d.pick === o.value || undefined} disabled={busy || o.disabled} onClick={() => choose(o.value)}><Choice o={o} src={i.sourceCard}/>{o.disabled && o.disabledReasonKey && <small>{maybe(o.disabledReasonKey) || "现在条件不够"}</small>}</button>)}</div>}
-    {(pass.length > 0 || cards.length > 0 || picked) && <Row>{pass.map(o => <button type="button" key={o.value} className={acts.length || cards.length ? "ag-btn quiet" : "ag-btn main"} disabled={busy} onClick={() => choose(o.value)}>{o.value === "continue" ? "接着走" : o.value === "__pass__" ? "都不用了" : optionContent(o)}</button>)}
+    {(pass.length > 0 || cards.length > 0 || picked) && <Row>{pass.map(o => <button type="button" key={o.value} className={acts.length || cards.length ? "ag-btn quiet" : "ag-btn main"} disabled={busy} onClick={() => choose(o.value)}>{o.value === "continue" ? "接着走" : o.value === "__pass__" ? "都不用了" : <Say o={o}/>}</button>)}
       {(cards.length > 0 || picked) && <Go disabled={busy || !picked} onClick={() => choose(d.pick!)}>{!picked ? "先选一张" : cardOf(picked) ? (metaOf(cardOf(picked)!)?.type === "major" ? "建" : "打出") + cardName(cardOf(picked)!) : "就选这里"}</Go>}</Row>}
   </>, text, solo ? "要不要换一张特别行动牌" : undefined) };
 }
 /** 流程里的下一步常常只有「选一格行动」这样的名字，补上短名字。 */
-const Choice = ({ o, src }: { o: Option; src?: string }) => { const s = /^actions\.([\w-]+)\.name$/.exec(o.labelKey)?.[1]; return <>{s === o.value ? <><b>{spaceName(s)}</b><small>{spaceText(s)}</small></> : optionContent(o, src)}</>; };
+const Choice = ({ o, src }: { o: Option; src?: string }) => { const s = /^actions\.([\w-]+)\.name$/.exec(o.labelKey)?.[1]; return <>{s === o.value ? <><b>{spaceName(s)}</b><small>{spaceText(s)}</small></> : <Say o={o} src={src}/>}</>; };
 
 /** 横着排的牌：点一下选中，再点「看全文」。 */
 export function Hand({ ids, on, off, pick, look }: { ids: string[]; on: string[]; off?: string[]; pick: (id: string) => void; look: (id: string) => void }) {
@@ -151,13 +152,13 @@ export function Hand({ ids, on, off, pick, look }: { ids: string[]; on: string[]
 
 /** 收获喂养、供暖：先替玩家配好最划算的换法，再让他自己改。 */
 function Feed({ i, me, busy, choose }: { i: Interaction; me: PlayerState; busy: boolean; choose: (v: string, p?: Record<string, unknown>) => void }) {
-  const q = i.request!, heat = q.kind === "heating", want = heat ? "fuel" : "food", need = heat ? q.required ?? 0 : q.remaining ?? 0, have = me.resources;
+  const q = i.request!, heat = q.kind === "heating", want = heat ? "fuel" : "food", need = heat ? q.required ?? 0 : q.remaining ?? 0, have = me.resources, ate = heat ? 0 : Number(q.foodUsed ?? 0);
   const [sales, setSales] = useState(() => new Map(fill(q, have, want).map(s => [tradeKey(s), s.count])));
   const trades = (q.exchangeCatalog ?? []).filter(t => (t.to[want] ?? 0) > 0 && (sales.get(tradeKey(t)) || room(q, have, sales, t) > 0));
   const got = (q.exchangeCatalog ?? []).reduce((n, t) => n + (t.to[want] ?? 0) * (sales.get(tradeKey(t)) ?? 0), 0), total = (have[want] ?? 0) + got, paid = Math.min(need, total), short = need - paid;
   const change = (t: Trade, n: number) => { const next = new Map(sales); if (n) next.set(tradeKey(t), n); else next.delete(tradeKey(t)); setSales(next); };
   const picked = (q.exchangeCatalog ?? []).filter(t => sales.get(tradeKey(t))).map(t => ({ sourceId: t.sourceId, exchangeIndex: t.exchangeIndex, count: sales.get(tradeKey(t))! }));
-  return <div className="ag-feed"><p className="ag-need" data-short={short > 0 || undefined}><Bit k={want} size={26}/><b>{paid}/{need}</b><span>{short > 0 ? heat ? `还差 ${short} 燃料，会有 ${Math.min(short, Number(q.maxNewSickWorkers ?? short))} 人生病` : `还差 ${short} 食物，要拿 ${short} 张乞讨牌，每张扣 3 分` : got ? `手上 ${have[want] ?? 0}，换来 ${got}，用完还剩 ${total - need}` : `手上够用，用完还剩 ${total - need}`}</span></p>
+  return <div className="ag-feed"><p className="ag-need" data-short={short > 0 || undefined}><Bit k={want} size={26}/><b>{paid + ate}/{need + ate}</b><span>{ate > 0 && `手上的 ${ate} 食物已经吃掉${need ? "" : "，全家吃饱了"}。`}{!heat && !need && !got ? `还剩 ${total}，不用再换` : short > 0 ? heat ? `还差 ${short} 燃料，会有 ${Math.min(short, Number(q.maxNewSickWorkers ?? short))} 人生病` : `还差 ${short} 食物，要拿 ${short} 张乞讨牌，每张扣 3 分` : got ? `${ate ? "" : `手上 ${have[want] ?? 0}，`}换来 ${got}，用完还剩 ${total - need}` : `手上够用，用完还剩 ${total - need}`}</span></p>
     {trades.length > 0 && <ul className="ag-trades">{trades.map(t => { const n = sales.get(tradeKey(t)) ?? 0; return <li key={tradeKey(t)}><span><Pile of={t.from}/><i aria-label="换">→</i><Pile of={t.to}/><small>{t.sourceId === "__basic__" ? "直接换" : cardName(t.sourceId)}</small></span><Stepper n={n} max={n + room(q, have, sales, t)} set={x => change(t, x)} label="次"/></li>; })}</ul>}
     <Row><Go disabled={busy} onClick={() => choose("confirm", { selections: picked, ...(heat ? { fuelUsed: paid } : {}) })}>{short > 0 ? heat ? "只能这样了" : `拿 ${short} 张乞讨牌` : heat ? "生火" : "开饭"}</Go></Row></div>;
 }

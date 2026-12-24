@@ -28,18 +28,33 @@ async function check(p: Page, where: string) {
   for (const b of await p.evaluate(() => {
     const bad: string[] = [], app = document.querySelector<HTMLElement>(".ag-app"); if (!app) return bad;
     if (document.documentElement.scrollWidth > innerWidth + 1) bad.push("横向溢出"); if (app.getBoundingClientRect().bottom > innerHeight + 1) bad.push("底边出屏");
-    const board = document.querySelector(".ag-board")?.getBoundingClientRect(); if (board && board.height < (innerHeight < 700 ? 40 : 60)) bad.push(`行动板只剩 ${Math.round(board.height)}px`);
+    const board = document.querySelector(".ag-board")?.getBoundingClientRect(); const nav = document.querySelector(".ag-nav")?.getBoundingClientRect(), seen = board && nav && innerWidth < 760 ? Math.round(Math.min(board.bottom, nav.top) - board.top) : 999; if (seen < (innerHeight < 600 ? 55 : 110)) bad.push(`行动板只露出 ${seen}px`);
     for (const b of document.querySelectorAll<HTMLElement>(".ag-ask .ag-btn.main,.ag-nav button:first-child")) { const r = b.getBoundingClientRect(); if (r.bottom > innerHeight + 1 || r.right > innerWidth + 1) bad.push("按钮出屏：" + b.textContent); }
-    for (const b of document.querySelectorAll<HTMLElement>(".ag-app button")) if (b.scrollWidth > b.clientWidth + 2 && !b.closest(".ag-seats") && !b.matches(".ag-edge,.ag-tile,.ag-space")) bad.push("按钮字放不下：" + b.textContent!.slice(0, 20));
+    for (const b of document.querySelectorAll<HTMLElement>(".ag-app button")) if (b.offsetParent) if (b.scrollWidth > b.clientWidth + 2 && !b.closest(".ag-seats") && !b.matches(".ag-edge,.ag-tile,.ag-space")) bad.push("按钮字放不下：" + b.textContent!.slice(0, 20));
     for (const n of document.querySelectorAll<HTMLElement>(".ag-app *")) { const text = [...n.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent!.trim()).join(""); if (!text) continue; if (parseFloat(getComputedStyle(n).fontSize) < 12) bad.push("字太小：" + text.slice(0, 12)); if (/\{\w+\}|undefined|NaN|[a-z]+\.[a-z]+[A-Z.]|<[A-Z]+>/.test(text)) bad.push("露出内部文字：" + text.slice(0, 40)); }
     return bad;
   })) layout.add(where + "：" + b);
+}
+/** 把底栏的每一页都打开看一眼，再点开里面第一张牌；自己和别人的农场都看。页面整个报错时会记下来。 */
+async function tour(p: Page, where: string) {
+  const told = p.locator("[data-testid=ag-reaped]"); if (await told.count()) await told.click();
+  for (const seat of [0, 1]) {
+    const name = p.locator(".ag-seats button").nth(seat); if (!await name.count()) continue; await name.click();
+    for (const tab of await p.locator(".ag-nav button:not([data-testid=ag-undo]):enabled").allTextContents()) {
+      await p.locator(".ag-nav button", { hasText: tab.replace(/\d+$/, "") }).first().click();
+      if (!await p.locator(".ag-sheet").first().waitFor({ timeout: 4000 }).then(() => true, () => false)) { errors.push(`${where}：点「${tab}」没打开，页面写着 ${(await p.locator("body").innerText()).slice(0, 120)}`); return; }
+      await check(p, where + "「" + tab + "」"); const card = p.locator(".ag-sheet button.ag-card").first();
+      if (await card.count()) { await card.click(); await p.locator(".ag-one").waitFor({ timeout: 4000 }).catch(() => errors.push(`${where}：「${tab}」里的牌点不开`)); }
+      while (await p.locator(".ag-sheet header button").count()) { await p.locator(".ag-sheet header button").last().click(); await p.waitForTimeout(60); }
+    }
+    if (await name.getAttribute("aria-pressed") === "true") await name.click();
+  }
 }
 /** 挑一个能点的点下去。先处理面板，再派人。 */
 const stuck = new Map<Page, number>();
 async function step(p: Page): Promise<string> {
   // 乱点一直圈不出能付得起的牧场时，像真人那样点撤销重来
-  if ((stuck.get(p) ?? 0) > 60) { stuck.set(p, 0); const undo = p.locator("[data-testid=ag-undo]:enabled"); if (await undo.count()) { await undo.click(); return "撤销重来"; } }
+  if ((stuck.get(p) ?? 0) > 60) { stuck.set(p, 0); const undo = p.locator("[data-testid=ag-undo]:enabled"); if (await undo.count()) { await undo.evaluate((b: HTMLElement) => b.click()); return "撤销重来"; } }
   const did = await p.evaluate(dice => {
     let k = 0; const rnd = () => dice[k++ % dice.length], q = (s: string) => [...document.querySelectorAll<HTMLButtonElement>(s)].filter(b => !b.disabled && b.offsetParent), pick = <T,>(x: T[]) => x[Math.floor(rnd() * x.length)];
     const go = document.querySelector<HTMLButtonElement>("[data-testid=ag-go]"), ask = document.querySelector<HTMLElement>("[data-testid=ag-ask],[data-testid=ag-draft],[data-testid=ag-parents]"), title = ask?.querySelector("h2")?.textContent ?? "";
@@ -86,7 +101,7 @@ while (Date.now() < until) {
     if (did === "完") { moved = true; idle = 99; break; }
     moved = true; steps++; trail.push(n + did); const [title, k] = kind.split("|"); if (title && !asked.has(title)) { asked.set(title, steps); await check(p, title); await shot(p, `q-${String(asked.size).padStart(2, "0")}-${k || "x"}-${title.replace(/[^\u4e00-\u9fa5]/g, "").slice(0, 10)}`); }
     if (process.env.AG_TRACE) console.log(n, did); await p.waitForTimeout(60);
-    const r = await p.evaluate(() => document.querySelector(".ag-rounds i[data-now]")?.textContent ?? ""); if (r && r !== round) { round = r; await check(p, "第" + r + "轮"); if (/^(1|4|7|10|14)$/.test(r)) for (const [m, x] of pages.entries()) await shot(x, `r${r.padStart(2, "0")}-${m ? "玩家" : "房主"}`); }
+    const r = await p.evaluate(() => document.querySelector(".ag-rounds i[data-now]")?.textContent ?? ""); if (r && r !== round) { round = r; await check(p, "第" + r + "轮"); if (/^(1|7|13)$/.test(r)) for (const x of pages) await tour(x, "第" + r + "轮"); if (/^(1|4|7|10|14)$/.test(r)) for (const [m, x] of pages.entries()) await shot(x, `r${r.padStart(2, "0")}-${m ? "玩家" : "房主"}`); }
   }
   if (idle >= 99) break; if (moved) idle = 0; else if (++idle > 200) { errors.push("卡住了，第 " + round + " 轮：" + JSON.stringify(await Promise.all(pages.map(p => p.evaluate(() => ({ 问: document.querySelector(".ag-ask h2")?.textContent, 灰: [...document.querySelectorAll<HTMLButtonElement>(".ag-dock button:disabled")].map(b => b.textContent), 亮: [...document.querySelectorAll<HTMLButtonElement>(".ag-dock button:enabled")].map(b => b.textContent), 状态: document.querySelector(".ag-status")?.textContent, 断: document.querySelector(".ag-offline,.ag-error")?.textContent })))) + "｜" + trail.slice(-8).join("；"))); await shot(pages[0], "stuck-0"); if (pages[1]) await shot(pages[1], "stuck-1"); break; } else await pages[0].waitForTimeout(120);
 }

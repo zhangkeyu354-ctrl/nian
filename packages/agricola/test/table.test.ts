@@ -41,6 +41,11 @@ describe("农场主整局", () => {
     for (let seed = 1; seed <= 6; seed++) { const t = AgTable.start(seed, { playerCount: 2, playerNames: ["甲", "乙"] }, true); for (let i = 0; i < 900 && !t.over; i++) { const q = t.core.getState().interaction, p = t.core.state.players[q.playerIndex ?? t.core.state.currentPlayerIndex].resources; if (q.stateId === "wait" && q.request?.kind === "animal-reorg") { asked++; const zones = q.request.zones as { animalCount: number }[]; if (zones.reduce((n, z) => n + z.animalCount, 0) === p.sheep + p.boar + p.cattle) settled++; } t.auto(t.waiting()[0], true); } }
     expect(asked).toBeGreaterThan(0); expect(settled).toBe(0);
   }, 60_000);
+  it("烤面包的记录写明是谁烤的", () => {
+    let baked = 0;
+    for (let seed = 1; seed <= 8 && baked < 2; seed++) { const t = AgTable.start(seed, { playerCount: 2, playerNames: ["甲", "乙"] }, true); for (let i = 0; i < 900 && !t.over; i++) t.auto(t.waiting()[0], true); for (const l of t.core.state.log as { key: string; params?: Record<string, unknown> }[]) if (l.key === "log.bakeBread") { baked++; expect(["甲", "乙"]).toContain(l.params?.player); } }
+    expect(baked).toBeGreaterThan(0);
+  }, 60_000);
   it("没翻开的回合牌不发给网页", () => {
     const t = AgTable.start(7, { playerCount: 2 }), order = t.core.state.roundActionOrder as string[], v = t.view(0);
     expect(v.spaces.filter(s => s.opened).map(s => s.id)).toEqual([order[0]]); for (const id of order.slice(1)) expect(v.spaces.some(s => s.id === id)).toBe(false);

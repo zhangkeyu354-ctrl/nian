@@ -66,7 +66,7 @@ export class AgTable {
       spaces: s.actionSpaces.flatMap(x => { const at = order.indexOf(x.id) + 1; const own = (x as { exclusiveUse?: unknown }).exclusiveUse, now = /^season-(\w+)-/.exec(x.id)?.[1]; if (at > s.round && !own || now && now !== season) return []; const { baseDescriptionPreview, players, nameKey, descriptionKey, ...rest } = x as typeof x & Record<string, unknown>; void baseDescriptionPreview; void players; void nameKey; void descriptionKey; return { ...rest, opened: at, resources: Object.fromEntries(Object.entries(x.resources).filter(([, n]) => n)) } as unknown as Space; }),
       upcoming: 14 - s.round, majors: (s.availableMajorImprovements as string[]) ?? [],
       // 流水是新的在前；n 是从开局数起的第几条，网页靠它认出哪些是新的
-      log: log.slice(0, LOG_KEEP).map((l, i) => { const { sourceEvent, ...rest } = l as LogLine; void sourceEvent; return { ...rest, n: log.length - i } as LogLine; }),
+      log: log.slice(0, LOG_KEEP * 2).flatMap((l, i) => { const { sourceEvent, ...rest } = l as LogLine; void sourceEvent; return DULL.has(rest.key) ? [] : [{ ...rest, n: log.length - i } as LogLine]; }).slice(0, LOG_KEEP),
       interaction: r.interaction, scores: r.scores ?? null,
       open: mine && r.interaction.stateId === "idle" ? Object.entries(r.actionAvailability ?? {}).flatMap(([id, ok]) => ok ? [id] : []) : [],
       capacities: r.pastureCapacities ?? {},
@@ -77,5 +77,5 @@ export class AgTable {
     };
   }
 }
-/** 每次带多少条流水：够看完上一轮所有人做了什么。 */
-const LOG_KEEP = 60;
+/** 六个人一整轮加一次收获也装得下，网页才能把经过讲全。 */
+const LOG_KEEP = 130, DULL = new Set(["log.actionAccumulated", "log.resourceAccumulated", "log.workStarted", "log.cardTriggered", "log.cardEffectTrigger"]);

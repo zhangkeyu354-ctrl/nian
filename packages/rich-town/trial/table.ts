@@ -1,5 +1,5 @@
 // 联机时八款直接交手的小游戏：规则和裁判在服务器（src/table.ts），这里只负责画出来、把自己的选择交上去。
-import { MINOR_PAIRS, liarTotal, type MiniId, type Note, type Table } from "../src/index.ts";
+import { MINOR_PAIRS, TUG, liarTotal, tugAt, type MiniId, type Note, type Table } from "../src/index.ts";
 import { BOX, E, GRN, INK, L, O, ORG, PAPER, RED, YEL, ink, pen, pic, sh, spr, word } from "./doodle.ts";
 import { MINOR, NOF, ask, big, face, ground, net, stage } from "./minis2.ts";
 import { snd } from "./sound.ts";
@@ -74,14 +74,14 @@ const pass = async (a: HTMLElement, c: Seat) => {
     const t = c.get(); if (!t || !c.live() || t.over) return true; const p = t.seats[t.at], on = (t.since ?? 0) + c.age(); if (was !== t.no) { if (was >= 0) snd("whoosh"); was = t.no; }
     t.seats.forEach((q, k) => { const [cx, cy] = spot(k, t.seats.length), n = Math.round((t.sum[q] + (q === p ? Math.max(0, on) : 0)) / 100); if (q === p && on >= 0) pen(x, 20 + k, () => sh(E(cx, cy, 62, 62), YEL, 5, NOF)); spr(x, `head:${q}`, cx, cy + 46 * 1.05, 1.05); word(x, on >= 0 && q === p && q === c.me ? `点一下传出去 ${n}` : `${c.name(q)} ${n}`, cx, cy + 78, 28, INK, PAPER); });
     const b = 1 + Math.sin(tm / 90) * 0.08; if (on < 0) word(x, `${Math.ceil(-on / 1000)}`, 320, 270, 70, RED, PAPER); else spr(x, "bomb", 316, 278 + 54 * b, 1.1 * b);
-  }, { down: () => { const t = c.get(); if (t && t.seats[t.at] === c.me && (t.since ?? 0) + c.age() > 220 && sent !== t.no) { sent = t.no; void c.send(1); } } }, 60, 450);
+  }, { down: () => { const t = c.get(); if (t && t.seats[t.at] === c.me && (t.since ?? 0) + c.age() > 220 && sent !== t.no) { const n = sent = t.no; /* 没传成就还能再点 */ void c.send(1).then(() => { if (c.get()?.no === n) sent = -1; }); } } }, 60, 450);
 };
 /** 拔河：绳子的位置听服务器的，自己点对没有当场就有反应。 */
 const tug = async (a: HTMLElement, c: Seat) => {
-  let rope = 0, flash = 0, good = false, cool = 0, at = 0;
+  let rope = 0, flash = 0, good = false, cool = 0, at = 0, left = 0, best = Infinity, over = 0, hit = 0; const clock = () => performance.now();
   await stage(a, (x, dt) => {
-    const t = c.get(); if (!t || !c.live() || t.over) return true; const [l, r] = pair(t, c), left = (t.end ?? 0) - c.age(), run = 15000 - left, to = (l === t.seats[0] ? 1 : -1) * t.rope!; rope += (to - rope) * Math.min(1, dt / 90); cool -= dt; flash -= dt; at = Math.sin(Math.max(0, run) * (0.0042 + Math.max(0, run) / 9e6));
-    if (c.me === l) { pen(x, 5, () => { sh(BOX(70, 420, 500, 46, 11), PAPER, 6); sh(BOX(270, 420, 100, 46), GRN, 4.6, NOF); }); const X = 320 + at * 240; pen(x, 6, () => sh(L([X, 414], [X - 20, 378], [X + 20, 378]), flash > 0 ? (good ? GRN : RED) : YEL, 5, NOF)); pen(x, 7, () => ink(O([X, 412], [X, 474]), 7)); }
+    const t = c.get(); if (!t || !c.live() || t.over) return true; /* 每条消息在路上的时间不一样，照最快到的那条算，箭头才不会往回跳 */ const e = clock() - c.age() + (t.end ?? 0); if (!over) over = e; best = Math.min(best, e); over += (best - over) * Math.min(1, dt / 400); left = over - clock(); const [l, r] = pair(t, c), run = TUG.ms - left, to = (l === t.seats[0] ? 1 : -1) * t.rope!; rope += (to - rope) * Math.min(1, dt / 90); cool -= dt; flash -= dt; at = tugAt(run);
+    if (c.me === l) { pen(x, 5, () => { sh(BOX(70, 420, 500, 46, 11), PAPER, 6); sh(BOX(320 - TUG.half * 240, 420, TUG.half * 480, 46), GRN, 4.6, NOF); }); const X = 320 + at * 240; pen(x, 6, () => sh(L([X, 414], [X - 20, 378], [X + 20, 378]), YEL, 5, NOF)); /* 按在哪就在哪留个记号，不然箭头走开了看不懂对错 */ if (flash > 0) { const Y = 320 + hit * 240; pen(x, 8, () => ink(O([Y, 424], [Y, 462]), 12, good ? "#fff" : RED)); } pen(x, 7, () => ink(O([X, 412], [X, 474]), 7)); word(x, flash > 0 ? (good ? "拉过来了！" : "没进绿区，退一点") : "箭头进绿区时点", 320, 358, 26, flash > 0 ? (good ? "#1f7a45" : RED) : INK, PAPER); }
     const cx = 320 - rope * 2, sway = Math.sin(run / 160) * 0.05, step = Math.floor(run / 260) % 2 ? "l" : "r"; ground(x, 300); pen(x, 8, () => { ink(O([84, 226], [556, 226]), 15); ink(O([84, 226], [556, 226]), 8, "#e0ab78"); }); pen(x, 11, () => ink(O([320, 170], [320, 296]), 3, "#b9bcc9")); spr(x, "flag", cx, 238, 1.1, sway, 40, 50, 50); spr(x, `char:${l}:${step}`, 66, 300, 1.15, -0.12 + sway); spr(x, `char:${r}:${step}`, 574, 300, 1.15, 0.12 + sway); word(x, c.name(l), 90, 130, 30); word(x, c.name(r), 550, 130, 30); if (run < 0) word(x, `${Math.ceil(-run / 1000)}`, 320, 130, 60, ORG, PAPER); else word(x, `${Math.max(0, Math.ceil(left / 1000))} 秒`, 320, 130, 26);
-  }, { down: () => { const t = c.get(); if (!t || !t.seats.includes(c.me) || cool > 0 || (t.end ?? 0) - c.age() > 15000) return; cool = 200; good = Math.abs(at) < 0.22; flash = 160; snd(good ? "hammer" : "no"); void c.send(good ? 1 : 0); } }, 100, 400);
+  }, { down: () => { const t = c.get(); if (!t || !t.seats.includes(c.me) || cool > 0 || left > TUG.ms || left <= 0) return; cool = 200; good = Math.abs(at) < TUG.half; hit = at; flash = 420; snd(good ? "hammer" : "no"); void c.send(good ? 1 : 0); } }, 100, 400);
 };
