@@ -45,14 +45,16 @@ export function HallNav() {
     const watcher = io({ autoConnect: false });
     const subscribe = () => { watcher.emit("party:public-watch"); void refresh(); };
     watcher.on("connect", subscribe);
-    watcher.on("party:public-changed", refresh);
+    // 通知里带着最新名单，直接用；没带就去查一次
+    const changed = (value?: { rooms?: Room[] }) => { if (Array.isArray(value?.rooms)) setRooms(value.rooms); else void refresh(); };
+    watcher.on("party:public-changed", changed);
     watcher.connect();
     const timer = setInterval(refresh, 30_000);
     return () => {
       removeEventListener("popstate", pop);
       document.removeEventListener("visibilitychange", refresh);
       clearInterval(timer);
-      watcher.off("connect", subscribe); watcher.off("party:public-changed", refresh); watcher.disconnect();
+      watcher.off("connect", subscribe); watcher.off("party:public-changed", changed); watcher.disconnect();
     };
   }, [refresh]);
   // 顶栏贴在屏幕上方；往下滚了才加底色

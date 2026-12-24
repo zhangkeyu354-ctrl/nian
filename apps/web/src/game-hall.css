@@ -650,3 +650,11 @@ html:has(.hall-with-nav) { background: #120e0b; }
   .hall-favs-go.left { left: 6px; } .hall-favs-go.right { right: 6px; }
 }
 @media (min-width: 960px) { .hall-favs-wrap { margin: 0; } }
+
+/* 详情卡里的「公开招人」：比「开房间」低一级；有人正在等这款时变成亮色的加入 */
+.hall-recruit { display: grid; gap: 2px; justify-items: center; margin-top: 12px; padding: 9px 14px; min-height: 48px; box-sizing: border-box; align-content: center; border-radius: 16px; border: 1px solid #f6c35a66; background: #f6c35a14; color: #f6d48a; text-decoration: none; }
+.hall-recruit b { font-size: 16px; }
+.hall-recruit small { font-size: 12px; color: #cdbb9f; }
+.hall-recruit:active { transform: translateY(2px); }
+.hall-recruit.on { background: #f6c35a; color: #2a1d05; }
+.hall-recruit.on small { color: #4d3a12; }

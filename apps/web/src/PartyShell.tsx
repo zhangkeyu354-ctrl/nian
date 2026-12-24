@@ -33,7 +33,7 @@ declare const __HALL_COVER_V__: Record<string, string>;
 
 interface Member { id: string; name: string; online: boolean; away?: boolean; seat: number; offlineAt?: number; points: number }
 interface GameInfo { game: string; min: number; max: number; bots: boolean }
-interface Snapshot { code: string; version: number; hostId: string; status: { type: "LOBBY" } | { type: "IN_GAME"; game: string; code: string; awards?: Record<string, number>; briefed?: string[]; seatMemberIds?: string[] }; publicRoom: boolean; description: string; mode: "voice" | "text"; modeVersion: number; members: Member[]; games: GameInfo[]; chat: { id: string; memberId: string; text: string; at: number }[] }
+interface Snapshot { code: string; version: number; hostId: string; status: { type: "LOBBY" } | { type: "IN_GAME"; game: string; code: string; awards?: Record<string, number>; briefed?: string[]; seatMemberIds?: string[] }; publicRoom: boolean; recruitGame?: string | null; description: string; mode: "voice" | "text"; modeVersion: number; members: Member[]; games: GameInfo[]; chat: { id: string; memberId: string; text: string; at: number }[] }
 type RoomMode = Pick<Snapshot, "code" | "mode" | "modeVersion">;
 interface Enter { game: string; code: string; token: string; playerId: string }
 export interface PkmPartyLobbyControls {
@@ -72,6 +72,7 @@ function PartyAvatar({ member, index, host, me, level = 0, small = false, onTap 
   return <span role={onTap ? "button" : undefined} tabIndex={onTap ? 0 : undefined} onClick={onTap} onKeyDown={onTap ? e => { if (e.key === "Enter") onTap(); } : undefined} className={`party-avatar-v2${onTap ? " tappable" : ""}${small ? " small" : ""}${me ? " is-me" : ""}${!member.online || member.away ? " offline" : ""}`} style={{ "--avatar-color": avatarColors[index % avatarColors.length], "--voice-level": level } as React.CSSProperties} title={`${index + 1} 号 · ${member.name}${host ? " · 房主" : ""}${member.away ? " · 暂离" : ""}`}><span className="party-avatar-ring"/><span className="party-avatar-wave"/><span className="party-avatar-wave late"/><span className="party-avatar-face">{nameInitial(member.name) || "友"}</span>{!small && <small className="party-avatar-seat">{index + 1}</small>}{host && <b aria-label="房主">♛</b>}</span>;
 }
 
+const hasTitle = (game: string) => GAMES.some(g => g.id === (game === "cs" ? "crime-scene" : game));
 const nameFor = (game: string) => GAMES.find(g => g.id === (game === "cs" ? "crime-scene" : game))?.title ?? game;
 function PartyCover({ game, wide = false, eager = false }: { game: string; wide?: boolean; eager?: boolean }) {
   const g = GAMES.find(item => item.id === (game === "cs" ? "crime-scene" : game));
@@ -182,7 +183,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   };
   const [entryGate, setEntryGate] = useState<EntryGate | null>(null);
   const [entryBusy, setEntryBusy] = useState(false);
-  const entryChoice = useRef<{ target: string; mode: Snapshot["mode"]; modeVersion?: number } | null>(null);
+  const entryChoice = useRef<{ target: string; mode: Snapshot["mode"]; modeVersion?: number; open?: boolean } | null>(null);
   const pendingMic = useRef<MicIntent | null>(null);
   const modeSeen = useRef<RoomMode | null>(null);
   // Live-document consent can restore receive-only after a short disconnect, not after a fresh entry.
@@ -192,10 +193,10 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const [peerModes,setPeerModes] = useState<Record<string,"speaking"|"muted"|"listening">>({});
 
   const discardMic = () => { pendingMic.current?.cancel(); pendingMic.current = null; };
-  const approveEntry = (gate: EntryGate, mode: Snapshot["mode"], listen=true) => {
+  const approveEntry = (gate: EntryGate, mode: Snapshot["mode"], listen=true, open=false) => {
     if (joining.current || !socket.connected || entryChoice.current) return;
     if (!gate.create && (modeSeen.current?.modeVersion !== gate.modeVersion || modeSeen.current?.mode !== mode)) return;
-    entryChoice.current = { target: gate.target, mode, modeVersion: gate.create ? undefined : gate.modeVersion };
+    entryChoice.current = { target: gate.target, mode, modeVersion: gate.create ? undefined : gate.modeVersion, open };
     // A real click, with no intervening await or socket call (including on iPhone).
     if (mode === "voice") {
       voice.unlockAudio();
@@ -297,7 +298,8 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       if (!prior && !choice && !joinMode.current) {
         // Older direct create links without a picker/stamp remain safe one-click text rooms.
         if (!target && (stamp || new URLSearchParams(location.search).get("choose") === "1")) {
-          setEntryGate({target:"", create:true}); return;
+          const query = new URLSearchParams(location.search), want = query.get("want");
+          setEntryGate({target:"", create:true, open:query.get("public") === "1", ...(want && hasTitle(want) ? {game:nameFor(want)} : {})}); return;
         }
         if (target) {
           const lookup = await request("party:entry-mode", {code:target});
@@ -315,7 +317,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
       const savedName = partyName();
       const displayName = savedName || guestNames[Math.floor(Math.random() * guestNames.length)];
       setName(displayName);
-      const result = await request(target ? "party:join" : "party:create", target ? { code: target, token: prior, name: displayName, expectedMode, expectedModeVersion, generatedName: !savedName || joinMode.current === "rename", ...(joinMode.current === "reclaim" ? { reclaim: true } : {}) } : { name: displayName, mode: choice?.mode ?? "text", publicRoom: new URLSearchParams(location.search).get("public") === "1" });
+      const result = await request(target ? "party:join" : "party:create", target ? { code: target, token: prior, name: displayName, expectedMode, expectedModeVersion, generatedName: !savedName || joinMode.current === "rename", ...(joinMode.current === "reclaim" ? { reclaim: true } : {}) } : { name: displayName, mode: choice?.mode ?? "text", publicRoom: choice ? !!choice.open : new URLSearchParams(location.search).get("public") === "1", game: new URLSearchParams(location.search).get("want") ?? undefined });
       if (connection !== socket.id) { discardMic(); return; }
       joinMode.current = "";
       if (result.ok && result.modeChanged && result.mode && result.modeVersion !== undefined) {
@@ -703,6 +705,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
   const unread = chatOpen ? 0 : Math.max(0, (snapshot?.chat.length ?? 0) - seenChat);
   useEffect(() => { if (chatOpen && snapshot) setSeenChat(snapshot.chat.length); }, [chatOpen, snapshot?.chat.length]);
   const selectedInfo = snapshot?.games.find(g => g.game === selected);
+  const recruit = snapshot?.recruitGame ? snapshot.games.find(g => g.game === snapshot.recruitGame) : undefined;
   const selectedHall = GAMES.find(g => g.id === (selected === "cs" ? "crime-scene" : selected));
   const caSelected = selectedInfo?.game === "ca";
   const hmSelected = selectedInfo?.game === "hm", azSelected = selectedInfo?.game === "az";
@@ -889,6 +892,7 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
           : <button onClick={back}>带大家回房间</button>)}</main>
     ) : <main className="party-lobby feel-phase-in">
       <div className="party-intro"><div className="party-intro-top"><span className="party-eyebrow">再来一局 · 房间</span><span className="party-visibility">{snapshot.publicRoom ? "公开" : "私密"} · {snapshot.mode === "voice" ? "语音房" : "文字房"}</span></div><h1>房间 · <button className="party-intro-code" onClick={copyCode} title="复制房间号">{code}</button></h1><p>{onlineCount} 人在线 · {host ? "选择游戏，大家直接入座" : "等房主选游戏"}{snapshot.description ? ` · ${snapshot.description}` : ""}</p><div className="party-seat-strip" aria-label={voiceMode === "voice" ? "座位与语音状态" : "座位"}>{Array.from({ length: Math.max(4, ...snapshot.members.map(m => m.seat + 1)) }, (_, i) => { const m = snapshot.members.find(p => p.seat === i); return m ? <PartyAvatar key={m.id} member={m} index={i} host={m.id === snapshot.hostId} me={m.id === memberId} level={m.id === memberId ? voice.localLevel : voice.levels[m.id]} onTap={() => setCardFor(m.id)} /> : <button key={"empty" + i} className="party-empty-seat" onClick={() => void moveSeat(i)} aria-label={`换到 ${i + 1} 号空座位`}><Icon name="plus" size={16} /></button>; })}</div><p className="party-seat-hint">点空位直接换座；点朋友头像可以请求交换座位。坐满会自动加位</p><div className="party-invite"><button className={copied ? "copied" : ""} onClick={copy}><span className="party-flip" key={copied ? "y" : "n"}><Icon name={copied ? "check" : "link"} />{copied ? "已复制，去群里粘贴" : wechat ? "复制后发到群里" : "复制邀请链接"}</span></button><button onClick={() => setQrOpen(true)}><Icon name="qr" />二维码</button></div>{host && <button className="party-settings-toggle" onClick={openSettings} aria-expanded={settingsOpen}>房间设置 <span aria-hidden="true">⌄</span></button>}</div>
+      {snapshot.publicRoom && recruit && <div className="party-recruit" role="status"><div><b>正在大厅招人玩「{nameFor(recruit.game)}」</b><small>{onlineCount < recruit.min ? `还差 ${recruit.min - onlineCount} 人就能开` : host ? "人数够了，可以开始" : "人数够了，等房主开始"}</small></div>{host && <><button type="button" onClick={() => selectGame(recruit)}>去开局</button><button type="button" className="party-recruit-stop" onClick={() => void request("party:recruit-stop", { code, token })}>不限这款</button></>}</div>}
       <PartyPicker memory={pickerMemory.current} games={snapshot.games} onlineCount={onlineCount} host={host} selected={selected} looking={looking} onSelect={selectGame} cover={(id,eager)=><PartyCover game={id} eager={eager}/>} />
       {selected && host && selectedInfo && <div className="party-detail-backdrop" onClick={closeGame}><section className={"party-detail" + (caSelected ? " party-detail-ca" : hmSelected ? " party-detail-hm" : azSelected ? " party-detail-az" : "")} role="dialog" aria-label={nameFor(selected)} onClick={e => e.stopPropagation()}><span className="party-grab"/><PartyCover game={selected} wide /><div className="party-detail-content"><div className="party-detail-head"><h2>{nameFor(selected)}<small>{selectedHall?.en}</small></h2><button onClick={closeGame} aria-label="关闭游戏详情" className="party-close"><Icon name="close" size={16} /></button></div><p className="party-detail-meta">{caSelected?caMinimumFor(caSettings):selectedInfo.min}–{selectedSeats} 人 · {selectedHall?.tag ?? "聚会游戏"}{selectedHall?.time ? ` · ${selectedHall.time}` : ""}</p><p className="party-detail-blurb">{selectedHall?.blurb}</p>{caSelected && <>
         <CaRoomSettings value={caSettings} change={value=>{setCaSettings(value);setCaLaunchError("")}} disabled={startPending}
