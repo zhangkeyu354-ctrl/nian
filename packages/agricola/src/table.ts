@@ -69,6 +69,7 @@ export class AgTable {
       log: log.slice(0, LOG_KEEP * 2).flatMap((l, i) => { const { sourceEvent, ...rest } = l as LogLine; void sourceEvent; return DULL.has(rest.key) ? [] : [{ ...rest, n: log.length - i } as LogLine]; }).slice(0, LOG_KEEP),
       interaction: r.interaction, scores: r.scores ?? null,
       open: mine && r.interaction.stateId === "idle" ? Object.entries(r.actionAvailability ?? {}).flatMap(([id, ok]) => ok ? [id] : []) : [],
+      playable: mine && r.interaction.stateId === "idle" ? Object.entries(r.cardAvailability ?? {}).flatMap(([id, ok]) => ok ? [id.slice(id.indexOf(":") + 1)] : []) : [],
       capacities: r.pastureCapacities ?? {},
       draft: real.phase === "draft" && real.draft && me ? draftSeatProgress(real.draft, me.id) : null,
       parents: real.phase === "parent-selection" && me && mine ? real.parentSelection?.candidates[me.id] ?? null : null,

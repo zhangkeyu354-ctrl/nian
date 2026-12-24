@@ -16,10 +16,10 @@ export const GAME_NAMES: Record<string, string> = {
   party: "房间",
 };
 
-/** Socket.IO 房间名 → 游戏代号。语音信令房间返回 null（和派对房是同一批人） */
+/** Socket.IO 房间名 → 游戏代号。语音信令房间返回 null（和派对房是同一批人），大厅里等公开房间消息的频道也返回 null */
 export function gameCodeOfRoom(name: string): string | null {
   const m = /^([a-z]+):/.exec(name);
-  if (!m) return name.includes(":") ? null : "dbd";
+  if (!m) return /^[A-Z0-9]{4,8}$/.test(name) ? "dbd" : null;
   return m[1] === "voice" ? null : m[1];
 }
 

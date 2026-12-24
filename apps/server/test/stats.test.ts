@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createStats, tokyoDay } from "../src/stats.ts";
+import { mkdtempSync, rmSync } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+import { afterEach, vi } from "vitest";
+import { cleanDevice, deviceFromCookie } from "../src/device.ts";
+import { createStats, dayAfter, tokyoDay } from "../src/stats.ts";
 
 describe("每日统计", () => {
   it("同一设备一天只算一次，只存汇总数字", () => {
@@ -19,6 +26,82 @@ describe("每日统计", () => {
     expect(d.rooms).toEqual({ 截码战: 1, UNO: 1 });
     expect(d.peak).toBe(5);
     expect(JSON.stringify(s._days)).not.toContain("1234");
+  });
+});
+
+const id = (n: number) => String(n).padStart(24, "a");
+async function ping(s: ReturnType<typeof createStats>, body: object, cookie?: string) {
+  const headers: Record<string, string | string[]> = {};
+  const req = Object.assign(Readable.from([JSON.stringify(body)]), { method: "POST", headers: { cookie, "x-forwarded-for": "1.2.3.4" }, socket: {} });
+  await s.handlePing(req as unknown as IncomingMessage, { setHeader: (k: string, v: string | string[]) => { headers[k] = v; }, end() {} } as unknown as ServerResponse);
+  return headers;
+}
+
+describe("来访、玩家和留存", () => {
+  const dir = mkdtempSync(join(tmpdir(), "stats-")), file = join(dir, "stats.json");
+  afterEach(() => { vi.useRealTimers(); rmSync(dir, { recursive: true, force: true }); });
+  const now = () => tokyoDay();
+
+  it("同一个网络一分钟来 25 台都记；同一台反复刷新不占名额", async () => {
+    const s = createStats("k");
+    for (let i = 0; i < 400; i++) await ping(s, { d: id(0), f: "old" });
+    for (let i = 0; i < 25; i++) await ping(s, { d: id(i), f: "old" });
+    expect(s._days[now()].devices).toBe(25);
+    for (let i = 0; i < 400; i++) await ping(s, { d: id(100 + i), f: "old" });
+    expect(s._days[now()].devices).toBeLessThan(330);
+  });
+  it("cookie 里有编号的以 cookie 为准，并由服务器再写一遍", async () => {
+    const s = createStats("k");
+    const first = dayAfter(now(), -3);
+    await ping(s, { d: id(1), f: "old" });
+    const h = await ping(s, { d: id(2), f: now() }, `a=b; zl_d=${id(1)}.${first}`);
+    expect(s._days[now()].devices).toBe(1);
+    expect(h["set-cookie"][0]).toContain(`zl_d=${id(1)}.${first};`);
+  });
+  it("打开了没加载出来的数得出：要过网页却没报到", async () => {
+    const s = createStats("k");
+    const open = (cookie?: string, ua = "Mozilla/5.0 iPhone MicroMessenger") => {
+      let set = "";
+      s.countOpen({ headers: { "user-agent": ua, cookie } } as unknown as IncomingMessage, { setHeader: (_: string, v: string) => { set = v; } } as unknown as ServerResponse);
+      return set.split(";")[0];
+    };
+    const mark = open(); open(); open("a=b; " + mark); open(undefined, "Mozilla/5.0 (compatible; bingbot)");
+    const h = await ping(s, { d: id(1), f: "old" }, mark);
+    await ping(s, { d: id(1), f: "old" }, h["set-cookie"][1].split(";")[0]);
+    expect(s._days[now()]).toMatchObject({ opened: 2, loaded: 1 });
+  });
+  it("编号和日期不对的不认", () => {
+    expect(cleanDevice("<x>", "old", "2026-12-24")).toBeNull();
+    expect(cleanDevice(id(1), "昨天", "2026-12-24")!.first).toBe("old");
+    expect(cleanDevice(id(1), "2027-01-01", "2026-12-24")!.first).toBe("2026-12-24");
+    expect(deviceFromCookie(undefined, "2026-12-24")).toBeNull();
+  });
+  it("没报到但在玩的，也算来访；同一台只算一个玩家", () => {
+    const s = createStats("k");
+    s.countPlayer({ id: id(1), first: "old" }); s.countPlayer({ id: id(1), first: "old" }); s.countDevice(id(1));
+    expect(s._days[now()]).toMatchObject({ devices: 1, players: 1, fresh: 0 });
+  });
+  it("次日和七日留存记在第一次来的那一天", () => {
+    vi.useFakeTimers({ now: Date.parse("2027-03-01T03:00:00Z") });
+    const s = createStats("k"), d0 = now();
+    for (let i = 0; i < 4; i++) s.countDevice(id(i), d0);
+    s.countDevice(id(9), "old");
+    vi.setSystemTime(Date.parse("2027-03-02T03:00:00Z"));
+    s.countDevice(id(0), d0); s.countDevice(id(0), d0); s.countDevice(id(1), d0); s.countDevice(id(9), "old");
+    vi.setSystemTime(Date.parse("2027-03-08T03:00:00Z"));
+    s.countDevice(id(3), d0);
+    expect(s._days[d0]).toMatchObject({ devices: 5, fresh: 4, d1: 2, d7: 1 });
+  });
+  it("网站更新重启后接着数，不重复", () => {
+    const go = () => {
+      const s = createStats("k", file);
+      s.countPlayer({ id: id(1), first: now() });
+      s.sample([{ game: "UNO", room: "un:9" }], 3);
+      return s;
+    };
+    const a = go(); a.countDone("UNO", false); a.saveDisk();
+    const b = go(); b.countDevice(id(2), now());
+    expect(b._days[now()]).toMatchObject({ devices: 2, players: 1, fresh: 2, rooms: { UNO: 1 }, done: { UNO: 1 }, peak: 3 });
   });
 });
 
@@ -88,6 +171,28 @@ describe("每日统计永久保存（GitHub Issue）", () => {
     } finally {
       gh.restore();
     }
+  });
+
+  it("硬盘上已有的日子以硬盘为准，不和 Issue 相加；Issue 太长时合并早先的明细", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "stats-")), file = join(dir, "stats.json");
+    const many = Object.fromEntries(Array.from({ length: 110 }, (_, i) => [dayAfter(tokyoDay(), -i - 1), { devices: 9, peak: 1, rooms: Object.fromEntries(Array.from({ length: 60 }, (_, g) => ["很长的游戏名字" + g, 1])) }]));
+    let sent = "";
+    const gh = withGitHub((_url, init) => {
+      if (init?.method === "PATCH") { sent = JSON.parse(String(init.body)).body; return json({ number: 9 }); }
+      return json([{ number: 9, title: TITLE, body: `<!--stats-json\n${JSON.stringify(many)}\n-->` }]);
+    });
+    try {
+      const a = createStats("k", file);
+      await a.load(); a.countDevice(id(1)); a.saveDisk();
+      const b = createStats("k", file);
+      await b.load(); b.countDevice(id(2)); await b.save();
+      expect(b._days[dayAfter(tokyoDay(), -1)].devices).toBe(9);
+      expect(b._days[tokyoDay()].devices).toBe(2);
+      expect(sent.length).toBeLessThan(65_536);
+      const back = JSON.parse(sent.slice(sent.indexOf("json\n") + 5, sent.lastIndexOf("\n-->")));
+      expect(back[dayAfter(tokyoDay(), -110)].rooms).toEqual({ 全部: 60 });
+      expect(Object.keys(back[dayAfter(tokyoDay(), -1)].rooms).length).toBe(60);
+    } finally { gh.restore(); rmSync(dir, { recursive: true, force: true }); }
   });
 
   it("仓库里确实没有时才新建一个", async () => {

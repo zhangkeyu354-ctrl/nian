@@ -30,7 +30,8 @@ function phrase(l: LogLine, names: Record<string, string>, colors: Record<string
   const p = (l.params ?? {}) as Record<string, unknown>, card = p.cardId ? cards(p.cardId) : "", join = (x: ReactNode[]) => x.length ? x.map((s, i) => <span key={i}>{i > 0 && "，"}{s}</span>) : null;
   const paid = some(p.costResources) ? <>，付了 {pile(p.costResources)}</> : null, back = (p.returnedCards as string[] | undefined)?.length ? `，交回${cards(p.returnedCards)}` : "";
   switch (l.key) {
-    case "log.actionDetail": return join(detail((p.detailParts ?? {}) as Detail));
+    case "log.actionDetail": { const d = (p.detailParts ?? {}) as Detail; if (p.action === "actions.exchange.name" && some(d.gains) && some(d.costs)) return <>换东西 {pile(d.costs)} → {pile(d.gains)}</>; }
+      return join(detail((p.detailParts ?? {}) as Detail));
     case "log.startPlayer": return "下一轮先手";
     case "log.playImprovement": return <>建了{cards(p.improvements)}{paid}{back}</>;
     case "log.playMinorImprovement": return <>打出小改良{cards(p.improvements)}{paid}{back}</>;

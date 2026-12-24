@@ -83,7 +83,10 @@ import { witchTownParty } from "./party-adapters/wt.ts";
 import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
 import { createFeedback } from "./feedback.ts";
-import { createStats } from "./stats.ts";
+import { createStats, tokyoDay } from "./stats.ts";
+import { deviceFromCookie, stranger, type Device } from "./device.ts";
+import { tableState, type TableState } from "./table-state.ts";
+import { createTableWatch, type TableSeen } from "./table-watch.ts";
 import { GAME_NAMES, gameCodeOfRoom, statsGameName } from "./game-names.ts";
 import { extname, join, normalize, resolve } from "node:path";
 import { networkInterfaces } from "node:os";
@@ -173,8 +176,8 @@ const PUBLIC_URL = (
 /** 长时间无人操作的房间自动清理（默认 24 小时）；同时存在的房间上限 */
 const ROOM_IDLE_MS = Number(process.env.DBD_ROOM_IDLE_HOURS ?? 24) * 3600_000;
 const feedback = createFeedback(resolve(process.env.FEEDBACK_FILE ?? join(DATA, "../feedback.jsonl")));
-// 每日访问统计：只存每天的汇总数字，不存任何个人信息（见 stats.ts）
-const stats = createStats(process.env.STATUS_KEY || process.env.FEEDBACK_KEY);
+// 每日访问统计：长期只存每天的汇总数字，不存任何个人信息（见 stats.ts）
+const stats = createStats(process.env.STATUS_KEY || process.env.FEEDBACK_KEY, KEEPS_ROOMS ? join(DATA, "../stats.json") : undefined);
 void stats.load();
 const MAX_ROOMS = Number(process.env.DBD_MAX_ROOMS ?? 200);
 const VERSION = (process.env.RENDER_GIT_COMMIT ?? "").slice(0, 7) || "local";
@@ -281,6 +284,8 @@ const http = createServer((req, res) => {
         active: liveCounts().active,
         // 去重后：在任意房间里的连接数（不管多久没操作）
         people: liveCounts().people,
+        // 按设备去重：全站开着页面的、近 5 分钟来过的、坐在开了局的牌桌上的
+        live: { site: siteNow.size, recent: siteRecent(), playing: atTables.size },
         // 语音中转是否可用（ok / missing / failed: 原因）
         voiceRelay: relayStatus(),
         // 每款游戏的房间数（全部游戏）
@@ -541,6 +546,7 @@ const http = createServer((req, res) => {
   // 页面本身不让任何浏览器留副本：微信内置浏览器会无视 no-cache，一直显示旧页面（2026-11-21 用户遇到）。
   // index.html 只有几 KB，脚本和样式文件名带哈希，仍然长期缓存，不影响流量。
   if (file.endsWith(".html")) {
+    if (file.endsWith("index.html") && req.method === "GET") stats.countOpen(req, res);
     res.setHeader("cache-control", "no-store, no-cache, must-revalidate, max-age=0");
     res.setHeader("pragma", "no-cache");
     res.setHeader("expires", "0");
@@ -643,10 +649,37 @@ const lastActive = new Map<string, number>();
 // /site：每个页面都连的提示频道（网站要重启时推送），不参与游戏
 /** 站长发的维护广播（只存在内存里，服务器重启就没了，正好：更新完自然消失） */
 let siteBroadcast: { text: string; until: number } | null = null;
+/** 每条连接是哪台设备 */
+const deviceOf = new Map<string, Device>();
+/** 全站在线：设备 → 有几条连接（提示频道和游戏连接都看，有的网络只通其中一种）；关掉页面或切到后台断线的，记下离开时刻 */
+const siteNow = new Map<string, number>();
+const siteLeft = new Map<string, number>();
+/** 坐在开了局的牌桌上的设备，每 2 秒更新 */
+let atTables = new Set<string>();
+const siteRecent = () => {
+  const since = Date.now() - 5 * 60_000;
+  for (const [id, at] of siteLeft) if (at < since) siteLeft.delete(id);
+  return siteNow.size + siteLeft.size;
+};
+const noteDevice = (sock: { id: string; handshake: { address: string; headers: Record<string, unknown> & { cookie?: string } }; on(ev: "disconnect", f: () => void): unknown }) => {
+  const d = deviceFromCookie(sock.handshake.headers.cookie, tokyoDay()) ?? stranger(sock.handshake.headers, sock.handshake.address);
+  deviceOf.set(sock.id, d);
+  siteNow.set(d.id, (siteNow.get(d.id) ?? 0) + 1);
+  siteLeft.delete(d.id);
+  stats.live(siteNow.size, 0);
+  sock.on("disconnect", () => {
+    deviceOf.delete(sock.id);
+    const left = (siteNow.get(d.id) ?? 1) - 1;
+    if (left > 0) siteNow.set(d.id, left);
+    else { siteNow.delete(d.id); siteLeft.set(d.id, Date.now()); }
+  });
+};
 io.of("/site").on("connection", (sock) => {
+  noteDevice(sock);
   if (siteBroadcast && siteBroadcast.until > Date.now()) sock.emit("broadcast", siteBroadcast);
 });
 io.on("connection", (socket) => {
+  noteDevice(socket);
   // 只算真正的游戏操作；进房/重连/认领座位/心跳不算（手机切后台再回来会自动重连，不能当成「在玩」）
   socket.onAny((event: string) => {
     if (/(^|:)(join|claim|create|ping|update)$/.test(event)) return;
@@ -1313,7 +1346,38 @@ function roomStats() {
     .sort((a, b) => b.withPeople - a.withPeople || b.rooms - a.rooms);
 }
 
-// 每日统计：每分钟看一眼哪些房间 2 分钟内有人操作、且至少 2 人在场，算作「这一局真正开玩了」；每 10 分钟存一次
+// 每日统计：每 2 秒看一遍有人连着的牌桌，数打完几局、哪些设备真的在玩
+const watchTables = createTableWatch((game, solo) => stats.countDone(game, solo));
+/** 牌桌现在的状态；房间表里找不到的（刚解散）当作没开局 */
+function stateOfRoom(name: string): TableState {
+  const at = name.indexOf(":"), key = at < 0 ? "dbd" : name.slice(0, at), code = name.slice(at + 1);
+  const s = (allStores() as Record<string, unknown>)[key] as { rooms?: Map<string, unknown>; get?(code: string): unknown } | undefined;
+  return tableState(key, s?.rooms?.get(code) ?? s?.get?.(code));
+}
+setInterval(() => {
+  const now = Date.now(), tables: TableSeen[] = [], seated = new Set<string>();
+  for (const [name, members] of io.sockets.adapter.rooms) {
+    if (!gameCodeOf(name)) continue;
+    const game = statsGameName(name, (code) => dpStore.rooms.get(code)?.file.mode);
+    if (!game) continue;
+    const state = stateOfRoom(name), people = new Set<string>();
+    const last = lastActive.get(name) ?? 0;
+    for (const id of members) {
+      const device = deviceOf.get(id);
+      people.add(device?.id ?? id);
+      // 挂在牌桌上没人动的不算今天玩过
+      if (device && state === "play" && now - last < 2 * 60_000) stats.countPlayer(device);
+    }
+    tables.push({ room: name, game, state, people: people.size });
+    if (state !== "wait" && now - (last || STARTED_AT) < 30 * 60_000) for (const id of people) seated.add(id);
+  }
+  atTables = seated;
+  stats.live(siteNow.size, seated.size);
+  watchTables(tables);
+}, 2_000).unref();
+setInterval(() => stats.saveDisk(), 60_000).unref();
+
+// 旧口径的开局数和连接峰值，为了能和以前比，照旧记着：每分钟看一眼哪些房间 2 分钟内有人操作、且至少 2 个连接；每 10 分钟存一次
 setInterval(() => {
   const now = Date.now();
   const active: Array<{ game: string; room: string }> = [];
@@ -1351,8 +1415,10 @@ process.on("SIGTERM", () => {
     ? "网站正在更新，稍等一会儿会自动接回，这一局接着打"
     : "网站正在更新新版本，马上会断开，当前对局会中断；稍等 1 分钟后刷新页面即可");
   console.log("收到 SIGTERM：已提示玩家，准备退出");
+  stats.saveDisk();
   void stats.save();
   setTimeout(() => {
+    stats.saveDisk();
     runEngineClose(io);
     if (KEEPS_ROOMS) {
       try { partyStore.saveChats(); } catch (error) { console.warn("聊天没存下", String(error)); }

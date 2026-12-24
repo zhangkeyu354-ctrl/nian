@@ -43,10 +43,10 @@ export function prices(c: CardMeta): Amounts[] {
 const returns = (c: CardMeta) => (c.cost as { cards?: { list: string[] } } | undefined)?.cards?.list ?? [];
 
 /** 一张牌。small 只有画、名字和价钱；点开才有全文。 */
-export function Card({ id, big, picked, off, onClick, badge, children }: { id: string; big?: boolean; picked?: boolean; off?: boolean; onClick?: () => void; badge?: ReactNode; children?: ReactNode }) {
+export function Card({ id, big, picked, off, able, onClick, badge, children }: { id: string; /** 现在就能打出 */ able?: boolean; big?: boolean; picked?: boolean; off?: boolean; onClick?: () => void; badge?: ReactNode; children?: ReactNode }) {
   const c = metaOf(id); if (!c) return <span className="ag-card back" data-card={id}>牌</span>;
   const kind = kindOf(c), cost = prices(c), name = cardName(id), need = maybe(`cardFaces.${id}.prerequisite`), Tag = onClick ? "button" : "article";
-  return <Tag type={onClick ? "button" : undefined} className="ag-card" data-kind={kind} data-big={big || undefined} data-picked={picked || undefined} data-off={off || undefined} data-card={id} aria-pressed={onClick && picked !== undefined ? picked : undefined} onClick={onClick} aria-label={onClick ? `${KIND[kind]}：${name}` : undefined}>
+  return <Tag type={onClick ? "button" : undefined} className="ag-card" data-kind={kind} data-big={big || undefined} data-picked={picked || undefined} data-off={off || undefined} data-able={able || undefined} data-card={id} aria-pressed={onClick && picked !== undefined ? picked : undefined} onClick={onClick} aria-label={onClick ? `${KIND[kind]}：${name}` : undefined}>
     <span className="ag-card-top">{need && (big ? <em>{need}</em> : <em data-need title={need}>条件</em>)}<span className="ag-cost">{cost.map((g, i) => <span key={i}>{i > 0 && <small>或</small>}<Pile of={g} size={big ? 22 : 15} many={big ? 5 : 0}/></span>)}{big && returns(c).length > 0 && <small>或交回火炉</small>}</span></span>
     <span className="ag-card-art" style={{ backgroundImage: `url("/assets/agricola/card/${art(c)}.webp")` }}/>
     {!!c.vp && <b className="ag-vp" aria-label={c.vp + " 分"}>{c.vp}</b>}
