@@ -31,9 +31,9 @@ describe("每日统计", () => {
 
 const id = (n: number) => String(n).padStart(24, "a");
 async function ping(s: ReturnType<typeof createStats>, body: object, cookie?: string) {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string | string[]> = {};
   const req = Object.assign(Readable.from([JSON.stringify(body)]), { method: "POST", headers: { cookie, "x-forwarded-for": "1.2.3.4" }, socket: {} });
-  await s.handlePing(req as unknown as IncomingMessage, { setHeader: (k: string, v: string) => { headers[k] = v; }, end() {} } as unknown as ServerResponse);
+  await s.handlePing(req as unknown as IncomingMessage, { setHeader: (k: string, v: string | string[]) => { headers[k] = v; }, end() {} } as unknown as ServerResponse);
   return headers;
 }
 
@@ -56,7 +56,19 @@ describe("来访、玩家和留存", () => {
     await ping(s, { d: id(1), f: "old" });
     const h = await ping(s, { d: id(2), f: now() }, `a=b; zl_d=${id(1)}.${first}`);
     expect(s._days[now()].devices).toBe(1);
-    expect(h["set-cookie"]).toContain(`zl_d=${id(1)}.${first};`);
+    expect(h["set-cookie"][0]).toContain(`zl_d=${id(1)}.${first};`);
+  });
+  it("打开了没加载出来的数得出：要过网页却没报到", async () => {
+    const s = createStats("k");
+    const open = (cookie?: string, ua = "Mozilla/5.0 iPhone MicroMessenger") => {
+      let set = "";
+      s.countOpen({ headers: { "user-agent": ua, cookie } } as unknown as IncomingMessage, { setHeader: (_: string, v: string) => { set = v; } } as unknown as ServerResponse);
+      return set.split(";")[0];
+    };
+    const mark = open(); open(); open("a=b; " + mark); open(undefined, "Mozilla/5.0 (compatible; bingbot)");
+    const h = await ping(s, { d: id(1), f: "old" }, mark);
+    await ping(s, { d: id(1), f: "old" }, h["set-cookie"][1].split(";")[0]);
+    expect(s._days[now()]).toMatchObject({ opened: 2, loaded: 1 });
   });
   it("编号和日期不对的不认", () => {
     expect(cleanDevice("<x>", "old", "2026-12-24")).toBeNull();

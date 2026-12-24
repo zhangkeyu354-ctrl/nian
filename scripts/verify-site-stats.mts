@@ -66,7 +66,7 @@ let server = await up();
 const browser = await chromium.launch(process.platform === "win32" ? {} : { executablePath: process.env.PW_CHROME ?? "/opt/pw-browsers/chromium" });
 try {
   const person = async (name: string) => {
-    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 MicroMessenger/8.0" });
     await c.addInitScript((n) => { localStorage.setItem("zl:nickname", n); localStorage.setItem("party-name", n); }, name);
     return c.newPage();
   };
@@ -94,6 +94,7 @@ try {
   const before = await now();
   console.log("  今天：", JSON.stringify(before));
   assert.equal(before.devices, 7); assert.equal(before.fresh, 7);
+  assert.equal(before.opened, 3); assert.equal(before.loaded, 3);
 
   await hall.goto(base + "/?view=status"); await hall.evaluate(() => localStorage.setItem("site-admin-key", "k")); await hall.reload();
   await hall.getByTestId("daily-stats").waitFor(); await wait(500);

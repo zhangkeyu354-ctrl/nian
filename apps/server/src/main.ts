@@ -84,7 +84,7 @@ import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
 import { createFeedback } from "./feedback.ts";
 import { createStats, tokyoDay } from "./stats.ts";
-import { deviceFromCookie, type Device } from "./device.ts";
+import { deviceFromCookie, stranger, type Device } from "./device.ts";
 import { tableState, type TableState } from "./table-state.ts";
 import { createTableWatch, type TableSeen } from "./table-watch.ts";
 import { GAME_NAMES, gameCodeOfRoom, statsGameName } from "./game-names.ts";
@@ -546,6 +546,7 @@ const http = createServer((req, res) => {
   // 页面本身不让任何浏览器留副本：微信内置浏览器会无视 no-cache，一直显示旧页面（2026-11-21 用户遇到）。
   // index.html 只有几 KB，脚本和样式文件名带哈希，仍然长期缓存，不影响流量。
   if (file.endsWith(".html")) {
+    if (file.endsWith("index.html") && req.method === "GET") stats.countOpen(req, res);
     res.setHeader("cache-control", "no-store, no-cache, must-revalidate, max-age=0");
     res.setHeader("pragma", "no-cache");
     res.setHeader("expires", "0");
@@ -648,15 +649,9 @@ const lastActive = new Map<string, number>();
 // /site：每个页面都连的提示频道（网站要重启时推送），不参与游戏
 /** 站长发的维护广播（只存在内存里，服务器重启就没了，正好：更新完自然消失） */
 let siteBroadcast: { text: string; until: number } | null = null;
-/** 每条连接是哪台设备；浏览器不让存 cookie 的，一条连接当一台 */
+/** 每条连接是哪台设备 */
 const deviceOf = new Map<string, Device>();
-const noteDevice = (sock: { id: string; handshake: { headers: { cookie?: string } }; on(ev: "disconnect", f: () => void): unknown }) => {
-  const d = deviceFromCookie(sock.handshake.headers.cookie, tokyoDay());
-  if (!d) return;
-  deviceOf.set(sock.id, d);
-  sock.on("disconnect", () => deviceOf.delete(sock.id));
-};
-/** 全站在线：设备 → 开着几个页面；关掉页面或切到后台断线的，记下离开时刻 */
+/** 全站在线：设备 → 有几条连接（提示频道和游戏连接都看，有的网络只通其中一种）；关掉页面或切到后台断线的，记下离开时刻 */
 const siteNow = new Map<string, number>();
 const siteLeft = new Map<string, number>();
 /** 坐在开了局的牌桌上的设备，每 2 秒更新 */
@@ -666,17 +661,21 @@ const siteRecent = () => {
   for (const [id, at] of siteLeft) if (at < since) siteLeft.delete(id);
   return siteNow.size + siteLeft.size;
 };
-io.of("/site").on("connection", (sock) => {
-  noteDevice(sock);
-  const who = deviceOf.get(sock.id)?.id ?? sock.id;
-  siteNow.set(who, (siteNow.get(who) ?? 0) + 1);
-  siteLeft.delete(who);
+const noteDevice = (sock: { id: string; handshake: { address: string; headers: Record<string, unknown> & { cookie?: string } }; on(ev: "disconnect", f: () => void): unknown }) => {
+  const d = deviceFromCookie(sock.handshake.headers.cookie, tokyoDay()) ?? stranger(sock.handshake.headers, sock.handshake.address);
+  deviceOf.set(sock.id, d);
+  siteNow.set(d.id, (siteNow.get(d.id) ?? 0) + 1);
+  siteLeft.delete(d.id);
   stats.live(siteNow.size, 0);
   sock.on("disconnect", () => {
-    const left = (siteNow.get(who) ?? 1) - 1;
-    if (left > 0) siteNow.set(who, left);
-    else { siteNow.delete(who); siteLeft.set(who, Date.now()); }
+    deviceOf.delete(sock.id);
+    const left = (siteNow.get(d.id) ?? 1) - 1;
+    if (left > 0) siteNow.set(d.id, left);
+    else { siteNow.delete(d.id); siteLeft.set(d.id, Date.now()); }
   });
+};
+io.of("/site").on("connection", (sock) => {
+  noteDevice(sock);
   if (siteBroadcast && siteBroadcast.until > Date.now()) sock.emit("broadcast", siteBroadcast);
 });
 io.on("connection", (socket) => {

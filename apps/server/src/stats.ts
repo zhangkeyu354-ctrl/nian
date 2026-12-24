@@ -2,7 +2,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname } from "node:path";
-import { cleanDevice, deviceCookie, deviceFromCookie, type Device } from "./device.ts";
+import { cleanDevice, deviceCookie, deviceFromCookie, isStranger, type Device } from "./device.ts";
 
 /**
  * 每日访问统计（2026-12-14，用户要求；2026-12-24 起换新口径；隐私优先）
@@ -37,6 +37,9 @@ export interface DayStats {
   /** 全站同时在线、同时在牌桌上的最高人数，按设备去重 */
   peakSite?: number;
   peakPlay?: number;
+  /** 向服务器要过网页的浏览器，以及其中网页真的跑起来了的；差的就是打开了却没加载出来的人 */
+  opened?: number;
+  loaded?: number;
   /** 当天第一次来的设备，以及其中第二天、第七天又来了的 */
   fresh?: number;
   d1?: number;
@@ -78,7 +81,7 @@ export function createStats(secret: string | undefined, file?: string) {
   let issueNumber: number | null = null;
   let dirty = false;
 
-  const day = (d = tokyoDay()) => (days[d] ??= { devices: 0, rooms: {}, peak: 0, players: 0, done: {}, solo: 0, peakSite: 0, peakPlay: 0, fresh: 0, d1: 0, d7: 0 });
+  const day = (d = tokyoDay()) => (days[d] ??= { devices: 0, rooms: {}, peak: 0, players: 0, done: {}, solo: 0, peakSite: 0, peakPlay: 0, opened: 0, loaded: 0, fresh: 0, d1: 0, d7: 0 });
 
   function rollover() {
     const d = tokyoDay();
@@ -116,10 +119,26 @@ export function createStats(secret: string | undefined, file?: string) {
     rollover();
     const h = hashDevice(d.id);
     if (seenPlayers.has(h)) return;
-    countDevice(d.id, d.first);
+    // 没有编号的，页面自己会报到，这里再记来访就重复了
+    if (!isStranger(d)) countDevice(d.id, d.first);
     seenPlayers.add(h);
     const s = day();
     s.players = (s.players ?? 0) + 1;
+    changed();
+  }
+
+  /**
+   * 有人向服务器要网页（还没等它加载）。发一个当天有效的记号，网页跑起来报到时带回来，两边一减就是没加载出来的。
+   * 搜索引擎、链接预览之类的机器不算。
+   */
+  function countOpen(req: IncomingMessage, res: ServerResponse) {
+    const ua = String(req.headers["user-agent"] ?? "");
+    if (!/Mozilla/.test(ua) || /bot|spider|crawl|preview|headless|monitor/i.test(ua) || /(?:^|; )zl_o=/.test(req.headers.cookie ?? "")) return;
+    rollover();
+    const s = day();
+    s.opened = (s.opened ?? 0) + 1;
+    const left = Math.ceil((Date.parse(dayAfter(today, 1) + "T00:00:00+09:00") - Date.now()) / 1000);
+    res.setHeader("set-cookie", `zl_o=${today}; Path=/; Max-Age=${left}; SameSite=Lax`);
     changed();
   }
 
@@ -249,7 +268,7 @@ export function createStats(secret: string | undefined, file?: string) {
           cur.peak = Math.max(cur.peak, s.peak);
           addMaps(cur.rooms, s.rooms);
           addMaps(cur.done ??= {}, s.done);
-          for (const k of ["players", "solo", "fresh", "d1", "d7"] as const) cur[k] = (cur[k] ?? 0) + (s[k] ?? 0);
+          for (const k of ["players", "solo", "opened", "loaded", "fresh", "d1", "d7"] as const) cur[k] = (cur[k] ?? 0) + (s[k] ?? 0);
           for (const k of ["peakSite", "peakPlay"] as const) cur[k] = Math.max(cur[k] ?? 0, s[k] ?? 0);
         }
       }
@@ -324,7 +343,14 @@ export function createStats(secret: string | undefined, file?: string) {
       const { d, f } = JSON.parse(await readBody(req)) as { d?: unknown; f?: unknown };
       const device = deviceFromCookie(req.headers.cookie, today) ?? cleanDevice(d, f, today);
       if (device) {
-        res.setHeader("set-cookie", deviceCookie(device));
+        const open = /(?:^|; )zl_o=(\d{4}-\d\d-\d\d)(?:;|$)/.exec(req.headers.cookie ?? "")?.[1];
+        const cookies = [deviceCookie(device)];
+        if (open) {
+          const s = days[open];
+          if (s) { s.loaded = (s.loaded ?? 0) + 1; changed(); }
+          cookies.push("zl_o=ok; Path=/; Max-Age=" + Math.max(1, Math.ceil((Date.parse(dayAfter(today, 1) + "T00:00:00+09:00") - Date.now()) / 1000)) + "; SameSite=Lax");
+        }
+        res.setHeader("set-cookie", cookies);
         const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",")[0].trim();
         if (!seenDevices.has(hashDevice(device.id)) && !limited(ip)) countDevice(device.id, device.first);
       }
@@ -341,5 +367,5 @@ export function createStats(secret: string | undefined, file?: string) {
     res.end(JSON.stringify({ ok: true, today, saved: !!gh() || !!file, days: list }));
   }
 
-  return { load, save, saveDisk, sample, live, countDevice, countPlayer, countDone, handlePing, handleRead, _days: days };
+  return { load, save, saveDisk, sample, live, countDevice, countPlayer, countOpen, countDone, handlePing, handleRead, _days: days };
 }

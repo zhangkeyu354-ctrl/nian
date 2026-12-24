@@ -183,7 +183,7 @@ function BroadcastCard({ adminKey }: { adminKey: string }) {
 type Day = {
   day: string; devices: number; peak: number; rooms: Record<string, number>;
   /** 2026-12-24 的版本起才有 */
-  players?: number; done?: Record<string, number>; solo?: number; peakSite?: number; peakPlay?: number; fresh?: number; d1?: number; d7?: number;
+  players?: number; done?: Record<string, number>; solo?: number; peakSite?: number; peakPlay?: number; opened?: number; loaded?: number; fresh?: number; d1?: number; d7?: number;
 };
 const sum = (m: Record<string, number> = {}) => Object.values(m).reduce((a, b) => a + b, 0);
 const md = (day: string) => `${Number(day.slice(5, 7))}/${Number(day.slice(8))}`;
@@ -257,6 +257,7 @@ function DailyStats({ adminKey }: { adminKey: string }) {
             <tr key={d.day}><td>{md(d.day)}{d.day === since ? "†" : ""}</td><td>{d.devices}</td><td>{dash(d.players)}</td><td>{d.done ? sum(d.done) : "—"}</td><td>{dash(d.peakSite)}</td><td>{dash(d.peakPlay)}</td></tr>
           ))}</tbody>
         </table>
+        {today?.opened ? <p data-testid="load-loss" style={{ margin: "14px 0 0" }}><b>打开了网址却没加载出来</b>：今天 {Math.max(0, today.opened - (today.loaded ?? 0))} 台，占打开的 {Math.round((Math.max(0, today.opened - (today.loaded ?? 0)) / today.opened) * 100)}%</p> : null}
         <p style={{ margin: "14px 0 6px" }}><b>新来的人回来没有</b></p>
         <table className="status-table">
           <thead><tr><th>第一次来</th><th>新设备</th><th>次日回来</th><th>七日回来</th></tr></thead>
@@ -299,6 +300,7 @@ function DailyStats({ adminKey }: { adminKey: string }) {
         <h2>这些数字怎么算的</h2>
         <small style={{ marginTop: 0 }}>
           都按设备（浏览器）算：同一个人换手机会多算一台，几个人用同一台手机只算一台。切到微信后台断了线的，不算实时在线，但今天来过、玩过仍然算。
+          连网址都没连上的，任何统计都看不到。
           「玩了」是坐在已经开局、两分钟内有人动过的牌桌上。不连服务器的本机玩法数不到。
           长期只存每天的汇总数字，不存昵称、IP 或任何个人信息。
           {!data.saved && " 注意：服务器没配置永久保存，网站重启后数字会清零。"}
