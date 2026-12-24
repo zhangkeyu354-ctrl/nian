@@ -113,10 +113,10 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
   const when = mine ? "" : whenMine(s, me), turnRow = <TurnRow s={s} names={names} me={me} open={() => { cue("card"); setOpen("turns"); }}/>;
   const waitingText = () => {
     if (s.phase === "over") return ""; const list = wait.filter(i => i !== me).map(i => names[i]);
-    const what: Record<string, string> = { guest0: "选第一位客人", rooms0: "准备开局的房间", emperor: "处理皇帝的奖惩", draft: "选员工牌", auction: "出价", rehearsal: "选排练室", turn: "行动" }; return `等${list.join("、")}${what[s.phase] ?? ""}`;
+    const what: Record<string, string> = { guest0: "选第一位客人", rooms0: "准备房间", emperor: "处理皇帝的奖惩", draft: "选员工牌", auction: "出价", rehearsal: "选排练室", turn: "行动" }; return `等${list.length > 1 ? ` ${list.length} 人` : list.join("")}${what[s.phase] ?? ""}`;
   };
 
-  return <div className="gh-play" ref={root} data-phase={s.phase} data-mine={mine || undefined} data-late={late || undefined} data-night={s.round > 5 || undefined} style={seatStyle(who)}>
+  return <div className="gh-play" ref={root} data-phase={s.phase} data-mine={mine || undefined} data-late={late || undefined} data-tight={mine && (sel?.k === "die" || !!todo && !["guest", "fill"].includes(todo.kind)) || undefined} data-night={s.round > 5 || undefined} style={seatStyle(who)}>
     <nav className="gh-seats" aria-label="玩家">{s.players.map((x, i) => {
       const next = turns.findIndex(t => t.p === i && !t.passed);
       return <button type="button" key={i} data-seat={i} data-on={wait.includes(i) || undefined} data-off={!snap.players[i].online || undefined} style={seatStyle(i)} onClick={() => { cue("card"); setOpen({ player: i }); }}
@@ -137,7 +137,7 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
           return <button type="button" key={v} data-col={v} data-drag={n ? "die:" + v : undefined} data-picked={sel?.k === "die" && sel.v === v || undefined} data-none={!n || undefined} data-hot={acting && n > 0 || undefined} onClick={() => openDie(v)} aria-label={`${v} 点，${n} 颗，${ACTION[v]}`}>
             <span className="gh-act">{v === 1 ? <><ItemToken k="S" size={17}/><ItemToken k="C" size={17}/></> : v === 2 ? <><ItemToken k="W" size={17}/><ItemToken k="K" size={17}/></> : v === 3 ? <Icon k="room" size={19}/> : v === 4 ? <><Icon k="emperor" size={18}/><Icon k="coin" size={18}/></> : v === 5 ? <Icon k="hire" size={19}/> : <Icon k="any" size={18}/>}</span>
             <span className="gh-stack">{n ? dice.slice(0, 6).map((d, i) => <span key={i} style={{ "--i": i } as React.CSSProperties}><Die v={v} c={d.c} size={24}/></span>) : <Die v={v} size={24}/>}</span>
-            <b>{n || "空"}</b><small>{ACTION[v]}</small>
+            <b>{n || "空"}</b><small>{ACTION[v].slice(0, -2)}<wbr/>{ACTION[v].slice(-2)}</small>
             {s.solo?.tolls[v] ? <span className="gh-toll" key={"t" + s.solo.tolls[v]} aria-label={`${s.solo.tolls[v]} 个收费牌`}><Gear size={17}/>{s.solo.tolls[v]}</span> : null}{s.solo?.items[v] ? <span className="gh-gift" aria-label="这里放着给贵客的餐饮"><ItemToken k={s.solo.items[v]!} size={19}/></span> : null}
           </button>;
         })}
@@ -173,9 +173,9 @@ export function Table({ snap, me, act, busy }: { snap: GhSnapshot; me: number; a
     if (!mine) {
       if (sel?.k === "guest") return guestPanel(sel.slot); if (sel?.k === "die") return diePanel(sel); if (sel?.k === "table" && p.cafe[sel.i]) return tablePanel(sel.i);
       const seen = s.phase === "turn" && s.actor >= 0 && s.actor !== me ? s.actor : wait.find(i => i !== me) ?? -1, note = s.log.at(-1);
-      return <>{head(<>{waitingText()}{when && <em className="gh-when">{when}</em>}</>, snap.wait?.kind === "offline" ? <Countdown key={snap.version} seconds={snap.wait.seconds} text={n => `${names[(snap.wait as { seat: number }).seat]}断线了，${n} 秒后由电脑代打`}/> : undefined)}{turnRow}
+      return <>{head(<>{waitingText()}{s.phase !== "turn" && snap.undo > 0 ? undo() : when && <em className="gh-when">{when}</em>}</>, snap.wait?.kind === "offline" ? <Countdown key={snap.version} seconds={snap.wait.seconds} text={n => `${names[(snap.wait as { seat: number }).seat]}断线了，${n} 秒后由电脑代打`}/> : undefined)}{turnRow}
         {me >= 0 && seen >= 0 ? <>{note && <p className="gh-lately" style={seatStyle(note.p)}><b>{names[note.p]}</b>{note.text}</p>}{isRival(s, seen) ? <RivalWatch s={s}/> : <Watch s={s} who={seen}/>}</> : <ul className="gh-recent">{s.log.slice(-3).reverse().map((l, i) => <li key={s.log.length - i} style={seatStyle(l.p)}><b>{names[l.p]}</b>{l.text}</li>)}</ul>}
-        <div className="gh-row-btns">{me >= 0 && snap.slow.filter(i => i !== me).map(i => <button type="button" key={i} className="gh-btn" disabled={busy} onClick={() => void send({ type: "TAKEOVER", seat: i })}>{names[i]}很久没动，请电脑代走</button>)}{undo()}</div></>;
+        <div className="gh-row-btns">{me >= 0 && snap.slow.filter(i => i !== me).map(i => <button type="button" key={i} className="gh-btn" disabled={busy} onClick={() => void send({ type: "TAKEOVER", seat: i })}>{names[i]}很久没动，请电脑代走</button>)}{s.phase === "turn" && undo()}</div></>;
     }
     if (todo) return todoPanel(todo);
     if (sel?.k === "die") return diePanel(sel);

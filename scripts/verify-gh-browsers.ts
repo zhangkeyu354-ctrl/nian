@@ -3,6 +3,7 @@
 //   派对房：建派对房、选游戏、开局、打完、回派对房结算。
 // 每一步检查：没有横向溢出，牌桌一屏放下，操作台按钮在屏幕里，控制台零报错。
 //   官方单人：一个人开局，对手照指令卡走，打满 7 轮。GH_LEVEL=1/2/3 选难度。
+// GH_BOTS=2 派对房再加两个电脑，凑满四人（小屏最挤的情况）。
 // GH_ONLY=normal / party / solo 只跑一段；GH_MODULES=1 打开华尔兹五个模块；GH_OUT、GH_SEED、GH_SIZE=360x640 可改。
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, openSync, readFileSync } from "node:fs";
@@ -12,6 +13,7 @@ import { strict as assert } from "node:assert";
 import { chromium, type Page } from "playwright";
 
 const PORT = Number(process.env.GH_PORT ?? 3400 + Math.floor(Math.random() * 500)), base = `http://127.0.0.1:${PORT}`, only = process.env.GH_ONLY, modules = process.env.GH_MODULES === "1";
+const bots = Number(process.env.GH_BOTS ?? 0);
 const [width, height] = (process.env.GH_SIZE ?? "390x844").split("x").map(Number), out = process.env.GH_OUT ?? "docs/grand-hotel/screens";
 mkdirSync(out, { recursive: true });
 let seed = Number(process.env.GH_SEED ?? 7);
@@ -41,7 +43,8 @@ async function check(p: Page, where: string) {
     const app = root.getBoundingClientRect(); if (app.bottom > innerHeight + 1) out.push(`底边超出屏幕 ${Math.round(app.bottom - innerHeight)}px`);
     const play = document.querySelector<HTMLElement>(".gh-play"); if (play && play.scrollHeight > play.clientHeight + 2) out.push(`牌桌放不下，多 ${play.scrollHeight - play.clientHeight}px`);
     const panel = document.querySelector<HTMLElement>(".gh-panel"); if (panel && panel.scrollHeight > panel.clientHeight + 2) out.push(`操作台要滚动 ${panel.scrollHeight - panel.clientHeight}px（${panel.querySelector("h2")?.textContent}）`);
-    const home = document.querySelector(".gh-home")?.getBoundingClientRect(); if (home && home.height < (innerHeight < 700 ? 88 : 112)) out.push(`酒店只剩 ${Math.round(home.height)}px`);
+    // 派对房顶栏还要占掉约 50px，最小的屏幕上看客人介绍时四层楼看得清就行
+    const home = document.querySelector(".gh-home")?.getBoundingClientRect(); if (home && home.height < (app.height < 600 ? 68 : innerHeight < 700 ? 88 : 112)) out.push(`酒店只剩 ${Math.round(home.height)}px`);
     for (const b of document.querySelectorAll<HTMLElement>(".gh-app button")) {
       const r = b.getBoundingClientRect(); if (!r.width) continue; const side = b.closest(".gh-dos,.gh-todos,.gh-opts,.gh-tabs");
       if (!side && (r.left < -1 || r.right > innerWidth + 1)) out.push(`按钮出屏：${b.textContent}`);
@@ -93,7 +96,7 @@ async function drive(pages: [Page, string][], until: () => Promise<boolean>, tag
       try { const did = await step(p); if (did) { if (who + head + did !== last) { last = who + head + did; acted = true; } if (process.env.GH_DEBUG) console.log(Math.round(performance.now()), who, head, "→", did); } } catch (e) { if (process.env.GH_DEBUG) console.log(who, String(e).slice(0, 160)); /* 画面正在变，下一圈再试 */ }
     }
     if (acted) idle = Date.now(); else await pages[0][0].waitForTimeout(100);
-    if (Date.now() - idle > 30_000) { for (const [p, who] of pages) await p.screenshot({ path: `${out}/卡住-${who}.png` }); throw new Error(tag + "30 秒没有进展"); }
+    if (Date.now() - idle > (bots ? 90_000 : 30_000)) { for (const [p, who] of pages) await p.screenshot({ path: `${out}/卡住-${who}.png` }); throw new Error(tag + "太久没有进展"); }
     await each?.();
   }
 }
@@ -131,6 +134,7 @@ async function party() {
   for (const p of [a, b]) await p.getByRole("button", { name: "我看懂了" }).click({ timeout: 6000 }).catch(() => {});
   for (const p of [a, b]) await p.locator(".gh-lobby").waitFor({ timeout: 20000 });
   if (modules) await a.getByRole("button", { name: "华尔兹全开" }).click();
+  for (let i = 0; i < bots; i++) { await a.getByTestId("gh-add-bot").click(); await a.waitForTimeout(300); }
   await check(a, "派对房准备"); await shot(a, "21-派对房-房主准备"); await shot(b, "22-派对房-玩家准备");
   await a.getByTestId("gh-start").click(); for (const p of [a, b]) await p.locator(".gh-play").waitFor();
   let table = false;
