@@ -4,7 +4,7 @@ import type { AgAction, AgSnapshot } from "../../../../packages/agricola/src/pro
 import { fill, room, tradeKey } from "../../../../packages/agricola/src/feed.ts";
 import { marketFee } from "../../../../packages/agricola/src/team.ts";
 import { keep, reach, roots, wet } from "../../../../packages/agricola/src/water.ts";
-import { key, ring, tileOf, type Dig, type Mark, type Pens } from "./Farm.tsx";
+import { key, ring, spotOf, tileOf, type Dig, type Mark, type Pens } from "./Farm.tsx";
 import type { AgNet, Price } from "./net.ts";
 import { Bit, Card, GOODS, ParentCard, Pile } from "./parts.tsx";
 import { cue } from "./sfx.ts";
@@ -227,7 +227,7 @@ function animals({ i, me, busy, choose, wrap, at: held, pick, set }: { i: Intera
   };
   const add = (m: Map<string, Count>, z: Z, a: Animal, by: number) => new Map(m).set(z.id, { ...m.get(z.id), [a]: (m.get(z.id)![a] ?? 0) + by });
   // 农场上的每一格属于哪个围栏、畜栏或房间
-  const spot = new Map<string, Z>(); for (const z of zones) { const p = me.pastures.find(x => x.id === z.id); for (const t of p?.tiles ?? (z.farmPosition ? [z.farmPosition] : [])) spot.set(key(t), z); }
+  const spot = new Map<string, Z>(); for (const z of zones) { const p = me.pastures.find(x => x.id === z.id); const own = spotOf(z); for (const t of p?.tiles ?? (own ? [own] : [])) spot.set(key(t), z); }
   const inside = new Set([...spot.values()].map(z => z.id)), off = zones.filter(z => !inside.has(z.id)), extra = kinds.filter(a => loose(at, a) > 0), now = pick && loose(at, pick) > 0 ? pick : extra[0] ?? null;
   const marks = new Map<string, Mark>(), tag = new Map<string, string>(), named = new Set<string>();
   for (const [k, z] of spot) { const n = total(at.get(z.id)!), room = !!now && fits(at, z, now); if (room || n) marks.set(k, { quiet: !room }); if (!named.has(z.id) && (n || room)) { named.add(z.id); tag.set(k, `${n}/${z.capacity}`); } }

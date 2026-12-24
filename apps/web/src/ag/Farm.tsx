@@ -8,6 +8,8 @@ import { say } from "./words.ts";
 
 export const key = (t: Tile) => t.row + "-" + t.col;
 export const tileOf = (k: string): Tile => ({ row: +k[0], col: +k[2] });
+/** 房间、单独畜栏在农场的哪一格。引擎给的畜栏没写位置，只写在编号里：stable:行-列。牌上的位置返回 null。 */
+export const spotOf = (z: Pick<Zone, "id" | "farmPosition">): Tile | null => z.farmPosition ?? (/^stable:\d-\d$/.test(z.id) ? tileOf(z.id.slice(7)) : null);
 /** 灌溉：能挖的边、已经点了的边。 */
 export interface Dig { can: string[]; picks: string[]; on: (e: string) => void }
 const around = ({ row, col }: Tile) => [`H-${row}-${col}`, `H-${row + 1}-${col}`, `V-${row}-${col}`, `V-${row}-${col + 1}`];
@@ -44,7 +46,7 @@ export function Farm({ p, view, marks, onTile, edges, chosen, onEdge, zones, dig
   const beasts = new Map<string, Herd[]>(), add = (k: string, kind: string | null | undefined, show: number, n = 0) => { if (kind && (show || n)) beasts.set(k, [...beasts.get(k) ?? [], { kind, show, n }]); };
   const lodge = (id: string) => { const c = pens?.get(id); if (!c) return null; const [kind, n] = Object.entries(c).find(([, n]) => n) ?? [null, 0]; return { kind, n: n ?? 0, all: c }; };
   for (const x of p.pastures) { const now = lodge(x.id), q = now ? { ...x, animalType: now.kind, animalCount: now.n } : x, mid = Math.floor((q.tiles.length - 1) / 2), each = Math.min(3, Math.ceil(q.animalCount / Math.max(1, q.tiles.length))); let left = Math.min(q.animalCount, 9); q.tiles.map((t, n) => [t, n] as const).sort((a, b) => Math.abs(a[1] - mid) - Math.abs(b[1] - mid)).forEach(([t, n]) => { const show = Math.min(left, each); left -= show; add(key(t), q.animalType, show, n === mid ? q.animalCount : 0); }); }
-  for (const z of [...x.roomAnimalZones ?? [], ...x.stableAnimalZones ?? []]) if (z.farmPosition) { const now = pens?.get(z.id); if (now) { for (const [k, n] of Object.entries(now)) add(key(z.farmPosition), k, Math.min(2, n ?? 0), n ?? 0); } else if (z.animalCounts) for (const [k, n] of Object.entries(z.animalCounts)) add(key(z.farmPosition), k, Math.min(2, n ?? 0), n ?? 0); else add(key(z.farmPosition), z.animalType, Math.min(2, z.animalCount), z.animalCount); }
+  for (const z of [...x.roomAnimalZones ?? [], ...x.stableAnimalZones ?? []]) { const t = spotOf(z), now = pens?.get(z.id); if (!t) continue; const k0 = key(t); if (now) { for (const [k, n] of Object.entries(now)) add(k0, k, Math.min(2, n ?? 0), n ?? 0); } else if (z.animalCounts) for (const [k, n] of Object.entries(z.animalCounts)) add(k0, k, Math.min(2, n ?? 0), n ?? 0); else add(k0, z.animalType, Math.min(2, z.animalCount), z.animalCount); }
   const inside = new Set(p.pastures.flatMap(q => q.tiles.map(key)));
   const water = p.water, canals = new Set(water?.canals);
   const perRoom = Math.max(1, Math.ceil(here.length / Math.max(1, p.roomTiles.length))), first = p.roomTiles[0] && key(p.roomTiles[0]);
