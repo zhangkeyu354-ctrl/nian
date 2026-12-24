@@ -2,7 +2,7 @@
 import { pt, rect, view } from "./turn.ts";
 import { BLU, BOX, E, GRN, INK, L, O, PAPER, RED, SKY, YEL, dice as luck, ink, pen, pic, self, sh, shout, spr, tone, word } from "./doodle.ts";
 import { snd } from "./sound.ts";
-import { mindScores, type MiniId } from "../src/index.ts";
+import { TUG, mindScores, tugAt, type MiniId } from "../src/index.ts";
 export interface Ctx { /** 对手的名字和编号 */ foes: { p: number; name: string }[]; pt: number; prize: string; /** 奖品的卡面 */ card: string; out: Record<number, number> }
 type Fn = (a: HTMLElement, c: Ctx) => Promise<number>;
 const R = () => luck.f(), ri = (a: number, b: number) => a + Math.floor(R() * (b - a + 1)), wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -13,7 +13,7 @@ export function stage(a: HTMLElement, f: (x: CanvasRenderingContext2D, dt: numbe
   return new Promise<void>((ok) => {
     a.style.height = `${Math.min(view.h * (view.small ? 0.72 : 0.6), a.clientWidth * h / W)}px`; a.innerHTML = `<canvas width="${W * 2}" height="${h * 2}" style="height:100%;aspect-ratio:${W}/${h}"></canvas>`; const c = a.firstElementChild as HTMLCanvasElement, x = c.getContext("2d")!; x.scale(2, 2); x.translate(0, -top); let last = performance.now(); const t0 = last;
     const at = (e: PointerEvent) => { const r = rect(c), q = pt(e); return [(q.x - r.left) / r.width * W, top + (q.y - r.top) / r.height * h] as const; };
-    a.onpointermove = (e) => on.move?.(...at(e)); a.onpointerdown = (e) => { e.preventDefault(); a.setPointerCapture?.(e.pointerId); on.move?.(...at(e)); on.down?.(...at(e)); }; a.onpointerup = a.onpointercancel = (e) => on.up?.(...at(e));
+    a.onpointermove = (e) => on.move?.(...at(e)); a.onpointerdown = (e) => { e.preventDefault(); try { a.setPointerCapture(e.pointerId); } catch { /* 抓不住指针也要算这一下 */ } on.move?.(...at(e)); on.down?.(...at(e)); }; a.onpointerup = a.onpointercancel = (e) => on.up?.(...at(e));
     const loop = (t: number) => { if (!a.isConnected) return; /* 第一帧的时间可能比开始时间还早 */ const dt = Math.max(0, Math.min(40, t - last)); last = t; x.clearRect(0, top, W, h); if (f(x, dt, t - t0)) { a.onpointermove = a.onpointerdown = a.onpointerup = a.onpointercancel = null; ok(); } else requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   });
 }
@@ -172,9 +172,9 @@ const curl: Fn = async (a) => {
 };
 const tug: Fn = async (a, c) => {
   const pull = 0.0052 + R() * 0.0038; let rope = 0, flash = 0, good = false, cool = 0; await stage(a, (x, dt, t) => {
-    const p = Math.sin(t * (0.0042 + t / 9e6)); rope -= dt * pull * (1 + t / 15000); cool -= dt; flash -= dt; pen(x, 5, () => { sh(BOX(70, 420, 500, 46, 11), PAPER, 6); sh(BOX(270, 420, 100, 46), GRN, 4.6, NOF); }); { const X = 320 + p * 240; pen(x, 6, () => sh(L([X, 414], [X - 20, 378], [X + 20, 378]), flash > 0 ? (good ? GRN : RED) : YEL, 5, NOF)); pen(x, 7, () => ink(O([X, 412], [X, 474]), 7)); }
+    const p = tugAt(t); rope -= dt * pull * (1 + t / 15000); cool -= dt; flash -= dt; pen(x, 5, () => { sh(BOX(70, 420, 500, 46, 11), PAPER, 6); sh(BOX(320 - TUG.half * 240, 420, TUG.half * 480, 46), GRN, 4.6, NOF); }); { const X = 320 + p * 240; pen(x, 6, () => sh(L([X, 414], [X - 20, 378], [X + 20, 378]), flash > 0 ? (good ? GRN : RED) : YEL, 5, NOF)); pen(x, 7, () => ink(O([X, 412], [X, 474]), 7)); }
     const cx = 320 - rope * 2, sway = Math.sin(t / 160) * 0.05, step = Math.floor(t / 260) % 2 ? "l" : "r"; ground(x, 300); pen(x, 8, () => { ink(O([84, 226], [556, 226]), 15); ink(O([84, 226], [556, 226]), 8, "#e0ab78"); }); pen(x, 11, () => ink(O([320, 170], [320, 296]), 3, "#b9bcc9")); spr(x, "flag", cx, 238, 1.1, sway, 40, 50, 50); spr(x, `char:${self.p}:${step}`, 66, 300, 1.15, -0.12 + sway); spr(x, `char:${c.foes[0].p}:${step}`, 574, 300, 1.15, 0.12 + sway); word(x, "你", 66, 130, 32); word(x, c.foes[0].name, 574, 130, 32); (tug as { p?: number }).p = p; return Math.abs(rope) > 110 || t > 15000;
-  }, { down: () => { if (cool > 0) return; cool = 200; good = Math.abs((tug as { p?: number }).p ?? 1) < 0.22; flash = 160; snd(good ? "hammer" : "no"); if (good) rope += 13; else rope -= 5; } }, 100, 400); const r = Math.round(clamp(rope, -110, 110)); c.out[c.foes[0].p] = -r; return r;
+  }, { down: () => { if (cool > 0) return; cool = 200; good = Math.abs((tug as { p?: number }).p ?? 1) < TUG.half; flash = 160; snd(good ? "hammer" : "no"); if (good) rope += 13; else rope -= 5; } }, 100, 400); const r = Math.round(clamp(rope, -110, 110)); c.out[c.foes[0].p] = -r; return r;
 };
 export const PLAY2: Partial<Record<MiniId, Fn>> = { coins, mole, balloon, dodge, pairs, needle, gun, shade, wire, gone, code, betray, minor, pass, kick, rps, sealed, chest, liar, curl, tug };
 export const show2: Partial<Record<MiniId, (v: number) => string>> = {

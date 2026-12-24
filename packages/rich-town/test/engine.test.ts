@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { MAPS, STREETS, TILES } from "../src/map.ts";
 import { CARD, CARDS, CHANCES, FATES, FREE, LOOKS, MINIS, NEWS, SALE, TOOLS } from "../src/content.ts";
-import { chairman, barred, targetOf, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
+import { chairman, barred, place, turnOrder, targetOf, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
 import type { GodId, RoleId } from "../src/content.ts";
+import { TUG, openTable, playTable, tugAt } from "../src/table.ts";
 import { botAct } from "../src/bot.ts";
 import { PIECE, SCENE } from "../trial/stage/yard.ts";
 import { SPOTS } from "../trial/stage/spots.ts";
@@ -181,5 +182,14 @@ describe("选人物和初始资金", () => {
     expect(call("vip", "cai").god!.left).toBe(RULES.god); expect(call("kid", "cai").god!.left).toBe(RULES.god + 3); expect(call("kid", "fu2").god!.left).toBe(RULES.god + 3); expect(call("old", "tu").god!.left).toBe(RULES.god + 3); const n = call("ninja", "mo"); expect(n.god!.left).toBe(RULES.god * 2); expect(n.cards).toContain("doll"); expect(call("wilful", "qiong2").god).toBeNull(); expect(call("wilful", "mo").god).not.toBeNull();
     const s = two("vip", "rich"); s.players[0].cards = ["tax", "send"]; s.players[0].god = { id: "mo", left: 3 }; s.pend = { k: "act", p: 0 }; expect(barred(s, 0, "tax", 1)).toBeNull(); s.players[1].god = { id: "tian", left: 3 }; expect(apply(s, 0, { a: "card", card: "tax", to: 1 })).toContain("神仙附身"); expect(s.players[0].cards).toContain("tax"); s.players[1].role = "kid"; expect(apply(s, 0, { a: "card", card: "send", to: 1 })).toContain("送不到");
     const m = two("trick"); m.pend = { k: "shop", p: 0, offer: [] }; expect(apply(m, 0, { a: "leave" })).toBeNull(); expect(m.players[0].cards).toContain("turtle");
+  });
+  it("名次和出手顺序分开算：开局一样多没有名次，出手每轮往后轮一个", () => {
+    const s = begin(4, 3, { first: 1 }); clean(s); for (const P of s.players) P.cash = 10000; expect([0, 1, 2, 3].map((p) => place(s, p))).toEqual([0, 0, 0, 0]); expect(turnOrder(s)).toEqual([1, 2, 3, 0]); expect(turnOrder(s)[s.idx]).toBe(s.cur);
+    s.players[2].cash += 500; s.players[0].cash -= 500; expect([0, 1, 2, 3].map((p) => place(s, p))).toEqual([4, 2, 1, 2]); s.round++; expect(turnOrder(s)).toEqual([2, 3, 0, 1]); s.players[3].out = 1; expect(turnOrder(s)).toEqual([2, 0, 1]); expect(place(s, 3)).toBe(4);
+    const d = begin(4, 3, { mode: { team: true } }); clean(d); for (const P of d.players) P.cash = 10000; d.players[1].cash += 900; expect([0, 1, 2, 3].map((p) => place(d, p))).toEqual([2, 1, 2, 1]);
+  });
+  it("拔河：网络一卡挤在一起的几下都算，连点不多算；箭头每次路过绿区至少 0.13 秒", () => {
+    const t = openTable("tug", [0, 1], 0); expect([5000, 5010, 5020].map((x) => playTable(t, 0, 1, x))).toEqual([null, null, null]); expect(t.rope).toBe(TUG.good * 3); let n = 0; for (let x = 6000; x < 9000; x += 20) if (!playTable(t, 1, 0, x)) n++; expect(n).toBeLessThanOrEqual(3000 / TUG.cool + 4);
+    let at = 0, least = 1e9; for (let r = 0; r < TUG.ms; r++) { if (Math.abs(tugAt(r)) < TUG.half) at++; else { if (at && r > at + 1) least = Math.min(least, at); at = 0; } } expect(least).toBeGreaterThan(130);
   });
 });

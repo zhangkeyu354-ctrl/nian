@@ -223,7 +223,7 @@ export const MINIS: MiniDef[] = [
   mini("betray", "合作还是背叛", "一共四轮。都合作各拿 7 点券；一个背叛，他拿 11，另一个拿 1；都背叛各拿 3", { mind: true, all: false }), mini("minor", "少数派胜利", "二选一，一共三轮，人少的一边得 2 分，一样多各得 1 分", { mind: true, duel: false }),
   mini("pass", "炸弹传递", "拿得越久分越多，在你手里炸了就归零", { mind: true, duel: false }), mini("kick", "点球大战", "轮流射门和扑救，各三次。每个人都有习惯的方向，看准了再选", { mind: true, all: false }), mini("rps", "石头剪刀布", "先赢两局。出手前会放话，看看他是老实人还是爱骗人", { mind: true, all: false }),
   mini("sealed", "秘密竞价", "同时出点券，出得最多的付钱拿走道具，其他人不花钱", { mind: true, duel: false }), mini("chest", "轮流开箱", "大家轮流开同一堆箱子，开到炸弹清零出局，轮到你时可以收手"), mini("liar", "吹牛骰子", "轮流报全场骰子数，被抓到吹牛就掉一颗", { mind: true, duel: false }),
-  mini("curl", "桌面冰壶", "往前弹，三次里最靠近中心的那次算数"), mini("tug", "拔河", "光点进绿区时点一下，看节奏不看手速", { all: false }),
+  mini("curl", "桌面冰壶", "往前弹，三次里最靠近中心的那次算数"), mini("tug", "拔河", "箭头走进绿区时点一下。点偏了会退，别乱点", { all: false }),
 ];
 /** 先收起来的小游戏，玩法代码都还在；想恢复就把这一行挪回 MINIS。“记密码”和“记灯”太像（2026-12-23）。 */
 export const SHELVED: MiniDef[] = [mini("code", "记密码", "闪一串数字，再按出来，越来越长")];

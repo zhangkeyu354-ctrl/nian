@@ -21,14 +21,16 @@ export interface Table {
   /** 少数派：三道题 */ ask?: number[]; /** 石头剪刀布：放过的话 */ say?: Record<number, number> | null;
   /** 开箱：每个箱子里是什么（没开的对玩家是空的）、谁停了 */ box?: (number | null)[]; seen?: boolean[]; stop?: Record<number, 0 | 1 | 2>;
   /** 吹牛：每人几颗、点数（别人的看不到）、现在报到几个几、谁报的 */ dice?: Record<number, number>; hand?: Record<number, number[]>; bid?: { n: number; f: number; by: number };
-  /** 炸弹：谁拿着、从什么时候拿的、什么时候炸 */ since?: number; fuse?: number; hold?: number; /** 拔河：绳子往第一个人那边是正的 */ rope?: number; end?: number; cool?: Record<number, number>; /** 还有多久开始，只在开场那几秒有 */ wait?: number;
+  /** 炸弹：谁拿着、从什么时候拿的、什么时候炸 */ since?: number; fuse?: number; hold?: number; /** 拔河：绳子往第一个人那边是正的 */ rope?: number; end?: number; cool?: Record<number, number>; /** 每人下次最早什么时候能点 */ next?: Record<number, number>; /** 还有多久开始，只在开场那几秒有 */ wait?: number;
 }
 const R = Math.random, ri = (a: number, b: number) => a + Math.floor(R() * (b - a + 1)), shuffle = <X>(l: X[]) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = ri(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const have = (t: Table, f: number, l = t.seats) => l.reduce((a, p) => a + t.hand![p].filter((x) => x === f).length, 0);
 export const liarTotal = (t: Table) => t.seats.reduce((a, p) => a + t.dice![p], 0);
 const deal = (t: Table) => { t.hand = Object.fromEntries(t.seats.map((p) => [p, Array.from({ length: t.dice![p] }, () => ri(1, 6)).sort()])); t.bid = { n: 0, f: 0, by: -1 }; };
 /** 拔河多长、多远算赢、点对点错各动多少 */
-export const TUG = { ms: 15000, far: 110, good: 13, bad: 5, cool: 180 };
+export const TUG = { ms: 15000, far: 110, good: 13, bad: 5, cool: 180, /** 绿区多宽 */ half: 0.34 };
+/** 开始后 run 毫秒箭头在哪（-1 到 1），越来越快；每次路过绿区大约 0.2 秒，后面 0.14 秒 */
+export const tugAt = (run: number) => Math.sin(Math.max(0, run) * (0.0034 + Math.max(0, run) / 20e6));
 
 export function openTable(g: TableGame, seats: number[], now: number): Table {
   const t: Table = { g, seats: [...seats], no: 0, round: 0, at: ri(0, seats.length - 1), sum: Object.fromEntries(seats.map((p) => [p, 0])), pick: {}, notes: [], over: false };
@@ -36,7 +38,7 @@ export function openTable(g: TableGame, seats: number[], now: number): Table {
   if (g === "chest") { t.box = shuffle(seats.length > 4 ? [-1, -1, -1, -1, -1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 8] : [-1, -1, -1, 1, 2, 2, 3, 3, 4, 5, 6, 8]); t.seen = t.box.map(() => false); t.stop = Object.fromEntries(seats.map((p) => [p, 0])); }
   if (g === "liar") { t.dice = Object.fromEntries(seats.map((p) => [p, 3])); deal(t); }
   if (g === "pass") { t.since = now; t.fuse = now + 9000 + R() * 11000; t.hold = 700 + R() * 1700; }
-  if (g === "tug") { t.rope = 0; t.end = now + TUG.ms; t.cool = {}; }
+  if (g === "tug") { t.rope = 0; t.end = now + TUG.ms; t.cool = {}; t.next = {}; }
   return t;
 }
 /** 现在等谁。炸弹和拔河是抢时间的，不等人。 */
@@ -48,7 +50,7 @@ const note = (t: Table, n: Note) => { t.notes.push(n); };
 export function playTable(t: Table, p: number, x: unknown, now: number): string | null {
   if (t.over) return "这场已经比完了"; if (!t.seats.includes(p)) return "你没有参加这一场"; if (!Number.isInteger(x)) return "选一个"; const v = x as number, bad = "不能这样选";
   if (t.g === "pass") { if (t.seats[t.at] !== p) return "炸弹不在你手里"; if (now - t.since! < 200) return "太快了"; toss(t, now); return null; }
-  if (t.g === "tug") { if (now - (t.cool![p] ?? 0) < TUG.cool) return "太快了"; t.cool![p] = now; const d = v === 1 ? TUG.good : -TUG.bad; t.rope! += p === t.seats[0] ? d : -d; t.no++; if (Math.abs(t.rope!) >= TUG.far) finishTug(t); return null; }
+  if (t.g === "tug") { /* 网络一卡，几下会挤在一起到，所以攒着的时间最多补 0.6 秒 */ const n = (t.next ??= {}), from = Math.max(n[p] ?? 0, now - 600); if (from > now) return "太快了"; n[p] = from + TUG.cool; t.cool![p] = now; const d = v === 1 ? TUG.good : -TUG.bad; t.rope! += p === t.seats[0] ? d : -d; t.no++; if (Math.abs(t.rope!) >= TUG.far) finishTug(t); return null; }
   if (!tableWaits(t).includes(p)) return "等一下别人";
   switch (t.g) {
     case "betray": case "minor": if (v !== 0 && v !== 1) return bad; t.pick[p] = v; if (tableWaits(t).length) break; { const got = mindScores(t.g, t.pick); for (const q of t.seats) t.sum[q] += got[q]; note(t, { k: "round", pick: t.pick, got }); t.pick = {}; if (++t.round >= (t.g === "betray" ? 4 : 3)) t.over = true; } break;
@@ -101,7 +103,7 @@ export function autoTable(t: Table, p: number): number {
 /** 给第 p 个人看的样子；-1 是旁观。别人还没亮出来的都遮住，时间换成“还有多久”。 */
 export function peekTable(t: Table, p: number, now: number): Table {
   const o = structuredClone(t), hide = (r: Record<number, number>) => { for (const q in r) if (+q !== p) r[q] = -1; }; hide(o.pick); if (o.box) o.box = o.box.map((v, i) => (o.seen![i] || o.over ? v : null)); if (o.hand) for (const q of o.seats) if (q !== p) o.hand[q] = [];
-  delete o.fuse; delete o.hold; delete o.cool; if (o.since !== undefined) o.since = now - o.since; if (o.end !== undefined) o.end = o.end - now; return o;
+  delete o.fuse; delete o.hold; delete o.cool; delete o.next; if (o.since !== undefined) o.since = now - o.since; if (o.end !== undefined) o.end = o.end - now; return o;
 }
 /** 比完以后每人的成绩，直接交给规则引擎。 */
 export const tableScores = (t: Table) => ({ ...t.sum });
