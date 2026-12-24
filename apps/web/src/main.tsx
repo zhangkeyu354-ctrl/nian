@@ -73,6 +73,7 @@ const SoClover = lazy(() => import("./sc/SoClover.tsx").then(m => ({default:m.So
 const Abraca = lazy(() => import("./ab/Abraca.tsx").then(m => ({ default: m.Abraca })));
 const AbracaWho = lazy(() => import("./aw/Who.tsx").then(m => ({ default: m.Who })));
 const Agricola = lazy(() => import("./ag/Agricola.tsx").then(m => ({ default: m.Agricola })));
+const LasVegas = lazy(() => import("./lv/LasVegas.tsx").then(m => ({ default: m.LasVegas })));
 const Miams = lazy(() => import("./mi/Miams.tsx").then(m => ({ default: m.Miams })));
 const GrandHotel = lazy(() => import("./gh/GrandHotel.tsx").then(m => ({ default: m.GrandHotel })));
 const CoffeeRush = lazy(() => import("./cr/CoffeeRush.tsx").then(m=>({default:m.CoffeeRush})));
@@ -147,6 +148,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "ab": return <Abraca {...credentials} />;
     case "aw": return <AbracaWho {...credentials} />;
     case "ag": return <Agricola {...credentials} />;
+    case "lv": return <LasVegas {...credentials} />;
     case "mi": return <Miams {...credentials} />;
     case "gh": return <GrandHotel {...credentials} />;
     case "uc": return <Undercover {...credentials} />;
@@ -270,6 +272,8 @@ if (!resumeIfDropped()) { watchSoloRoom(); watchRoom(); createRoot(document.getE
       <Suspense fallback={null}><AbracaWho /></Suspense>
     ) : q.get("game") === "ag" ? (
       <Suspense fallback={null}><Agricola /></Suspense>
+    ) : q.get("game") === "lv" ? (
+      <Suspense fallback={null}><LasVegas /></Suspense>
     ) : q.get("game") === "mi" ? (
       <Suspense fallback={null}><Miams /></Suspense>
     ) : q.get("game") === "gh" ? (

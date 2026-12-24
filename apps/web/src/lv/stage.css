@@ -1,0 +1,337 @@
+/* 真赌桌：胡桃木桌边、孔雀绿绒面、立体的小赌场、亚克力骰子、雕版钞票。图都由 scripts/lv-stage 渲染，光从左上来。
+   lv.css 管排版，这里管材质。 */
+.lv-app { --cream: #f6e8c8; --brass: #d8aa5a; --brass2: #8a5f27; --night: #21100c; --wood: url("/assets/lv/stage/wood.webp"); }
+.lv-app { background: #2a1510 var(--wood) 0 0 / 620px; color: var(--cream); }
+.lv-app .lv-top { background: linear-gradient(#0000, #0004); color: var(--cream); text-shadow: 0 1px 2px #000a; }
+
+/* 骰子：一张大图，一行一种颜色，单双行是小骰和大骰 */
+.lv-app .lv-die { height: calc(var(--s) * 1.2); background: none; border-radius: 0; box-shadow: none !important; }
+.lv-app .lv-die::before { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--s) * 1.35); height: calc(var(--s) * 1.35); margin: calc(var(--s) * -.655) 0 0 calc(var(--s) * -.685); background: url("/assets/lv/stage/dice.webp") calc(var(--f) * 20%) calc(var(--r) * 100% / 19) / 600% 2000%; }
+.lv-app .lv-die > svg:first-child:not(.lv-boot) { visibility: hidden; }
+.lv-app .lv-die[data-big]::after { display: none; }
+.lv-app .lv-die[data-spin]::before { visibility: hidden; }
+
+/* 钞票 */
+.lv-app .lv-bill { border: 0; background: none; color: #0000; border-radius: 0; }
+.lv-app .lv-bill::before { content: ""; inset: 50% auto auto 50%; width: 114%; aspect-ratio: 16 / 9; translate: -50% -50%; border: 0; opacity: 1; background: url("/assets/lv/stage/bills.webp") 0 0 / 100% 1100%; }
+.lv-app .lv-bill[data-v="1"]::before { background-position-y: 10%; } .lv-app .lv-bill[data-v="2"]::before { background-position-y: 20%; } .lv-app .lv-bill[data-v="3"]::before { background-position-y: 30%; } .lv-app .lv-bill[data-v="4"]::before { background-position-y: 40%; } .lv-app .lv-bill[data-v="5"]::before { background-position-y: 50%; }
+.lv-app .lv-bill[data-v="6"]::before { background-position-y: 60%; } .lv-app .lv-bill[data-v="7"]::before { background-position-y: 70%; } .lv-app .lv-bill[data-v="8"]::before { background-position-y: 80%; } .lv-app .lv-bill[data-v="9"]::before { background-position-y: 90%; } .lv-app .lv-bill[data-v="10"]::before { background-position-y: 100%; }
+.lv-tag { box-shadow: 0 1px 2px #0009, inset 0 1px 0 #fff5, inset 0 0 0 1px #0002; }
+
+/* 座位：桌边上的小名牌 */
+.lv-play { background: none; }
+.lv-seats { background: none; gap: 5px; padding: 3px 6px 6px; }
+.lv-app .lv-seat { border-radius: 7px; background: linear-gradient(#4b2a20, #371b14); color: var(--cream); --in: #3d2018; box-shadow: inset 0 1px 0 #ffffff24, inset 0 0 0 1px #0004, 0 2px 4px #0007; }
+.lv-seat::before { left: 4px; top: 7px; bottom: 7px; width: 4px; border-radius: 2px; box-shadow: inset 0 1px 0 #fff6; }
+.lv-app .lv-seat[data-turn] { background: linear-gradient(#fdf3d8, #ecd6a4); color: #35170f; --in: #f4e3bb; box-shadow: inset 0 1px 0 #fff, 0 0 0 2px var(--brass), 0 3px 7px #0009; }
+
+/* 绒面 */
+.lv-strip { margin: 0 6px 6px; border-radius: 12px; background: radial-gradient(120% 80% at 30% 12%, #fff3cf2e, #0000 55%), radial-gradient(130% 100% at 50% 45%, #0000 52%, #0007), url("/assets/lv/stage/felt.webp") 0 0 / 300px; box-shadow: inset 0 3px 9px #000b, inset 0 0 0 1px #0008, 0 0 0 2px #b98a45, 0 0 0 3px #4a2a12, 0 1px 0 4px #ffffff1a; gap: 4px; padding: 5px; }
+.lv-strip::before { display: none; }
+.lv-app .lv-casino { background: none; border-radius: 9px; transition: background .2s, transform .15s; }
+.lv-app .lv-casino::before { content: ""; position: absolute; inset: 0; border: 1px solid #e8c98a4d; border-radius: 9px; pointer-events: none; }
+.lv-app .lv-casino > * { --h: min(52cqh, 45cqw); }
+.lv-house { position: relative; flex: none; height: var(--h); background: center bottom / contain no-repeat; margin-top: calc(var(--h) * -.03); }
+.lv-house[data-at="0"] { background-image: url("/assets/lv/stage/house-1.webp"); } .lv-house[data-at="1"] { background-image: url("/assets/lv/stage/house-2.webp"); } .lv-house[data-at="2"] { background-image: url("/assets/lv/stage/house-3.webp"); }
+.lv-house[data-at="3"] { background-image: url("/assets/lv/stage/house-4.webp"); } .lv-house[data-at="4"] { background-image: url("/assets/lv/stage/house-5.webp"); } .lv-house[data-at="6"] { background-image: url("/assets/lv/stage/slot.webp"); } .lv-house[data-at="5"] { background-image: url("/assets/lv/stage/house-6.webp"); }
+.lv-app .lv-front { position: relative; z-index: 1; align-self: flex-start; height: 24px; margin: -13px 0 0 5px; padding: 0 9px 0 3px; gap: 6px; border-radius: 5px; background: linear-gradient(#3a211a, #22110d); color: var(--cream); box-shadow: inset 0 0 0 1px var(--brass), inset 0 1px 0 1px #ffffff1f, 0 2px 4px #000a; }
+.lv-app .lv-no { min-width: 19px; height: 18px; font-size: 17px; border-radius: 3px; background: linear-gradient(#f3d694, #c8944a); color: #2c130c; box-shadow: inset 0 1px 0 #fff8; }
+.lv-app .lv-front strong { font-size: 17px; }
+.lv-app .lv-casino .lv-bills { position: absolute; z-index: 1; right: 5px; left: auto; top: calc(var(--h) * .97 - 13px); padding: 0; }
+.lv-app .lv-casino .lv-bill { width: 47px; height: 26px; }
+.lv-app .lv-slotted { margin-left: min(3px, (100cqw - 136px) / max(1, var(--n) - 1) - 47px); }
+.lv-app .lv-slotted:first-child { margin-left: 0; }
+.lv-app .lv-slotted > .lv-tag { left: auto; right: -3px; top: 14px; margin: 0; width: 17px; height: 17px; }
+.lv-app .lv-lot { padding: 13px 6px 3px; color: var(--cream); }
+.lv-heap .lv-die + .lv-die { box-shadow: none; margin-left: calc(var(--d) * -.3); }
+.lv-app .lv-group > b { font-weight: 800; text-shadow: 0 1px 2px #000b; }
+.lv-app .lv-group > b[data-new] { color: #ffd98a; }
+.lv-app .lv-group[data-tie] .lv-heap { opacity: 1; filter: saturate(.35) brightness(.62); }
+.lv-app .lv-group[data-tie] > b { color: #b9c4b4; }
+.lv-app .lv-group > em { background: #0006; color: #dfe4d2; }
+.lv-app .lv-lot .lv-die[data-die^="-"] { background: none; translate: 0 -3px; filter: drop-shadow(0 5px 3px #0009) brightness(1.12); }
+.lv-app .lv-tile { height: 21px; margin: 0 5px 5px; padding: 0 7px; border-radius: 4px; color: #3a2016; background: linear-gradient(#fbf0d3, #e6d1a0); box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px #8a5f2755, 0 2px 3px #0008; }
+/* 能放的：印在绒面上的铜线亮起来；选中的：整块绒面提亮 */
+.lv-app .lv-casino[data-dim] > * { opacity: 1; filter: brightness(.68) saturate(.8); }
+.lv-app .lv-casino[data-target]::after { inset: 0; border: 2px solid #ecc67c; border-radius: 9px; }
+.lv-app .lv-casino[data-target] { background: #ffe9b414; }
+.lv-app .lv-casino[data-aim] { transform: none; background: #ffe9b433; }
+.lv-app .lv-casino[data-aim]::after { border: 3px solid #fbe3ac; }
+.lv-app .lv-casino[data-dim][data-aim] > * { filter: none; }
+
+/* 桌边操作台 */
+.lv-app .lv-side { background: none; border: 0; }
+.lv-app .lv-dock { padding: 2px 11px 11px; }
+.lv-dock > h2 { text-shadow: 0 2px 3px #000a; }
+.lv-app .lv-dock > p, .lv-app .lv-btns > p { color: #dcc3a0; }
+.lv-app .lv-then { background: #0005; color: #f3d694; }
+.lv-app .lv-tray { border-radius: 11px; background: radial-gradient(90% 120% at 30% 0, #ffe9c42e, #0000 60%), url("/assets/lv/stage/felt-red.webp") 0 0 / 240px; box-shadow: inset 0 4px 9px #000c, inset 0 0 0 1px #0009, 0 0 0 2px #b98a45, 0 0 0 3px #4a2a12, 0 1px 0 4px #ffffff1a; margin: 8px 2px 12px; }
+.lv-app .lv-tray.plain { background: none; box-shadow: none; }
+.lv-app .lv-tray .lv-set { height: 72px; } .lv-app .lv-tray small { text-shadow: 0 1px 2px #000a; }
+.lv-app .lv-set[aria-pressed="true"] { background: #ffefc926; color: #ffe7b0; box-shadow: inset 0 0 0 2px #f0cf8e; transform: none; }
+.lv-app .lv-set[aria-pressed="true"] > span { translate: 0 -4px; filter: drop-shadow(0 6px 3px #0009); }
+.lv-app .lv-tray[data-picked] .lv-set:not([aria-pressed="true"]) > span { opacity: 1; filter: brightness(.55); }
+.lv-app .lv-btn { border-radius: 10px; color: #3a2016; background: linear-gradient(#fbf0d3, #e3cc9a); box-shadow: inset 0 1px 0 #fff, 0 4px 0 #9b7a48, 0 7px 12px #0007; }
+.lv-app .lv-btn.main { color: #fff3da; text-shadow: 0 1px 2px #5a0c0a; background: linear-gradient(#d8412f, #ad2320); box-shadow: inset 0 1px 0 #ffb09a, 0 4px 0 #6d1213, 0 7px 14px #0008; }
+.lv-app .lv-btn:disabled { color: #a48b72; text-shadow: none; background: linear-gradient(#4a2c21, #3a2018); box-shadow: inset 0 1px 0 #ffffff1a, 0 3px 0 #1c0c08; }
+.lv-app .lv-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 1px 0 #fff5, 0 1px 0 #6d1213, 0 2px 4px #0008; }
+.lv-app .lv-set > span { align-items: flex-end; min-height: 48px; } .lv-app .lv-tray .lv-die[data-big] { --s: calc(var(--d) * 1.14); }
+/* 屏幕宽：门牌、钞票、骰子都放大一号，建筑也站得更开 */
+@container house (height >= 118px) and (width >= 200px) {
+  .lv-app .lv-casino > * { --h: min(60cqh, 45cqw); }
+  .lv-app .lv-front { height: 32px; margin: -17px 0 0 8px; padding: 0 13px 0 4px; } .lv-app .lv-no { min-width: 25px; height: 24px; font-size: 22px; } .lv-app .lv-front strong { font-size: 23px; }
+  .lv-app .lv-casino .lv-bill { width: 64px; height: 36px; } .lv-app .lv-casino .lv-bills { right: 9px; top: calc(var(--h) * .97 - 18px); } .lv-app .lv-slotted { margin-left: min(5px, (100cqw - 190px) / max(1, var(--n) - 1) - 64px); } .lv-app .lv-slotted > .lv-tag { top: 21px; width: 20px; height: 20px; }
+  .lv-app .lv-lot { padding: 17px 10px 4px; } .lv-app .lv-tile { height: 28px; margin: 0 8px 8px; }
+}
+@container lv (width >= 1000px) and (height >= 600px) { .lv-app .lv-strip { margin: 0 0 12px 12px; padding: 8px; gap: 8px; } }
+.lv-app .lv-barrier { z-index: 2; border-radius: 9px; background: #150b08a6; } .lv-noentry { width: min(56px, 60cqh); aspect-ratio: 1; background: url("/assets/lv/stage/sign.webp") center / 112%; filter: drop-shadow(0 5px 5px #000a); }
+/* 掷出去的骰子也有明暗面 */
+.lv-app .lv-spin > span { background: linear-gradient(135deg, color-mix(in srgb, var(--c) 74%, #fff), var(--c) 42%, color-mix(in srgb, var(--c) 70%, #000)); box-shadow: inset 0 0 0 1px #ffffff2e; }
+.lv-app .lv-spin > :is([data-side="2"], [data-side="3"]) { background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, #000)); }
+
+/* ── 小件 ── */
+.lv-app .lv-chip { display: inline-block !important; flex: none; background: url("/assets/lv/stage/chip.webp") center / 122% no-repeat; }
+.lv-app .lv-ghost.lv-coin { filter: drop-shadow(0 4px 3px #0008); }
+.lv-app .lv-fists svg { padding: 10%; border-radius: 50%; background: radial-gradient(circle at 34% 24%, #b8423a, #8a1f1b 70%); box-shadow: inset 0 1px 0 #ffffff59, inset 0 0 0 1.5px #0002, 0 2px 4px #0006; }
+.lv-app .lv-fists svg + svg { margin-left: -4px; }
+.lv-app .lv-btn.quiet { background: none; box-shadow: none; color: inherit; text-shadow: none; }
+.lv-app .lv-btn small { color: inherit; opacity: .86; }
+/* 桌上的木牌：座位、准备页的人、这一轮的收获，都是同一种牌子 */
+.lv-app :is(.lv-people li:not(.add), .lv-won li) { border: 0; border-radius: 8px; color: var(--cream); background: linear-gradient(90deg, var(--c) 0 4px, #0000 4px) 5px 50% / 4px calc(100% - 14px) no-repeat, linear-gradient(#4b2a20, #371b14); box-shadow: inset 0 1px 0 #ffffff24, inset 0 0 0 1px #0004, 0 2px 4px #0007; }
+.lv-app .lv-won li { padding: 5px 8px 5px 14px; }
+.lv-app .lv-won li[data-ready] { box-shadow: inset 0 1px 0 #ffffff24, 0 0 0 1.5px var(--brass), 0 2px 4px #0007; }
+.lv-app .lv-won span { color: #f3d694; }
+/* 操作台上的选项：象牙色的牌，选中的抬起来 */
+.lv-app .lv-pick { color: #3a2016; border-radius: 9px; background: linear-gradient(#fdf4dc, #e6d09f); box-shadow: inset 0 1px 0 #fff, 0 3px 0 #9b7a48, 0 5px 9px #0007; transition: transform .1s, box-shadow .1s; }
+.lv-app .lv-picks { padding: 5px 4px 8px; }
+.lv-app .lv-pick[aria-pressed="true"] { color: #3a2016; background: linear-gradient(#fff6d9, #f1cf80); transform: translateY(-4px); box-shadow: inset 0 1px 0 #fff, 0 0 0 2.5px #c62f24, 0 5px 0 #7d1512, 0 10px 14px #0008; }
+.lv-app .lv-pick:disabled { opacity: 1; color: #a48b72; background: linear-gradient(#4a2c21, #3a2018); box-shadow: inset 0 1px 0 #ffffff1a, 0 2px 0 #1c0c08; } .lv-app .lv-pick:disabled > span > * { opacity: .45; }
+.lv-app .lv-pile i { width: 24px; height: 33px; border-radius: 4px; color: #f3d694; background: repeating-linear-gradient(45deg, #0000 0 3px, #ffffff14 3px 4px), linear-gradient(#a3222a, #6d1218); box-shadow: inset 0 0 0 1.5px #f3e4c4, inset 0 0 0 2.5px #6d1218, 0 2px 3px #0007; } .lv-app .lv-pile i + i { margin-left: -7px; }
+.lv-app .lv-ladder li { color: #3a2016; border-radius: 6px 6px 3px 3px; background: linear-gradient(#efdcae, #cfae73); box-shadow: inset 0 2px 0 #fff8, 0 3px 6px #0007; }
+.lv-app .lv-ladder [data-done] { background: linear-gradient(#a58a5e, #846a42); } .lv-app .lv-ladder [data-on] { background: linear-gradient(#e8503c, #ad2320); color: #fff3da; box-shadow: inset 0 2px 0 #ffb09a, 0 4px 8px #0009; }
+.lv-app .lv-medals button { width: 56px; height: 56px; color: #4a2a0c; background: url("/assets/lv/stage/medal.webp") center / 116%; filter: drop-shadow(0 4px 3px #0008); } .lv-app .lv-medals b { text-shadow: 0 1px 0 #ffe9b0; }
+.lv-app .lv-medals button[aria-pressed="true"] { color: #4a2a0c; background: url("/assets/lv/stage/medal.webp") center / 116%; transform: translateY(-9px); filter: drop-shadow(0 11px 6px #000a) brightness(1.12); }
+.lv-app .lv-pocket > * { color: #3a2016; border-radius: 6px; background: linear-gradient(#fbf0d3, #e0c68f); box-shadow: inset 0 1px 0 #fff, 0 2px 4px #0007; } .lv-app .lv-pocket b { color: #96201a; }
+.lv-app .lv-recent li { border-color: #f6e8c81f; color: #e6d3b1; } .lv-app .lv-recent b { color: #f3d694; }
+.lv-app .lv-dock > h2 em { color: #ffb48f; }
+
+/* ── 横幅：开场和开奖用站长画的那块公路招牌，其他是一张象牙纸牌 ── */
+.lv-app .lv-banner { color: var(--ink); border: 0; outline: 0; border-radius: 12px; padding: 18px 24px; background: linear-gradient(#fdf5df, #ecd8aa); box-shadow: inset 0 1px 0 #fff, inset 0 0 0 5px #fdf5df, inset 0 0 0 6.5px var(--brass), 0 3px 0 #9b7a48, 0 18px 34px #000b; --d: 54px; }
+.lv-app .lv-banner > strong { color: var(--ink); }
+.lv-app .lv-banner[data-win="yes"] > strong { color: #1c6f3f; } .lv-app .lv-banner[data-win="no"] > strong { color: #96201a; }
+.lv-app .lv-banner[data-kind="big"] { width: min(340px, 88%); max-width: none; aspect-ratio: 732 / 422; align-content: center; gap: 2px; padding: 0 0 8px; background: url("/assets/lv/stage/board.webp") center / 100% 100%; box-shadow: none; filter: drop-shadow(0 16px 16px #000a); }
+.lv-app .lv-banner[data-kind="big"] > strong { font-size: 54px; line-height: 1.1; color: #1c5254; } .lv-app .lv-banner[data-kind="big"] .lv-say { font-size: 16px; color: #96201a; }
+.lv-app .lv-opened > span { background: #0001; box-shadow: inset 0 1px 3px #0004; } .lv-app .lv-opened > [data-got] { background: linear-gradient(#f3d27c, #dcae49); }
+.lv-app .lv-opened i { background: linear-gradient(#fffaf0, #ecd9ab); box-shadow: 0 1px 3px #0006; }
+.lv-app .lv-float { border-radius: 7px; background: linear-gradient(#2c8a5b, #1c6340); box-shadow: inset 0 1px 0 #ffffff59, 0 3px 8px #0009; } .lv-app .lv-float[data-tone="bad"] { background: linear-gradient(#c93a2d, #8c1d17); }
+
+/* ── 行动牌 ── */
+.lv-app .lv-card { color: var(--ink); border-radius: 10px; background: linear-gradient(#fffaf0, #f1e0b8); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #c9ab72, 0 3px 7px #5a351a40; }
+.lv-app .lv-card > i { border-radius: 7px; background: linear-gradient(#f7ebcd, #e8d3a0); box-shadow: inset 0 0 0 1px #b98a4580, inset 0 1px 4px #8a5f2740; }
+.lv-app .lv-card[data-small] { background: none; box-shadow: none; } .lv-app .lv-card[data-small] > i { display: block; width: 74px; padding: 10px; box-shadow: inset 0 0 0 1.5px #b98a45, 0 3px 6px #0004; }
+
+/* ── 弹出的纸 ── */
+.lv-app .lv-sheet { color: var(--ink); --cream: var(--ink); border: 0; border-radius: 18px 18px 0 0; background: linear-gradient(#fdf6e2, #f3e2b9); box-shadow: inset 0 1px 0 #fff, 0 -10px 34px #000a; }
+.lv-app .lv-sheet > header { padding: 12px 8px 8px 20px; border-bottom: 1px solid #b98a4566; box-shadow: 0 1px 0 #fff9; }
+.lv-app .lv-sheet-body { padding-top: 12px; }
+.lv-app .lv-about, .lv-app .lv-mods { border-radius: 10px; background: #8a5f271c; box-shadow: inset 0 1px 3px #5a351a2e, 0 1px 0 #fff9; }
+.lv-app .lv-seg { border-radius: 10px; background: #5a351a2b; box-shadow: inset 0 1px 4px #3a1d1459, 0 1px 0 #fff9; }
+.lv-app .lv-seg button { border-radius: 7px; } .lv-app .lv-seg button[aria-pressed="true"] { color: #fff3da; background: linear-gradient(#2a8478, #175a53); box-shadow: inset 0 1px 0 #ffffff59, 0 2px 4px #0005; }
+.lv-app .lv-show { color: var(--paper); border-radius: 10px; padding: 11px 13px 12px; background: radial-gradient(120% 90% at 30% 0, #fff3cf26, #0000 60%), url("/assets/lv/stage/felt.webp") 0 0 / 260px; box-shadow: inset 0 2px 7px #0009, 0 0 0 1.5px #b98a45, 0 2px 0 2px #fff8; text-shadow: 0 1px 2px #0009; }
+.lv-app .lv-step h3 i { background: linear-gradient(#d8412f, #a3201b); box-shadow: inset 0 1px 0 #ffb09a, 0 2px 3px #0004; }
+
+/* ── 入口、准备：上面是封面画，下面木桌上压一张单子 ── */
+.lv-app .lv-board { background: url("/assets/hall/lv-card.webp") 42% 40% / cover; box-shadow: inset 0 -30px 30px -20px #2a0f0a99; }
+.lv-app .lv-lobby .lv-board { background: url("/assets/hall/lv-wide.webp") 30% 34% / cover; }
+.lv-app .lv-form { position: relative; z-index: 1; flex: none; margin: -20px 10px 14px; padding: 18px 16px; border-radius: 16px; color: var(--ink); background: linear-gradient(#fdf6e2, #f3e2b9); box-shadow: inset 0 1px 0 #fff, 0 3px 0 #b7955c, 0 14px 26px #000a; }
+.lv-app :is(input, select) { color: var(--ink); border: 1px solid #b08d58; border-radius: 9px; background: #fffdf6; box-shadow: inset 0 2px 4px #5a351a33, 0 1px 0 #fff; }
+.lv-app :is(input, select):disabled { background: #f6ebcf; }
+.lv-app .lv-people li small { color: #dcc3a0; } .lv-app .lv-people li:not(.add) { padding-left: 13px; gap: 8px; --d: 24px; }
+.lv-app .lv-people .add { border: 1.5px dashed #a98755; border-radius: 8px; }
+.lv-app .lv-editions button { display: grid; justify-items: center; padding: 8px 4px 9px; border-radius: 11px; color: var(--ink); background: linear-gradient(#fffaf0, #ead5a5); box-shadow: inset 0 1px 0 #fff, 0 3px 0 #b7955c, 0 5px 9px #5a351a40; transition: transform .1s; }
+.lv-app .lv-editions i { width: 74px; height: 46px; margin-bottom: 2px; background: center / contain no-repeat; } .lv-app .lv-editions i[data-ed="classic"] { background-image: url("/assets/lv/stage/house-2.webp"); background-size: 128%; } .lv-app .lv-editions i[data-ed="royale"] { background-image: url("/assets/lv/stage/chip.webp"); background-size: 58px; } .lv-app .lv-editions i[data-ed="new"] { background-image: url("/assets/lv/stage/slot.webp"); background-size: 60px; }
+.lv-app .lv-editions button[aria-pressed="true"] { color: #fff3da; background: radial-gradient(90% 70% at 40% 0, #fff3cf30, #0000), url("/assets/lv/stage/felt.webp") 0 0 / 220px; box-shadow: inset 0 0 0 2px #e8c27a, inset 0 0 0 3px #0004, 0 3px 0 #0f423c, 0 6px 11px #0006; text-shadow: 0 1px 2px #0009; }
+.lv-app .lv-editions button:disabled:not([aria-pressed="true"]) { opacity: 1; filter: saturate(.5) opacity(.62); }
+.lv-app .lv-switch i { background: #b99c6c; box-shadow: inset 0 2px 5px #3a1d1480, 0 1px 0 #fff9; } .lv-app .lv-switch i::after { background: radial-gradient(circle at 35% 28%, #fff, #ecd9ab 70%); box-shadow: 0 2px 4px #0006; } .lv-app .lv-switch[aria-checked="true"] i { background: #1c6f56; }
+.lv-app .lv-lobby > footer, .lv-app .lv-final > footer { color: var(--cream); background: #2a1510 var(--wood) 0 -80px / 620px; border: 0; padding: 12px 14px 17px; box-shadow: inset 0 1px 0 #ffffff24, 0 -8px 18px #0009; }
+.lv-app .lv-return { border: 0; background: #0004; }
+.lv-app :is(.lv-error, .lv-offline) { background: #1a0b07; color: var(--paper); } .lv-app .lv-form .lv-error { border-radius: 9px; color: #96201a; background: #c62f241f; }
+
+/* ── 结算：晚霞底下一张绒面，名次牌一块块摆开 ── */
+.lv-app .lv-final { background: radial-gradient(110% 60% at 30% 30%, #fff3cf26, #0000 60%), url("/assets/lv/stage/felt.webp") 0 0 / 300px; }
+.lv-app .lv-final > header { padding: 22px 18px 74px; color: #fff6df; text-shadow: 0 2px 5px #5a1408b3; background: linear-gradient(#7a1a0c59, #0000 60%), url("/assets/lv/stage/sunset.webp") 50% 74% / cover; box-shadow: 0 3px 0 #b98a45, 0 5px 14px #000a; }
+.lv-app .lv-final ol { margin: -46px 12px 0; gap: 9px; }
+.lv-app .lv-final ol li { grid-template-columns: 40px 1fr auto; padding: 10px 14px 18px 8px; border: 0; border-radius: 12px; color: var(--ink); background: linear-gradient(#fdf6e2, #ecd8aa); box-shadow: inset 0 1px 0 #fff, 0 3px 0 #9b7a48, 0 8px 14px #0008; }
+.lv-app .lv-final li[data-win] { background: linear-gradient(#ffe9ad, #e9ba57); box-shadow: inset 0 1px 0 #fffbe6, 0 3px 0 #8f6420, 0 10px 18px #0009; }
+.lv-app .lv-final li > i { display: grid; place-items: center; width: 40px; height: 40px; } .lv-app .lv-final[data-done] li[data-win] > i { color: #4a2a0c; background: url("/assets/lv/stage/medal.webp") center / 118%; filter: drop-shadow(0 2px 2px #0005); }
+.lv-app .lv-final li .lv-bill { width: 38px; height: 22px; } .lv-app .lv-final li .lv-notes { min-height: 24px; }
+.lv-app .lv-final li > u { left: 12px; right: 12px; bottom: 8px; height: 5px; border-radius: 3px; background: #5a351a33; box-shadow: inset 0 1px 2px #3a1d1459; overflow: hidden; } .lv-app .lv-final li > u em { background: linear-gradient(#fff5, #0000 60%), var(--c); }
+.lv-app .lv-review { color: #efe3c4; } .lv-app .lv-review li { border-color: #f6e8c826; }
+
+/* ── 老虎机那家：左边机器，右边六个转轮窗 ── */
+.lv-app .lv-casino[data-casino="6"] { display: grid; grid-template: 26px minmax(0, 1fr) / 92px minmax(0, 1fr); padding: 4px 6px 5px 4px; }
+.lv-app .lv-casino[data-casino="6"] > .lv-house { grid-area: 1 / 1 / 3 / 2; height: 100%; margin: 0; background-position: center 30%; }
+.lv-app .lv-casino[data-casino="6"] > .lv-front { grid-area: 2 / 1; align-self: end; margin: 0 0 0 1px; }
+.lv-app .lv-casino[data-casino="6"] > .lv-bills { position: static; grid-area: 1 / 2; justify-self: end; margin-right: 6px; } .lv-app .lv-casino[data-casino="6"] .lv-slotted { margin-left: 8px; } .lv-app .lv-casino[data-casino="6"] .lv-slotted > .lv-tag { top: 7px; right: -7px; }
+.lv-app .lv-casino[data-casino="6"] > .lv-reels { grid-area: 2 / 2; }
+.lv-app .lv-reels { padding: 4px; gap: 3px; border-radius: 8px; background: linear-gradient(#c22a26, #7d1217); box-shadow: inset 0 1px 0 #ffb09a, inset 0 0 0 1.5px var(--brass), 0 3px 5px #0008; }
+.lv-app .lv-reels > span { border-radius: 4px; color: var(--ink); background: linear-gradient(#8f7a58, #f3e6c8 26%, #fffaf0 50%, #f3e6c8 74%, #8f7a58); box-shadow: inset 0 0 0 1px #0005; } .lv-app .lv-reels u { color: #b59a6a; }
+.lv-app .lv-reels [data-ghost] { outline: 2.5px solid #ffe3a0; }
+/* 座位上排放名字和余骰，下排只放资产。 */
+.lv-seat { container-type: inline-size; }
+@container (width < 108px) {
+  .lv-app .lv-seats .lv-seat > b { padding-right: 24px; font-size: 12px; line-height: 16px; }
+  .lv-app .lv-seats .lv-seat > span { font-size: 12px; gap: 4px; line-height: 16px; }
+  .lv-app .lv-seats .lv-seat > span > span { gap: 1px; }
+  .lv-app .lv-seats .lv-seat > span > span:first-child { position: absolute; right: 3px; top: 3px; }
+  .lv-seat:has(em) > b { visibility: hidden; }
+  .lv-seat > em { left: 9px; right: auto; padding: 0 1px; }
+}
+@container (width < 69px) {
+  .lv-seat [data-goal="cash"] svg { display: none; }
+  .lv-app .lv-seats .lv-seat .lv-unit { display: inline; }
+}
+.lv-app .lv-people li > b { white-space: normal; overflow-wrap: anywhere; font-size: 14px; }
+.lv-app .lv-people li:not(.add):has(button) { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 0 5px; }
+.lv-people li:has(button) :is(.lv-die,button) { grid-row: 1 / 3; }
+.lv-people li:has(button) button { grid-column: 3; }
+.lv-people li:has(button) small { margin: 0; }
+.lv-app .lv-final li .lv-notes { gap: 4px; padding: 3px 0; }
+
+
+/* 多色争同一座时，用代表骰和原来的合计，平局仍有删除线。 */
+.lv-app .lv-lot:has(.lv-group:nth-child(4)) { gap: 2px 6px; --d: calc(var(--fit,1) * min(27px, 18cqh)); }
+.lv-lot:has(.lv-group:nth-child(4)) .lv-heap .lv-die ~ .lv-die { display: none; }
+.lv-lot:has(.lv-group:nth-child(4)) .lv-group { gap: 2px; }
+.lv-lot:has(.lv-group:nth-child(4)) .lv-group em { display: none; }
+.lv-app .lv-casino:has(.lv-group:nth-child(4)) > * { --h: min(40cqh,40cqw); }
+@container house (height < 154px) {
+  .lv-app .lv-casino:not([data-casino="6"]) > * { --h: min(40cqh,44cqw); }
+  .lv-app .lv-lot { padding: 7px 4px 1px; gap: 1px 5px; }
+  .lv-app .lv-front { height: 20px; margin: -10px 0 0 4px; gap: 3px; padding-right: 5px; }
+  .lv-app .lv-front strong { font-size: 14px; }
+  .lv-app .lv-casino .lv-bill { width: 37px; height: 21px; }
+  .lv-app .lv-casino .lv-bills { top: calc(var(--h) * .97 - 10px); }
+  .lv-app .lv-slotted { margin-left: min(2px,(100cqw - 108px) / max(1,var(--n) - 1) - 37px); }
+  .lv-app .lv-slotted > .lv-tag { top: 9px; width: 14px; height: 14px; }
+  .lv-app .lv-tile { height: 18px; margin: 0 3px 3px; padding: 0 4px; }
+  .lv-lot:has(.lv-group:nth-child(3)) .lv-heap .lv-die ~ .lv-die { display: none; }
+}
+@container house (height < 125px) {
+  .lv-app .lv-casino:not([data-casino="6"]) > * { --h: 33cqh; }
+  .lv-app .lv-lot { padding-top: 4px; }
+}
+@container lv (height < 760px) and (width < 640px) {
+  .lv-app .lv-strip { gap: 3px; padding: 3px; }
+  .lv-app .lv-dock { padding: 1px 8px 6px; }
+  .lv-app .lv-seats { padding: 2px 5px 4px; gap: 3px; }
+}
+@container lv (width >= 640px) and (height < 480px) {
+  .lv-app .lv-seats .lv-seat { display: block; height: 34px; padding: 0 3px 0 10px; }
+  .lv-app .lv-strip, .lv-play[data-seven] .lv-strip { gap: 4px; padding: 4px; }
+  .lv-app .lv-dock { padding: 1px 7px 7px; }
+  .lv-play[data-seven] .lv-strip { grid-template-columns: repeat(3,minmax(0,1fr)) 84px; }
+  .lv-app .lv-casino[data-casino="6"] { display: flex; padding: 3px; gap: 3px; }
+  .lv-app .lv-casino[data-casino="6"] > .lv-house { height: 23%; }
+  .lv-app .lv-casino[data-casino="6"] > .lv-front { align-self: center; margin-top: -9px; }
+  .lv-app .lv-casino[data-casino="6"] > .lv-bills { margin: 0; justify-content: center; flex-wrap: wrap; }
+  .lv-app .lv-casino[data-casino="6"] .lv-bill { width: 32px; height: 18px; }
+  .lv-app .lv-casino[data-casino="6"] .lv-slotted { margin: 0; }
+}
+@container house (width < 151px) {
+  .lv-app .lv-casino:not([data-casino="6"]) > .lv-bills { position: static; justify-content: center; margin: 3px 0 0; }
+  .lv-app .lv-casino:not([data-casino="6"]) > * { --h: min(33cqh,40cqw); }
+  .lv-app .lv-front strong { display: block; font-size: 13px; }
+  .lv-app .lv-casino .lv-bill { width: 32px; height: 18px; }
+  .lv-app .lv-slotted + .lv-slotted { margin-left: min(2px,(100cqw - 41px) / max(1,var(--n) - 1) - 32px); }
+  .lv-app .lv-lot { padding: 2px 3px; justify-content: center; }
+  .lv-lot .lv-group em, .lv-lot .lv-heap .lv-die ~ .lv-die { display: none; }
+  .lv-app .lv-lot:has(.lv-group:nth-child(2)) { --d: calc(var(--fit,1) * 20px); }
+}
+.lv-app .lv-spin { inset: auto 0 10%; height: var(--s); }
+.lv-app .lv-spin > span {
+  box-shadow: inset 1px 2px 2px #fff6, inset -1px -2px 3px #24090088, inset 0 0 0 1px #0002;
+}
+.lv-spin svg { filter: drop-shadow(0 -1px .5px #210a0673) drop-shadow(0 1px .5px #fff4); }
+.lv-app .lv-spin > [data-side="4"] { filter: brightness(1.16); }
+.lv-app .lv-spin > [data-side="5"] { filter: brightness(.72); }
+@container lv (height < 760px) {
+  .lv-app .lv-tray .lv-set { height: 100%; gap: 1px; }
+  .lv-app .lv-tray .lv-set > span { min-height: 0; }
+  .lv-app .lv-tray > div { --cap: 26px; }
+  .lv-app .lv-tray { margin-block: 5px 8px; }
+}
+/* 紧凑竖屏保留两行，不把资产挤到余骰下面。 */
+@container lv (width < 640px) {
+  .lv-app .lv-lobby .lv-board { height: min(21cqh, 174px); }
+  .lv-app .lv-lobby .lv-form { padding: 12px; gap: 9px; }
+  .lv-app .lv-final > header { padding: 13px 12px 58px; }
+  .lv-app .lv-final ol li { padding: 6px 10px 13px 6px; grid-template-columns: 40px minmax(0,1fr) auto; }
+  .lv-app .lv-final li > u { bottom: 5px; height: 4px; }
+  .lv-app .lv-final li > div > b { overflow-wrap: anywhere; }
+  .lv-app .lv-final li .lv-notes { gap: 3px; }
+  .lv-app .lv-final li .lv-bill { width: 34px; height: 19px; }
+}
+@container lv (width < 640px) and (height < 760px) {
+  .lv-app .lv-seats:is([data-n="6"],[data-n="7"],[data-n="8"]) .lv-seat { height: 33px; }
+  .lv-app .lv-play[data-seven] .lv-strip { grid-template-rows: repeat(3,minmax(0,1fr)) 60px; }
+}
+@container lv (width >= 640px) and (height < 480px) {
+  .lv-app .lv-final > header { padding: 5px 12px 52px; }
+  .lv-app .lv-lobby .lv-form, .lv-app .lv-entry .lv-form { margin: 5px; padding: 12px; }
+}
+/* 派对房速览占去约一百像素，店名与奖金并排，模型退到右侧。 */
+@container house (height < 106px) {
+  .lv-app .lv-casino:not([data-casino="6"]) > .lv-house {
+    position: absolute; inset: 23px 3px 2px auto; width: 40%; height: auto;
+    background-position: right center; opacity: .45; pointer-events: none;
+  }
+  .lv-app .lv-casino:not([data-casino="6"]) > .lv-front { margin: 3px 0 0 3px; height: 19px; padding: 0 3px; }
+  .lv-app .lv-casino:not([data-casino="6"]) > .lv-bills { position: absolute; top: 3px; right: 4px; margin: 0; }
+  .lv-app .lv-casino .lv-bill { width: 30px; height: 17px; }
+  .lv-app .lv-slotted + .lv-slotted { margin-left: min(2px,(100cqw - 94px) / max(1,var(--n) - 1) - 30px); }
+  .lv-app .lv-lot { position: relative; padding: 3px 3px 1px; gap: 1px 3px !important; justify-content: flex-start; }
+  .lv-app .lv-lot:has(.lv-group:nth-child(2)) { --d: calc(var(--fit,1) * 20px); }
+  .lv-lot .lv-group em, .lv-lot .lv-heap .lv-die ~ .lv-die { display: none; }
+  .lv-app .lv-group { gap: 1px; }
+  .lv-app .lv-group > b { font-size: 12px; }
+}
+@container house (height < 106px) and (width < 125px) {
+  .lv-app .lv-casino:not([data-casino="6"]) > .lv-front strong { display: none; }
+  .lv-app .lv-slotted + .lv-slotted { margin-left: min(2px,(100cqw - 66px) / max(1,var(--n) - 1) - 30px); }
+  .lv-app .lv-lot:has(.lv-group:nth-child(4)) { --d: calc(var(--fit,1) * 17px); }
+}
+@container lv (height < 560px) and (width < 640px) {
+  .lv-app .lv-play[data-seven] .lv-strip { gap: 2px; padding: 2px; grid-template-rows: repeat(3,minmax(0,1fr)) 53px; }
+  .lv-app .lv-casino[data-casino="6"] { grid-template-rows: 20px minmax(0,1fr); padding-block: 2px; }
+  .lv-app .lv-casino[data-casino="6"] .lv-reels { padding: 2px; --d: 15px; }
+  .lv-app .lv-seats { padding-block: 1px 3px; }
+}
+/* 原生模态层隔开桌面，返回键、遮罩和 Escape 都只取消。 */
+.lv-app .lv-confirm {
+  padding: 0; border: 0; border-radius: 16px; margin: auto; width: min(350px, 92vw);
+  max-height: 90dvh; overflow: auto; color: #3b2014; background: linear-gradient(#fff8e7, #f1dfb9);
+  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 5px #faf0d8, inset 0 0 0 6px #bf9558, 0 4px 0 #896237, 0 14px 36px #0009;
+}
+.lv-confirm::backdrop { background: #180d09a8; }
+.lv-confirm > div { padding: 22px 20px 24px; }
+.lv-confirm h2 { font: 400 25px/1.2 var(--display); }
+.lv-confirm p { margin: 12px 0 18px; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.lv-confirm footer { display: grid; grid-template-columns: 1fr 1.65fr; gap: 10px; }
+.lv-app .lv-confirm .lv-btn { min-height: 46px; font-size: 16px; }
+/* 归属牌永远压在钞票上面，一叠钞票里也看得清是谁的 */
+.lv-app .lv-slotted > .lv-tag { z-index: 2; min-width: 16px; min-height: 16px; font-size: 12px; line-height: 1; overflow: hidden; }
+.lv-app .lv-slotted > .lv-tag[style*="fffaf0"], .lv-app .lv-slotted > .lv-tag[style*="255, 250, 240"] { border-width: 1px; }
+/* 转轮窗窄，三颗以上只画两颗，数字照实写 */
+@container house (width < 420px) { .lv-reels .lv-heap .lv-die:nth-child(n + 3) { display: none; } }
+@container house (width < 125px) { .lv-tile:has(.lv-seats6) > b { display: none; } }
+@container lv (width >= 1000px) and (height >= 600px) {
+  .lv-app .lv-tray > div { --cap: 54px; } .lv-app .lv-tray { height: 112px; } .lv-app .lv-tray .lv-set { height: 100px; } .lv-app .lv-tray .lv-set > span { min-height: 62px; } .lv-app .lv-set small { font-size: 14px; }
+  .lv-app .lv-casino[data-casino="6"] { grid-template: 34px minmax(0, 1fr) / 116px minmax(0, 1fr); } .lv-app .lv-casino[data-casino="6"] .lv-bill { width: 54px; height: 30px; } .lv-app .lv-casino[data-casino="6"] .lv-slotted > .lv-tag { top: 11px; }
+  .lv-app .lv-reels { --d: min(44px, 46cqh); } .lv-app .lv-reels b { font-size: 20px; } .lv-app .lv-reels > span { gap: 8px; }
+}
+.lv-app .lv-die > i { width: 34%; height: 34%; box-shadow: 0 0 0 1.5px #fff6e2, 0 1px 3px #000a; } .lv-app .lv-blacks .lv-die > i { display: none; }
+.lv-app .lv-casino[data-casino="6"] > .lv-front { justify-self: start; }
+@container house (height >= 160px) and (width >= 260px) { .lv-app .lv-lot:has(.lv-group:nth-child(4)) { gap: 6px 14px; --d: calc(var(--fit, 1) * min(44px, 20cqh)); } }
+.lv-app .lv-lot { overflow: visible; }
+@container house (height < 106px) { .lv-app .lv-casino:not([data-casino="6"]) .lv-slotted > .lv-tag { top: 12px; } }
