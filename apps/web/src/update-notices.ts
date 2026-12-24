@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-25-rt-doll", date: "2026-12-25", game: "大富翁", title: "大富翁：机器娃娃能清神仙了，住院坐牢只停 2 回合", text: "· 机器娃娃以前清不掉路上的神仙，现在前方 10 格里还没附身的都会清走，好神仙也一样，用之前看一眼。已经附在身上的清不掉\n· 用完会告诉你清走了什么，什么都没有也会说\n· 地雷、定时炸弹、飞弹、陷害卡和吃坏肚子，住院坐牢都改成 2 回合，以前是 3 到 5 回合。命运里的倒霉事，被恶魔或衰神附身时还是翻倍" },
+  { id: "2026-12-25-rt-doll-dev", dev: true, date: "2026-12-25", game: "大富翁", title: "大富翁：机器娃娃和停回合（Claude，玩家反馈）", text: "清理范围在 engine.ts 的 sweepable()，原来漏了 s.gods。停几回合在 RULES.days，命运那条在 content.ts 的 FATES；卡面文字要跟着改，测试会对。" },
   { id: "2026-12-24-ll-hidden", date: "2026-12-24", game: "情书", title: "情书：刷新或转屏后，手里的牌不会少一张了", text: "· 之前轮到自己时刷新页面，或者发牌时把手机横过来，刚摸的那张可能一直看不见、点不到\n· 现在不管怎么刷新、转屏、开关语音条，两张牌都在" },
   { id: "2026-12-24-ll-hidden-dev", dev: true, date: "2026-12-24", game: "情书", title: "情书藏牌（Claude，全站测试复测发现）", text: "ll/director.ts 的 deal() 直接写 visibility 藏牌，没登记进 hid，演出中途换尺寸后就恢复不了。藏真牌一律走 hide()。检查脚本 scripts/verify-ll-interrupt.mts，分 voice、party、ordinary 三种房。" },
   { id: "2026-12-24-return-wait", date: "2026-12-24", game: "多款游戏", title: "全桌掉线后，会等大家回来", text: "美味水果串、拉斯维加斯、奥地利大饭店、狼人真言、谁是卧底、农场主、出包魔法师和我是谁：所有人都掉线后再陆续回来，后回来的人不会一进来就被跳过或代走了。" },
