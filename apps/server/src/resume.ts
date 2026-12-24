@@ -26,9 +26,9 @@ export function markAlive(root: string, now = Date.now()) {
   } catch (error) { console.warn("记录停机时刻失败", String(error)); }
 }
 
-/** 停机时刻前后一天内的毫秒数都当作时间；随机种子不能动，否则牌局会变 */
+/** 停机时刻前后一天内的毫秒数都当作时间（眼疾手快人机的点击时间带小数，也要算）；随机种子不能动，否则牌局会变 */
 export function shiftTimes(value: unknown, at: number, by: number, key = ""): unknown {
-  if (typeof value === "number") return !/seed/i.test(key) && Number.isInteger(value) && Math.abs(value - at) < DAY ? value + by : value;
+  if (typeof value === "number") return !/seed/i.test(key) && Math.abs(value - at) < DAY ? value + by : value;
   if (Array.isArray(value)) return value.map(item => shiftTimes(item, at, by, key));
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, item]) => [k, shiftTimes(item, at, by, k)]));
   return value;
