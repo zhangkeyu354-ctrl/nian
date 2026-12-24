@@ -916,7 +916,10 @@ button.gm-card:hover:not(:active) { transform: translateY(-2px); }
   .gm-game.gm-classic > .gm-bank { grid-area: 1 / 3 / 6 / 4; align-self: center; margin: 0; grid-template-columns: 1fr; gap: 2px; padding: 6px 2px; }
   .gm-classic .gm-bank-gem { min-height: 0; height: min(58px, 14.4 * var(--vh)); gap: 2px; }
   .gm-classic .gm-stack { --chip-size: min(38px, 9.6 * var(--vh)); --step: 2px; }
-  .gm-game .gm-top-tools .gm-btn { min-height: 32px; font-size: 12px; padding-inline: 6px; }
+  .gm-game .gm-top { flex-wrap: wrap; justify-content: flex-start; gap: 4px; }
+  .gm-game .gm-top-title { font-size: 14px; }
+  .gm-game .gm-top-tools { flex: 1; gap: 3px; flex-wrap: wrap; justify-content: flex-end; overflow: visible; }
+  .gm-game .gm-top-tools .gm-btn { min-height: 32px; font-size: 12px; padding-inline: 3px; }
   .gm-classic .gm-opps { gap: 4px; }
   .gm-classic[data-n="4"] .gm-opp-foot, .gm-classic[data-n="4"] .gm-acting { display: none; }
 }

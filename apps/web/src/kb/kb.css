@@ -960,3 +960,12 @@
     & .kb-side .kb-dock .kb-primary { min-height: 44px; }
   }
 }
+
+/* 「解散房间」一行放下；三个字的名字不被右下角的数字压住 */
+.kb-world .kb-top > :not(.kb-menu) .kb-btn { min-height: 40px; padding: 0 9px; font-size: 13px; white-space: nowrap; }
+:is(.kb-card, .kb-cardlike) .kb-cname { left: 2px; right: 21px; letter-spacing: 0; }
+@media (max-width: 379px) {
+  .kb-world .kb-top { gap: 6px; padding: 0 8px; }
+  .kb-world .kb-code, .kb-world .kb-deck { padding-inline: 7px; font-size: 12px; }
+  .kb-world .kb-hand .kb-cname { font-size: 11px; }
+}

@@ -1,3 +1,4 @@
+import { useScrollTop } from "../scroll-top.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { HostKickList } from "../KickButton.tsx";
@@ -52,6 +53,7 @@ function RoomView({ code, token }: { code: string; token?: string }) {
   useEffect(preloadArt, []);
   useRoomErrorToast(net.error);
   const { snap } = net;
+  useScrollTop(snap?.stage === "game" ? (snap.view?.phase === "FINISHED" ? "over" : "game") : "lobby");
   if (net.error && !snap) return <div className="lc-world lc-center">{net.error}<a className="lc-btn" href="/">回大厅</a></div>;
   if (!snap) return <div className="lc-world lc-center">正在进店…</div>;
   const host = snap.players.some((p) => p.playerId === snap.mySeat && p.host);

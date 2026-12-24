@@ -272,8 +272,8 @@
 .wt-world.wt-live .wt-hand-fan .wt-card { width:74px; height:102px; }
 .wt-world.wt-live .wt-hand-fan > div:has(.wt-card[aria-pressed="true"]) { z-index:5; }
 @media (max-height:700px) { .wt-world.wt-live .wt-hand-fan .wt-card { width:64px; height:88px; } .wt-world.wt-live .wt-hand-fan > div:last-child { flex-basis:64px; } .wt-world.wt-live .wt-hand-fan > div { flex-basis:calc((100% - 64px) / max(1, calc(var(--wt-n) - 1))); } }
-/* "me" badge sits inside the plaque */
-.wt-world.wt-live .wt-me-inside { position:absolute; top:4px; right:4px; bottom:auto; left:auto; transform:none; width:16px; height:16px; padding:0; display:grid; place-items:center; border-radius:50%; font-size:10px; line-height:16px; }
+/* "me" badge hangs on the corner so it never covers the name */
+.wt-world.wt-live .wt-me-inside { position:absolute; z-index:4; top:-8px; right:-7px; bottom:auto; left:auto; transform:none; width:16px; height:16px; padding:0; display:grid; place-items:center; border-radius:50%; font-size:10px; line-height:16px; }
 .wt-world.wt-live .wt-seat-public > * { flex:none; }
 .wt-world.wt-live .wt-seat-public .wt-hand-count { flex:none; min-width:0; overflow:visible; }
 .wt-world.wt-live .wt-more { font-size:10px; font-weight:700; color:var(--wt-phosphor); }
@@ -313,3 +313,10 @@
 @media (min-width: 860px) and (min-height: 500px) {
   .wt-world.wt-entrance .wt-entry-stage { justify-content:safe center; overflow-y:auto; overscroll-behavior:contain; }
 }
+
+/* small tables: one line in the gap between the seats, so nobody covers it */
+.wt-world.wt-live .wt-tight .wt-night-center,.wt-world.wt-live .wt-tight .wt-table-center { inset:auto; left:50%; top:50%; transform:translate(-50%,-50%); width:var(--wt-free-w); flex-direction:row; justify-content:center; gap:6px; }
+.wt-world.wt-live .wt-tight :is(.wt-night-center,.wt-table-center) :is(.wt-candle,small,h2 + small),.wt-world.wt-live .wt-tight .wt-night-center > .wt-sigil { display:none; }
+.wt-world.wt-live .wt-tight :is(.wt-night-center,.wt-table-center) h2 { min-width:0; font-size:15px; letter-spacing:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wt-world.wt-live .wt-tight :is(.wt-night-center,.wt-table-center) .wt-timer { width:32px; height:32px; margin:0; }
+.wt-world.wt-live .wt-tight :is(.wt-night-center,.wt-table-center) .wt-timer b { font-size:13px; }

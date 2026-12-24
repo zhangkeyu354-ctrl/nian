@@ -1,3 +1,4 @@
+import { nameInitial } from "../nickname.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
@@ -199,7 +200,7 @@ function Lobby({ room }: { room: ReturnType<typeof usePSRoom> }) {
           const p = s.players[i];
           return (
             <div key={i} className={`ps-seat${p ? "" : " empty"}${p?.ready ? " ready" : ""}`}>
-              <span className="ps-avatar">{p ? p.name.replace(/^人机/, "").slice(0, 1) : i + 1}</span>
+              <span className="ps-avatar">{p ? nameInitial(p.name.replace(/^人机/, "")) : i + 1}</span>
               <span className="ps-seat-name">{p ? p.name : "等待加入…"}</span>
               {p &&
                 (p.bot ? (

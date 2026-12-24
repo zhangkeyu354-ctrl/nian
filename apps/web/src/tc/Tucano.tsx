@@ -1,3 +1,4 @@
+import { nameInitial } from "../nickname.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
@@ -233,7 +234,7 @@ function Lobby({ room }: { room: ReturnType<typeof useTCRoom> }) {
           return (
             <div key={i} className={`tc-seat${p ? "" : " empty"}${p?.ready ? " ready" : ""}`}>
               <span className="tc-avatar" style={{ background: p ? SEAT_COLORS[i] : undefined }}>
-                {p ? p.name.replace(/^人机/, "").slice(0, 1) : i + 1}
+                {p ? nameInitial(p.name.replace(/^人机/, "")) : i + 1}
               </span>
               <span className="tc-seat-name">{p ? p.name : "等待加入…"}</span>
               {p &&
@@ -828,7 +829,7 @@ function Table({ room, v, party }: { room: ReturnType<typeof useTCRoom>; v: TCVi
                 onClick={tappable ? (e) => { e.stopPropagation(); setAfkTarget(seat); } : undefined}
               >
                 <span className="tc-avatar sm" style={{ background: SEAT_COLORS[seat] }}>
-                  {p.name.replace(/^人机/, "").slice(0, 1)}
+                  {nameInitial(p.name.replace(/^人机/, ""))}
                 </span>
                 <b>{p.name}</b>
                 {isTakenOver && <small className="tc-tag-bot">托管</small>}
@@ -866,7 +867,7 @@ function Table({ room, v, party }: { room: ReturnType<typeof useTCRoom>; v: TCVi
       <section className={"tc-mine" + (myTurn ? " turn" : "") + (groupCount(meP.up) + (meP.downCount ? 1 : 0) > 7 ? " many" : "") + (mySelectable ? " picking" : "")} style={{ ["--seat" as string]: SEAT_COLORS[v.me] }} data-tc-zone={`p${v.me}`}>
         <div className="tc-mine-head">
           <span className="tc-avatar sm" style={{ background: SEAT_COLORS[v.me] }}>
-            {meP.name.slice(0, 1)}
+            {nameInitial(meP.name)}
           </span>
           <b>我的水果</b>
           <small>

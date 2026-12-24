@@ -316,3 +316,13 @@
 
 html[data-motion="off"] .nd-world *, html[data-motion="off"] .nd-world *::before { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .nd-world *, .nd-world *::before { animation: none !important; transition: none !important; } }
+
+/* 窄屏四五个人排一行：收起头像，五个字的名字也放得下 */
+@media (max-width: 400px) {
+  .nd-players:not(.many):has(li:nth-child(4)) li { display: block; padding: 3px 3px 3px 7px; font-size: 12px; box-shadow: inset 3px 0 0 var(--pc); }
+  .nd-players:not(.many):has(li:nth-child(4)) li.me { box-shadow: inset 3px 0 0 var(--pc), inset 0 0 0 2px var(--on); }
+  .nd-players:not(.many):has(li:nth-child(4)) .nd-face { display: none; }
+  .nd-players:not(.many):has(li:nth-child(4)) li > * { display: block; text-overflow: clip; }
+  .nd-players:not(.many):has(li:nth-child(5)) { gap: 3px; }
+  .nd-players:not(.many):has(li:nth-child(5)) li { padding: 3px 1px 3px 5px; font-size: 11px; }
+}

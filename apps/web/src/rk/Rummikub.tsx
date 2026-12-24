@@ -1,4 +1,4 @@
-import { getNickname, setNickname } from "../nickname.ts";
+import { nameInitial, getNickname, setNickname } from "../nickname.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
@@ -721,7 +721,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
             data-seat={i}
             onClick={tappable ? () => setAfkTarget(i) : undefined}
           >
-            <span className={"rk-avatar " + (vp && !vp.opened ? "iced" : "")}>{p?.name.slice(0, 1) ?? "+"}</span>
+            <span className={"rk-avatar " + (vp && !vp.opened ? "iced" : "")}>{p ? nameInitial(p.name) : "+"}</span>
             <div>
               <strong>
                 {lobby ? i + 1 + "号 " : ""}{p?.name ?? "等待朋友"}

@@ -1,3 +1,4 @@
+import { nameInitial } from "../nickname.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
@@ -439,7 +440,7 @@ function Lobby({ room }: { room: ReturnType<typeof useSPRoom> }) {
           return (
             <div key={i} className={`sp-seat${p ? "" : " empty"}${p?.ready ? " ready" : ""}`}>
               <span className="sp-avatar" style={{ background: p ? SEAT_COLORS[i] : undefined }}>
-                {p ? p.name.replace(/^人机/, "").slice(0, 1) : i + 1}
+                {p ? nameInitial(p.name.replace(/^人机/, "")) : i + 1}
               </span>
               <span className="sp-seat-name">{p ? p.name : "等待加入…"}</span>
               {p &&
@@ -1146,7 +1147,7 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
     dock = (
       <div className="sp-dock-wait">
         <span className="sp-avatar sm" style={{ background: SEAT_COLORS[cur] }}>
-          {names[cur].replace(/^人机/, "").slice(0, 1)}
+          {nameInitial(names[cur].replace(/^人机/, ""))}
         </span>
         {names[cur]} 正在{st ? `做「${trick(st.trick).zh}」` : "选把戏"}
         <i className="sp-dots">
@@ -1192,7 +1193,7 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
           return (
             <button key={seat} className={"sp-opp" + (seat === cur && !finished ? " turn" : "") + (finished && v.winner === seat ? " win" : "")} onClick={() => setPeek(seat)} data-testid={`sp-opp-${seat}`}>
               <span className="sp-avatar" style={{ background: SEAT_COLORS[seat] }}>
-                {q.name.replace(/^人机/, "").slice(0, 1)}
+                {nameInitial(q.name.replace(/^人机/, ""))}
               </span>
               <div className="sp-opp-main">
                 <span className="sp-opp-name">
@@ -1232,7 +1233,7 @@ function Game({ room }: { room: ReturnType<typeof useSPRoom> }) {
         <section className={"sp-mine" + (shake ? " shake" : "")} key={"m" + shake}>
           <div className="sp-mine-head">
             <span className="sp-avatar sm" style={{ background: SEAT_COLORS[me] }}>
-              {p.name.slice(0, 1)}
+              {nameInitial(p.name)}
             </span>
             <b className="sp-mine-name">{p.name}</b>
             <span className="sp-stat">
@@ -1384,7 +1385,7 @@ function Finish({ v, me, names, host, onAgain }: { v: SPView; me: number; names:
           {rows.map((r, idx) => (
             <div key={r.seat} style={staggerStyle(idx)} className={"sp-finish-row" + (r.seat === v.winner ? " top" : "")}>
               <span className="sp-avatar" style={{ background: r.seat < 0 ? "#555" : SEAT_COLORS[r.seat] }}>
-                {r.name.replace(/^人机/, "").slice(0, 1)}
+                {nameInitial(r.name.replace(/^人机/, ""))}
               </span>
               <b>{r.name}</b>
               <span className="sp-finish-n">{r.n} / 6</span>

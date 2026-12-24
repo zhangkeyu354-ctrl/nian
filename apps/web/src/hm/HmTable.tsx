@@ -1,4 +1,5 @@
 /** 自然和弦牌桌：一屏布局（手机竖屏不滚动），拖放/点选落子，飞行与得分反馈，观战小窗，事件记录。 */
+import { nameInitial } from "../nickname.ts";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   card, boardCells, adjacentCells, isDry, isSprite, openSlots, canPlaceToken, settleCells, scorePlayer, riverLength,
@@ -728,7 +729,7 @@ export function Table({ room, v, party, onRules, onResults }: { room: Room; v: H
           return (
             <button key={p.seatId} className={`hm-pl${turn ? " turn" : ""}${p.seatId === meId ? " me" : ""}`} onClick={() => setLook(p.seatId)}
               aria-label={p.seatId === meId ? "看我的得分明细" : `看 ${names[p.seatId]} 的版图`}>
-              <span className="hm-avatar sm" style={{ background: SEAT[i], outline: "2px solid "+SEAT[i], outlineOffset: 2 }}>{(names[p.seatId] ?? "?").replace(/^人机小?/, "").slice(0, 1)}</span>
+              <span className="hm-avatar sm" style={{ background: SEAT[i], outline: "2px solid "+SEAT[i], outlineOffset: 2 }}>{nameInitial((names[p.seatId] ?? "?").replace(/^人机小?/, ""))}</span>
               <span className="hm-pl-name">{p.seatId === meId ? "我" : names[p.seatId]}</span>
               <span className="hm-pl-pts"><RollingNumber value={scorePlayer(p, v.config.side).total}/></span>
               {emote && Date.now() - emote.at < 2800 && s.players[emote.seat]?.id === p.seatId && <span className="hm-emote">{emote.emoji}</span>}

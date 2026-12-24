@@ -1,3 +1,5 @@
+import { useScrollTop } from "../scroll-top.ts";
+import { nameInitial } from "../nickname.ts";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { SCSnapshot } from "../../../../packages/shared/src/sc-protocol.ts";
 import type {
@@ -29,6 +31,7 @@ export function SoClover(credentials: { code?: string; token?: string } = {}) {
   const room = useSCRoom(credentials),
     s = room.snapshot;
   useRoomErrorToast(room.error);
+  useScrollTop(!s?.view ? "lobby" : s.view.phase === "FINISHED" ? "over" : "game");
   const [name, setName] = useState(() => saved.get("sc:name"));
   const [code, setCode] = useState(
     () => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "",
@@ -183,7 +186,7 @@ function Lobby({ room, s }: { room: Room; s: SCSnapshot }) {
         <div className="sc-people">
           {s.players.map((p) => (
             <div key={p.id} className={p.ready ? "ready" : ""}>
-              <span className="sc-avatar">{p.name[0]}</span>
+              <span className="sc-avatar">{nameInitial(p.name)}</span>
               <b>{p.name}</b>
               <small>{p.ready ? "已准备" : "未准备"}</small>
               {host && p.id !== s.hostId && (
@@ -727,7 +730,7 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
                   (v.done[i] ? "ready" : "")
                 }
               >
-                <button className="sc-avatar" onClick={() => setShowPlayer(showPlayer === i ? null : i)} aria-label={`${name}${v.done[i] ? "，已完成" : ""}${i === v.decider && v.phase !== "CLUE" ? "，决定者" : ""}`}>{name[0]}{v.done[i] && <sup>✓</sup>}{i === v.decider && v.phase !== "CLUE" && <em>★</em>}</button>
+                <button className="sc-avatar" onClick={() => setShowPlayer(showPlayer === i ? null : i)} aria-label={`${name}${v.done[i] ? "，已完成" : ""}${i === v.decider && v.phase !== "CLUE" ? "，决定者" : ""}`}>{nameInitial(name)}{v.done[i] && <sup>✓</sup>}{i === v.decider && v.phase !== "CLUE" && <em>★</em>}</button>
                 {showPlayer === i && <small>{name}{i === v.decider && v.phase !== "CLUE" ? " · 决定者" : ""}</small>}
               </div>
             ))}

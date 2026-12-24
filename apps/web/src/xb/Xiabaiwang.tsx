@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useScrollTop } from "../scroll-top.ts";
 import { useRoomDissolve } from "../RoomDissolve.tsx";
 import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
 import { useSeenSync } from "../seen.ts";
@@ -78,6 +79,7 @@ export function Xiabaiwang(credentials: { code?: string; token?: string } = {}) 
   const clockOffset = useRef(0);
   useEffect(() => { if (snap?.serverNow) clockOffset.current = snap.serverNow - Date.now(); }, [snap?.serverNow]);
   const serverNow = now + clockOffset.current;
+  useScrollTop(view ? view.phase === "over" ? "over" : "game" : "lobby");
   const revealed = view?.phase === "reveal", over = view?.phase === "over", talking = view?.phase === "discussion";
   const eyes = talking && (snap?.readUntil ?? 0) > serverNow;
   const last = view?.history.at(-1), order = view && revealed ? revealOrder(view) : [];

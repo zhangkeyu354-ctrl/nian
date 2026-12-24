@@ -56,7 +56,7 @@ export function layoutTable(W: number, H: number, opps: number, cards: number, t
   const barH = short ? 48 : 62;
   const barY = H - handH - barH - (short ? 8 : 14);
   const size = short ? "mini" : kind === "w" ? (H < 700 && opps > 5 ? "mid" : "big") : opps >= 6 || H < 700 ? "mid" : "big";
-  const seatW = size === "mini" ? 146 : size === "mid" ? 84 : kind === "w" ? 112 : 88;
+  let seatW = size === "mini" ? 146 : size === "mid" ? 84 : kind === "w" ? 112 : 88;
   const seatH = (size === "mini" ? 44 : size === "mid" ? 74 : 94) + (flip && size !== "mini" ? 16 : 0);
   const y0 = top + 6, y1 = barY - (short ? 18 : 30);
   const [l, t, r] = SIDES[kind][opps] ?? [0, opps, 0];
@@ -70,6 +70,8 @@ export function layoutTable(W: number, H: number, opps: number, cards: number, t
   const sideTop = t ? topY + seatH * (kind === "w" ? 0.95 : 1.02) : topY, sideBottom = y1 - seatH / 2 + 8;
   const side = (n: number) => (n === 1 ? [Math.min(sideBottom, Math.max(sideTop, cy - seatH * 0.15))] : spread(n, Math.min(sideTop, sideBottom - (n - 1) * seatH), sideBottom));
   const topHalf = Math.min(W / 2 - seatW / 2 - 6, (t - 1) * seatW * (kind === "w" ? 0.72 : 0.56), kind === "w" ? ring * 0.92 : W);
+  // 矮屏名牌横着排，人多时收窄一点，免得压到下一位的头像
+  if (size === "mini" && t > 1) seatW = Math.min(seatW, Math.floor((2 * topHalf) / (t - 1)) - 6);
   const seats = [
     ...side(l).reverse().map((y) => ({ x: W / 2 - sideX, y })),
     ...spread(t, W / 2 - topHalf, W / 2 + topHalf).map((x) => ({ x, y: topY })),

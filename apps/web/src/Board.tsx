@@ -104,9 +104,19 @@ export function Board({
     };
     anim.current = requestAnimationFrame(step);
   }
+  // 手机左上角的进度浮签压在地图上：镜头只用它下面那块，最上排的房间名才露得出来
+  function topInset() {
+    const pill = phone && !expanded && !overview ? document.querySelector(".phone-progress-pill") : null;
+    if (!pill || !el.current) return 0;
+    return Math.max(0, Math.min(size.height * 0.4, pill.getBoundingClientRect().bottom + 6 - el.current.getBoundingClientRect().top));
+  }
   const reset = () => {
     cancelAnimationFrame(anim.current);
-    setView({ x: 0, y: 0, w: W, h: height });
+    const inset = topInset();
+    if (!inset) return setView({ x: 0, y: 0, w: W, h: height });
+    const aspect = size.width / Math.max(1, size.height - inset);
+    const w = Math.max(W, height * aspect), usable = w / aspect, h = (w * size.height) / size.width;
+    setView({ x: (W - w) / 2, y: (height - usable) / 2 - (h - usable), w, h });
   };
   // 定位：让当前房间及其全部相邻房间同时可见（保留四周安全边距）
   function focus(id = focusRoom) {
@@ -131,13 +141,14 @@ export function Board({
       x1 = Math.max(...pts.map((p) => p[0])) + 130 + pad,
       y0 = Math.min(...pts.map((p) => p[1])) - 82 - pad,
       y1 = Math.max(...pts.map((p) => p[1])) + 118 + pad;
-    const aspect = size.width / Math.max(1, size.height);
+    const inset = topInset();
+    const aspect = size.width / Math.max(1, size.height - inset);
     let w = Math.max(x1 - x0, (y1 - y0) * aspect, 420);
     // 手机：邻居房间太分散时不再缩到看不清，最多显示约 2.5 个房间宽，以当前房间为中心
     const cap = targets.length ? Infinity : phone || size.width < 600 ? 820 : Infinity;
     const capped = w > cap;
     if (capped) w = cap;
-    let h = w / aspect;
+    const usable = w / aspect, h = (w * size.height) / Math.max(1, size.width);
     const here = layout.rooms[roomId];
     const cx = capped ? here[0] : (x0 + x1) / 2,
       cy = capped ? here[1] + 18 : (y0 + y1) / 2;
@@ -145,7 +156,7 @@ export function Board({
       hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v));
     moveView({
       x: clamp(cx - w / 2, -pad, W + pad - w),
-      y: clamp(cy - h / 2, -pad, height + pad - h),
+      y: clamp(cy - usable / 2, -pad, height + pad - usable) - (h - usable),
       w,
       h,
     });

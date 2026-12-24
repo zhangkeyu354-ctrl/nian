@@ -1,3 +1,4 @@
+import { useScrollTop } from "../scroll-top.ts";
 import { Die, DiceTray } from "./dice.tsx";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
@@ -42,6 +43,7 @@ function LTRoomView({ code, token }: { code: string; token?: string }) {
   const net = useLTRoom(code, { token });
   useRoomErrorToast(net.error);
   const { snap } = net;
+  useScrollTop(snap?.stage === "game" ? (snap.view?.phase === "FINISHED" ? "over" : "game") : "lobby");
   if (net.error && !snap) return <div className="lt-world lt-center">{net.error}<a className="lt-btn" href="/">回大厅</a></div>;
   if (!snap) return <div className="lt-world lt-center"><Spinner />正在进门…</div>;
   const host = snap.players.some((p) => p.playerId === snap.mySeat && p.host);
@@ -415,7 +417,7 @@ function Game({ net, snap, party }: { net: Net; snap: LTRoomSnapshot; party: boo
       <header className="lt-top">
         {v.dice ? <div className="lt-order" data-testid="lt-order">叫骰 · 第 {v.round} 轮</div> : <div className="lt-order" data-testid="lt-order" aria-label={`第 ${v.round} 轮，目标牌：${KIND_NAME[order]}`}>
           <span className="lt-order-icon"><CardFace kind={order} size="sm" /></span>
-          <span className="lt-order-text"><small>第 {v.round} 轮 · {v.comp.each}A {v.comp.each}K {v.comp.each}Q {v.comp.rats}小丑{v.devilActive && <em className="lt-devil-chip" data-testid="lt-devil-chip">有恶魔</em>}</small><b>{KIND_NAME[order]}</b></span>
+          <span className="lt-order-text"><small><span>第 {v.round} 轮{v.devilActive && <> <em className="lt-devil-chip" data-testid="lt-devil-chip">有恶魔</em></>}</span><span>{v.comp.each}A {v.comp.each}K {v.comp.each}Q {v.comp.rats}小丑</span></small><b>{KIND_NAME[order]}</b></span>
         </div>}
         <Timer deadline={v.phase === "PLAY" ? v.deadline : null} total={v.phase === "PLAY" ? v.seconds : 0} now={net.now} urgent={myTurn} />
         <button className="lt-btn lt-tool" aria-label="喊话和动作" data-testid="lt-talk-open" onClick={() => { feel("tap"); setEmoteOpen(!emoteOpen); setMenu(false); }}>互动</button>

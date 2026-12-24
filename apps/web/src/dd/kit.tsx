@@ -1,9 +1,10 @@
 /** 秒懂各处共用的小件：规则、弹层、头像、座位颜色 */
+import { nameInitial } from "../nickname.ts";
 import React from "react";
 import { StopMark } from "./art.tsx";
 
 export const SEAT_COLORS = ["#f0a020", "#e0566b", "#3d7fd6", "#2ea283", "#8d5cc8", "#d9732e", "#4aa8c2"];
-export const initial = (n: string) => n.replace(/^人机/, "").slice(0, 1);
+export const initial = (n: string) => nameInitial(n.replace(/^人机/, ""));
 
 export function Avatar({ seat, name, size = 30 }: { seat: number; name: string; size?: number }) {
   return (

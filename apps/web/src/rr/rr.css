@@ -1267,3 +1267,9 @@
   .rr-app .rr-plate { width: min(100%, calc(var(--app-h, 100dvh) - 140px)); border-width: 12px; box-shadow: 0 0 0 10px #2b2136; }
   .rr-app .rr-scores b, .rr-app .rr-scores li.me b { font-size: 24px; }
 }
+
+/* 盘子按中间剩下的地方定大小，小屏派对房里不再压住上面的「先到几分获胜」 */
+@media (orientation: portrait) {
+  .rr-app .rr-stage { container-type: size; min-height: 150px; }
+  .rr-app .rr-plate { width: min(86vw, 100cqw, calc(100cqh - 2 * min(3.5vw, 17px) - 6px)); }
+}
