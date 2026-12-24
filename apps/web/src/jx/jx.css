@@ -200,7 +200,7 @@ button.jx-cell:active { transform: scale(0.96); }
 .jx-shout { position: relative; width: min(100%, 340px); min-height: 72px; padding: 5px 14px 7px; display: grid; place-items: center; border-radius: 26px; color: #fff; box-shadow: 0 5px 0 rgba(43, 16, 48, 0.32); animation: jx-slam 0.3s 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards; }
 .jx-call .jx-shout::before { content: ""; position: absolute; left: -13px; top: 50%; margin-top: -10px; border: solid transparent; border-width: 9px 15px 9px 0; border-right-color: var(--tc); }
 .jx-bigword { width: 100%; text-align: center; } .jx-bigword b { display: block; line-height: 1.12; word-break: break-all; }
-.jx-claims { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-height: 118px; overflow-y: auto; }
+.jx-claims { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-height: 118px; overflow-y: auto; }
 .jx-claims li { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 12px; background: var(--paper); font-size: 24px; animation: jx-pop 0.25s; }
 .jx-claims span { font-size: 14px; font-weight: 700; line-height: 1.2; } .jx-claims em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--pink-2); white-space: nowrap; }
 .jx-claims .auto .jx-emb + .jx-emb { margin-left: -13px; }

@@ -132,3 +132,7 @@
 /* 收到最紧还放不下时整页能往下滑，底部按钮吸在屏幕下沿（overflow: hidden 会让 sticky 失效，所以用 clip） */
 .ab-app { overflow: clip; }
 .ab-table .ab-acts { position: sticky; bottom: 0; z-index: 1; }
+
+/* 中间那条变矮时，开场的「第几轮」也跟着变小，下面那行字才放得下 */
+.ab-table[data-fit~="2"] .ab-run p { font-size: 16px; line-height: 1.2; } .ab-table[data-fit~="2"] .ab-run p b { font-size: 26px; }
+.ab-table[data-fit~="4"] .ab-run p { font-size: 14px; } .ab-table[data-fit~="4"] .ab-run p b { font-size: 21px; }

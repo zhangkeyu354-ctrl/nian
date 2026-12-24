@@ -95,7 +95,7 @@
 .skt-shake::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(75% 50% at 50% 48%, transparent 30%, rgba(1, 10, 14, 0.82)); opacity: 0; transition: opacity 0.35s; z-index: 2; }
 [data-mood="dim"]::before { opacity: 0.8; }
 [data-mood="deep"]::before { opacity: 1; }
-.skt-lead { margin: 0 0 6px; padding: 2px 14px 3px; font: 400 14px/1.4 var(--serif); color: #fff1cf; background: #4b2c16; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(236, 189, 106, 0.55), 0 2px 5px rgba(40, 18, 4, 0.45); white-space: nowrap; transition: background 0.3s; }
+.skt-lead { position: relative; z-index: 5; margin: 0 0 14px; padding: 2px 14px 3px; font: 400 14px/1.4 var(--serif); color: #fff1cf; background: #4b2c16; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(236, 189, 106, 0.55), 0 2px 5px rgba(40, 18, 4, 0.45); white-space: nowrap; transition: background 0.3s; }
 .skt-lead.suit-green { background: #256a30; }
 .skt-lead.suit-purple { background: #5b3392; }
 .skt-lead.suit-yellow { background: #97690a; }

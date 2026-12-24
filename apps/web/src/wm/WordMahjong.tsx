@@ -1,3 +1,4 @@
+import { useScrollTop } from "../scroll-top.ts";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HostKickList } from "../KickButton.tsx";
@@ -36,6 +37,7 @@ function WMRoomView({ code, token }: { code: string; token?: string }) {
   const net = useWMRoom(code, { token });
   useRoomErrorToast(net.error);
   const { snap } = net;
+  useScrollTop(snap?.stage === "game" ? (snap.view?.phase === "FINISHED" ? "over" : "game") : "lobby");
   if (net.error && !snap) return <div className="wm-world wm-center">{net.error}<a className="wm-btn" href="/">回大厅</a></div>;
   if (!snap) return <div className="wm-world wm-center">正在进入房间…</div>;
   const host = snap.players.some((p) => p.playerId === snap.mySeat && p.host);

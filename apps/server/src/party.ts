@@ -6,6 +6,8 @@ import { partyGameRotation, SeatReclaim, seatName, type PartyGameSeat } from "./
 import { registerPartyOwnership } from "./token-room-lifecycle.ts";
 
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/** 按位数截名字，刚好截在表情中间时丢掉剩下的半个，免得别人看到问号。 */
+const cutName = (name: string, max: number) => name.trim().slice(0, max).replace(/[\ud800-\udbff]$/, "");
 const IDLE = 2 * 60 * 60_000;
 export interface PartyAdapter {
   game: string;
@@ -96,7 +98,7 @@ export class PartyStore {
   }
   member(name: string): Member {
     if (!name?.trim()) throw Error("请填写昵称");
-    return { id: randomBytes(12).toString("hex"), token: randomBytes(32).toString("hex"), name: name.trim().slice(0, 16), online: true, points: 0 };
+    return { id: randomBytes(12).toString("hex"), token: randomBytes(32).toString("hex"), name: cutName(name, 16), online: true, points: 0 };
   }
   get(code: string) { const r = this.rooms.get(code?.toUpperCase()); if (!r) throw Error("房间不存在"); return r; }
   auth(code: string, token: string) {
@@ -305,11 +307,11 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
       if (!req?.token && (req?.expectedMode !== undefined || req?.expectedModeVersion !== undefined) && (req.expectedMode !== room.mode || req.expectedModeVersion !== room.modeVersion || preview !== room)) {
         watchEntry(room); return { modeChanged: true, mode: room.mode, modeVersion: room.modeVersion };
       }
-      const name = String(req?.name ?? "").trim().slice(0, 16);
+      const name = cutName(String(req?.name ?? ""), 16);
       const taken = new Set(room.members.map(member => seatName(member.name)));
       let displayName = name;
       if (!req?.token && req?.generatedName === true && taken.has(seatName(name))) {
-        for (let suffix = 2; taken.has(seatName(displayName)); suffix++) displayName = name.slice(0, 12) + suffix;
+        for (let suffix = 2; taken.has(seatName(displayName)); suffix++) displayName = cutName(name, 12) + suffix;
       }
       if (!req?.token && taken.has(seatName(displayName))) {
         // 同名不再自动发起「换设备认领」（玩家反馈老弹「新设备想登录」）：先问本人是接回还是换名字
@@ -416,7 +418,7 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
     handle("party:seat-move", req => { const { room, member } = auth(req); if (room.status.type !== "LOBBY") throw Error("只能在开局前换座位"); const seat = Number(req?.seat); if (!Number.isInteger(seat) || seat < 0 || seat >= store.capacity) throw Error("座位无效"); if (room.members.some(m => m.seat === seat)) throw Error("这个座位有人，请发起交换请求"); member.seat = seat; room.members.sort((a, b) => (a.seat ?? 0) - (b.seat ?? 0)); store.save(room); publish(room); return {}; });
     handle("party:swap-request", req => { const { room, member } = auth(req); if (room.status.type !== "LOBBY") throw Error("只能在开局前交换座位"); const target = room.members.find(m => m.id === req?.memberId && m.id !== member.id); if (!target || !target.online || !sockets.get(target.id)) throw Error("对方不在线"); if ([...swaps.values()].some(s => s.room === room && [s.requester, s.target].some(id => id === member.id || id === target.id))) throw Error("已有等待确认的换座请求"); const id = randomBytes(12).toString("hex"), deadline = Date.now() + 30_000; const timer = setTimeout(() => { swaps.delete(id); sockets.get(member.id)?.emit("party:swap-result", { id, ok: false, error: "交换座位请求已超时" }); sockets.get(target.id)?.emit("party:swap-result", { id, ok: false, error: "交换座位请求已超时" }); }, 30_000); timer.unref?.(); swaps.set(id, { room, requester: member.id, target: target.id, deadline, timer }); sockets.get(target.id)?.emit("party:swap-offer", { id, from: member.name, deadline }); return { id }; });
     handle("party:swap-decide", req => { const { room, member } = auth(req); const swap = swaps.get(String(req?.id ?? "")); if (!swap || swap.room !== room || swap.target !== member.id) throw Error("换座请求已失效"); clearTimeout(swap.timer); swaps.delete(String(req.id)); if (!req?.allow) { sockets.get(swap.requester)?.emit("party:swap-result", { id: req.id, ok: false, error: "对方没有同意换座" }); return {}; } if (room.status.type !== "LOBBY") throw Error("对局已开始，不能换座位"); const requester = room.members.find(m => m.id === swap.requester); if (!requester || !requester.online) throw Error("申请人已离线"); const seat = requester.seat; requester.seat = member.seat; member.seat = seat; room.members.sort((a, b) => (a.seat ?? 0) - (b.seat ?? 0)); store.save(room); publish(room); sockets.get(requester.id)?.emit("party:swap-result", { id: req.id, ok: true }); return {}; });
-    handle("party:rename", req => { const { room, member } = auth(req); const name = String(req.name ?? "").trim().slice(0, 16); if (!name) throw Error("请填写昵称"); if (room.members.some(m => m.id !== member.id && m.name === name)) throw Error("这个名字已经有人用了，换一个吧"); member.name = name; store.save(room); publish(room); return {}; });
+    handle("party:rename", req => { const { room, member } = auth(req); const name = cutName(String(req.name ?? ""), 16); if (!name) throw Error("请填写昵称"); if (room.members.some(m => m.id !== member.id && m.name === name)) throw Error("这个名字已经有人用了，换一个吧"); member.name = name; store.save(room); publish(room); return {}; });
     handle("party:emote", req => { const { room, member } = auth(req); const emojis = ["👍", "👏", "😂", "❤️", "😮", "🤔", "🎉", "🙋"]; if (!Number.isInteger(req.index) || req.index < 0 || req.index >= emojis.length) throw Error("表情无效"); io.to("party:" + room.code).emit("party:emote", { memberId: member.id, emoji: emojis[req.index], at: Date.now() }); return {}; });
     handle("party:mute", req => { const { room, member } = auth(req); if (room.hostId !== member.id) throw Error("只有房主可以静音"); const target = room.members.find(m => m.id === req.memberId); if (!target) throw Error("成员无效"); sockets.get(target.id)?.emit("voice:host-mute", { modeVersion: room.modeVersion }); return {}; });
     const start = (room: PartyFile, member: Member, req: { game: string; addBots?: boolean; settings?: unknown }, previousSeats?: string[]) => { if (room.hostId !== member.id) throw Error("只有房主可以选游戏"); if (room.status.type !== "LOBBY") throw Error("当前已在游戏中");

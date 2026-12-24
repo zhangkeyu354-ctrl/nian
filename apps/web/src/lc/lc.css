@@ -330,3 +330,6 @@
 }
 @media (min-width:700px) and (max-width:859px) and (min-height:561px){@media (min-height:1000px){.lc-world:has(.lc-results){background-size:auto,cover;background-repeat:no-repeat}}.lc-game{grid-template-columns:210px minmax(0,1fr);gap:0 14px;padding:0 16px}.lc-world .lc-top-card{flex-basis:190px}.lc-lanes{--ch:190px}@media (min-height:1000px){.lc-game .lc-people{--bust:100px}.lc-world .lc-top-card{flex-basis:250px}.lc-lanes{--ch:250px}.lc-world .lc-hand .lc-card,.lc-world .two .lc-hand .lc-card{flex-basis:136px;height:200px}.lc-hat{width:48px;left:calc(50% - 24px)}}.lc-slip b{font-size:44px}.lc-world .lc-lines{padding:16px 14px 8px}.lc-slip{padding:6px 14px 22px}}
 @media (prefers-reduced-motion:reduce){.lc-world *,.lc-world *::before,.lc-sheet,.lc-sheet *{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}.lc-moment,.lc-round-card{animation:lc-hold 1.5s both!important}.lc-curtain,.lc-float{display:none}.lc-eyes,.lc-sweat,.lc-slip,.lc-dir i,.lc-winners>span,.lc-p.on .lc-bust-svg{animation:none!important}.lc-btn.ready::after,.lc-turn.mine::after,.lc-lane::before{animation:none!important}@keyframes lc-hold{0%,90%{opacity:1}100%{opacity:0}}}
+
+/* 结算页底栏不透出后面的排名，免得和「等房主再开一场」叠成一团 */
+.lc-results .lc-foot{background:linear-gradient(#1d0a0600,#1d0a06 26%)}

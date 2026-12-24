@@ -467,3 +467,13 @@ button.wm-tile:active { transform: translateY(2px) scale(.96, 1.04); }
 .wm-kicked .wm-sheet { text-align: center; max-width: 340px; width: 100%; }
 .wm-kicked h2 { margin: 0 0 10px; font-size: 22px; }
 .wm-kicked-note { margin: 0 0 18px; font-size: 14px; opacity: .82; line-height: 1.5; }
+
+/* 手机横屏派对房：弹窗加宽、不高过可用的地方，交牌按钮一直留在底边 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .wm-modal-card { max-height: calc(var(--app-h, 100dvh) - 8px); }
+  .wm-arrange .wm-tile.md { --w: 38px; }
+  .wm-arrange { width: min(100%, 800px); gap: 6px; padding-top: 8px; padding-bottom: 0; }
+  .wm-arrange .wm-preview { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 0; padding: 4px 10px; }
+  .wm-arrange-btns { position: sticky; bottom: 0; z-index: 2; padding: 4px 0 8px; background: #fffdf8; }
+  .wm-arrange-btns .wm-btn { min-height: 44px; }
+}

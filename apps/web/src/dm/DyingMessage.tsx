@@ -1,3 +1,4 @@
+import { useScrollTop } from "../scroll-top.ts";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { bindTokenReclaim, TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { HostKickList } from "../KickButton.tsx";
@@ -190,6 +191,7 @@ export function DyingMessage(credentials: { code?: string; token?: string } = {}
   codeRef.current = code;
   useRoomErrorToast(error);
   const dmv = snap?.view;
+  useScrollTop(!dmv ? "lobby" : dmv.phase === "GAME_OVER" ? "over" : "game");
   const dmMyTurn = !!dmv && !!snap?.mySeat && dmv.phase !== "GAME_OVER" && (
     (dmv.phase === "FIRST_VOTE" && !dmv.myVote) ||
     (dmv.phase === "SECOND_VOTE" && !dmv.myVote)

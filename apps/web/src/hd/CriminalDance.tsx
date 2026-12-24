@@ -1,3 +1,4 @@
+import { nameInitial } from "../nickname.ts";
 import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "../fonts/zcool-xiaowei.css";
@@ -419,7 +420,7 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
             >
               {e && <span className="hd-emo" key={e.at}>{e.emoji}</span>}
               <span className="hd-av-face" style={{ "--c": AV_COLORS[i % AV_COLORS.length] } as React.CSSProperties}>
-                {short(p.name).slice(0, 1)}
+                {nameInitial(short(p.name))}
                 <span className="hd-av-cards">{p.count}</span>
                 {p.accomplice && <span className="hd-av-acc">共犯</span>}
                 {isTakenOver && <span className="hd-tag-bot">托管</span>}
@@ -485,7 +486,7 @@ function Game({ room, s, v }: { room: Room; s: HDSnapshot; v: HDView }) {
       <div className="hd-bottom" ref={bottomRef}>
       <section className={"hd-tray" + (acting ? " acting" : "")} data-seat={me}>
         <div className="hd-tray-head">
-          <span className="hd-av-face sm" style={{ "--c": AV_COLORS[me % AV_COLORS.length] } as React.CSSProperties}>{short(v.players[me].name).slice(0, 1)}</span>
+          <span className="hd-av-face sm" style={{ "--c": AV_COLORS[me % AV_COLORS.length] } as React.CSSProperties}>{nameInitial(short(v.players[me].name))}</span>
           <b>我</b>
           {v.players[me].accomplice && <em className="hd-acc">共犯</em>}
           {v.firstSeat === me && v.plays <= n && <em className="hd-first">发现者</em>}

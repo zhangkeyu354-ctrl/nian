@@ -417,3 +417,6 @@
   /* 出牌提示只盖左半边的舞池，不盖手牌 */
   .hd-fx { left: 25%; width: min(46vw, 420px); }
 }
+
+/* 候场底栏四个按钮时，字都排成一行 */
+.hd-dock:has(> :nth-child(4)) > * { flex: 1 1 auto; padding: 0 4px; font-size: 15px; letter-spacing: 0; white-space: nowrap; }
