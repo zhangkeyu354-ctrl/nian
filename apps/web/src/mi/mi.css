@@ -1,0 +1,613 @@
+/* 美味水果串：老式水果包装纸那种平涂海报。上半张芒果黄，仓鼠趴在深梅色柜台后面；下半张是米白的记分纸。
+   只有五块大色：芒果黄、深梅、米白、番茄红、叶绿。不用渐变、描边、发光和大圆角。
+   番茄红只给「现在能点的」和划圈，深梅底只给柜台和末格。 */
+@font-face { font-family: "MI Title"; src: url("/assets/mi/title.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+.mi-app {
+  --ink: #3b1d2c; --soft: #7d5a54; --paper: #fbefd5; --shade: #f1dfb8; --line: #dcc394; --mango: #f2a922; --sun: #f7bb48; --sun2: #fac968; --rays: repeating-conic-gradient(from -4deg at 50% 100%, var(--sun) 0 7.350deg, var(--mango) 7.500deg 14.850deg, var(--sun) 15deg); --red: #d93a2b; --red2: #9c2417; --leaf: #1f6b45; --blue: #2b6c8f;
+  --display: "MI Title", "PingFang SC", "Microsoft YaHei", sans-serif; --num: "DIN Alternate", "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+  position: relative; display: flex; flex-direction: column; box-sizing: border-box; width: 100%; height: var(--app-h, 100dvh); overflow: hidden; overflow: clip;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  color: var(--ink); background: var(--mango); font: 400 14px/1.45 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; container: mi / size;
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; color-scheme: light;
+}
+.mi-app *, .mi-app *::before, .mi-app *::after { box-sizing: border-box; }
+.mi-app :is(h1, h2, h3, p, ul, ol) { margin: 0; padding: 0; }
+.mi-app :is(ul, ol) { list-style: none; }
+.mi-app :is(i, em, u) { font-style: normal; text-decoration: none; }
+.mi-app :is(button, input, select) { font: inherit; color: inherit; }
+.mi-app button { border: 0; background: none; padding: 0; margin: 0; cursor: pointer; touch-action: manipulation; }
+.mi-app button:disabled { cursor: default; }
+.mi-app svg { display: block; flex: none; }
+.mi-app :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.mi-num { display: inline-block; font-variant-numeric: tabular-nums; }
+
+/* ── 顶栏 ── */
+.mi-top { position: relative; z-index: 5; display: flex; align-items: center; height: 44px; flex: none; padding: 0 5px; }
+.mi-top h1 { flex: 1; min-width: 0; padding-left: 3px; font: 700 23px/1 var(--display); white-space: nowrap; overflow: hidden; }
+.mi-top h1 small { margin-left: 9px; font: 600 13px/1 "PingFang SC", "Microsoft YaHei", sans-serif; }
+.mi-tools { display: flex; }
+.mi-app .mi-tool { min-height: 44px; padding: 0 8px; font-size: 14px; font-weight: 600; color: inherit; text-decoration: none; display: inline-flex; align-items: center; white-space: nowrap; }
+.mi-app .mi-tool:active { opacity: .55; }
+.mi-app[data-party] .mi-top { height: 38px; }
+.mi-app[data-party] .mi-tool { min-height: 38px; }
+#mi-room-actions { display: none; }
+#mi-room-actions[data-open] { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 0 12px 10px; background: var(--paper); }
+
+/* ── 按钮 ── */
+.mi-app .mi-btn { min-height: 46px; padding: 0 15px; border-radius: 7px; background: var(--shade); color: var(--ink); box-shadow: 0 3px 0 var(--line); font-weight: 700; font-size: 15px; line-height: 1.2; display: inline-flex; align-items: center; justify-content: center; gap: 5px; transition: transform .08s, box-shadow .08s; }
+.mi-app .mi-btn.main { background: var(--red); color: var(--paper); box-shadow: 0 3px 0 var(--red2); flex: 1; font-size: 18px; font-weight: 800; letter-spacing: .5px; }
+.mi-btn.main [data-icon="heart"] path { fill: var(--paper); }
+.mi-btn.main [data-icon="red"] rect { fill: var(--paper); }
+.mi-btn.main [data-icon="red"] path { fill: var(--red); }
+.mi-btn.main [data-icon="star"] path { fill: #ffd26a; }
+.mi-app .mi-btn.quiet { background: none; box-shadow: none; font-size: 14px; }
+.mi-app .mi-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 #0000; }
+.mi-app .mi-btn:disabled { background: #ead6ab; color: #8f7060; box-shadow: none; }
+.mi-app .mi-btn small { font: 500 12px/1.2 "PingFang SC", "Microsoft YaHei", sans-serif; }
+
+/* ── 水果、骰子、竹签 ── */
+.mi-fruit { display: block; width: 40px; aspect-ratio: 1; flex: none; }
+.mi-face { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 16%; background: #fff8ea; }
+.mi-face > svg { width: 72%; height: 72%; }
+.mi-cube { position: relative; display: block; width: 100%; aspect-ratio: 1; perspective: 420px; }
+.mi-cube > .mi-face { box-shadow: 0 4px 0 #d9bf8c; }
+.mi-cube[data-red] .mi-face { background: radial-gradient(circle, #fff8ea 0 53%, var(--red) 54%); }
+.mi-cube[data-red] > .mi-face { box-shadow: 0 4px 0 var(--red2); }
+.mi-cube[data-red] .mi-face > svg { width: 60%; height: 60%; }
+.mi-cube[data-sweet] > .mi-face { background: #ffd9d6; }
+.mi-cube[data-sweet] .mi-face > svg { width: 88%; height: 88%; }
+.mi-cube[data-spin] > .mi-face { visibility: hidden; }
+.mi-spin { position: absolute; inset: 0; display: block; transform-style: preserve-3d; }
+.mi-spin > .mi-face { border-radius: 9%; }
+.mi-cube:not([data-red]) .mi-spin > :is([data-side="2"], [data-side="3"]) { background: #ecd5a4; }
+.mi-cube:not([data-red]) .mi-spin > :is([data-side="4"], [data-side="5"]) { background: #f6e4bd; }
+.mi-stick { position: absolute; left: 0; right: 0; top: 50%; height: 7px; margin-top: -3.5px; background: #f7d79a; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%); }
+
+/* ── 仓鼠 ── */
+.mi-ham { display: block; aspect-ratio: 1.1; overflow: visible; transform-origin: 50% 100%; animation: mi-breath 3s ease-in-out infinite; }
+@keyframes mi-blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.08); } }
+@keyframes mi-breath { 50% { scale: 1.012 .98; } }
+.h-fur, .h-rim, .h-ink { fill: var(--fur); }
+.h-milk, .h-eyes, .h-cheek { fill: var(--paper); }
+.h-rim .h-cheek { fill: var(--fur); }
+.h-paws { fill: var(--paper); stroke: var(--fur); stroke-width: 13px; stroke-linejoin: round; paint-order: stroke; }
+.h-crown { fill: #ffc53d; stroke: var(--fur); stroke-width: 9px; stroke-linejoin: round; paint-order: stroke; }
+.mi-ham:is([data-pose="look"]:not([data-act]), [data-act="look"]) :is(.h-rim, .h-pouch) { transform: rotate(-11deg); transform-origin: 220px 290px; }
+.mi-ham:is([data-pose="look"]:not([data-act]), [data-act="look"]) .h-crown { transform: rotate(-13deg); transform-origin: 220px 300px; }
+.h-cheek { transform: scale(var(--fat, 1)); transition: transform .42s cubic-bezier(.3, 1.9, .5, 1); }
+.h-cheek.l { transform-origin: 132px 250px; }
+.h-cheek.r { transform-origin: 308px 250px; }
+.h-eyes use { transform-box: fill-box; transform-origin: 50% 55%; animation: mi-blink 4.6s linear infinite; }
+.mi-ham:nth-of-type(even) .h-eyes use, li:nth-child(even) .h-eyes use { animation-delay: -1.9s; }
+.mi-ham [data-k] { display: none; }
+.h-all[data-flip] { transform: scaleX(-1); transform-origin: 220px 0; }
+.mi-ham:is([data-pose="idle"]:not([data-act]), [data-act="idle"]) [data-k="idle"],
+.mi-ham:is([data-pose="chew"]:not([data-act]), [data-act="chew"]) [data-k="chew"],
+.mi-ham:is([data-pose="cheer"]:not([data-act]), [data-act="cheer"]) [data-k="cheer"],
+.mi-ham:is([data-pose="sad"]:not([data-act]), [data-act="sad"]) [data-k="sad"],
+.mi-ham:is([data-pose="wow"]:not([data-act]), [data-act="wow"]) [data-k="wow"],
+.mi-ham:is([data-pose="look"]:not([data-act]), [data-act="look"]) [data-k="look"] { display: inline; }
+.mi-ham[data-act="chew"], .mi-ham[data-pose="chew"] { animation: mi-chew .2s ease-in-out infinite; }
+@keyframes mi-chew { 50% { scale: 1.05 .94; } }
+
+/* ── 牌桌：上半张海报 ── */
+.mi-play { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.mi-stall { position: relative; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.mi-market { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; padding: 2px 8px 0; }
+/* 能力牌夹在一根竹竿上 */
+.mi-market::before { content: ""; position: absolute; left: 0; right: 0; top: 3px; height: 7px; background: linear-gradient(#c98a3a 0 0) 0 100% / 100% 2px no-repeat, repeating-linear-gradient(90deg, #a86a24 0 3px, #f7d79a 3px 71px); }
+.mi-slot > :is(.mi-card, .mi-back, .mi-empty) { margin-top: 9px; }
+.mi-app .mi-slot::before { content: ""; position: absolute; z-index: 2; left: 50%; top: -2px; width: 10px; height: 18px; margin-left: -5px; border-radius: 3px; background: linear-gradient(var(--red2) 0 0) 50% 60% / 100% 2px no-repeat, var(--red); }
+.mi-app .mi-slot { position: relative; min-width: 0; display: block; padding-bottom: 11px; transition: transform .14s; }
+.mi-app .mi-slot:active:not(:disabled) { transform: scale(.96); }
+.mi-app .mi-slot[data-on] { transform: translateY(6px); z-index: 3; }
+.mi-slot[data-on] :is(.mi-card, .mi-back) { box-shadow: 0 0 0 3px var(--ink); }
+.mi-slot > em { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); min-width: 38px; height: 21px; padding: 0 7px; border-radius: 4px; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 13px; line-height: 21px; display: flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; }
+.mi-slot > em[data-dear] { background: #8a6a4b; }
+.mi-market[data-shop] .mi-slot:not(:disabled, [data-on]):has(em:not([data-dear])) > em { background: var(--red); }
+.mi-market[data-shop] .mi-slot > em:not([data-dear]) [data-icon="star"] path { fill: #ffd26a; }
+[data-kind="green"] { --k: var(--leaf); --t: var(--paper); }
+[data-kind="pink"] { --k: #cf4f74; --t: #fff4e6; }
+[data-kind="yellow"] { --k: #f0b63c; --t: var(--ink); }
+.mi-card { position: relative; width: 100%; height: 84px; display: grid; grid-template-rows: 0 minmax(0, 1fr) 25px; border-radius: 6px; background: var(--paper); overflow: hidden; text-align: center; color: var(--ink); }
+.mi-card > small { visibility: hidden; }
+.mi-card > strong { background: var(--k); color: var(--t); font-size: 13px; line-height: 25px; font-weight: 700; white-space: nowrap; letter-spacing: -.4px; }
+.mi-market .mi-card > strong { height: 34px; }
+.mi-market .mi-card { grid-template-rows: 0 minmax(0, 1fr) 34px; }
+.mi-card-art { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 2px; padding: 0 2px; }
+.mi-card-art b { font-size: 14px; line-height: 1; font-weight: 800; white-space: nowrap; }
+.mi-card-art:is([data-n="3"], [data-n="4"]) b { font-size: 12px; letter-spacing: -.4px; }
+.mi-card-art:is([data-n="3"], [data-n="4"]) { gap: 1px; }
+.mi-card-art[data-n="4"] { gap: 0; }
+.mi-market .mi-card-art[data-n="4"] svg { width: 14px; height: 14px; }
+.mi-tiny { width: 13px; height: 18px; border-radius: 2px; background: var(--k); box-shadow: inset 0 -5px 0 #0003; }
+.mi-back { position: relative; width: 100%; height: 84px; display: grid; place-content: center; justify-items: center; border-radius: 6px; color: var(--paper); background: var(--ink); overflow: hidden; }
+.mi-back > span { position: absolute; inset: 0 0 33px; background: repeating-conic-gradient(from -9deg at 50% 100%, #b52c1f 0 18deg, var(--red) 18.500deg 36deg); overflow: hidden; }
+.mi-back.big > span, .mi-ghost.mi-back > span { inset: 0; }
+.mi-peek { position: absolute; left: 50%; bottom: -14%; width: 92%; translate: -50% 0; }
+.mi-back small { position: absolute; bottom: 13px; left: 0; right: 0; font-size: 12px; line-height: 15px; text-align: center; font-weight: 600; }
+.mi-ghost.mi-card { grid-template-rows: 0 minmax(0, 1fr) 25px; }
+.mi-empty { display: grid; place-items: center; height: 84px; border-radius: 6px; background: #d9921450; font-size: 12px; }
+
+.mi-guests { position: relative; min-height: 0; display: flex; justify-content: center; align-items: flex-end; container-type: size; }
+/* 仓鼠身后一轮太阳，光一条条铺到顶，像老水果包装纸 */
+.mi-guests::before { content: ""; position: absolute; inset: -260px 0 0; background: radial-gradient(circle at 50% 100%, var(--sun2) 0 min(38cqw, 88cqh), #0000 calc(min(38cqw, 88cqh) + .5px)), var(--rays); }
+.mi-app .mi-guest { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.mi-guest .mi-ham { flex: none; width: min(92%, (100cqh - 30px) * 1.12, 230px); transition: scale .2s; }
+.mi-stall:not([data-n="2"]) .mi-guest .mi-ham { width: min(100%, (100cqh - 44px) * 1.12, 190px); }
+.mi-guest[data-off] .mi-ham { opacity: .45; }
+/* 名牌连成柜台的上沿，轮到谁谁的那段变红 */
+.mi-plate { position: relative; z-index: 2; flex: none; width: 100%; height: 30px; padding: 0 5px; display: flex; align-items: center; justify-content: center; gap: 7px; background: var(--ink); color: var(--paper); font-size: 14px; font-weight: 700; }
+.mi-plate > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-plate > span { display: flex; align-items: center; gap: 2px; flex: none; }
+.mi-guest[data-turn] .mi-plate { background: var(--red); color: #fff8ea; }
+.mi-guest[data-turn] .mi-plate [data-icon="heart"] path { fill: #fff8ea; }
+.mi-guest[data-turn] .mi-plate [data-icon="star"] path { fill: #ffd26a; }
+.mi-stall:not([data-n="2"]) .mi-plate { height: 42px; flex-wrap: wrap; align-content: center; gap: 0 6px; line-height: 18px; font-size: 13px; }
+.mi-stall:not([data-n="2"]) .mi-todo { right: 2px; bottom: 47px; }
+.mi-stall:not([data-n="2"]) .mi-plate > b { flex-basis: 100%; text-align: center; }
+.mi-todo { position: absolute; z-index: 3; right: 5%; bottom: 36px; height: 24px; padding: 0 8px; border-radius: 4px; background: var(--paper); font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+
+.mi-counter { position: relative; z-index: 2; background: var(--ink); }
+/* 柜台布的花边，盖在记分纸上沿 */
+.mi-counter::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 8px; background: radial-gradient(circle at 50% 0, var(--ink) 7px, #0000 7.500px) 50% 0 / 16px 8px repeat-x; pointer-events: none; }
+.mi-tray { position: relative; z-index: 2; height: clamp(92px, 12.2cqh, 220px); max-width: 760px; margin: 0 auto; container: tray / size; }
+/* 骰子掷在砧板上 */
+.mi-tray::before { content: ""; position: absolute; inset: 4px 8px 9px; border-radius: 9px; box-shadow: 0 5px 0 #6b3a1a; background: radial-gradient(140% 46% at 18% -12%, #0000 97%, #b06c37 97.500% 99.500%, #0000 100%), radial-gradient(120% 60% at 78% 118%, #0000 97%, #b06c37 97.500% 99.500%, #0000 100%), radial-gradient(90% 40% at 60% -16%, #0000 97%, #b06c37 97.500% 99%, #0000 100%), #a05f2e; }
+.mi-hint { position: absolute; inset: 0 8px 5px; display: flex; align-items: center; justify-content: center; gap: 16px; color: #fdeecb; font: 700 20px/1.3 var(--display); }
+.mi-hint p { min-width: 0; }
+.mi-jar { height: 74cqh; width: auto; align-self: end; margin-bottom: 12cqh; }
+.mi-dice { --gap: 9px; --cap: 64px; --die: min((100cqw - 20px) / var(--c1) - var(--gap), 100cqh - 34px, var(--cap)); position: absolute; inset: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: var(--gap); }
+.mi-dice[data-many] { --die: min((100cqw - 20px) / var(--c2) - var(--gap), 50cqh - 8px, var(--cap)); row-gap: 6px; padding-inline: calc((100cqw - (var(--die) + var(--gap)) * var(--c2)) / 2 - 2px); }
+.mi-die { position: relative; display: block; width: var(--die); height: var(--die); flex: none; transition: transform .16s cubic-bezier(.3, 1.6, .5, 1), opacity .2s; transform: translateY(var(--dy, 0)) rotate(var(--tilt, 0)); }
+.mi-die > * { position: relative; }
+.mi-die.extra .mi-fruit { width: 100%; }
+/* 离开骰子的水果留一圈奶白边，像剪下来的 */
+:is(.mi-die.extra, .mi-kebab) .mi-fruit { filter: drop-shadow(1.500px 0 0 var(--paper)) drop-shadow(-1.500px 0 0 var(--paper)) drop-shadow(0 1.500px 0 var(--paper)) drop-shadow(0 -1.500px 0 var(--paper)); }
+.mi-app button.mi-die:active:not(:disabled) { transform: scale(.93); }
+.mi-app .mi-die[data-on] { transform: translateY(-8px) scale(1.06); }
+.mi-die[data-on]::after { content: ""; position: absolute; right: -7px; top: -7px; width: 24px; height: 24px; border-radius: 50%; background: var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M43.500 23.500a14.500 14.500 0 1 0 3 9.500' stroke='%23fbefd5' stroke-width='8' fill='none'/%3E%3Cpath d='M50 13v16.500L35 26Z' fill='%23fbefd5'/%3E%3C/svg%3E") center / 100%; }
+.mi-dice[data-picking] .mi-die:not([data-used]), .mi-dice[data-done] .mi-die { opacity: .38; }
+.mi-app .mi-die[data-used] { transform: translateY(-7px) scale(1.07); }
+.mi-becomes, .mi-app .mi-twin { position: absolute; right: -8px; top: -9px; min-width: 28px; height: 28px; border-radius: 50%; background: var(--paper); color: var(--ink); display: grid; place-items: center; font-size: 13px; font-weight: 800; }
+.mi-app .mi-twin { right: auto; left: -20px; top: auto; bottom: 0; min-width: 26px; padding: 0; height: 22px; border-radius: 4px; background: var(--mango); }
+
+/* ── 记分纸：整张米白，不套卡片 ── */
+.mi-side { position: relative; z-index: 1; display: flex; flex-direction: column; background: var(--paper); padding: 13px 10px 0; min-width: 0; }
+.mi-meter { display: flex; align-items: center; gap: 12px; height: 28px; margin-bottom: 5px; }
+.mi-bar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.mi-bar > em { display: flex; align-items: center; gap: 4px; font: 800 20px/1 var(--num); white-space: nowrap; }
+.mi-bar small { font: 600 12px/1 "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--soft); }
+.mi-bar > u { position: relative; flex: 1; height: 12px; background: var(--shade); overflow: hidden; }
+.mi-bar > u::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(20% - 2px), var(--paper) calc(20% - 2px) 20%); }
+.mi-bar > u > i { position: absolute; inset: 0; background: var(--red); transform-origin: 0 50%; transition: transform .5s .35s cubic-bezier(.3, 1.3, .5, 1); }
+.mi-tok { display: flex; align-items: center; gap: 4px; font: 800 18px/1 var(--num); }
+.mi-tok[data-zero] { opacity: .38; }
+.mi-rows { border-top: 2px solid var(--ink); }
+.mi-app .mi-row { width: 100%; height: var(--row, 34px); display: grid; grid-template-columns: 74px repeat(6, minmax(0, 1fr)) minmax(0, 1.12fr); align-items: stretch; border-bottom: 1px solid var(--line); transition: background .15s; }
+.mi-need { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 1.5px; padding-left: 5px; }
+.mi-need::before { content: ""; position: absolute; left: 0; right: 4px; top: 50%; height: 4px; margin-top: -2px; background: #c98a3a; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); }
+.mi-need > * { position: relative; }
+.mi-need i { width: 12px; height: 12px; border-radius: 50%; background: var(--ink); }
+.mi-need i[data-b="b"] { background: var(--red); }
+.mi-need > svg { width: 14.500px; height: 14.500px; margin: 0 -2.200px 0 -.5px; }
+.mi-need:has(i:nth-child(5)) { gap: .5px; padding-left: 3px; }
+.mi-need:has(i:nth-child(5)) i { width: 11px; height: 11px; }
+.mi-need i[data-b="orange"] { background: #e8731c; }
+.mi-need i[data-b="watermelon"] { background: var(--leaf); }
+.mi-need i[data-b="kiwi"] { background: #8fb63a; }
+.mi-need i[data-b="strawberry"] { background: var(--red); }
+.mi-need i[data-b="blackberry"] { background: #6b3a78; }
+.mi-need[data-real] { gap: 0; padding-left: 2px; }
+.mi-need[data-real] svg { margin-right: -3px; }
+.mi-cell { position: relative; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 1px; border-left: 1px solid var(--line); }
+.mi-cell > b { font: 800 18px/1 var(--num); font-variant-numeric: tabular-nums; }
+.mi-cell > i { position: relative; display: block; }
+.mi-cell:has(> i[data-b="S"]) > b { font-size: 16px; letter-spacing: -.7px; }
+.mi-cell > i u { position: absolute; inset: 1px 0 0; display: grid; place-items: center; font: 800 12px/1 system-ui, sans-serif; color: var(--ink); }
+.mi-cell > i[data-b="S"] svg { width: 22px; height: 22px; }
+.mi-cell.last { background: var(--ink); color: var(--paper); border-left: 0; }
+.mi-row:not(:last-child) .mi-cell.last { box-shadow: inset 0 -1px 0 #7a5566; }
+/* 圈住的留下数字，划掉的淡下去；奖励拿过就不再占地方 */
+.mi-cell[data-m] > i { display: none; }
+.mi-cell[data-m="1"] > b { opacity: .28; }
+.mi-ring, .mi-slash { position: absolute; inset: 2px 3px; width: calc(100% - 6px); height: calc(100% - 4px); fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.mi-ring { stroke: var(--red); stroke-width: 4; }
+.mi-slash { stroke: var(--ink); stroke-width: 4.500; }
+:is(.mi-ring, .mi-slash) path { stroke-dasharray: 1; }
+.mi-row:is([data-can], [data-open]) { background: #fad68c; }
+.mi-row:is([data-can], [data-open]) .mi-cell[data-next] { background: var(--red); color: #fff8ea; }
+.mi-cell[data-next] [data-icon="star"] path { fill: #ffd26a; }
+.mi-cell[data-next] [data-icon="red"] rect { fill: #fff8ea; }
+.mi-cell[data-next] [data-icon="red"] path { fill: var(--red); }
+.mi-app .mi-row[data-on] { background: var(--red); }
+.mi-row[data-on] .mi-cell { border-color: #ffffff40; color: #fff8ea; }
+.mi-app .mi-row[data-on] .mi-cell[data-next] { background: #fff8ea; color: var(--red); }
+.mi-row[data-on] .mi-cell[data-next] [data-icon="star"] path { fill: var(--mango); }
+.mi-row[data-on] .mi-cell[data-next] [data-icon="red"] rect { fill: var(--red); }
+.mi-row[data-on] .mi-cell[data-next] [data-icon="red"] path { fill: #fff8ea; }
+.mi-row[data-on] .mi-ring { stroke: #fff8ea; }
+.mi-row[data-on] .mi-need::before { background: #fff8ea; }
+.mi-cell[data-pick] .mi-slash { stroke: #fff8ea; }
+.mi-app .mi-row:active:not(:disabled) { opacity: .8; }
+.mi-paper[data-crossing] .mi-row:not([data-open]) { opacity: .45; }
+.mi-row[data-can] .mi-cell[data-next] > b { animation: mi-nod 1.5s ease-in-out infinite; }
+@keyframes mi-nod { 50% { transform: scale(1.18); } }
+.mi-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; height: 25px; font-size: 12px; color: var(--soft); white-space: nowrap; }
+.mi-foot span { display: inline-flex; align-items: center; gap: 3px; }
+.mi-catch i { position: relative; }
+.mi-catch i[data-off] > .mi-icon { opacity: .3; }
+.mi-catch .mi-slash { inset: -1px; width: 17px; height: 17px; }
+.mi-first[data-off] { opacity: .45; text-decoration: line-through !important; }
+
+.mi-hand { display: flex; gap: 6px; height: 38px; margin: 1px -10px 0; padding: 0 10px; overflow-x: auto; scrollbar-width: none; }
+.mi-hand::-webkit-scrollbar { display: none; }
+.mi-hand > p { width: 100%; text-align: center; font-size: 13px; line-height: 36px; color: var(--soft); }
+.mi-app .mi-hand button { flex: none; height: 36px; transition: transform .1s; }
+.mi-app .mi-hand button:active { transform: translateY(2px); }
+.mi-hand [data-fresh] { opacity: .55; }
+.mi-hand [data-on] .mi-chip { box-shadow: inset 0 0 0 2.500px var(--ink); }
+.mi-chip { height: 36px; display: flex; align-items: center; gap: 7px; padding: 0 0 0 9px; border-radius: 6px; background: var(--shade); font-size: 13px; overflow: hidden; }
+.mi-chip .mi-card-art { padding: 0; }
+.mi-chip > strong { align-self: stretch; padding: 0 9px; background: var(--k); color: var(--t); line-height: 36px; font-weight: 700; }
+.mi-hand [data-ready] .mi-chip { box-shadow: inset 0 0 0 2.500px var(--red); }
+
+/* ── 操作台 ── */
+.mi-dock { margin: 5px -10px 0; padding: 6px 12px 9px; height: 122px; display: flex; flex-direction: column; background: var(--paper); border-top: 2px solid var(--ink); }
+.mi-dock > h2 { font: 700 23px/1.25 var(--display); text-align: center; }
+.mi-dock > h2 em { color: var(--red); font-size: 1.2em; line-height: 0; }
+.mi-dock > p { min-height: 20px; font-size: 13px; text-align: center; color: var(--soft); }
+.mi-btns { display: flex; gap: 8px; margin-top: auto; padding: 5px 0 3px; }
+.mi-dock .mi-btn { white-space: nowrap; }
+.mi-app .mi-btn.pick { flex: 1; min-width: 0; min-height: 56px; padding: 2px 4px 0; flex-direction: column; gap: 3px; font-size: 14px; }
+.mi-btn.pick > span { display: flex; align-items: center; gap: 6px; }
+.mi-btn.pick .mi-mini { position: relative; gap: 0; padding: 0 9px 0 3px; }
+.mi-mini::before { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 4px; margin-top: -2px; background: #c98a3a; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); }
+.mi-mini > svg { position: relative; margin-right: -3px; }
+.mi-btn.pick[data-best] .mi-mini > svg { margin-right: -1px; filter: drop-shadow(1px 0 0 var(--paper)) drop-shadow(-1px 0 0 var(--paper)) drop-shadow(0 1px 0 var(--paper)) drop-shadow(0 -1px 0 var(--paper)); }
+.mi-btn.pick[data-best] .mi-mini::before { background: #f7d79a; }
+.mi-btn.pick b { display: flex; align-items: center; gap: 2px; font: 800 15px/1 var(--num); }
+.mi-app .mi-btn.pick[data-best] { background: var(--red); color: #fff8ea; box-shadow: 0 3px 0 var(--red2); }
+.mi-btn.pick[data-best] [data-icon="heart"] path { fill: #fff8ea; }
+.mi-btns:has(.pick:nth-child(5)) .pick { font-size: 12px; }
+.mi-btns:has(.pick:nth-child(5)) { gap: 5px; }
+.mi-btns:has(.pick:nth-child(4)) .mi-mini { padding: 0 6px 0 2px; }
+.mi-btns:has(.pick:nth-child(4)) .mi-mini > svg { width: 17px; height: 17px; margin-right: -3px; }
+.mi-btns:has(.pick:nth-child(5)) .mi-mini > svg { width: 14px; height: 14px; margin-right: -2.500px; }
+.mi-btns:has(.pick:nth-child(5)) .pick > span { gap: 2px; }
+.mi-btns:has(.pick:nth-child(5)) .pick b { font-size: 13px; }
+.mi-app .mi-btn.toggle[aria-checked="true"] { background: var(--ink); color: var(--paper); box-shadow: 0 3px 0 #1d0c15; }
+.mi-btns:has(> .main:nth-child(3)) .main { font-size: 17px; padding: 0 4px; }
+.mi-line { display: grid; grid-template-columns: 68px 1fr; gap: 12px; align-items: center; }
+.mi-line p { font-size: 14px; line-height: 1.45; }
+.mi-line small { font-size: 12px; color: var(--soft); }
+.mi-line .mi-card { height: 74px; grid-template-rows: 0 minmax(0, 1fr) 24px; background: var(--shade); }
+.mi-line .mi-card > strong { line-height: 24px; }
+.mi-dock .mi-line { min-height: 56px; }
+.mi-dock .mi-line :is(.mi-card, .mi-back) { height: 56px; }
+.mi-dock .mi-card { grid-template-rows: 0 minmax(0, 1fr) 21px; }
+.mi-dock .mi-card > strong { line-height: 21px; }
+.mi-dock .mi-line p { line-height: 1.35; }
+.mi-dock .mi-line small { display: block; line-height: 1.3; }
+
+/* ── 弹层 ── */
+.mi-mask { position: absolute; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; background: #2a1420b8; animation: mi-fade .16s; }
+@keyframes mi-fade { from { opacity: 0; } }
+.mi-sheet { width: 100%; max-width: 560px; max-height: 90%; display: flex; flex-direction: column; background: var(--paper); border-radius: 12px 12px 0 0; outline: 0; animation: mi-rise .24s cubic-bezier(.2, .9, .3, 1); }
+@keyframes mi-rise { from { transform: translateY(50px); } }
+.mi-sheet > header { display: flex; align-items: center; justify-content: space-between; padding: 8px 4px 2px 18px; flex: none; }
+.mi-sheet h2 { font: 700 26px/1.3 var(--display); }
+.mi-app .mi-sheet h3 { font: 700 21px/1.3 var(--display); margin: 18px 0 4px; }
+.mi-sheet-body { overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 24px; -webkit-overflow-scrolling: touch; }
+.mi-sheet .mi-line { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.mi-sheet .mi-line > div:has(.mi-btn) { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: center; }
+.mi-sheet .mi-line .mi-btn { grid-area: 1 / 2 / 3 / 3; min-height: 44px; }
+.mi-sum { padding: 6px 0 4px !important; }
+.mi-sum b { font: 800 21px/1 var(--num); }
+.mi-tip { font-size: 13px; color: var(--soft); }
+.mi-seg { display: flex; border-bottom: 2px solid var(--ink); }
+.mi-app .mi-seg button { flex: 1; min-width: 0; min-height: 44px; padding: 4px; border-radius: 6px 6px 0 0; font-size: 15px; font-weight: 700; line-height: 1.25; }
+.mi-app .mi-seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.mi-seg small { display: block; font-size: 12px; font-weight: 500; opacity: .8; }
+.mi-rules { padding-top: 14px; }
+.mi-app .mi-rules p { margin-bottom: 9px; font-size: 15px; line-height: 1.65; }
+.mi-rules p .mi-icon, .mi-rules p > .mi-fruit { display: inline-block; vertical-align: -4px; margin: 0 2px; }
+.mi-rules p > .mi-fruit { width: 24px; vertical-align: -7px; }
+.mi-app .mi-rules .mi-show { display: flex; align-items: center; gap: 8px; margin: 2px 0 14px; padding: 13px 14px 16px; background: var(--ink); color: var(--paper); }
+.mi-show .mi-cube { width: 44px; flex: none; }
+.mi-app .mi-rules .mi-show .mi-fruit { width: 46px; margin: 0 -14px 0 0; }
+.mi-show.fruit > span { margin-left: 18px; font-weight: 700; }
+.mi-rules p > strong { margin-right: 8px; color: var(--red); font-weight: 700; }
+.mi-app .mi-rules .mi-goal { display: flex; align-items: center; gap: 12px; font-size: 16px; }
+.mi-rules .mi-goal strong { margin: 0; }
+.mi-step h3 { display: flex; align-items: baseline; gap: 9px; border-top: 1px solid var(--line); padding-top: 12px !important; }
+.mi-step h3 i { color: var(--red); font-size: 32px; line-height: 1; }
+.mi-app .mi-rules .mi-way { display: flex; align-items: center; gap: 12px; min-height: 38px; margin: 0; border-bottom: 1px solid var(--line); }
+.mi-app .mi-rules .mi-way + p:not(.mi-way) { margin-top: 12px; }
+.mi-way .mi-need { width: 80px; min-height: 20px; }
+.mi-way .mi-cube { width: 34px; margin: 6px 0 9px; flex: none; }
+.mi-way > b { width: 74px; flex: none; }
+.mi-log li { padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.mi-log em { display: block; font: 700 17px/1.4 var(--display); color: var(--red); }
+.mi-log b { margin-right: 6px; }
+.mi-note b { margin-right: 10px; }
+
+/* ── 演出层 ── */
+.mi-layer { position: absolute; inset: 0; z-index: 38; pointer-events: none; overflow: hidden; }
+.mi-bits { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+.mi-app .mi-ghost { position: absolute !important; z-index: 2; margin: 0 !important; pointer-events: none; will-change: transform; }
+.mi-kebab .mi-fruit { position: absolute; top: 0; }
+.mi-die.lone { transform: none; }
+.mi-float { position: absolute; z-index: 4; left: 0; top: 0; padding: 3px 9px; font: 700 18px/1.25 var(--display); white-space: nowrap; border-radius: 4px; background: var(--paper); color: var(--ink); }
+.mi-float[data-tone="heart"] { background: var(--red); color: #fff8ea; }
+.mi-float:is([data-tone="star"], [data-tone="yellow"]) { background: #ffd26a; }
+.mi-float[data-tone="token"] { background: var(--blue); color: #fff8ea; }
+.mi-banner { position: absolute; z-index: 39; left: 0; right: 0; top: 44px; min-height: 100px; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 10px 18px; background: var(--red); color: #fff8ea; pointer-events: none; animation: mi-drop .3s cubic-bezier(.2, .9, .3, 1); }
+@keyframes mi-drop { from { transform: translateX(-100%); } }
+.mi-banner > div strong { display: block; font: 700 28px/1.15 var(--display); text-wrap: balance; }
+.mi-banner > div span { font-size: 14px; }
+.mi-banner > .mi-card { width: 74px; height: 80px; flex: none; }
+.mi-banner > .mi-need { width: 90px; height: 30px; flex: none; }
+.mi-banner .mi-need::before { background: #fff8ea; }
+.mi-banner .mi-need i { width: 14px; height: 14px; }
+.mi-banner .mi-need i:is([data-b="a"]) { background: #fff8ea; }
+.mi-banner .mi-need i[data-b="b"] { background: var(--red); border-color: #fff8ea; }
+.mi-banner[data-kind="card"] { background: var(--ink); }
+.mi-banner[data-kind="arthur"] { background: #6b3a78; }
+.mi-banner[data-kind="arthur"] .mi-need i[data-b="b"] { background: #6b3a78; }
+.mi-banner[data-kind="arthur"] .mi-need i[data-b="blackberry"] { background: #c69ad0; }
+.mi-banner[data-kind="fifty"] { text-align: center; }
+.mi-banner[data-kind="fifty"] strong { font-size: 40px; }
+.mi-banner[data-long] > div strong { font-size: 25px; }
+.mi-banner[data-kind="fifty"][data-long] strong { font-size: 29px; }
+
+/* ── 入口、准备、结算 ── */
+.mi-entry, .mi-lobby, .mi-final { position: relative; flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 560px; margin: 0 auto; padding: 0 18px 20px; display: flex; flex-direction: column; gap: 14px; background: var(--paper); }
+.mi-marquee, .mi-podium { position: relative; flex: none; margin: 0 -18px; height: 186px; display: flex; background: var(--mango); border-bottom: 14px solid var(--ink); overflow: hidden; overflow: clip; }
+:is(.mi-marquee, .mi-podium)::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 100%, var(--sun2) 0 150px, #0000 150.500px), var(--rays); }
+.mi-crowd { position: relative; flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; gap: 10px; padding: 0 16px; }
+.mi-crowd > span { flex: 0 1 172px; min-width: 0; }
+.mi-crowd .mi-ham { width: 100%; }
+.mi-marquee { flex: 1 0 186px; max-height: 300px; }
+.mi-app .mi-hero { flex: 1 0 250px; max-height: 430px; border-bottom: 0; }
+.mi-hero h2 { position: absolute; z-index: 1; left: 20px; top: 14px; font: 700 50px/.98 var(--display); }
+.mi-hero img { position: absolute; right: -4%; bottom: 0; width: auto; height: 94%; max-width: 92%; object-fit: contain; object-position: 100% 100%; }
+.mi-app[data-mi-stage="entry"] .mi-top h1 { visibility: hidden; }
+.mi-marquee[data-n="3"] .mi-crowd, .mi-marquee[data-n="4"] .mi-crowd, .mi-marquee[data-n="5"] .mi-crowd { gap: 6px; padding: 0 10px; }
+.mi-entry > p { font-size: 16px; line-height: 1.6; }
+.mi-app :is(.mi-entry, .mi-sit) label { display: grid; gap: 5px; font-weight: 700; }
+.mi-app :is(input, select) { width: 100%; min-height: 48px; padding: 0 12px; font-size: 16px; background: #fff8ea; border: 2px solid var(--ink); border-radius: 7px; user-select: text; -webkit-user-select: text; }
+.mi-join { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.mi-entry > .mi-btn.main { flex: none; min-height: 56px; font-size: 21px; }
+.mi-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 2px; }
+.mi-invite > b { flex: 1; font: 800 30px/1 var(--num); letter-spacing: 4px; }
+.mi-invite small { flex-basis: 100%; }
+.mi-people { border-top: 2px solid var(--ink); }
+.mi-people li { min-height: 58px; border-bottom: 1px solid var(--line); }
+.mi-people li:not(.add) { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto auto; align-items: center; gap: 0 12px; overflow: hidden; }
+.mi-people .mi-ham { width: 58px; align-self: end; margin-bottom: -6px; }
+.mi-people b { font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-people small { font-size: 13px; color: var(--soft); white-space: nowrap; }
+.mi-app .mi-people li:not(.add) > button { min-height: 44px; padding: 0 6px; font-size: 14px; font-weight: 700; color: var(--red); white-space: nowrap; }
+.mi-people li[data-off] { opacity: .5; }
+.mi-app .mi-people .add button { width: 100%; min-height: 56px; font-size: 16px; font-weight: 700; color: var(--red); text-align: left; padding-left: 70px; }
+.mi-sit { display: grid; gap: 12px; }
+.mi-app .mi-switch { width: 100%; min-height: 50px; display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 12px; text-align: left; flex: none; }
+.mi-switch i { flex: none; width: 50px; height: 28px; border-radius: 14px; background: #cdb283; position: relative; transition: background .15s; }
+.mi-switch i::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: #fff8ea; transition: transform .15s; }
+.mi-switch[aria-checked="true"] i { background: var(--leaf); }
+.mi-switch[aria-checked="true"] i::after { transform: translateX(22px); }
+.mi-switch b { display: block; font-size: 16px; }
+.mi-switch:disabled i { display: none; }
+.mi-app .mi-switch:disabled { justify-content: flex-end; }
+.mi-switch small { font-size: 13px; color: var(--soft); }
+.mi-starter { display: grid; grid-template-columns: 1fr 150px; gap: 12px; align-items: center; font-weight: 700; font-size: 16px; }
+.mi-alone { display: grid; grid-template-columns: 96px 1fr; gap: 0 14px; align-items: end; }
+.mi-alone h2 { font: 700 23px/1.25 var(--display); }
+.mi-alone > div:nth-child(2) { padding-bottom: 10px; }
+.mi-alone > :is(.mi-seg, small) { grid-column: 1 / 3; }
+.mi-alone > small { padding-top: 10px; font-size: 13px; color: var(--soft); }
+.mi-app :is(.mi-lobby, .mi-final) > footer { position: sticky; z-index: 4; bottom: -20px; margin: auto -18px -20px; padding: 10px 18px 16px; background: var(--paper); border-top: 2px solid var(--ink); text-align: center; flex: none; display: grid; }
+.mi-app footer .mi-btn.main { min-height: 54px; font-size: 20px; }
+.mi-error, .mi-offline { flex: none; padding: 8px 12px; background: var(--ink); color: var(--paper); font-size: 13px; display: flex; gap: 10px; align-items: center; justify-content: center; }
+.mi-app :is(.mi-error, .mi-offline) :is(button, a) { text-decoration: underline; min-height: 32px; color: inherit; display: inline-flex; align-items: center; }
+.mi-loading { margin: auto; font: 700 22px/1.3 var(--display); }
+.mi-return { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--paper); border-top: 2px solid var(--ink); }
+.mi-return > * { flex: none; }
+.mi-app .mi-return input { flex: 1; min-width: 0; }
+.mi-final > .mi-bits { position: fixed; z-index: 5; }
+.mi-podium { height: 206px; }
+.mi-podium .mi-crowd { gap: 4px; padding: 0 8px; }
+.mi-podium .mi-crowd > span { flex-basis: 128px; }
+.mi-podium .mi-crowd > [data-win] { flex: 0 0 196px; }
+/* 四五个人时没赢的挤在一起，前后叠着站 */
+.mi-podium .mi-crowd:has(> [data-win]):has(> :nth-child(4)) > span:not([data-win]) { flex: 0 0 24%; margin-right: -13%; }
+.mi-podium .mi-crowd:has(> [data-win]):has(> :nth-child(5)) > span:not([data-win]) { flex: 0 0 23%; margin-right: -11.5%; }
+.mi-podium .mi-crowd:has(> :nth-child(4)) > span[data-win] { flex: 0 0 min(45%, 300px); position: relative; margin: 0 2% 0 5%; }
+.mi-podium [data-win] .mi-ham { animation: mi-joy .62s ease-in-out infinite; }
+@keyframes mi-joy { 0%, 100% { translate: 0 0; scale: 1.03 .96; } 45% { translate: 0 -9px; scale: .98 1.03; } }
+.mi-final > header { text-align: center; }
+.mi-final > header h2 { font: 700 34px/1.15 var(--display); }
+.mi-final > header p { font-size: 14px; color: var(--soft); }
+.mi-final ol { border-top: 2px solid var(--ink); }
+.mi-app .mi-final ol button { position: relative; width: 100%; min-height: 66px; padding: 3px 8px 12px; display: grid; grid-template-columns: 24px 54px 1fr auto; gap: 8px; align-items: center; text-align: left; border-bottom: 1px solid var(--line); overflow: hidden; }
+.mi-final ol button[aria-pressed="true"] { background: var(--shade); }
+.mi-final ol i { font: 800 22px/1 var(--num); text-align: center; }
+.mi-final ol .mi-ham { align-self: end; margin-bottom: -2px; }
+.mi-final ol span > b { display: block; font-size: 16px; line-height: 1.35; }
+.mi-final ol span > small { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; }
+.mi-final ol small svg:nth-child(2) { margin-left: 8px; }
+.mi-final ol strong { font: 800 32px/1 var(--num); }
+.mi-final ol strong small { font-size: 16px; margin-left: 3px; }
+.mi-final ol u { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: var(--shade); overflow: hidden; }
+.mi-final ol u em { position: absolute; inset: 0; background: var(--red); transform-origin: 0 50%; transition: transform .8s cubic-bezier(.3, .8, .4, 1); }
+.mi-final ol u em[data-star] { background: var(--mango); }
+.mi-review h3 { font: 700 23px/1.3 var(--display); }
+.mi-review .mi-paper { margin-top: 10px; }
+.mi-review .mi-line { padding: 10px 0; border-bottom: 1px solid var(--line); }
+
+/* ── 窄屏、矮屏 ── */
+@container mi (width < 420px) {
+  .mi-stall[data-n="5"] .mi-plate { padding: 0 1px; gap: 0 4px; font-size: 12px; }
+  .mi-stall[data-n="5"] .mi-plate svg { width: 11px; height: 11px; }
+  .mi-stall[data-n="5"] .mi-plate > span { gap: 1px; }
+}
+@container mi (width < 380px) {
+  .mi-market .mi-card-art:is([data-n="3"], [data-n="4"]) svg { width: 14px; height: 14px; }
+  .mi-market .mi-card strong { font-size: 12px; }
+  .mi-meter { gap: 9px; }
+}
+@container mi (height < 780px) and (width < 760px) {
+  .mi-row { --row: 30px; }
+  .mi-dock { height: 114px; }
+  .mi-tray { height: 80px; }
+  .mi-app .mi-market .mi-card, .mi-market .mi-back, .mi-empty { height: 74px; }
+  .mi-marquee, .mi-podium { height: 150px; }
+  .mi-crowd > span { flex-basis: 136px; }
+  .mi-podium .mi-crowd > [data-win] { flex-basis: 150px; }
+}
+@container mi (height < 700px) and (width < 760px) {
+  .mi-lobby .mi-marquee { flex: 0 0 108px; height: 108px; border-bottom-width: 10px; }
+  .mi-hero h2 { left: 16px; top: 6px; width: 1em; font-size: 44px; line-height: 1; word-break: break-all; }
+  .mi-hero h2 br { display: none; }
+  .mi-app .mi-hero { flex-basis: 232px; }
+  .mi-hero img { right: -6%; height: 96%; }
+  .mi-lobby .mi-crowd > span { flex-basis: 100px; }
+  .mi-lobby > * { margin-bottom: 8px; }
+  .mi-alone { grid-template-columns: 76px 1fr; }
+  .mi-app .mi-lobby > footer { padding: 7px 18px 9px; }
+  .mi-top { height: 38px; }
+  .mi-app .mi-tool { min-height: 38px; }
+  .mi-row { --row: 25px; }
+  .mi-cell > b { font-size: 16px; }
+  .mi-meter { height: 24px; margin-bottom: 3px; }
+  .mi-bar > em { font-size: 20px; }
+  .mi-tok { font-size: 18px; }
+  .mi-side { padding-top: 5px; }
+  .mi-side .mi-foot { display: none; }
+  .mi-app .mi-market .mi-card, .mi-market .mi-back, .mi-empty { height: 62px; }
+  .mi-market .mi-card { grid-template-rows: 0 minmax(0, 1fr) 31px; }
+  .mi-market .mi-card > strong { height: 31px; line-height: 21px; }
+  .mi-tray { height: 70px; }
+  .mi-tray::before { inset: 3px 6px 6px; box-shadow: 0 3px 0 #6b3a1a; }
+  .mi-dice:not([data-many]) { --die: min((100cqw - 20px) / var(--c1) - var(--gap), 100cqh - 24px, var(--cap)); }
+  .mi-plate { height: 26px; }
+  .mi-stall:not([data-n="2"]) .mi-plate { height: 36px; line-height: 16px; }
+  .mi-stall:not([data-n="2"]) .mi-guest .mi-ham { width: min(100%, (100cqh - 37px) * 1.12); }
+  .mi-hand { height: 34px; margin-top: 5px; }
+  .mi-app .mi-hand button, .mi-chip { height: 32px; }
+  .mi-chip > strong { line-height: 32px; }
+  .mi-dock { height: 104px; padding: 3px 10px 5px; }
+  .mi-dock > h2 { font-size: 20px; }
+  .mi-app .mi-dock .mi-btn { min-height: 44px; }
+  .mi-dock .mi-line { grid-template-columns: 1fr; min-height: 0; }
+  .mi-dock .mi-line > :first-child { display: none; }
+  .mi-dock .mi-line p { font-size: 13px; }
+}
+
+/* ── 横屏和电脑：海报在左，记分纸在右 ── */
+@container mi (width >= 760px) {
+  .mi-play { grid-template: minmax(0, 1fr) / minmax(0, 1.25fr) minmax(380px, 1fr); }
+  .mi-side { margin-top: -44px; padding: 58px 22px 0; }
+  .mi-top { z-index: 6; }
+  .mi-row { --row: clamp(24px, 7.8cqh, 66px); }
+  .mi-app .mi-row { grid-template-columns: 106px repeat(6, minmax(0, 1fr)) minmax(0, 1.12fr); }
+  .mi-need i { width: 15px; height: 15px; }
+  .mi-cell > b { font-size: 23px; }
+  .mi-cell:has(> i[data-b="S"]) > b { font-size: 21px; }
+  .mi-dock { margin: auto -22px 0; padding: 14px 22px 20px; height: 160px; }
+  .mi-hand { margin: 8px -22px 0; padding: 0 22px; }
+  .mi-market { width: 100%; max-width: 740px; margin: 0 auto; padding: 6px 18px 0; gap: 11px; }
+  .mi-app .mi-market .mi-card, .mi-market .mi-back, .mi-empty { height: clamp(58px, 17cqh, 132px); }
+  .mi-guests { padding-top: 10px; }
+  .mi-guest .mi-ham { width: min(92%, (100cqh - 44px) * 1.12, 300px); }
+  .mi-stall:not([data-n="2"]) .mi-guest .mi-ham { width: min(100%, (100cqh - 60px) * 1.12, 230px); }
+  .mi-plate { height: 38px; font-size: 17px; gap: 10px; }
+  .mi-stall:not([data-n="2"]) .mi-plate { height: 50px; font-size: 15px; line-height: 21px; }
+  .mi-tray { height: clamp(76px, 21cqh, 200px); }
+  .mi-dice { --gap: 16px; --cap: 92px; }
+  .mi-hint { font-size: 27px; }
+  .mi-banner { right: 44.4%; }
+  .mi-banner[data-kind="fifty"] { right: 0; }
+  .mi-sheet { border-radius: 12px; margin-bottom: 3cqh; }
+  /* 入口、准备、结算：海报占左边整块，右边滚 */
+  .mi-entry, .mi-lobby, .mi-final { max-width: none; display: grid; grid-template: repeat(11, auto) 1fr / minmax(0, 1.25fr) minmax(380px, 1fr); column-gap: 28px; margin-top: -44px; padding: 0 28px 0 0; }
+  :is(.mi-entry, .mi-lobby, .mi-final) > * { grid-column: 2; margin-bottom: 16px; }
+  :is(.mi-entry, .mi-lobby, .mi-final) > :nth-child(2) { margin-top: 62px; }
+  .mi-hero h2 { top: 52px; left: 24px; font-size: clamp(48px, 13cqh, 96px); }
+  .mi-hero img { right: 0; max-width: 88%; height: 82%; }
+  .mi-app :is(.mi-marquee, .mi-podium) { max-height: none; grid-column: 1; grid-row: 1 / 13; position: sticky; top: 0; align-self: start; height: calc(100cqh - 0px); margin: 0; border-bottom-width: clamp(64px, 21cqh, 170px); }
+  .mi-crowd > span, .mi-podium .mi-crowd > span { flex-basis: 250px; }
+  .mi-entry .mi-crowd > span:nth-child(1) { flex-basis: 310px; }
+  .mi-podium .mi-crowd > [data-win] { flex-basis: min(44%, 300px); }
+  .mi-final > .mi-bits { grid-column: 1; margin: 0; }
+  .mi-final > header { margin-top: 62px; text-align: left; }
+  .mi-app :is(.mi-lobby, .mi-final) > footer { grid-row: 12; align-self: end; bottom: 0; margin: 0; padding: 12px 0 20px; }
+  #mi-room-actions[data-open] { position: absolute; z-index: 5; left: 0; width: 55%; bottom: 10px; padding: 0; background: none; }
+}
+@container mi (width >= 760px) and (height < 480px) {
+  .mi-top { height: 34px; }
+  .mi-app .mi-tool { min-height: 34px; }
+  .mi-side { margin-top: -34px; padding: 36px 12px 0; }
+  .mi-row { --row: 25px; }
+  .mi-cell > b { font-size: 16px; }
+  .mi-need i { width: 12px; height: 12px; }
+  .mi-meter { height: 24px; margin-bottom: 3px; }
+  .mi-side .mi-foot { height: 18px; }
+  .mi-hand { height: 32px; margin: 1px -12px 0; padding: 0 12px; }
+  .mi-app .mi-hand button, .mi-chip { height: 30px; }
+  .mi-chip > strong { line-height: 30px; }
+  .mi-dock { margin: auto -12px 0; height: 96px; padding: 2px 12px 5px; }
+  .mi-dock > h2 { font-size: 19px; line-height: 1.2; }
+  .mi-dock > p { font-size: 12px; min-height: 17px; line-height: 17px; }
+  .mi-app .mi-dock .mi-btn { min-height: 42px; }
+  .mi-btns { padding: 2px 0 3px; }
+  .mi-dock .mi-line { grid-template-columns: 1fr; min-height: 0; }
+  .mi-dock .mi-line > :first-child { display: none; }
+  .mi-dock .mi-line p { font-size: 13px; }
+  .mi-app .mi-market .mi-card, .mi-market .mi-back, .mi-empty { height: 64px; }
+  .mi-market .mi-card { grid-template-rows: 0 minmax(0, 1fr) 32px; }
+  .mi-market .mi-card > strong { height: 32px; line-height: 22px; }
+  .mi-market { padding: 0 10px; gap: 6px; }
+  .mi-guests { padding-top: 0; }
+  .mi-plate { height: 26px; font-size: 14px; }
+  .mi-stall:not([data-n="2"]) .mi-plate { height: 38px; font-size: 13px; line-height: 17px; }
+  .mi-guest .mi-ham { width: min(92%, (100cqh - 27px) * 1.12); }
+  .mi-stall:not([data-n="2"]) .mi-guest .mi-ham { width: min(100%, (100cqh - 39px) * 1.12); }
+  .mi-tray { height: 78px; }
+  .mi-banner { top: 34px; min-height: 84px; }
+  .mi-entry, .mi-lobby, .mi-final { margin-top: -34px; }
+  :is(.mi-entry, .mi-lobby, .mi-final) > * { margin-bottom: 9px; }
+  :is(.mi-entry, .mi-lobby) > :nth-child(2), .mi-final > header { margin-top: 42px; }
+  .mi-app :is(.mi-lobby, .mi-final) > footer { padding: 7px 0 10px; }
+}
+@container mi (width >= 1000px) and (height >= 600px) {
+  .mi-top h1 { font-size: 28px; }
+  .mi-market .mi-card-art svg { width: 30px; height: 30px; }
+  .mi-market .mi-card-art b { font-size: 18px !important; }
+  .mi-market .mi-card { grid-template-rows: 0 minmax(0, 1fr) 42px !important; }
+  .mi-app .mi-market .mi-card strong { font-size: 17px; height: 42px; line-height: 30px; }
+  .mi-slot > em { height: 25px; line-height: 25px; font-size: 15px; }
+  .mi-back small { font-size: 14px; bottom: 16px; }
+  .mi-side .mi-meter { height: 38px; margin-bottom: 10px; }
+  .mi-side .mi-bar > em { font-size: 27px; }
+  .mi-side .mi-bar > u { height: 16px; }
+  .mi-side .mi-tok { font-size: 24px; }
+  .mi-side .mi-tok svg { width: 26px; height: 26px; }
+  .mi-side .mi-cell:has(> i[data-b="S"]) > b { font-size: 21px; }
+  .mi-side .mi-cell > i svg { width: 19px; height: 19px; }
+  .mi-side .mi-cell > i[data-b="S"] svg { width: 27px; height: 27px; }
+  .mi-side .mi-cell > i u { font-size: 14px; }
+  .mi-side .mi-foot { height: 34px; font-size: 14px; }
+  .mi-hand { height: 46px; }
+  .mi-app .mi-hand button, .mi-chip { height: 44px; font-size: 16px; }
+  .mi-chip > strong { line-height: 44px; }
+  .mi-dock > h2 { font-size: 30px; }
+  .mi-dock > p { font-size: 16px; }
+  .mi-app .mi-dock .mi-btn { min-height: 56px; }
+  .mi-app .mi-dock .mi-btn.main { font-size: 21px; }
+  .mi-app .mi-dock .mi-btn.pick { font-size: 16px; }
+  .mi-btn.pick b { font-size: 18px; }
+  .mi-dock .mi-line p { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { .mi-app *, .mi-app *::before, .mi-app *::after { animation: none !important; transition: none !important; } }

@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-24-mi", date: "2026-12-24", game: "美味水果串", title: "新游戏：美味水果串", text: "· 1–5 人，一局 20 到 40 分钟：掷骰子凑水果，一样的串成一串，喂给自己的仓鼠\n· 水果一颗颗穿上竹签，仓鼠一口口吃掉，吃得越多腮帮子越鼓；掷出的叉会飞到对手面前，让他们划格子\n· 42 张能力牌、六张记分纸全都有；点一行就告诉你能得几颗心、拿什么奖励\n· 一个人可以和仓鼠亚瑟比，有三档难度；人不够可以加电脑" },
+  { id: "2026-12-24-mi-dev", dev: true, date: "2026-12-24", game: "美味水果串", title: "美味水果串首版（Claude）", text: "代号 mi。规则引擎 packages/miams，电脑对手 bot.ts 靠试掷挑走法；房间 apps/server/src/mi-rooms.ts，单人时亚瑟坐 1 号位、不占真人座位。界面 apps/web/src/mi：stage.ts 按事件排队演出，时长在 packages/miams/src/show.ts，服务器等电脑也用同一份。封面和仓鼠六个表情是站长给的画，由 scripts/miams-art 的 cover.py 裁切、faces.py 描成矢量（mi/faces.ts）；仓鼠在 Ham.tsx，水果和图标在 icons.ts；标题字体子集由 scripts/miams-art/font.py 生成，改了牌名要重跑。规则出处和本站裁定见 docs/miams/规则.md。大厅标题字体改到 title-v7；服务器监听器上限 60 提到 80。实测 verify:mi-browsers。" },
   { id: "2026-12-24-stats-all-dev", dev: true, date: "2026-12-24", game: "全站", title: "各游戏开局数补全（Claude，站长要求）", text: "原因：main.ts 的每日统计用一份手写短名单 GAME_PREFIX 认游戏，没登记的游戏开了局也不记；阿瓦隆、亚瑟传奇的代号太长也认不出。现在状态页和统计共用 apps/server/src/game-names.ts 一份名单，传情画意和纽约伪画家分开记。状态页列出大厅全部游戏，没开过的显示 0。漏写新游戏时 game-names.test.ts 会失败。更新前漏记的数字补不回来。" },
   { id: "2026-12-24-gh-confirm", date: "2026-12-24", game: "奥地利大饭店", title: "奥地利大饭店：选客人先看介绍，再确认", text: "· 开局选客人、员工奖励免费接客时，点客人只会显示介绍，按了按钮才接待\n· 给客人直接上齐点单的奖励，也改成先看再确认\n· 手上有别的事要做时，也能点排队的客人看介绍" },
   { id: "2026-12-24-gh-confirm-dev", dev: true, date: "2026-12-24", game: "奥地利大饭店", title: "免费接客加确认（Claude，玩家群反馈）", text: "只改界面 gh/Table.tsx：待办 guest、fill 原来点一下就发 DO，现在先进 guestPanel 或确认面板。接客会补新牌，按错撤不回来。拖客人到桌上仍然直接接待。规则和协议未改。" },
