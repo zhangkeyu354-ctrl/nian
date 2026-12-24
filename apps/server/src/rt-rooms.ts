@@ -13,7 +13,7 @@ const MAX=8;
 type Seat={id:string;token:string;name:string;ready:boolean;disconnectedAt:number|null;bot?:true;/** 自己选的队 */team?:number;/** 自己选的人物 */look?:number}
 type Saved={schema:1;code:string;version:number;gameEpoch:number;rev:number;party:boolean;hostId?:string;players:Seat[];settings:RichSettings;state:State|null;table:Table|null;seq:Record<string,number>;updatedAt:number}
 /** 各种等待，毫秒。站长要改节奏只改这里。 */
-export const RICH_PACE={bot:450,...RICH_LIMIT,offline:12_000,lag:20_000,show:2_300,intro:5_000,/** 被代走过的人，小游戏自动开始后还留几秒给他碰一下屏幕 */nap:15_000};
+export const RICH_PACE={bot:450,...RICH_LIMIT,offline:25_000,lag:20_000,show:2_300,intro:5_000,/** 被代走过的人，小游戏自动开始后还留几秒给他碰一下屏幕 */nap:15_000};
 const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const codePattern=/^[A-HJ-NP-Z2-9]{4}$/;
 function ensure(v:unknown,why:string):asserts v{if(!v)throw Error(why)}
@@ -29,7 +29,7 @@ export class RichRoom{
  private acks=new Map<string,number>();
  private stepAt=Date.now();/** 现在这件事是什么时候发给大家的；重启后不知道就是 0。核对小游戏成绩用它，不能用 openAt：那要等最慢的人画面跟上，先打完的人会被当成作弊。 */private bornAt=0;private readyAt=0;private openAt=0;private dirty=false;private saved=0;
  /** 太久没动的人：下一次只等几秒，自己一动就恢复 */
- private sleepy=new Set<string>();private left=new Map<string,number>();private tableAt=0;
+ private sleepy=new Set<string>();private left=new Map<string,number>();private missed=new Map<string,number>();private sleptAt=new Map<string,string>();/** 上次全桌没人是什么时候：大家陆续回来时，后到的人也有时间连上 */private emptyAt=0;private tableAt=0;
  constructor(public file:Saved,public dir:string){for(const p of file.players)if(!p.bot)this.left.set(p.id,Date.now())}
  get code(){return this.file.code}
  static create(code:string,dir:string,party=false){
@@ -37,7 +37,7 @@ export class RichRoom{
  }
  private live(p:Seat|undefined){return !!p&&(!!p.bot||(this.connections.get(p.id)??0)>0)}
  private here(){return this.file.players.filter(p=>!p.bot&&(this.connections.get(p.id)??0)>0)}
- private away(p:Seat,now=Date.now()){return !p.bot&&!this.live(p)&&now-(this.left.get(p.id)??0)>=RICH_PACE.offline}
+ private away(p:Seat,now=Date.now()){return !p.bot&&!this.live(p)&&now-Math.max(this.left.get(p.id)??0,this.emptyAt)>=RICH_PACE.offline}
  offline(id:string){this.left.set(id,Date.now());this.acks.delete(id)}
  save(){
   const name=join(this.dir,this.code+".json");mkdirSync(this.dir,{recursive:true});
@@ -93,7 +93,7 @@ export class RichRoom{
  snap(token?:string):RichSnapshot{
   const f=this.file,me=this.me(token),seat=me?f.players.indexOf(me):-1;
   return {code:this.code,version:f.version,gameEpoch:f.gameEpoch,party:f.party,hostId:f.hostId??null,mySeat:seat>=0?seat:null,serverNow:Date.now(),
-   players:f.players.map((p,i)=>({id:p.id,name:p.name,seat:i,ready:p.ready||!!p.bot,connected:this.live(p),...(p.bot?{bot:true}:{}),...(p.team!==undefined?{team:p.team}:{}),...(p.look!==undefined?{look:p.look}:{}),...(!p.bot&&this.sleepy.has(p.id)?{away:true}:{})})),
+   players:f.players.map((p,i)=>({id:p.id,name:p.name,seat:i,ready:p.ready||!!p.bot,connected:this.live(p),...(p.bot?{bot:true}:{}),...(p.team!==undefined?{team:p.team}:{}),...(p.look!==undefined?{look:p.look}:{}),...(!p.bot&&this.sleepy.has(p.id)?{away:true}:{}),...(this.missed.has(p.id)?{missed:this.missed.get(p.id)}:{})})),
    settings:f.settings,playing:!!f.state,over:!!f.state?.over,...(me?{nextSeq:f.seq[me.id]!+1}:{})}
  }
  full(seat:number):RichFull|null{const f=this.file;return f.state?{epoch:f.gameEpoch,rev:f.rev,view:viewFor(f.state,seat),table:this.peek(seat)}:null}
@@ -153,7 +153,7 @@ export class RichRoom{
      ensure(f.players.every(x=>x===p||x.ready||x.bot),"请等所有玩家准备");ensure(f.players.every(x=>this.live(x)),"请等玩家回到牌桌");
      const g=f.settings;ensure(!g.team||n>=4&&n%2===0,"两人一队要 4、6 或 8 个人");
      f.state=create(n,randomInt(1,0x7fffffff),{map:g.map,looks:f.players.map(x=>x.look),mode:{cash:g.cash??RULES.cash,len:g.len,goal:g.end==="goal",knock:g.end==="knock",team:g.team,...(g.team?{teams:teamSeats(f.players.map(x=>x.team))}:{}),roles:g.roles}});f.state.ev=[];
-     f.table=null;f.gameEpoch++;f.rev=1;this.acks.clear();this.sleepy.clear();this.stepAt=this.bornAt=Date.now();this.readyAt=0;break
+     f.table=null;f.gameEpoch++;f.rev=1;this.acks.clear();this.sleepy.clear();this.missed.clear();this.stepAt=this.bornAt=Date.now();this.readyAt=0;break
     }
     case "REMATCH":ensure(host&&f.state?.over&&!f.party,"普通房房主可以在整局后重开");this.closeGame();break
    }
@@ -163,18 +163,18 @@ export class RichRoom{
  }
  /* ---------- 棋盘 ---------- */
  /** 执行一步并发给大家。出错时整局保持原样。 */
- private step(seat:number,x:Action):string|null{
+ private step(seat:number,x:Action,/** 真人的回合被代走，告诉大家为什么 */auto=""):string|null{
   const f=this.file,before=structuredClone(f.state!);let e:string|null;
   try{e=apply(f.state!,seat,x)}catch(err){f.state=before;console.warn("大富翁：规则出错",x.a,before.pend?.k,err);return "这一步没成功，请换一个"}
   if(e){f.state=before;return e}
-  const s=f.state!,turned=pendKey(before)!==pendKey(s)||(s.ev.length>0&&!SIDE.has(x.a));
+  const s=f.state!;if(auto)s.ev.unshift({k:"auto",p:seat,text:auto});const turned=pendKey(before)!==pendKey(s)||(s.ev.length>0&&!SIDE.has(x.a));
   if(s.pend?.k!=="mini")f.table=null;
   f.rev++;f.version++;f.updatedAt=Date.now();this.dirty=true;this.onStep(before,s,s.ev,!turned&&(!s.ev.length||SIDE.has(x.a)));
   if(turned){this.stepAt=this.bornAt=Date.now();this.readyAt=0;this.openAt=0;this.shown=0;this.picks={};this.pendRev=f.rev}
   if(s.over){this.save();this.onSeats()}else if(Date.now()-this.saved>2000)this.save();
   return null
  }
- private woke(p:Seat){if(this.sleepy.delete(p.id))this.onSeats()}
+ private woke(p:Seat){const a=this.sleepy.delete(p.id),b=this.missed.delete(p.id);if(a||b)this.onSeats()}
  play(p:Seat,rev:unknown,raw:unknown){
   const s=this.file.state;ensure(s&&!s.over,"这一局已经结束");const x=cleanAction(raw);ensure(x,"操作参数无效");
   const seat=this.file.players.indexOf(p),d=s.pend;
@@ -204,23 +204,26 @@ export class RichRoom{
  tick(now=Date.now()){
   const f=this.file,s=f.state;if(this.dirty&&now-this.saved>2000)this.flush();
   if(!s||s.over||!s.pend)return;
-  if(!this.here().length){this.stepAt=now;this.readyAt=0;if(f.table){f.table=null;this.openAt=0}return}
+  if(!this.here().length){this.emptyAt=now;this.stepAt=now;this.readyAt=0;if(f.table){f.table=null;this.openAt=0}return}
   if(!this.settle(now))return;
   if(s.pend.k==="mini"){this.tickMini(s.pend,now);return}
   const wait=now-this.readyAt;if(wait<RICH_PACE.bot)return;const d=s.pend,key=f.rev;
   for(const seat of waiting(s)){
    const p=f.players[seat]!;if(!this.auto(p,this.readyAt,this.limit(),now))continue;
-   if(!p.bot)this.doze(p);
-   this.byBot(seat,!!p.bot);
+   /* 从哪一回合开始没动的：同一回合里代走好几步，也算这回合才开始 */ const turn=`${s.round}:${s.cur}`;if(!this.sleepy.has(p.id))this.sleptAt.set(p.id,turn);const before=this.sleptAt.get(p.id)!==turn;if(!p.bot)this.doze(p);
+   this.byBot(seat,!!p.bot,before);
    if(d.p>=0||f.rev>key&&f.state!.pend?.k!==d.k)return
   }
  }
+ private dozed(before:boolean){return before?`前面一直没动，这次等了 ${RICH_PACE.idle/1000} 秒，电脑替他走`:`${RICH_PACE.act/1000} 秒没动，电脑替他走这回合`}
  /** 电脑代走一步；代真人走的时候不动他的道具，也不替他谈生意。 */
- private byBot(seat:number,real:boolean){
+ private byBot(seat:number,real:boolean,before=false){
   const s=this.file.state!,x=botAct(s,seat,real?{}:{cards:false,trade:false});
-  if(!this.step(seat,x))return;
+  const p=this.file.players[seat]!,why=real||s.pend?.k!=="act"||x.a!=="roll"?"":this.live(p)?this.dozed(before):"掉线了，电脑替他走这回合";
+  if(why&&!this.live(p))this.missed.set(p.id,(this.missed.get(p.id)??0)+1);
+  if(!this.step(seat,x,why))return;
   // 电脑想做的事不合规矩时，用最稳的选择兜底，不能让全桌卡住
-  for(const y of fallback(s,seat))if(!this.step(seat,y))return;
+  for(const y of fallback(s,seat))if(!this.step(seat,y,why))return;
   console.warn("大富翁：没有可用的代走",s.pend?.k)
  }
  /* ---------- 小游戏 ---------- */

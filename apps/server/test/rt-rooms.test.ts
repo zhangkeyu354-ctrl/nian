@@ -38,6 +38,12 @@ describe("大富翁联机房间", () => {
   }, 60_000);
   it("八个人、第二张地图、角色技能、两人一队", () => { const t = table(3, 5, { map: 1, roles: true, team: true }), s = run(t, human(t)); expect(s.over).toBe(true); }, 90_000);
   it("一个人掉线、一个人一直不动，也能打完", () => { const t = table(3, 0), play = human(t); t.room.connections.delete(t.P[1]!.id); t.room.offline(t.P[1]!.id); const s = run(t, (i) => i === 0 && play(i)); expect(s.over).toBe(true); expect(t.room.snap().players[2]!.away).toBe(true); }, 90_000);
+  it("电脑代走时说明原因；掉线的人回来知道替他走了几回合；全桌断线后先回来的人不会害别人被代走", () => {
+    const set = () => { const t = table(2, 0), f = t.room.file, said: any[] = [], send = t.room.onStep; t.room.onStep = (a, b, ev, q) => { said.push(...ev.filter((x) => x.k === "auto")); send(a, b, ev, q); }; const p = f.state!.cur; f.state!.pend = { k: "act", p }; const pass = (ms: number) => { for (let i = 0; i < ms; i += 250) { go(250); t.P.forEach((x) => t.room.connections.has(x.id) && t.room.caught(x, f.rev)); t.room.tick(); } }; return { t, f, said, p, pass, who: t.P[p]! }; };
+    const a = set(); a.pass(80_000); expect(a.said).toEqual([]); a.pass(12_000); expect(a.said).toMatchObject([{ p: a.p, text: "90 秒没动，电脑替他走这回合" }]); expect(a.t.room.snap().players[a.p]).toMatchObject({ away: true });
+    const b = set(); b.t.room.connections.delete(b.who.id); b.t.room.offline(b.who.id); b.pass(20_000); expect(b.said).toEqual([]); b.pass(8000); expect(b.said[0].text).toContain("掉线了"); expect(b.t.room.snap().players[b.p]!.missed).toBe(1); b.t.room.connections.set(b.who.id, 1); b.t.room.caught(b.who, b.f.rev, true); expect(b.t.room.snap().players[b.p]!.missed).toBeUndefined();
+    const c = set(); for (const x of c.t.P) { c.t.room.connections.delete(x.id); c.t.room.offline(x.id); } c.pass(60_000); expect(c.said).toEqual([]); const other = c.t.P[1 - c.p]!; c.t.room.connections.set(other.id, 1); c.pass(20_000); expect(c.said).toEqual([]);
+  }, 30_000);
   it("没人在线就停住，回来接着玩", () => { const t = table(1, 1); t.room.connections.clear(); t.room.offline(t.P[0]!.id); const r = t.room.file.rev; for (let i = 0; i < 400; i++) { go(250); t.room.tick(); } expect(t.room.file.rev).toBe(r); }, 30_000);
   it("看不到别人的道具、秘密任务和随机种子", () => { const t = table(2, 0), v = t.room.full(0)!.view; expect(v.seed).toBe(0); expect(v.players[1]!.goal).toBe(""); expect(new Set(v.players[1]!.cards)).toEqual(new Set(["remote"])); expect(v.players[0]!.goal).not.toBe(""); expect(t.room.full(-1)!.view.players[0]!.goal).toBe(""); });
   it("坏数据进不来，不是自己的回合不能走", () => {
