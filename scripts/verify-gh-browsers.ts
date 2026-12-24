@@ -45,7 +45,10 @@ async function check(p: Page, where: string) {
     for (const b of document.querySelectorAll<HTMLElement>(".gh-app button")) {
       const r = b.getBoundingClientRect(); if (!r.width) continue; const side = b.closest(".gh-dos,.gh-todos,.gh-opts,.gh-tabs");
       if (!side && (r.left < -1 || r.right > innerWidth + 1)) out.push(`按钮出屏：${b.textContent}`);
-      if (b.scrollWidth > b.clientWidth + 2 && !b.closest(".gh-seats,.gh-queue,.gh-rehearsal") && !b.matches(".gh-room")) out.push(`按钮字放不下：${b.textContent}`);
+      // 「第几轮」的可点范围比牌子大一圈，scrollWidth 会把它算进去，所以改量里面的字
+      const words = document.createRange(); words.selectNodeContents(b);
+      const over = b.matches(".gh-round") ? words.getBoundingClientRect().right > r.right : b.scrollWidth > b.clientWidth + 2;
+      if (over && !b.closest(".gh-seats,.gh-queue,.gh-rehearsal") && !b.matches(".gh-room")) out.push(`按钮字放不下：${b.textContent}`);
     }
     for (const el of document.querySelectorAll<HTMLElement>(".gh-app *")) if (el.childNodes.length && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim()) && parseFloat(getComputedStyle(el).fontSize) < 12) { out.push(`字小于 12px：${el.className || el.tagName} ${el.textContent!.slice(0, 12)}`); break; }
     return out;

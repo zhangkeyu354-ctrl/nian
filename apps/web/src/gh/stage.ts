@@ -11,7 +11,7 @@ import { CONFETTI, Particles } from "./particles.ts";
 import { TIME } from "./Scene.tsx";
 import { cue } from "./sfx.ts";
 
-export interface Banner { id: number; kind: "group" | "goal" | "celeb" | "key" | "ball" | "hotel" | "order"; card?: number; level?: number; dances?: boolean; title: string; text: string; seat: number; who?: number; color?: string }
+export interface Banner { id: number; kind: "group" | "goal" | "celeb" | "key" | "ball" | "hotel" | "order" | "turn"; card?: number; level?: number; dances?: boolean; title: string; text: string; seat: number; who?: number; color?: string }
 type Spot = { left: number; top: number; width: number; height: number };
 const mid = (r: Spot) => [r.left + r.width / 2, r.top + r.height / 2] as const;
 const at = (n: Element | null | undefined): Spot | null => { const r = n?.getBoundingClientRect(); return r && r.width ? { left: r.left, top: r.top, width: r.width, height: r.height } : null; };
@@ -205,8 +205,13 @@ export function useStaged(live: GhSnapshot | null, root: RefObject<HTMLElement |
         const own = events.every(e => e.p === me), wait = own ? 0 : beatMs(events) * k;
         if (wait) await new Promise<void>(r => { nap.current = r; setTimeout(r, wait); });
       }
-      const s = next.view, me = next.players.findIndex(p => p.id === next.mySeat), mine = s?.phase === "turn" && s.actor === me ? `${next.match}:${s.round}:${s.players[me].dice.length}` : "";
-      if (mine && !turn.current) { cue("turn"); haptic("turn"); } turn.current = mine;
+      const s = next.view, me = next.players.findIndex(p => p.id === next.mySeat), mine = s?.phase === "turn" && s.actor === me ? `${next.match}:${s.round}:${s.players[me].dice.length}:${s.turn.die}` : "";
+      if (mine && mine !== turn.current && !s!.turn.die && events[0]?.t !== "undo") {
+        cue("turn"); haptic("turn");
+        // 单人局只有一个对手，来回很快，不用每次都喊
+        if (fresh && !s!.solo && !document.hidden) { const one: Banner = { id: id.current++, kind: "turn", title: turn.current ? "又轮到你了" : "轮到你了", text: `拿第 ${s!.players[me].dice.length + 1} 颗骰子`, seat: me }; setBanner(one); setTimeout(() => setBanner(x => x?.id === one.id ? null : x), 1100); }
+      }
+      turn.current = mine;
     }
     running.current = false;
   };
