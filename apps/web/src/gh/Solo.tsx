@@ -26,7 +26,7 @@ export const Star = ({ off, size = 18 }: { off?: boolean; size?: number }) => <s
 
 /** 指令卡上的客人：一顶颜色帽子加名牌；带舞者的多一对舞伴。 */
 function Caller({ tone, far }: { tone: string; far: number }) {
-  return <span className="gh-caller"><svg width="34" height="34" viewBox="0 0 34 34" stroke={INK} strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true"><path d="M5 32c0-8 5-11 12-11s12 3 12 11z" fill={TONE[tone]}/><circle cx="17" cy="13.500" r="7" fill="#f0cda2"/><path d="M8 10h18M11 10l1-7h10l1 7z" fill={TONE[tone]}/>{tone === "?" && <text x="17" y="31" textAnchor="middle" fontSize="11" fontWeight="700" fill={INK} stroke="none">?</text>}</svg>
+  return <span className="gh-caller"><svg width="34" height="34" viewBox="0 0 34 34" stroke={INK} strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true"><path d="M5 32c0-8 5-11 12-11s12 3 12 11z" fill={TONE[tone]}/><circle cx="17" cy="13.500" r="7" fill="#f0cda2"/><path d="M8 10h18M11 10l1-7h10l1 7z" fill={TONE[tone]}/>{tone === "?" && <text x="17" y="31" textAnchor="middle" fontSize="13" fontWeight="700" fill={INK} stroke="none">?</text>}</svg>
     {far > 0 && <i><Icon k="dance" size={20}/>{far > 1 ? "再下一座" : "下一座"}</i>}</span>;
 }
 const NAME: Record<string, string> = { B: "蓝色客人", R: "红色客人", Y: "黄色客人", G: "绿色客人", "?": "分最高的客人" };
