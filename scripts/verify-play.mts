@@ -60,7 +60,7 @@ async function monkey(p: Page, who: string, rand: () => number, bad: string[], s
 }
 
 /** 2026-12-24 查出、还没修的：全桌掉线再回来会被电脑抢着代走。只提醒，不算没通过；修好一款就从这里删掉一款，不要往里加新的 */
-const KNOWN_TAKEOVER = new Set<string>(["mi", "lv", "gh", "we", "uc"]);
+const KNOWN_TAKEOVER = new Set<string>([]);
 /** 两份局面第一处不一样在哪，方便去代码里找 */
 function diff(a: unknown, b: unknown, at = ""): string {
   if (a && b && typeof a === "object" && typeof b === "object") { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const d = diff((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], at ? at + "." + k : k); if (d) return d; } return ""; }

@@ -1,3 +1,4 @@
+import { afterEmpty } from "./empty-table.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -100,6 +101,12 @@ export class WeRoom{
   private remember(){
     const f=this.file, w=f.state?.word;
     if(w&&f.used[f.used.length-1]!==w){f.used=[...f.used.filter(x=>x!==w),w].slice(-400);this.save();}
+  }
+  /** 全桌都掉线后第一个人回来：倒计时已经过点的，先别替还没连上的人跳过。 */
+  welcomeBack(){
+    const s=this.file.state;if(!s||s.deadline===null)return;
+    const deadline=afterEmpty(s.deadline,this.now());if(deadline===s.deadline)return;
+    this.transact(()=>{s.deadline=deadline;});
   }
   tick(){
     const s=this.file.state,now=this.now();
@@ -217,7 +224,7 @@ export function attachWe(io:Server,directory:string,options:Options={}){
       if(socket.data.weRoom===r&&socket.data.weToken===token)return;
       leave();socket.data.weRoom=r;socket.data.weToken=token;socket.join(channel(r.code));
       const id=r.me(token)?.id??null;socket.data.wePlayerId=id;
-      if(id){r.connections.set(id,(r.connections.get(id)??0)+1);}
+      if(id){if(!r.connections.size)r.welcomeBack();r.connections.set(id,(r.connections.get(id)??0)+1);}
       broadcast(r);
     };
     const on=(event:string,fn:(req:Record<string,unknown>)=>object)=>{

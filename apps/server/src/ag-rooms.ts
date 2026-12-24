@@ -192,8 +192,10 @@ export class AgRoom {
     return this.table.waiting().filter(i => { const p = this.seatAt(i); return !p.bot && this.live(p) && !this.takeover.has(p.id); });
   }
   private seconds(at: number) { return Math.max(0, Math.ceil((at - this.now()) / 1000)); }
+  /** 全桌都不在时不算任何人掉线多久：从有人回来起，还没到的人重新等满时间。 */
   private trackAway() {
-    for (const p of this.file.players) if (this.live(p)) this.away.delete(p.id); else if (!this.away.has(p.id)) this.away.set(p.id, this.now());
+    const empty = !this.humansHere();
+    for (const p of this.file.players) if (this.live(p)) this.away.delete(p.id); else if (empty || !this.away.has(p.id)) this.away.set(p.id, this.now());
   }
   private auto(i: number) { const p = this.seatAt(i); return !!p.bot || this.takeover.has(p.id) || !this.live(p) && this.now() - (this.away.get(p.id) ?? this.now()) >= AG_OFFLINE_MS; }
   /** 定时推进：电脑和断线代打；顺手存盘，没人时放下牌局。返回画面有没有变。 */

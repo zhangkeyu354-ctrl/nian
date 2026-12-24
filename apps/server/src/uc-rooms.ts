@@ -1,3 +1,4 @@
+import { afterEmpty } from "./empty-table.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -89,6 +90,12 @@ export class UcRoom{
         applyUc(f.state!,id,action,this.now(),isHost);
       }
     });
+  }
+  /** 全桌都掉线后第一个人回来：倒计时已经过点的，先别替还没连上的人跳过。 */
+  welcomeBack(){
+    const s=this.file.state;if(!s||s.deadline===null||s.phase==="reveal")return;
+    const deadline=afterEmpty(s.deadline,this.now());if(deadline===s.deadline)return;
+    this.transact(()=>{s.deadline=deadline;});
   }
   tick(){
     const s=this.file.state,now=this.now();
@@ -191,7 +198,7 @@ export function attachUc(io:Server,directory:string,options:Options={}){
       if(socket.data.ucRoom===r&&socket.data.ucToken===token)return;
       leave();socket.data.ucRoom=r;socket.data.ucToken=token;socket.join(channel(r.code));
       const id=r.me(token)?.id??null;socket.data.ucPlayerId=id;
-      if(id){r.connections.set(id,(r.connections.get(id)??0)+1);}
+      if(id){if(!r.connections.size)r.welcomeBack();r.connections.set(id,(r.connections.get(id)??0)+1);}
       broadcast(r);
     };
     const on=(event:string,fn:(req:Record<string,unknown>)=>object)=>{
