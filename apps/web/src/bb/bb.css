@@ -122,6 +122,10 @@
   .bb-table:is([data-rows="1"], [data-rows="2"]) .bb-stands .bb-stand { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; border-width: 3px 6px 4px; border-image-width: 16px; } .bb-table:is([data-rows="1"], [data-rows="2"]) .bb-stands .bb-row { border-width: 3px 5px 4px; --tw: clamp(14px, min(calc((100cqw - 104px) / var(--n)), calc((100cqh / var(--r) - 21px) / 1.66)), 46px); }
   .bb-table:is([data-rows="1"], [data-rows="2"]) .bb-stands .bb-who { flex-wrap: wrap; gap: 0 3px; min-height: 0; padding: 0; font-size: 13px; line-height: 15px; } .bb-table:is([data-rows="1"], [data-rows="2"]) .bb-stands .bb-who em { padding: 0 3px; line-height: 15px; } .bb-table:is([data-rows="1"], [data-rows="2"]) .bb-stands .bb-who b { max-width: 56px; } .bb-table:is([data-rows="1"], [data-rows="2"]) .bb-stands .bb-who[data-doer] b { max-width: 57px; padding: 0 2px; } .bb-table:is([data-rows="1"], [data-rows="2"]) .bb-stands .bb-who b.sub { max-width: none; } .bb-table:is([data-rows="1"], [data-rows="2"]) .bb-stands :is(.bb-hatbox, .bb-hat, .bb-role) { width: 17px; height: 17px; }
 }
+/* 名字旁边还有提示、数字牌的（22、65、67 关）：左边放不下，还是名字在上、线在下 */
+@container stands (max-height: 290px) {
+  .bb-table[data-rows] .bb-stands .bb-stand:has(.bb-side, .bb-hold) { display: block; } .bb-table[data-rows] .bb-stands .bb-stand:has(.bb-side, .bb-hold) .bb-who { flex-wrap: nowrap; min-height: 18px; line-height: 16px; } .bb-table[data-rows] .bb-stands .bb-stand:has(.bb-side, .bb-hold) .bb-side { line-height: 16px; } .bb-table[data-rows] .bb-stands .bb-stand:has(.bb-side, .bb-hold) .bb-hold i { height: 17px; min-width: 15px; font-size: 14px; }
+}
 
 /* ── 引爆面板 ── */
 .bb-left { flex: none; }
@@ -249,6 +253,7 @@
   .bb-acts:has(.bb-chips) { display: flex; flex-wrap: nowrap; } .bb-app .bb-acts .bb-chip { height: 42px; min-height: 0; line-height: 16px; } .bb-acts > .bb-chips { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; max-width: calc(100% - 138px); margin: 0; padding: 0; } .bb-acts:has(.bb-chips) > .bb-go { flex: 1 0 130px; } .bb-app .bb-acts:has(.bb-chips) .bb-go .main:disabled { padding-inline: 0; font-size: 14px; white-space: nowrap; } .bb-acts:has(.bb-go > :nth-child(2)) > .bb-chips { display: none; } .bb-acts:has(.bb-chip:nth-child(2)):has(.bb-go > .main:only-child:disabled) > .bb-chips { max-width: none; } .bb-acts:has(.bb-chip:nth-child(2)) > .bb-go:has(> .main:only-child:disabled) { display: none; }
   .bb-plate { flex-wrap: nowrap; } .bb-plate > small { flex: 0 1 auto; min-width: 4em; line-height: 1.2; } .bb-cards, .bb-cards[data-small] { flex-wrap: nowrap; gap: 2px; min-width: 0; } .bb-app .bb-cards .bb-card { min-width: 19px; height: 25px; padding: 0 1px; font-size: 18px; } .bb-walk { height: 37px; } .bb-walk > span { height: 18px; } .bb-walk i { bottom: 15px; width: 23px; height: 23px; }
   .bb-app .bb-go .main { height: 46px; min-height: 0; padding: 0; border-width: 6px 11px; font-size: 14.5px; line-height: 1.15; }
+  .bb-app :is(.bb-vals, .bb-picks) button { min-height: 0; height: 42px; padding-block: 0; line-height: 16px; } .bb-table[data-mine="2"] .bb-hand { gap: 3px; padding-top: 2px; }
 }
 /* ── 横屏、电脑：左边机器，右边线架 ── */
 @container bb (min-width: 620px) {
