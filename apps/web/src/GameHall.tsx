@@ -962,7 +962,6 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
         <h3>更多</h3>
         <div className="me-list">
           <HomeScreenRow />
-          <a className="me-row" href="/offline/" data-testid="me-offline"><span>离线版<small>坐飞机没有网，也能和电脑玩。要提前下载</small></span><em aria-hidden="true">›</em></a>
           <button type="button" className="me-row" onClick={() => { haptic("tap"); group.current?.showModal(); }}><span>加玩家群</span><em aria-hidden="true">›</em></button>
           <button type="button" className="me-row" onClick={() => { haptic("tap"); setFb(true); }}><span>提建议、报问题</span><em aria-hidden="true">›</em></button>
           <button type="button" className="me-row" data-testid="me-notices" onClick={() => { haptic("tap"); notices.current?.showModal(); store.set("hall:seen", latest); setUnread(false); }}><span>更新公告</span>{unread && <b className="me-unread">有新的</b>}<em aria-hidden="true">›</em></button>
