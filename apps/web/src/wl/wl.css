@@ -149,6 +149,8 @@
 .wl-slot[data-slot="left"] { left: -1%; top: 35%; }
 .wl-slot[data-slot="right"] { right: -1%; top: 35%; }
 .wl-slot[data-slot="bottom"] { left: 28%; bottom: 0; }
+/* 树苗矮，住户跟着往下站 */
+.wl-tree[data-sp="sapling"] .wl-slot[data-slot="top"] { top: 17%; } .wl-tree[data-sp="sapling"] .wl-slot:is([data-slot="left"], [data-slot="right"]) { top: 45%; }
 .wl-lives { position: absolute; inset: 0; transform: translateX(calc((var(--i) - (var(--n) - 1) / 2) * 24%)) scale(calc(1 - (var(--n) - 1) * .09)); }
 .wl-lives img { width: 100%; height: 100%; filter: drop-shadow(0 calc(var(--t) * .012) calc(var(--t) * .012) #1d2b1788); }
 /* 住户轻轻呼吸，会飞的浮着 */
