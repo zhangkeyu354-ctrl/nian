@@ -1,7 +1,7 @@
 // 电脑对手：看几步以内的得失做决定。style 用来模拟不同打法，查有没有一种打法稳赢。
 import { STREETS, TILES, type TileId } from "./map.ts";
 import { CARD, CHANCES, GOD, MAGICS, MINIS, type BigType, type CardId, type Fx } from "./content.ts";
-import { RULES, ahead, allied, alive, barred, bjTotal, blast, buildCost, buyCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, destPrize, freeShares, halted, inside, handCap, hasSet, lotValue, mapOf, nearGod, maxDice, mindScores, nextOf, owned, ranks, rentFor, rentOf, scapegoats, siteLots, streetsOf, sweepable, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
+import { RULES, ahead, allied, alive, barred, bjTotal, blast, buildCost, buyCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, destPrize, freeShares, halted, inside, handCap, hasSet, lotValue, mapOf, nearGod, maxDice, mindScores, nextOf, owned, ranks, inReach, rentFor, rentOf, scapegoats, siteLots, streetsOf, sweepable, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
 export interface Style { build?: number; stock?: number; buy?: boolean; cards?: boolean; route?: "big" | "mid" | "small"; dice?: number; bigType?: BigType; skill?: number; trade?: boolean; chain?: boolean; /** 只保这个恶人；none 是谁也不保 */ crook?: string; random?: boolean; /** 从来不买也不用的道具 */ ban?: CardId[] }
 const R = Math.random;
 let rand = R; export const setRandom = (f: () => number) => (rand = f);
@@ -89,7 +89,7 @@ function pickCard(s: State, p: number, top: number, st: Style): Action | null {
     if (!cardPlayable(s, p, id) || (CARD[id].target === "player" && barred(s, p, id, top))) continue; const c = { a: "card", card: id };
     const best = owned(s, p).filter((t) => canBuild(s, p, t)).sort((a, b) => TILES[b].price - TILES[a].price)[0];
     const foe = Object.keys(s.props).filter((t) => foes.includes(s.props[t].owner) && s.props[t].lv > 0).sort((a, b) => s.props[b].lv * TILES[b].price - s.props[a].lv * TILES[a].price)[0];
-    const near = ahead(P.pos, 10, s).filter((t) => t !== start && !s.blocks[t]);
+    const near = inReach(s, p, id).filter((t) => t !== start && !s.blocks[t]);
     if (id === "build" && best) return { ...c, tile: best, type: bigType(st) };
     if (id === "monster" && foe && s.props[foe].lv >= 2) return { ...c, tile: foe };
     if (id === "wreck" && foe && s.props[foe].lv >= 2) return { ...c, tile: foe };
@@ -101,8 +101,8 @@ function pickCard(s: State, p: number, top: number, st: Style): Action | null {
     if (id === "remodel") { const t = P.pos, q = s.props[t]; if (q.owner !== p) { if (foes.includes(q.owner) && q.lv >= 2) return c; } else if (st.chain !== false && TILES[t].kind === "lot" && q.type !== "chain") { const n = chains(s, p); if ((n + 1) * chainRent(n + 1) - n * chainRent(n) > rentOf(s, t) * 1.2) return c; } }
     if (id === "invite" && GOD[s.gods[nearGod(s, p)!]].good && (!P.god || !GOD[P.god.id].good)) return c;
     if (id === "raise") { const S = streets.filter((S) => S.tiles.some((t) => s.props[t]?.owner === p && s.props[t].lv > 1)).sort((a, b) => b.price - a.price)[0]; if (S) return { ...c, street: S.id }; }
-    if (id === "seal") { const S = streets.filter((S) => S.tiles.some((t) => near.includes(t) && s.props[t] && s.props[t].owner !== p && s.props[t].lv > 1))[0]; if (S) return { ...c, street: S.id }; }
-    if ((id === "block" || id === "mine") && rand() < 0.4) { /* 路障放在自己的地前；地雷要放在某个对手前面、自己够不着的地方，不然先炸到自己 */ const reach = ahead(P.pos, 6 * maxDice(P), s), t = near.find((t) => !reach.includes(t) && (id === "block" ? s.props[t]?.owner === p : true) && foes.some((i) => s.players[i].pos !== P.pos && ahead(s.players[i].pos, 6, s).includes(t))); if (t && walkEV(s, p, 1, {}) < 5000) return { ...c, tile: t }; }
+    if (id === "seal") { const S = streets.filter((S) => S.tiles.some((t) => ahead(P.pos, 10, s).includes(t) && s.props[t] && s.props[t].owner !== p && s.props[t].lv > 1))[0]; if (S) return { ...c, street: S.id }; }
+    if ((id === "block" || id === "mine") && rand() < (P.role === "cowboy" ? 0.8 : 0.4)) { /* 路障放在自己的地前；地雷要放在某个对手前面、自己够不着的地方，不然先炸到自己 */ const mine = ahead(P.pos, 6 * maxDice(P), s), t = near.find((t) => !mine.includes(t) && (id === "block" ? s.props[t]?.owner === p : true) && foes.some((i) => s.players[i].pos !== P.pos && ahead(s.players[i].pos, 6, s).includes(t))); if (t && walkEV(s, p, 1, {}) < 5000) return { ...c, tile: t }; }
     if (id === "remote") { let b = 0, v = 500; for (let n = 1; n <= 6; n++) { const e = walkEV(s, p, n, {}); if (e > v) { v = e; b = n; } } if (b) return { ...c, n: b }; }
     if (id === "swap") { const far = (t: TileId) => ahead(t, 14).includes(start), o = foes.find((i) => far(s.players[i].pos) && !s.players[i].where); if (o !== undefined && !far(P.pos)) return { ...c, to: o }; }
     if (id === "trade") { const a = owned(s, p).filter((t) => !s.props[t].mort), g = mapOf(s).props.filter((t) => s.props[t] && foes.includes(s.props[t].owner) && !s.props[t].mort); for (const m of a) for (const t of g) if (Math.abs(TILES[m].price - TILES[t].price) <= 500 && lotValue(s, t) - lotValue(s, m) > 1000) return { ...c, tile: t, mine: m }; }
@@ -110,7 +110,7 @@ function pickCard(s: State, p: number, top: number, st: Style): Action | null {
     if (id === "stay") { const q = s.props[P.pos]; if (q?.owner === p && q.lv < 5 && !q.type && !q.mort) return { ...c, to: p }; const o = foes.find((i) => { const t = s.players[i].pos; return s.props[t]?.owner === p && rentOf(s, t) > 700; }); if (o !== undefined) return { ...c, to: o }; }
     if (id === "angel" || id === "devil") { const lv = (S: (typeof streets)[number], me: boolean) => S.tiles.filter((t) => s.props[t] && (s.props[t].owner === p) === me && (id === "angel" ? s.props[t].lv < 5 && !s.props[t].type : s.props[t].lv > 0)).length * S.price; const g = (S: (typeof streets)[number]) => (id === "angel" ? 1 : -1) * (lv(S, true) - lv(S, false)); const S = [...streets].sort((a, b) => g(b) - g(a))[0]; if (g(S) >= 2400) return { ...c, street: S.id }; }
     if (id === "missile") { const t = near.find((t) => { const l = blast(t); return !l.some((x) => s.props[x]?.owner === p && s.props[x].lv) && l.filter((x) => s.props[x]?.lv).length + 2 * foes.filter((i) => l.includes(s.players[i].pos)).length >= 2; }); if (t) return { ...c, tile: t }; }
-    if (id === "doll" && (P.bomb || sweepable(s, p).some((t) => s.blocks[t] || s.npcs[t] || !GOD[s.gods[t]].good))) return c;
+    if (id === "doll" && (P.bomb || P.role === "tinker" || sweepable(s, p).some((t) => s.blocks[t] || s.npcs[t] || !GOD[s.gods[t]].good))) return c;
     if (id === "warp" && ahead(s.dest, 1).length && !ahead(P.pos, 8).includes(s.dest)) { const t = TILES[s.dest].prev[0]; if (t !== start && rand() < 0.5) return { ...c, to: p, tile: t }; }
     if (id === "ally") { const o = foes.filter((i) => !allied(s, p, i)).sort((a, b) => owned(s, b).length - owned(s, a).length)[0]; if (o !== undefined && rand() < 0.3) return { ...c, to: o }; }
     if (id === "hammer" && foes.includes(s.props[P.pos].owner)) return c;

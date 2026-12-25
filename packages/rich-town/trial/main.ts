@@ -1,5 +1,5 @@
 // 试玩版：一个人对电脑，规则全部走正式引擎。画面是手绘舞台（stage/），显卡不支持的设备退回平面地图。
-import { BIG, BIGS, CARD, CHANCES, COMPANIES, CROOK, CROOKS, FIRMS, GOD, GODS, CARDS, HORSES, HORSE_NAMES, MAGICS, MAPS, MINIS, miniPay, NEWS, NPC, NPCS, PET, PETS, POLICIES, ROLE, ROLES, ROUNDS, RULES, SHORT, STREETS, TASKS, TILES, ahead, alive, allied, seatAt, apply, barred, turnOrder, place, bjTotal, goalText, targetOf, botAct, buildCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, change, halted, inside, create, destPrize, diceEV, freeShares, handCap, income, leader, lotValue, mapOf, ranks, soonText, maxDice, mindScores, needType, netValue, nextOf, owned, paidPrice, rentFor, rentOf, scapegoats, siteLots, stationName, streetsOf, teamOf, upCost, waiting, worth, type Action, type BigType, type CardId, type Ev, type MiniId, type Mode, type Pend, type Prop, type Stake, type State, type Table, type TileId, isTable, patch, tableWaits } from "../src/index.ts";
+import { BIG, BIGS, CARD, CHANCES, COMPANIES, CROOK, CROOKS, FIRMS, LOOKS, GOD, GODS, CARDS, HORSES, HORSE_NAMES, MAGICS, MAPS, MINIS, miniPay, NEWS, NPC, NPCS, PET, PETS, POLICIES, ROLE, ROLES, ROUNDS, RULES, SHORT, STREETS, TASKS, TILES, ahead, inReach, reachOf, alive, allied, seatAt, apply, barred, turnOrder, place, bjTotal, goalText, targetOf, botAct, buildCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, change, halted, inside, create, destPrize, diceEV, freeShares, handCap, income, leader, lotValue, mapOf, ranks, soonText, maxDice, mindScores, needType, netValue, nextOf, owned, paidPrice, rentFor, rentOf, scapegoats, siteLots, stationName, streetsOf, teamOf, upCost, waiting, worth, type Action, type BigType, type CardId, type Ev, type MiniId, type Mode, type Pend, type Prop, type Stake, type State, type Table, type TileId, isTable, patch, tableWaits } from "../src/index.ts";
 import { RICH_LIMIT as LIMIT, type RichFull, type RichSnapshot, type RichStep, type RichTable } from "../../shared/src/rich-town-protocol.ts";
 import { playTable } from "./table.ts";
 import { PLAY, botMini, show, tomb, tombFall } from "./minis.ts";
@@ -8,7 +8,7 @@ import { layout, rect, view } from "./turn.ts";
 import { SUPPORT, Stage, portraits, type Level } from "./stage/stage.ts";
 import { dice, pic, seeded, self, shout } from "./doodle.ts";
 import { backdrop } from "./scenes.ts";
-import { wear } from "./stage/art.ts"; import { cardFace, kindOf } from "./cardart.ts";
+import { wear, worn } from "./stage/art.ts"; import { cardFace, kindOf } from "./cardart.ts";
 import { brisk, muteAll, rest, sample, setSound, snd, sound, voice, watchSound } from "./sound.ts";
 import { frames } from "./stage/frame.ts";
 import { OWNER, dark } from "./stage/pen.ts";
@@ -56,7 +56,7 @@ function drawMap() {
   o.push("</svg>"); $("map").innerHTML = o.join("");
 }
 $("map").onclick = (e) => { const t = (e.target as Element).closest("[data-t]")?.getAttribute("data-t"); if (!t) return; if (picking) { if (picking.ok.has(t)) { const f = picking.f; picking = null; f(t); } return; } tileInfo(t); };
-function pickTile(msg: string, l: TileId[], f: (t: TileId) => void) { close(); if (!l.length) { toast("现在没有合适的格子"); return; } picking = { ok: new Set(l), f, msg }; st?.mark(l); draw(); }
+function pickTile(msg: string, l: TileId[], f: (t: TileId) => void, cols?: string[]) { close(); if (!l.length) { toast("现在没有合适的格子"); return; } picking = { ok: new Set(l), f, msg }; st?.mark(l, false, cols); draw(); }
 
 /* ---------- 面板 ---------- */
 /** 玩家身上的状态，做成小标签。 */
@@ -157,11 +157,11 @@ async function playEv(l: Ev[], my: number) {
 }
 /** 小游戏赢的人回到棋盘上得意一下；平手就不演。 */
 async function champion(x: Ev, my: number) { const [a, b] = x.rank as number[], sc = x.scores as Record<number, number>; if (my !== gen || sc[a] === sc[b] || s.players[a].out) return; speak(a, line(a, "win"), "good"); if (st) { st.face(a); await st.sleep(300); await st.perform(a, true); await st.sleep(350); } else await wait(700); }
-const speak = (p: number, t: string, mood: string) => { voice(p, t, mood === "bad"); if (st) { st.say(p, t, mood); return; } bubble[p] = { t, mood, end: Date.now() + 2400 }; drawMap(); };
+const speak = (p: number, t: string, mood: string) => { voice(worn(p), t, mood === "bad"); if (st) { st.say(p, t, mood); return; } bubble[p] = { t, mood, end: Date.now() + 2400 }; drawMap(); };
 /** 碰上大事，各人说各人的话。房东的话由他冒出来收租时自己说。 */
 function react(x: Ev) {
   const chat = (p: number, k: Cue, odds: number, mood = "good") => { if (Math.random() < odds) speak(p, line(p, k), mood); }, n = x.n as number, p = x.p!;
-  if (x.k === "rent") { const o = x.to as number; if (n > 400 && Math.random() < 0.75) { const t = line(o, "rent"); if (st) { st.hostLine = t; setTimeout(() => voice(o, t), fast ? 300 : 700); } else speak(o, t, "good"); } if (n > 1200) chat(p, "pay", 0.7, "bad"); }
+  if (x.k === "rent") { const o = x.to as number; if (n > 400 && Math.random() < 0.75) { const t = line(o, "rent"); if (st) { st.hostLine = t; setTimeout(() => voice(worn(o), t), fast ? 300 : 700); } else speak(o, t, "good"); } if (n > 1200) chat(p, "pay", 0.7, "bad"); }
   else if (x.k === "broke" || x.k === "out") chat(p, "broke", 1, "bad"); else if (x.k === "reach") chat(p, "reach", 0.8); else if ((x.k === "jump" || x.k === "wreck") && x.p !== undefined && /医院|监狱|外星|传送|少了/.test(String(x.text))) chat(p, "hurt", 0.4, "bad");
 }
 const setFast = (v: boolean) => { fast = v; if (st) st.speed = v ? 0.42 : 1; };
@@ -262,7 +262,7 @@ function useCard(c: CardId) {
     case "steps": dialog("走几步？", `<div class="list">${[1, 2, 3, 4, 5, 6].map((n) => { const e = [...new Set(reach(me().pos, n))]; return item(`${n} 步`, "到 " + e.map((t) => `${TILES[t].name}${s.props[t] && s.props[t].owner !== I ? `（付 ${fm(rentOf(s, t, n))}）` : ""}`).join(" 或 "), [["走", () => go({ n }), "alt"]]); }).join("")}</div>`); break;
     case "own": pickTile("点一块自己的地，免费加盖", siteLots(s, I), (tile) => (needType(s, tile) ? bigPick(tile, (type) => go({ tile, type }), "park") : go({ tile }))); break;
     case "foe": pickTile("点一块别人有楼的地", foe.filter((t) => tall(s.props[t]) && !((c === "hammer" || c === "guest") && s.props[t].mort)), (tile) => go({ tile })); break;
-    case "near": pickTile("点前方 10 格以内的格子", ahead(me().pos, 10, s).filter((t) => t !== mapOf(s).start && (c === "missile" || !s.blocks[t])), (tile) => go({ tile })); break;
+    case "near": { const l = inReach(s, I, c), n = reachOf(me(), c), front = ahead(me().pos, n, s); pickTile(`${n} 格以内都行。黄箭头在你前面，蓝箭头在你后面`, l, (tile) => go({ tile }), l.map((t) => (front.includes(t) ? "#ffc52e" : "#3f8efc"))); break; }
     case "land": { const plain = (t: TileId) => TILES[t].kind === "lot" && !s.props[t].type, fit = (m: TileId, t: TileId) => !s.props[m].mort && !s.props[t].mort && (c === "trade" ? Math.abs(TILES[m].price - TILES[t].price) <= 500 : plain(m) && plain(t) && s.props[m].lv !== s.props[t].lv && Math.abs(s.props[m].lv - s.props[t].lv) <= 2); pickTile("先点你想要的别人的地", foe.filter((t) => owned(s, I).some((m) => fit(m, t))), (tile) => pickTile("再点拿去换的自己的地", owned(s, I).filter((m) => fit(m, tile)), (mine) => go({ tile, mine }))); break; }
     case "street": dialog("选一条街", `<div class="list">${streetsOf(s).filter((S) => S.tiles.some((t) => s.props[t])).map((S) => item(S.name, S.tiles.map((t) => `${TILES[t].name}${s.props[t] ? `（${NM[s.props[t].owner]} ${s.props[t].lv} 层）` : ""}`).join("、"), [["选", () => go({ street: S.id }), "alt"]])).join("")}</div>`); break;
     case "company": dialog("选一家公司", `<div class="list">${COMPANIES.map((n, i) => item(n, `现价 ${s.price[i].toFixed(1)}${halted(s, i) ? `，正在${halted(s, i) > 0 ? "涨" : "跌"}停` : ""}，你有 ${me().stocks[i]} 股`, [["选", () => go({ co: i }), "alt"]])).join("")}</div>`); break;
@@ -366,7 +366,7 @@ const miniResult = (x: Ev) => new Promise<void>((done) => { const ok = later(don
 /** 外面那层网页给的：交操作、交小游戏成绩、说自己播到第几步了、重新要整局、打开房间菜单。返回的文字是出错原因。 */
 export interface Host { play(rev: number, a: Action): Promise<string | null>; mini(v: number): Promise<string | null>; ack(rev: number, wake?: boolean): void; resync(): void; menu(): void; again(): void; canAgain(): boolean }
 /** 棋盘给外面那层网页的。 */
-export interface Board { /** 候场时当背景：慢慢转着看这张地图 */ idle(map: number): void; open(h: Host, r: RichSnapshot, f: RichFull): void; full(f: RichFull): void; step(q: RichStep): void; table(q: RichTable): void; room(r: RichSnapshot): void; /** 八个人物的头像，候场选人用 */ faces(): string[] }
+export interface Board { /** 候场时当背景：慢慢转着看这张地图 */ idle(map: number): void; open(h: Host, r: RichSnapshot, f: RichFull): void; full(f: RichFull): void; step(q: RichStep): void; table(q: RichTable): void; room(r: RichSnapshot): void; /** 所有人物的头像，候场选人用 */ faces(): string[] }
 let net: Host | null = null, room: RichSnapshot | null = null, rev = 0, epoch = 0, queue: RichStep[] = [], pumping = false, sending = false, due = 0, miniNo = 0, tb: { t: Table | null; at: number } = { t: null, at: 0 }, tbWake: (() => void)[] = [];
 /** 现在是不是在等自己。 */
 const mine = () => { const d = s?.pend; return !!d && !s.over && I >= 0 && (d.k === "mini" && tb.t ? (tableWaits(tb.t).includes(I) || (!d.who.includes(I) && waiting(s).includes(I))) : d.p < 0 ? waiting(s).includes(I) : d.p === I); };
@@ -472,7 +472,7 @@ const set: { n: number; map: number; end: "round" | "goal" | "knock"; len: "shor
 function begin(n = set.n, rounds?: number, map = set.map, mode: Mode = { len: set.len, goal: set.end === "goal", knock: set.end === "knock", team: set.team, roles: set.roles }) {
   gen++; $("app").classList.remove("off"); busy = miniOn = false; picking = null; bubble = {}; s = create(n, Math.floor(Math.random() * 1e9), { rounds, map, mode }); pos = s.players.map((P) => P.pos); log = [opening()]; close(); save(); open(); draw(); void loop();
 }
-function open() { wear(s.looks); face = portraits(8); seen = null; lead = { p: -1, left: 0 }; st?.load(s); }
+function open() { wear(s.looks); if (!net) s.looks?.forEach((l, i) => (NM[i] = i === I ? "你" : LOOKS[l].name)); face = portraits(8); seen = null; lead = { p: -1, left: 0 }; st?.load(s); }
 function start() {
   let old: { s: State; log: string[] } | null = null; try { old = JSON.parse(localStorage.getItem("rich-town-trial-8") ?? "null"); } catch { /* 忽略 */ } const team = set.n >= 4 && set.n % 2 === 0; if (!team) set.team = false;
   const seg = (t: string, l: [string, () => void, boolean][]) => `<h3 style="margin-top:12px;font-size:16px">${t}</h3><div class="row seg">${l.map(([x, f, on]) => B([x, () => { f(); start(); }, on ? "alt" : ""])).join("")}</div>`;
@@ -494,6 +494,6 @@ async function boot() {
     st.info = (p) => { const P = s?.players[p]; return { sub: lead.p === p && lead.left ? `还剩 ${lead.left} 步` : P?.bomb ? `炸弹 ${P.bomb}` : P?.stuck ? `停 ${P.stuck} 回合` : "", on: !!s && s.cur === p && !s.over }; };
     st.onTap = (t, p) => { if (!s) return; if (picking) { if (t && picking.ok.has(t)) { const f = picking.f; picking = null; seen = null; st!.unmark(); st!.release(); f(t); } return; } const d = s.pend; if (!busy && t && d?.k === "fork" && d.p === I) { void act(I, { a: "go", to: t }); return; } if (p >= 0) { st!.watch(p); drawPlayers(); } else if (t) tileInfo(t); };
   } catch (e) { console.warn(e); st = null; $("map").innerHTML = $("tags").innerHTML = ""; document.body.classList.remove("d3"); }
-  if (document.body.dataset.online === undefined) start(); else { setInterval(clock, 250); $("wake").onclick = () => net?.ack(rev, true); /* 被电脑代走过的人，碰一下哪里都算回来了 */ document.addEventListener("pointerdown", () => { if (room?.players[I]?.away) net?.ack(rev, true); }, true); (window as unknown as { RT: Board }).RT = { idle, open: join, full, faces: () => { wear(); const l = portraits(8); wear(s?.looks); return l; }, step: (q) => { queue.push(q); void pump(); }, table: onTable, room: (r) => { const was = room?.players[I]; room = r; const now = r.players[I]; if (was?.away && !now?.away && !busy && s) arm(); if (now?.missed && now.missed !== was?.missed) { tellSkip(`电脑替你走了 ${now.missed} 回合`, "你刚才掉线了，等了一会儿没连上。现在接着自己走", 5000); net?.ack(rev, true); } clock(); if (s) drawPlayers(); } }; parent.postMessage("rt-ready", location.origin); }
+  if (document.body.dataset.online === undefined) start(); else { setInterval(clock, 250); $("wake").onclick = () => net?.ack(rev, true); /* 被电脑代走过的人，碰一下哪里都算回来了 */ document.addEventListener("pointerdown", () => { if (room?.players[I]?.away) net?.ack(rev, true); }, true); (window as unknown as { RT: Board }).RT = { idle, open: join, full, faces: () => { wear(); const l = portraits(LOOKS.length); wear(s?.looks); return l; }, step: (q) => { queue.push(q); void pump(); }, table: onTable, room: (r) => { const was = room?.players[I]; room = r; const now = r.players[I]; if (was?.away && !now?.away && !busy && s) arm(); if (now?.missed && now.missed !== was?.missed) { tellSkip(`电脑替你走了 ${now.missed} 回合`, "你刚才掉线了，等了一会儿没连上。现在接着自己走", 5000); net?.ack(rev, true); } clock(); if (s) drawPlayers(); } }; parent.postMessage("rt-ready", location.origin); }
 }
 frames(); void boot();

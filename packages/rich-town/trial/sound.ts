@@ -53,10 +53,10 @@ const FX: Record<Snd, (t: number, n: number) => void> = {
 
 const last: Record<string, number> = {};
 export function snd(k: Snd, n = 0, delay = 0) { if (!ac || ac.state !== "running" || !sound.fx) return; const t = ac.currentTime; if (t + delay - (last[k] ?? -1) < 0.03) return; last[k] = t + delay; FX[k](t + delay, n); }
-/** 八个人各有各的嗓门，说话时咕噜几声，字越多声越长。 */
-const VOICE: [number, OscillatorType, number][] = [[330, "triangle", 0.075], [196, "sine", 0.11], [392, "triangle", 0.06], [587, "square", 0.045], [494, "sine", 0.08], [262, "triangle", 0.085], [175, "triangle", 0.1], [440, "sine", 0.095]];
+/** 十二个人各有各的嗓门，说话时咕噜几声，字越多声越长。 */
+const VOICE: [number, OscillatorType, number][] = [[330, "triangle", 0.075], [196, "sine", 0.11], [392, "triangle", 0.06], [587, "square", 0.045], [494, "sine", 0.08], [262, "triangle", 0.085], [175, "triangle", 0.1], [440, "sine", 0.095], [220, "square", 0.08], [294, "triangle", 0.06], [523, "sine", 0.07], [156, "square", 0.065]];
 export function voice(p: number, words: string, sad = false) {
-  if (!ac || ac.state !== "running" || !sound.fx) return; const [f, w, gap] = VOICE[p % 8], n = Math.min(6, Math.max(2, words.length)), t = ac.currentTime + 0.02;
+  if (!ac || ac.state !== "running" || !sound.fx) return; const [f, w, gap] = VOICE[p % VOICE.length], n = Math.min(6, Math.max(2, words.length)), t = ac.currentTime + 0.02;
   for (let i = 0; i < n; i++) { const a = f * (1 + (words.charCodeAt(i % words.length) % 7) * 0.05) * (sad ? 1 - i * 0.05 : 1); slide(fxBus, a, a * (sad ? 0.86 : 1.14), t + i * gap, gap * 0.85, w === "square" ? 0.035 : 0.12, w); }
 }
 
