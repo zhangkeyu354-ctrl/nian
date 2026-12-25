@@ -95,7 +95,7 @@ export function useStaged(net: WlSnapshot | null, root: RefObject<HTMLElement | 
     if (R.busy) return;
     if (fresh) { R.seq = 0; R.match = net.match; R.shown = { ...net, view: { ...structuredClone(v), step: "turn" } }; setShown(R.shown); }
     void (async () => {
-      R.busy = true; setPlaying(true);
+      R.busy = true; setPlaying(true); await Promise.resolve(); // 还在 effect 里时 flushSync 不会真的刷新，第一件事就没有新节点可演
       try {
         for (;;) {
           const L = R.latest, view = L?.view; if (!L || !view || R.dead || L.match !== R.match) break; const left = view.events.filter(e => e.n > R.seq); if (!left.length) break;

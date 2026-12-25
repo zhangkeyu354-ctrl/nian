@@ -24,7 +24,7 @@ const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: 
 const errors: string[] = [], layout = new Set<string>(), results: string[] = [], taken = new Set<string>();
 const phone = async (who: string) => {
   const p = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: width < 700, hasTouch: true })).newPage();
-  await p.addInitScript(`globalThis.__name = f => f; globalThis.__wlPace = ${pace}`);
+  await p.addInitScript(`globalThis.__name = f => f; globalThis.__wlPace = ${pace}; globalThis.__wlGrow = 0; const play = Element.prototype.animate; Element.prototype.animate = function (...a) { if (this.matches(".wl-trunk, .wl-lives > *")) globalThis.__wlGrow++; return play.apply(this, a); }`);
   p.setDefaultTimeout(8000); p.setDefaultNavigationTimeout(45000);
   p.on("pageerror", e => errors.push(`${who} 页面报错：${e.stack ?? e.message}`));
   p.on("console", m => { if (m.type() === "error" && !/status of 404/.test(m.text())) errors.push(`${who} 控制台：${m.text()}`); });
@@ -105,6 +105,7 @@ async function normal() {
     if (left < 100 && !reloaded) { reloaded = true; await b.reload(); await b.locator(".wl-play").waitFor({ timeout: 15000 }); assert.equal(await b.locator(".wl-return").count(), 0, "刷新后应该还在自己座位"); assert.equal(await b.locator(".wl-pop").count(), 0, "刷新不重播演出"); await a.getByRole("button", { name: "规则", exact: true }).click(); for (const [i, t] of ["怎么玩", "图鉴"].entries()) { await a.locator(".wl-seg button", { hasText: t }).click(); await a.waitForTimeout(250); await check(a, "规则-" + t); await shot(a, `09-规则-${i + 1}`); } await a.locator(".wl-sheet > header button").click(); }
     if (left < 60 && !mid) { mid = true; await check(a, "后半局"); await shot(a, "07-普通房-房主后半局"); await shot(b, "08-普通房-玩家后半局"); }
   });
+  const grown = await a.evaluate(() => (globalThis as unknown as { __wlGrow: number }).__wlGrow); assert(grown >= 6, `自己种树、放动物的动画应该演出来，只演了 ${grown} 次`);
   assert(reloaded && watched && dragged, `应该都试过：刷新 ${reloaded}、看别人 ${watched}、拖牌 ${dragged}`); await b.locator(".wl-final").waitFor({ timeout: 20000 }); await a.waitForTimeout(4500); await check(a, "结算"); await shot(a, "11-普通房-房主结算"); await shot(b, "12-普通房-玩家结算"); assert.equal(await b.getByTestId("wl-again").count(), 0);
   await a.getByTestId("wl-again").click(); await b.locator(".wl-lobby").waitFor(); results.push(`普通房（${total} 人）：建房、加入、拖牌、看别人的森林、中途刷新、打到第三场雪、结算、再来一局`); await a.context().close(); await b.context().close();
 }
