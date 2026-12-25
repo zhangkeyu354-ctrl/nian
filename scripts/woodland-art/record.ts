@@ -1,5 +1,5 @@
 // 正常速度打一整局（一个人加两个电脑），录成带声音的高清竖屏录像。先 npm run build，再 npx tsx scripts/woodland-art/record.ts 输出目录
-// 环境变量：SHELL_CHROME 指向 chrome-headless-shell；WL_SEED 换一局；WL_SECS 录多久；WL_N 换人数。
+// 环境变量：SHELL_CHROME 指向 chrome-headless-shell；WL_SEED 换一局；WL_SECS 录多久；WL_PACE、WL_WAIT 调快演出和点击；WL_N 换人数。
 import { chromium } from "playwright";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -30,14 +30,14 @@ let r = .3, seed = Number(process.env.WL_SEED ?? 3), head = "", since = Date.now
 while (!await p.locator(".wl-final").count() && Date.now() - start < 1000 * Number(process.env.WL_SECS ?? 420)) {
   const s = await p.evaluate(r => {
     document.querySelectorAll("[data-auto]").forEach(n => n.removeAttribute("data-auto"));
-    const q = (x: string) => [...document.querySelectorAll<HTMLButtonElement>(x)].filter(b => !b.disabled), any = (x: string) => { const l = q(x); return l[Math.floor(r * l.length)]; }, title = document.querySelector(".wl-line")?.firstChild?.textContent ?? "", held = document.querySelectorAll(".wl-hand > button").length;
+    const w = globalThis as unknown as { __no?: boolean }, q = (x: string) => [...document.querySelectorAll<HTMLButtonElement>(x)].filter(b => !b.disabled), any = (x: string) => { const l = q(x); return l[Math.floor(r * l.length)]; }, title = document.querySelector(".wl-line")?.firstChild?.textContent ?? "", held = document.querySelectorAll(".wl-hand > button").length;
     const pick = !document.querySelector(".wl-play[data-mine]") ? undefined : document.querySelector('[data-testid="wl-confirm"]') ? q('[data-testid="wl-confirm"]')[0] ?? (document.querySelector('.wl-spot[aria-pressed="true"]') ? undefined : any(".wl-spot")) ?? any(".wl-hand [data-good]:not([data-paid])") ?? any(".wl-hand > button:not([data-paid]):not([data-plan])")
-      : document.querySelector(".wl-look") ? q('[data-testid="wl-take"]')[0] ?? any('[data-testid^="wl-half"]') ?? q(".wl-act .wl-btn")[0] : q('[data-testid="wl-batch"]')[0] ?? (q('[data-testid="wl-cave"]')[0] || q('[data-testid="wl-skip"]')[0] ? any(".wl-hand > button:not([data-off]):not([data-paid])") ?? q('[data-testid="wl-cave"]')[0] ?? q('[data-testid="wl-skip"]')[0] : undefined)
-      ?? (title.startsWith("再拿") || held < 5 ? (r < .5 ? any(".wl-row > button") : undefined) ?? q(".wl-deck")[0] : any('.wl-hand > button:has([data-kind="tree"])') && document.querySelectorAll(".wl-tree").length < 2 ? any('.wl-hand > button:has([data-kind="tree"])') : any('.wl-hand > button:not(:has([data-kind="tree"]))') ?? any(".wl-hand > button"));
+      : document.querySelector(".wl-look") ? q('[data-testid="wl-take"]')[0] ?? any('[data-testid^="wl-half"]') ?? (w.__no = true, q(".wl-act .wl-btn")[0]) : w.__no ? (w.__no = false, any('.wl-hand > button:has([data-kind="tree"])') ?? q(".wl-deck")[0] ?? q('[data-testid="wl-batch"], [data-testid="wl-skip"], [data-testid="wl-cave"]')[0] ?? any(".wl-hand > button")) : q('[data-testid="wl-batch"]')[0] ?? (q('[data-testid="wl-cave"]')[0] || q('[data-testid="wl-skip"]')[0] ? any(".wl-hand > button:not([data-off]):not([data-paid])") ?? q('[data-testid="wl-cave"]')[0] ?? q('[data-testid="wl-skip"]')[0] : undefined)
+      ?? (title.startsWith("再拿") || held < 5 ? (r < .5 ? any(".wl-row > button") : undefined) ?? q(".wl-deck")[0] : any('.wl-hand > button:has([data-kind="tree"])') && document.querySelectorAll(".wl-tree").length * 2.2 <= document.querySelectorAll(".wl-lives").length + 2 ? any('.wl-hand > button:has([data-kind="tree"])') : any('.wl-hand > button:not(:has([data-kind="tree"]))') ?? any(".wl-hand > button"));
     if (pick) pick.dataset.auto = ""; const pop = document.querySelector(".wl-pop strong")?.textContent; return { key: title + (pick?.textContent ?? "") + (pop ?? ""), title: pop ? `【${pop}】` : title, pick: !!pick };
   }, r);
   if (s.key !== head) { head = s.key; since = Date.now(); marks.push({ t: since, s: s.title }); }
-  if (s.pick && Date.now() - since > 1300) { await p.locator("[data-auto]").first().click({ timeout: 800 }).catch(() => {}); since = Date.now(); r = rnd(); }
+  if (s.pick && Date.now() - since > Number(process.env.WL_WAIT ?? 950)) { await p.locator("[data-auto]").first().click({ timeout: 800, force: true }).catch(() => {}); since = Date.now(); r = rnd(); }
   await wait(60);
 }
 marks.push({ t: Date.now(), s: "结算" }); await wait(5_000); await cdp.send("Page.stopScreencast");

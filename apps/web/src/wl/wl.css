@@ -139,7 +139,7 @@
 .wl-lives { position: absolute; inset: 0; transform: translateX(calc((var(--i) - (var(--n) - 1) / 2) * 24%)) scale(calc(1 - (var(--n) - 1) * .09)); }
 .wl-lives img { width: 100%; height: 100%; filter: drop-shadow(0 calc(var(--t) * .012) calc(var(--t) * .012) #1d2b1788); }
 .wl-many { position: absolute; right: -4%; top: 0; z-index: 2; padding: 0 5px; border-radius: 9px; background: #fffaf0; font: 400 13px/18px var(--display); box-shadow: 0 1px 3px #0004; }
-.wl-app .wl-spot { position: absolute; inset: 3%; min-width: 0; z-index: 3; border-radius: 50%; pointer-events: auto; display: grid; place-items: center; background: #fff6d3d9; box-shadow: 0 0 0 2.500px var(--gold), 0 0 14px 3px #f0b93c99; animation: wl-open 1.500s ease-in-out infinite; font-size: 12px; font-weight: 700; color: #6a4b0c; }
+.wl-app .wl-spot { position: absolute; inset: 3%; min-width: 0; z-index: 3; border-radius: 50%; pointer-events: auto; display: grid; place-items: center; background: #fff6d3b0; box-shadow: 0 0 0 2.500px var(--gold), 0 0 14px 3px #f0b93c99; animation: wl-open 1.500s ease-in-out infinite; font-size: 12px; font-weight: 700; color: #6a4b0c; }
 .wl-app .wl-spot[aria-pressed="true"] { background: #fff6d366; box-shadow: 0 0 0 3px #6f9a4d, 0 0 14px 3px #b7da7aaa; animation: none; inset: 0; }
 .wl-spot img { width: 100%; height: 100%; }
 @keyframes wl-open { 50% { transform: scale(1.09); } }
