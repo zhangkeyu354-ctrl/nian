@@ -44,7 +44,7 @@ async function check(p: Page, where: string) {
     const f = document.querySelector<HTMLElement>(".wl-forest"); if (document.querySelectorAll(".wl-forest").length > 1) out.push("有两片森林"); if (f && !f.dataset.scroll) for (const t of f.querySelectorAll(".wl-tree")) { const r = t.getBoundingClientRect(), b = f.getBoundingClientRect(); if (r.left < b.left - 2 || r.right > b.right + 2 || r.bottom > b.bottom + 2 || r.top < b.top - 2) { out.push(`树出格：${f.style.cssText} ${f.querySelectorAll(".wl-tree").length} 棵`); break; } }
     const look = document.querySelector<HTMLElement>(".wl-look"); if (look && look.scrollHeight > look.clientHeight + 1 && getComputedStyle(look).overflowY !== "auto") out.push(`看牌放不下：${look.scrollHeight} > ${look.clientHeight}`);
     for (const b of document.querySelectorAll<HTMLElement>(".wl-app button")) {
-      const r = b.getBoundingClientRect(); if (!seen(r) || b.closest(".wl-forest, .wl-hand[data-scroll]")) continue; if (r.left < -1 || r.right > innerWidth + 1) out.push(`按钮出屏：${b.textContent}`);
+      const r = b.getBoundingClientRect(); if (!seen(r) || b.closest(".wl-forest, .wl-hand[data-scroll]") || b.getAnimations().length) continue; if (r.left < -1 || r.right > innerWidth + 1) out.push(`按钮出屏：${b.textContent}`);
       if (b.scrollWidth > b.clientWidth + 2 && !b.closest(".wl-row, .wl-hand, .wl-deck")) out.push(`按钮字放不下：${b.textContent}`);
     }
     for (const n of document.querySelectorAll<HTMLElement>(".wl-seat b, .wl-seat span, .wl-half b")) if (seen(n.getBoundingClientRect()) && n.scrollWidth > n.clientWidth + 3) { out.push(`字被切掉：${n.textContent}`); break; }

@@ -172,6 +172,9 @@
 .wl-app .wl-dens button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--gold), 0 7px 16px #24352455; transform: translateY(-2px); }
 .wl-dens .wl-cave { grid-row: 1 / 3; width: 58px; height: 58px; } .wl-dens b { align-self: end; } .wl-dens button > span:last-child { align-self: start; } .wl-dens b { font: 400 18px/1.2 var(--display); } .wl-dens button > span:last-child { font-size: 13px; line-height: 1.4; }
 
+.wl-stage:has(.wl-watching) .wl-forest { top: 46px; }
+@container wl (max-height: 480px) { .wl-stage:has(.wl-watching) .wl-forest { top: 0; } }
+
 /* ── 中间弹出来的 ── */
 .wl-app .wl-pop { position: absolute; z-index: 6; left: 50%; top: 50%; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 8px; animation: wl-pop .42s cubic-bezier(.2, 1.300, .4, 1) both; }
 .wl-pop .wl-card { --w: 108px; box-shadow: 0 0 0 3px #ffe28a99, 0 16px 34px #1d2b1788; }
@@ -350,7 +353,7 @@
 /* ── 矮屏 ── */
 @container wl (max-height: 700px) { .wl-hand, .wl-look { height: auto; } .wl-hand { height: 118px; } .wl-look { min-height: 118px; } .wl-look-card { --w: 92px; } .wl-row { --w: 36px; height: 52px; } .wl-app .wl-deck { --w: 42px; } .wl-facts { font-size: 13px; } }
 /* 屏幕矮时，按钮挪到名字右边 */
-@container wl (max-height: 700px) and (max-width: 759px) { .wl-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; } .wl-option .wl-facts { display: contents; } .wl-option .wl-facts > :not(.wl-facts-head) { grid-column: 1 / -1; font-size: 13px; line-height: 1.4; } .wl-app .wl-option .wl-btn { grid-area: 1 / 2; min-height: 38px; padding: 0 12px; font-size: 13px; } }
+@container wl (max-height: 700px) and (max-width: 759px) { .wl-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; } .wl-option .wl-facts { display: contents; } .wl-option .wl-tag { width: 21px; padding: 0 3px; overflow: hidden; border-radius: 8px; } .wl-option .wl-facts > :not(.wl-facts-head) { grid-column: 1 / -1; font-size: 13px; line-height: 1.4; } .wl-app .wl-option .wl-btn { grid-area: 1 / 2; min-height: 38px; padding: 0 12px; font-size: 13px; } }
 @container wl (max-height: 480px) { .wl-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-content: start; align-items: center; } .wl-option .wl-facts { display: contents; } .wl-option .wl-facts > :not(.wl-facts-head) { grid-column: 1 / -1; font-size: 13px; line-height: 1.4; } .wl-app .wl-option .wl-btn { grid-area: 1 / 2; padding: 0 12px; font-size: 13px; } }
 /* ── 电脑和横屏：牌桌左右铺开 ── */
 @container wl (min-width: 760px) {
