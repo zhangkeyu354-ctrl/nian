@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { botMove, safeMove } from "../src/bot.ts";
-import { CARDS, face, sp, SPECIES, WINTERS, type Slot, type Sp, type TreeId } from "../src/data.ts";
+import { CARDS, face, packOf, sp, SPECIES, WINTERS, type Slot, type Sp, type TreeId } from "../src/data.ts";
 import { apply, setup, slotsOf, tally, viewFor, type State, type Tree } from "../src/engine.ts";
 
 const rng = (seed: number) => (n: number) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed >>> 8) % n; };
@@ -8,7 +8,7 @@ const used = new Set<number>();
 /** 找一张印着这种动植物的牌 */
 const find = (id: Sp, want?: (c: number, half: number) => boolean) => { for (const c of CARDS) for (let h = 0; h < c.faces.length; h++) if (c.faces[h].sp === id && !used.has(c.id) && (!want || want(c.id, h))) { used.add(c.id); return { card: c.id, half: h }; } throw Error("没有 " + id); };
 const tree = (id: TreeId | null, ...live: (Sp | [Sp, Slot])[]): Tree => {
-  const t: Tree = { card: id ? find(id).card : find("birch").card, sapling: !id, slots: slotsOf() };
+  const t: Tree = { card: id ? find(id as Sp).card : find("birch").card, sapling: !id, slots: slotsOf() };
   for (const x of live) { const [name, slot] = Array.isArray(x) ? x : [x, null]; const f = find(name, (c, h) => { const s = face(c, h).slot!; return slot ? s === slot : !t.slots[s].length || name === "hare" || name === "toad"; }); t.slots[face(f.card, f.half).slot!].push({ ...f, turn: 0 }); } return t;
 };
 const points = (...trees: Tree[]) => tally([{ trees, cave: [] }, { trees: [], cave: [] }]).lines[0];
@@ -18,8 +18,8 @@ function table(n = 2): State { fresh(); const s = setup(n, rng(5)); for (const p
 
 describe("牌", () => {
   it("张数对：66 棵树、44 张左右、48 张上下、3 张冬天", () => {
-    const count = (k: string) => CARDS.filter(c => c.kind === k).length; expect([count("tree"), count("lr"), count("tb"), count("winter")]).toEqual([66, 44, 48, 3]); expect(Object.keys(SPECIES)).toHaveLength(57); expect(CARDS.every((c, i) => c.id === i)).toBe(true);
-    for (const id of Object.keys(SPECIES) as Sp[]) expect(CARDS.flatMap(c => [...c.faces]).filter(f => f.sp === id), id).toHaveLength(sp(id).count);
+    const base = CARDS.filter(c => packOf(c.id) === null), kinds = (Object.keys(SPECIES) as Sp[]).filter(id => !sp(id).pack), count = (k: string) => base.filter(c => c.kind === k).length; expect([count("tree"), count("lr"), count("tb"), count("winter")]).toEqual([66, 44, 48, 3]); expect(kinds).toHaveLength(57); expect(CARDS.every((c, i) => c.id === i)).toBe(true);
+    for (const id of kinds) expect(base.flatMap(c => [...c.faces]).filter(f => f.sp === id), id).toHaveLength(sp(id).count);
     for (const c of CARDS) if (c.faces.length === 2) expect(c.faces[0].sp).not.toBe(c.faces[1].sp); expect(new Set(CARDS.flatMap(c => [...c.faces]).filter(f => f.sp === "roe").map(f => f.sym)).size).toBe(5);
   });
   it("开局：2 人移出 30 张，每人 6 张，牌堆剩 119，三张冬天都在下面三分之一", () => {

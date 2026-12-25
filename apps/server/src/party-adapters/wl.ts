@@ -9,7 +9,7 @@ export function woodlandParty(store: WlRooms): PartyAdapter {
       if (!members.length || count > 5) throw Error("万木成林需要 2–5 名玩家");
       const made = store.createParty(members.map(m => m.name), opts.hostIndex ?? 0, opts.addBots), from = (opts.settings as { from?: unknown } | undefined)?.from; if (from) store.inherit(made.code, from); return made;
     },
-    /** 再来一局：沿用上一局的节奏 */
+    /** 再来一局：沿用上一局的节奏和扩展 */
     replaySettings: code => ({ from: code }),
     join: (code, name) => store.joinParty(code, name),
     syncHostSeat: (code, id) => store.setPartyHost(code, id),

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { apply, MAX, MIN, setup, viewFor, waiting, type Move, type State } from "../../../packages/woodland/src/engine.ts";
 import { botMove, safeMove } from "../../../packages/woodland/src/bot.ts";
-import { WL_DEFAULT, WL_EVENTS, beat, type WlAction, type WlSettings, type WlSnapshot, type Pace } from "../../../packages/woodland/src/protocol.ts";
+import { WL_DEFAULT, WL_EVENTS, beat, setupOf, type WlAction, type WlSettings, type WlSnapshot, type Pace } from "../../../packages/woodland/src/protocol.ts";
 import { afterEmpty } from "./empty-table.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
@@ -87,7 +87,7 @@ export class WlRoom {
         if (!isHost || !lobby) fail("仅房主可以开局");
         if (f.players.length < MIN) fail(`至少要 ${MIN} 个人，可以加电脑`);
         if (f.players.some(p => !this.live(p))) fail("请等所有玩家进入房间再开局");
-        this.transact(() => { const at = f.players.findIndex(p => p.id === f.settings.starterId); f.state = setup(f.players.length, randomInt, at >= 0 ? at : randomInt(f.players.length)); f.match++; });
+        this.transact(() => { const at = f.players.findIndex(p => p.id === f.settings.starterId); f.state = setup(f.players.length, randomInt, at >= 0 ? at : randomInt(f.players.length), setupOf(f.settings)); f.match++; });
         return;
       case "RESTART":
         if (party) fail("请回到房间开始下一局");
@@ -114,6 +114,8 @@ export class WlRoom {
         const next = { ...f.settings };
         if (raw.pace !== undefined) { if (!Object.hasOwn(RATE, raw.pace)) fail("没有这个节奏"); next.pace = raw.pace; }
         if (raw.starterId !== undefined) { if (raw.starterId !== null && !f.players.some(p => p.id === raw.starterId)) fail("先手只能选在座的玩家"); next.starterId = raw.starterId; }
+        for (const k of ["alpine", "edge", "caves"] as const) if (raw[k] !== undefined) { if (typeof raw[k] !== "boolean") fail("开局选项无效"); next[k] = raw[k]!; }
+        if (raw.rare !== undefined) { if (!["off", "mix", "deal"].includes(raw.rare)) fail("开局选项无效"); next.rare = raw.rare; }
         this.transact(() => { f.settings = next; }); return;
       }
       default:
@@ -135,7 +137,7 @@ export class WlRoom {
     // 刚重启时旧事不重演
     if (this.shown.match !== this.file.match) this.shown = { match: this.file.match, seq: s.seq > 40 ? s.seq : 0, until: now };
     if (s.seq > this.shown.seq) { this.shown.until = Math.max(this.shown.until, now) + s.events.filter(e => e.n > this.shown.seq).reduce((a, e) => a + beat(e), 0) * PACE; this.shown.seq = s.seq; }
-    const key = [this.file.match, s.turn, s.step, s.ask?.k ?? "", s.ask ? s.seq : 0].join(":");
+    const key = [this.file.match, s.turn, s.step, s.step === "den" ? s.actor : "", s.ask?.k ?? "", s.ask ? s.seq : 0].join(":");
     if (this.step.key !== key) { const total = WL_LIMIT[s.ask ? "ask" : "turn"] * 1000 * RATE[this.file.settings.pace], from = this.shown.until; this.step = { key, from, until: from + total, total }; this.think.clear(); }
   }
   /** 定时推进：电脑、断线代打、倒计时到点。返回画面有没有变。 */
