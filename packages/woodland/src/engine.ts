@@ -166,16 +166,16 @@ export function treeCount(trees: Tree[], only?: TreeId) { return trees.filter(t 
 export const isFull = (t: Tree) => (Object.keys(t.slots) as Slot[]).every(k => t.slots[k].length);
 export const counted = (trees: Tree[]): Count => ({ trees: treeCount(trees), linden: treeCount(trees, "linden") });
 /** 每棵树、每个住户各得几分。整组算分的（蝴蝶、七叶树、火蝾螈、萤火虫）只在 lines 里合计。 */
-export function score(trees: Tree[], cave: number, others: Count[]): { total: number; lines: Line[] } {
+export function score(trees: Tree[], cave: number, others: Count[]): { total: number; lines: Line[]; /** 每张牌自己得几分；成套算的不在里面 */ each: Map<number, number> } {
   const all = dwellers(trees), n = (id: Sp) => all.filter(d => d.sp === id).length, icon = (i: Icon) => all.filter(d => has(d.sp, i)).length, me = counted(trees), kinds = new Set(trees.map(treeSp).filter(Boolean)).size, full = trees.filter(isFull).length;
   const plants = icon("plant"), bats = icon("bat"), batKinds = BATS.filter(n).length, hares = n("hare"), deer = icon("deer"), roots = all.filter(d => d.slot === "bottom").length, colour = new Map<TreeId, number>();
   for (const t of trees) { const id = treeSp(t); if (id) colour.set(id, (colour.get(id) ?? 0) + 1); } for (const d of all) colour.set(d.sym, (colour.get(d.sym) ?? 0) + 1);
-  const lines = new Map<Sp | "cave", Line>(), add = (id: Sp | "cave", points: number, count = 1) => { const l = lines.get(id) ?? { sp: id, count: 0, points: 0 }; l.count += count; l.points += points; lines.set(id, l); };
+  const each = new Map<number, number>(), lines = new Map<Sp | "cave", Line>(), add = (id: Sp | "cave", points: number, count = 1) => { const l = lines.get(id) ?? { sp: id, count: 0, points: 0 }; l.count += count; l.points += points; lines.set(id, l); return points; };
   const mostLinden = others.every(o => me.linden >= o.linden), mostTrees = others.every(o => me.trees >= o.trees), beeches = treeCount(trees, "beech");
-  for (const t of trees) switch (treeSp(t)) {
-    case "linden": add("linden", mostLinden ? 3 : 1); break; case "oak": add("oak", kinds >= 8 ? 10 : 0); break; case "fir": add("fir", 2 * Object.values(t.slots).flat().length); break; case "birch": add("birch", 1); break;
-    case "beech": add("beech", beeches >= 4 ? 5 : 0); break; case "maple": add("maple", trees.length); break; case "douglas": add("douglas", 5); break; case "chestnut": add("chestnut", 0); break; default:
-  }
+  for (const t of trees) each.set(t.card, plant(t)); function plant(t: Tree) { switch (treeSp(t)) {
+    case "linden": return add("linden", mostLinden ? 3 : 1); case "oak": return add("oak", kinds >= 8 ? 10 : 0); case "fir": return add("fir", 2 * Object.values(t.slots).flat().length); case "birch": return add("birch", 1);
+    case "beech": return add("beech", beeches >= 4 ? 5 : 0); case "maple": return add("maple", trees.length); case "douglas": return add("douglas", 5); case "chestnut": return add("chestnut", 0); default: return 0;
+  } }
   if (lines.has("chestnut")) lines.get("chestnut")!.points = Math.min(7, treeCount(trees, "chestnut")) ** 2;
   for (const d of all) {
     const host = treeSp(d.tree);
@@ -185,7 +185,7 @@ export function score(trees: Tree[], cave: number, others: Count[]): { total: nu
       case "barbastelle": case "bechstein": case "longeared": case "horseshoe": return batKinds >= 3 ? 5 : 0; case "marten": return 5 * full; case "badger": return 2; case "dormouse": return [...d.tree.slots.left, ...d.tree.slots.right].some(x => has(face(x.card, x.half).sp, "bat")) ? 15 : 0;
       case "hare": return hares; case "lynx": return n("roe") ? 10 : 0; case "fox": return 2 * hares; case "wolf": return 5 * deer; case "fallow": return 3 * icon("hoof"); case "reddeer": return trees.length + plants; case "roe": return 3 * colour.get(d.sym)!; case "squeaker": return 1; case "boar": return n("squeaker") ? 10 : 0; case "gnat": return bats;
       default: return 0; } })();
-    add(d.sp, v);
+    each.set(d.card, add(d.sp, v));
   }
   if (lines.has("salamander")) lines.get("salamander")!.points = [0, 5, 15, 25][Math.min(3, n("salamander"))];
   if (lines.has("fireflies")) lines.get("fireflies")!.points = [0, 0, 10, 15, 20][Math.min(4, n("fireflies"))];
@@ -193,7 +193,7 @@ export function score(trees: Tree[], cave: number, others: Count[]): { total: nu
   const flies = BUTTERFLIES.map(n); let flying = 0; for (let k = 0; k < Math.max(...flies); k++) flying += FLIES[flies.filter(x => x > k).length];
   const first = BUTTERFLIES.find(n); if (first) lines.get(first)!.points = flying;
   if (cave) add("cave", cave, cave);
-  const list = [...lines.values()]; return { total: list.reduce((a, l) => a + l.points, 0), lines: list };
+  const list = [...lines.values()]; return { total: list.reduce((a, l) => a + l.points, 0), lines: list, each };
 }
 export function tally(players: { trees: Tree[]; cave: unknown[] }[]): Result {
   const counts = players.map(p => counted(p.trees)), all = players.map((p, i) => score(p.trees, p.cave.length, counts.filter((_, j) => j !== i))), scores = all.map(x => x.total), best = Math.max(...scores);
