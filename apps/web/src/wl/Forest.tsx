@@ -26,7 +26,7 @@ export function Forest({ trees, owner, open, target, ghost, onSlot, onTree, empt
   useLayoutEffect(() => {
     const el = box.current; if (!el) return; const measure = () => {
       const W = el.clientWidth - 12, H = el.clientHeight - 4; if (W < 50 || H < 50) return; let best = { w: 0, rows: 1, scroll: false };
-      for (let rows = 1; rows <= 4; rows++) { const w = Math.min(230, H / rows / 1.3, W / Math.max(1, Math.ceil(n / rows))); if (w > best.w + .5) best = { w, rows, scroll: false }; }
+      for (let rows = 1; rows <= 4; rows++) { const w = Math.min(W > 1000 ? 330 : 230, H / rows / 1.3, W / Math.max(1, Math.ceil(n / rows))); if (w > best.w + .5) best = { w, rows, scroll: false }; }
       if (best.w < 78) { const rows = Math.max(1, Math.floor(H / (1.3 * 88))); best = { w: Math.min(110, H / rows / 1.3), rows, scroll: true }; }
       setFit(f => Math.abs(f.w - best.w) < .5 && f.rows === best.rows && f.scroll === best.scroll ? f : best);
     }; measure(); const o = new ResizeObserver(measure); o.observe(el); return () => o.disconnect();
