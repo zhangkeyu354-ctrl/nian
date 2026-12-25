@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process"; import { mkdirSync, mkdtempSync } from "node:fs"; import { tmpdir } from "node:os"; import { join } from "node:path";
 import { chromium } from "playwright";
 import { dim, FILTERS, flat, line, lit, mix, oval, reseed, rnd, shape } from "./kit.mjs";
-import { beasts } from "./beasts.mjs"; import { wings } from "./wings.mjs"; import { floor } from "./floor.mjs"; import { trees } from "./trees.mjs";
+import { beasts } from "./beasts.mjs"; import { wings } from "./wings.mjs"; import { floor } from "./floor.mjs"; import { trees } from "./trees.mjs"; import { alpine } from "./alpine.mjs"; import { edge } from "./edge.mjs"; import { rare } from "./rare.mjs"; import { shrubs } from "./shrubs.mjs";
 const what = process.argv[2], tmp = mkdtempSync(join(tmpdir(), "wl-art-")), dest = "apps/web/public/assets/wl"; mkdirSync(dest, { recursive: true });
 const b = await chromium.launch({ executablePath: process.env.PW_CHROME }), p = await b.newPage({ deviceScaleFactor: 1 });
 const shoot = async (name, svg, w, h, clear = true) => { await p.setViewportSize({ width: w, height: h }); await p.setContent(`<body style="margin:0;background:${clear ? "transparent" : "#fff"}">${svg}`); await p.screenshot({ path: join(tmp, name + ".png"), omitBackground: clear }); };
@@ -26,8 +26,8 @@ const SCENES = {
   winter: { sky: ["#b9c9d8", "#dbe4ea", "#e9eef0"], sun: "#ffffff", hills: ["#c3d0dc", "#a7b9c9", "#889eb2", "#6b8398"], grass: "#dfe7ea" },
 };
 if (!what || what === "sprites") {
-  for (const [k, f] of Object.entries({ ...beasts, ...wings, ...floor })) { reseed(7); await shoot(k, wrap("-10 -22 420 420", 320, 320, f()), 320, 320); webp(k, 84); }
-  for (const [k, f] of Object.entries(trees)) { reseed(7); await shoot(k, wrap("-10 0 540 640", 540, 640, f()), 540, 640); webp(k, 84); }
+  for (const [k, f] of Object.entries({ ...beasts, ...wings, ...floor, ...alpine, ...edge, ...rare })) { reseed(7); await shoot(k, wrap("-10 -22 420 420", 400, 400, f()), 400, 400); webp(k, 84); }
+  for (const [k, f] of Object.entries({ ...trees, ...shrubs })) { reseed(7); await shoot(k, wrap("-10 0 540 640", 540, 640, f()), 540, 640); webp(k, 84); }
 }
 if (!what || what === "scenes") for (const [k, c] of Object.entries(SCENES)) { await shoot(k + "-p", wrap("0 0 900 1800", 900, 1800, scene(900, 1800, c), false), 900, 1800, false); webp(k + "-p", 78); await shoot(k + "-l", wrap("0 0 1920 1080", 1920, 1080, scene(1920, 1080, c), false), 1920, 1080, false); webp(k + "-l", 78); }
 if (!what || what === "paper") { reseed(3); await shoot("paper", `<svg width="360" height="360" viewBox="0 0 360 360"><filter id="f" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .4 0 0 0 0 .3 0 0 0 0 .2 .5 0 0 0 -.17"/></filter><rect width="360" height="360" fill="#f8efd9"/><rect width="360" height="360" filter="url(#f)" opacity=".45"/></svg>`, 360, 360, false); webp("paper", 70); }
