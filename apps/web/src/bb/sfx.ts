@@ -1,46 +1,58 @@
 /** 音效都在一个文件里，scripts/bomb-busters-art/sound.py 合成。每条是起点和长度，单位秒。 */
 const clips = {
   tap: [0.000, 0.080],
-  pick: [0.140, 0.130],
-  drop: [0.330, 0.200],
-  press: [0.590, 0.200],
-  deal: [0.850, 0.700],
-  flip: [1.610, 0.260],
-  slide: [1.930, 0.360],
-  snip: [2.350, 0.340],
-  snip2: [2.750, 0.340],
-  aim: [3.150, 0.200],
-  clack: [3.410, 0.400],
-  spring: [3.870, 0.700],
-  stick: [4.630, 0.240],
-  tick: [4.930, 0.375],
-  rewind: [5.365, 0.420],
-  alarm: [5.845, 0.620],
-  fuse: [6.525, 0.620],
-  valid: [7.205, 0.550],
-  unlock: [7.815, 0.700],
-  sonar: [8.575, 1.700],
-  hook: [10.335, 0.800],
-  servo: [11.195, 0.500],
-  sip: [11.755, 0.600],
-  hiss: [12.415, 0.500],
-  turn: [12.975, 0.220],
-  mine: [13.255, 0.600],
-  sting: [13.915, 1.400],
-  good: [15.375, 0.500],
-  great: [15.935, 1.300],
-  bad: [17.295, 0.240],
-  say: [17.595, 0.140],
-  boom: [17.795, 3.200],
-  debris: [21.055, 1.500],
-  win: [22.615, 2.200],
-  lose: [24.875, 1.700],
+  tap2: [0.140, 0.055],
+  tap3: [0.255, 0.062],
+  pick: [0.376, 0.226],
+  pick2: [0.663, 0.236],
+  pick3: [0.958, 0.220],
+  lift: [1.238, 0.300],
+  lift2: [1.598, 0.298],
+  drop: [1.956, 0.275],
+  aim: [2.291, 0.436],
+  press: [2.787, 0.281],
+  warn: [3.128, 0.569],
+  deal: [3.757, 0.842],
+  flip: [4.660, 0.353],
+  slide: [5.073, 0.492],
+  snip: [5.625, 0.488],
+  snip2: [6.173, 0.478],
+  snip3: [6.711, 0.466],
+  snip4: [7.237, 0.477],
+  clock: [7.775, 0.986],
+  clack: [8.821, 0.558],
+  spring: [9.438, 0.812],
+  stick: [10.310, 0.272],
+  tick: [10.642, 0.682],
+  rewind: [11.384, 0.614],
+  alarm: [12.058, 0.746],
+  fuse: [12.864, 0.794],
+  valid: [13.718, 0.934],
+  unlock: [14.712, 1.145],
+  sonar: [15.917, 1.607],
+  hook: [17.584, 0.953],
+  servo: [18.597, 0.631],
+  sip: [19.289, 0.842],
+  hiss: [20.191, 0.544],
+  turn: [20.795, 0.387],
+  mine: [21.243, 0.879],
+  sting: [22.182, 1.492],
+  good: [23.734, 0.642],
+  great: [24.436, 1.014],
+  bad: [25.510, 0.347],
+  say: [25.917, 0.160],
+  boom: [26.137, 3.451],
+  debris: [29.647, 1.818],
+  win: [31.525, 2.244],
+  lose: [33.829, 2.350],
 } as const;
 type Clip = keyof typeof clips;
-export type Cue = Exclude<Clip, "snip2">;
+export type Cue = Exclude<Clip, "tap2" | "tap3" | "pick2" | "pick3" | "lift2" | "snip2" | "snip3" | "snip4">;
+/** 每次放得略高或略低一点，同一个动作连着做也不像机器。有调的不动 */
+const loose = new Set<Cue>(["tap", "pick", "lift", "drop", "press", "slide", "snip", "aim", "clack", "stick", "flip", "debris", "boom"]);
 /** 音量、最短间隔（毫秒），还有轮着用的几条 */
 const mix: Record<Cue, [number, number, ...Clip[]]> = {
-  tap: [.4, 40], pick: [.6, 50], drop: [.55, 60], press: [.8, 120], deal: [.6, 300], flip: [.7, 80], slide: [.6, 120], snip: [.95, 50, "snip", "snip2"], aim: [.55, 90], clack: [.9, 200], spring: [.6, 300], stick: [.7, 80], tick: [.8, 150], rewind: [.6, 200], alarm: [.55, 600], fuse: [.7, 600],
+  tap: [.32, 40, "tap", "tap2", "tap3"], pick: [.6, 50, "pick", "pick2", "pick3"], lift: [.7, 60, "lift", "lift2"], clock: [.45, 700], warn: [.55, 300], drop: [.55, 60], press: [.8, 120], deal: [.6, 300], flip: [.7, 80], slide: [.6, 120], snip: [1, 50, "snip", "snip2", "snip3", "snip4"], aim: [.6, 90], clack: [.9, 200], spring: [.6, 300], stick: [.7, 80], tick: [.8, 150], rewind: [.6, 200], alarm: [.55, 600], fuse: [.7, 600],
   valid: [.55, 120], unlock: [.65, 150], sonar: [.6, 500], hook: [.7, 400], servo: [.45, 200], sip: [.55, 300], hiss: [.4, 200], turn: [.35, 250], mine: [.6, 500], sting: [.75, 500], good: [.5, 200], great: [.6, 300], bad: [.5, 200], say: [.5, 150], boom: [1.15, 1500], debris: [.5, 1500], win: [.8, 1000], lose: [.65, 1000],
 };
 
@@ -71,6 +83,7 @@ export function primeAudio() {
     if (!ctx) {
       ctx = new AudioContext();
       master = ctx.createGain();
+      for (const k of ["y", "r", "c", "g"]) new Image().src = `/assets/bb/u-key-${k}d.webp`; // 按下去的样子先备好，第一下不闪
       const limiter = ctx.createDynamicsCompressor();
       limiter.threshold.value = -9;
       limiter.knee.value = 6;
@@ -105,6 +118,7 @@ export function cue(k: Cue, ms = 0) {
     const [offset, duration] = clips[sounds[index]];
     const sound = audio.createBufferSource(), volume = audio.createGain();
     sound.buffer = buffer;
+    if (loose.has(k)) sound.playbackRate.value = .955 + Math.random() * .09;
     volume.gain.value = level;
     sound.connect(volume).connect(bus);
     sound.onended = () => { active.delete(sound); sound.disconnect(); volume.disconnect(); };

@@ -1,5 +1,5 @@
 """用法：python render.py 输出目录 份数 第几份 [名字…]。东西多，分几份同时跑。"""
-import sys, os, traceback; from bomb import *
+import sys, os, traceback; from bomb import *; from ui import UI
 out, n, i = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); only = sys.argv[4:]; Q = float(os.environ.get("Q", 1)); os.makedirs(out, exist_ok=True); S = int(28 * Q * Q)
 JOBS = {}
 def item(k):
@@ -35,6 +35,7 @@ def art(px, py, w, at, turn=-16, tilt=78):
     def go(): scene(int(px * Q), int(py * Q), w, at, tilt=tilt, turn=turn, samples=S); bomb()
     return go
 JOBS["bomb"] = art(1000, 860, 5.4, (0, 0, .25))
+for k, f in UI.items(): JOBS["u-" + k] = (lambda f: lambda: f(Q, S))(f)
 todo = [k for k in (only or JOBS)][i::n]
 for k in todo:
     try: JOBS[k](); shoot(os.path.join(out, k + ".png"))

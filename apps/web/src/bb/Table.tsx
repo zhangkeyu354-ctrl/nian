@@ -1,25 +1,35 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Press, type ReactNode } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Press, type ReactNode } from "react";
 import { CHALLENGES, CONS, GEARS, mission, ROLES, YEL, type GearId, type View } from "../../../../packages/bomb-busters/src/engine.ts";
 import { EMOTES, type BbAction, type BbSnapshot, type Emote } from "../../../../packages/bomb-busters/src/protocol.ts";
-import { rejectFeedback } from "../feel/index.ts";
-import { gearPic, Hat, Pic, pic, rolePic, seatStyle, short, Tile } from "./art.tsx";
+import { haptic, rejectFeedback } from "../feel/index.ts";
+import { gearPic, Hat, Pic, pic, rolePic, seatStyle, Seg, short, Tile, wireVal } from "./art.tsx";
 import { Device, Grid } from "./Device.tsx";
 import { Sheet, useSeconds } from "./parts.tsx";
-import { makePlan, NONE, toggle, type Mode, type Picked } from "./plan.ts";
+import { doubt, makePlan, NONE, toggle, type Mode, type Picked } from "./plan.ts";
 import { cue } from "./sfx.ts";
 import type { Focus, Pop } from "./stage.ts";
 import { say, sideText, tagSay, thinking, type Name } from "./words.ts";
 
 interface Lens { stand: number; id: number; x: number; y: number }
+/** 钳子先架在线上等着：我选好了，或者有人正在报数。真剪的时候由 stage 接过去合上。 */
+function Hover({ root, ids, text, grip }: { root: RefObject<HTMLElement | null>; ids: number[]; text: string; grip: boolean }) {
+  const [at, setAt] = useState<{ x: number; y: number; w: number; id: number }[]>([]), key = ids.join();
+  useLayoutEffect(() => {
+    const go = () => { const box = root.current?.getBoundingClientRect(); if (box) setAt(ids.slice(0, 3).flatMap(id => { const r = root.current!.querySelector(`[data-wire="${id}"]`)?.getBoundingClientRect(); return r?.width ? [{ id, x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height * .34, w: Math.max(34, Math.min(74, r.width * 2)) }] : []; })); };
+    go(); addEventListener("resize", go); return () => removeEventListener("resize", go);
+  }, [key]);
+  return <>{at.map((p, i) => <span key={p.id} className="bb-hover" data-grip={grip || undefined} style={{ left: p.x, top: p.y, width: p.w, height: p.w * 2.3, animationDelay: i * 40 + "ms", "--lean": (p.x * 2 < (root.current?.clientWidth ?? 0) ? -1 : 1) * 50 + "deg" } as CSSProperties} aria-hidden="true"><span className="bb-pliers"><i className="l"><Pic src={pic("plier-l")}/></i><i className="r"><Pic src={pic("plier-r")}/></i></span></span>)}{at[0] && text && <span className="bb-guess" aria-hidden="true" style={{ left: at.reduce((a, p) => a + p.x, 0) / at.length, top: at[0].y - 30 }}>{text}？</span>}</>;
+}
 type State3 = "ok" | "on" | "dim" | "same" | undefined;
-/** 一排线。手指按住能左右滑着挑，松手才算点。 */
+/** 一排线。手指按住能左右滑着挑，松手才算点；滑到外面再松手就不算。 */
 function Row({ v, i, tall, state, focus, tap, look, lens }: { v: View; i: number; tall?: boolean; state: (id: number) => State3; focus: Focus | null; tap: (id: number) => void; look: (l: Lens | null) => void; lens: Lens | null }) {
   const s = v.stands[i], ref = useRef<HTMLDivElement>(null), held = useRef<number | null>(null), index = new Map(s.wires.map((w, k) => [w.id, k])), hot = v.danger || 0;
   const find = (e: Press) => { let best: { id: number; r: DOMRect } | null = null, far = 1e9; ref.current?.querySelectorAll<HTMLElement>("[data-wire]").forEach(n => { const r = n.getBoundingClientRect(), d = Math.abs(e.clientX - r.left - r.width / 2); if (d < far) { far = d; best = { id: Number(n.dataset.wire), r }; } }); return best as { id: number; r: DOMRect } | null; };
-  const move = (e: Press) => { const f = find(e); if (f && f.id !== held.current) { if (held.current !== null) cue("tap"); held.current = f.id; } if (f) look({ stand: i, id: f.id, x: f.r.left + f.r.width / 2, y: f.r.top }); }, end = () => { held.current = null; look(null); };
+  const out = (e: Press) => { const r = ref.current!.getBoundingClientRect(); return e.clientY < r.top - 44 || e.clientY > r.bottom + 34; };
+  const move = (e: Press) => { if (out(e)) { if (held.current! >= 0) cue("drop"); held.current = -1; look(null); return; } const f = find(e); if (f && f.id !== held.current) { if (held.current !== null) { cue("tap"); haptic("tap"); } held.current = f.id; } if (f) look({ stand: i, id: f.id, x: f.r.left + f.r.width / 2, y: f.r.top }); }, end = () => { held.current = null; look(null); };
   return <div className="bb-row" ref={ref} data-tall={tall || undefined} style={{ "--n": s.wires.length } as CSSProperties} role="group" aria-label="线架"
-    onPointerDown={e => { if (e.button) return; try { ref.current?.setPointerCapture(e.pointerId); } catch { /* 老浏览器 */ } move(e); }} onPointerMove={e => { if (held.current !== null) move(e); }} onPointerUp={() => { const id = held.current; end(); if (id !== null) tap(id); }} onPointerCancel={end}>
-    <Pic className="bb-railbar" src={pic("rail")}/>{s.wires.map((w, k) => { const f = focus?.ids.includes(w.id); return <span key={w.id} className="bb-slot" data-focus={f ? focus!.tone : undefined} data-lens={lens?.id === w.id || undefined}><Tile w={w} tall={tall} pos={k} state={state(w.id)} danger={hot > 0 && w.v === hot && w.c === "b"} press={() => tap(w.id)}/></span>; })}
+    onPointerDown={e => { if (e.button) return; try { ref.current?.setPointerCapture(e.pointerId); } catch { /* 老浏览器 */ } move(e); }} onPointerMove={e => { if (held.current !== null) move(e); }} onPointerUp={() => { const id = held.current; end(); if (id !== null && id >= 0) tap(id); }} onPointerCancel={end}>
+    {s.wires.map((w, k) => { const f = focus?.ids.includes(w.id); return <span key={w.id} className="bb-slot" data-focus={f ? focus!.tone : undefined} data-lens={lens?.id === w.id || undefined}><Tile w={w} tall={tall} pos={k} state={state(w.id)} danger={hot > 0 && w.v === hot && w.c === "b"} press={() => tap(w.id)}/></span>; })}
     {s.links.map(l => { const a = index.get(l.a), b = index.get(l.b); return a === undefined || b === undefined ? null : <span key={l.a + "-" + l.b} className="bb-tie" data-k={l.k} data-tie={l.a + "-" + l.b} style={{ left: `calc(var(--tw) * ${(a + b + 1) / 2})` }} aria-label={l.k === "eq" ? "这两根一样" : "这两根不一样"}>{l.k === "eq" ? "＝" : "≠"}</span>; })}
   </div>;
 }
@@ -53,20 +63,23 @@ export function Brief({ v, name }: { v: View; name: Name }) {
 
 export function Table({ snap, me, go, busy, note, pop, focus, playing, skip }: { snap: BbSnapshot; me: number; go: (a: BbAction) => Promise<boolean>; busy: boolean; note: string; pop: Pop | null; focus: Focus | null; playing: boolean; skip: () => void }) {
   const v = snap.view!, name: Name = i => i === me ? "你" : short(snap.players[i]?.name ?? ""), my = v.players[me], can = v.can, ask = v.ask, root = useRef<HTMLElement>(null);
-  const [mode, setMode] = useState<Mode | null>(null), [raw, setRaw] = useState<Picked>(NONE), [lens, setLens] = useState<Lens | null>(null), [card, setCard] = useState<GearId | "role" | "order" | "talk" | null>(null), said = useBubbles(snap);
+  const [mode, setMode] = useState<Mode | null>(null), [raw, setRaw] = useState<Picked>(NONE), [lens, setLens] = useState<Lens | null>(null), [card, setCard] = useState<GearId | "role" | "order" | "talk" | null>(null), said = useBubbles(snap), [sure, setSure] = useState<{ why: string; armed: boolean } | null>(null);
   const stepKey = [snap.match, v.id, ask?.id, v.step === "free" ? "free" : v.turn, v.doer * (v.step === "free" ? 0 : 1), v.need, v.step].join(); useEffect(() => { setMode(null); setRaw(NONE); setLens(null); }, [stepKey]);
   // 别人先剪掉了我选中的线，就从选中里拿掉
   const pick = useMemo(() => { const live = new Set(v.stands.flatMap(s => s.wires.filter(w => !w.cut || ask || mode?.k === "gear").map(w => w.id))), own = raw.own.filter(x => live.has(x)), their = raw.their.filter(x => live.has(x)); return own.length === raw.own.length && their.length === raw.their.length ? raw : { ...raw, own, their }; }, [raw, v]);
   const plan = playing ? null : makePlan(v, mode, pick, name), off = busy || playing, clear = () => { setMode(null); setRaw(NONE); };
+  useEffect(() => setSure(null), [pick, mode, stepKey]); useEffect(() => { if (!sure || sure.armed) return; const t = setTimeout(() => setSure(x => x && { ...x, armed: true }), 420); return () => clearTimeout(t); }, [sure]);
   const wait = snap.wait, sec = useSeconds(wait?.seconds, stepKey + wait?.kind + wait?.seat), clock = useSeconds(snap.clock ?? undefined, "m" + snap.match);
   const start = (m: Mode) => { cue("pick"); setCard(null); setMode(m); setRaw(r => m.k === "cut" ? { ...NONE, own: r.own.filter(id => !v.stands.flatMap(s => s.wires).find(w => w.id === id)?.flip).slice(0, 1) } : NONE); };
   const send = async (a: BbAction) => { if (off) return; if (await go(a)) clear(); };
+  /** 会当场爆炸的、和桌上提示对不上的，要再点一次「确定」；刚冒出来的那一下不收，免得连点点穿 */
+  const press = () => { if (!plan?.move) return; const why = plan.danger ? "按下去就收不回来了，确定吗？" : doubt(v, plan.move, name); if (!sure && why) { cue("warn"); haptic("error"); setSure({ why, armed: false }); return; } if (sure && !sure.armed) return; cue("press"); haptic("tap"); void send(plan.move); };
   const tap = (id: number, mine: boolean) => {
     const w = v.stands.flatMap(s => s.wires).find(q => q.id === id)!; if (playing) { skip(); return; } if (me < 0) return;
     if (!plan) { if (!w.cut && v.step !== "over") { cue("tap"); rejectFeedback(v.doer === me || ask ? "先看下面要做什么" : `等${name(v.asking?.seat ?? v.doer)}`); } return; }
     if (plan.asSeat) return; if (plan.stands && mine) { const k = v.stands.findIndex(s => s.wires.some(q => q.id === id)); if (plan.stands.includes(k)) { cue("pick"); setRaw(r => ({ ...r, seats: [k] })); return; } }
     const next = toggle(plan, pick, id, mine, v); if (next === pick) { cue("bad"); const list = mine ? plan.own : plan.their; rejectFeedback(w.cut && !list?.size ? "这根剪过了" : list?.has(id) ? "已经选够了" : mine ? w.cut ? "这根剪过了" : w.why ?? (w.c === "r" ? "红线不能剪" : plan.own ? "这根现在不能选" : "这一步不用选自己的线") : w.cut ? "这根剪过了" : w.no ?? (plan.their ? w.x ? "带 X 的线不能用装备" : "这根现在不能选" : "这一步不用选队友的线")); return; }
-    cue(next.own.length + next.their.length > pick.own.length + pick.their.length || next.own[0] !== pick.own[0] && next.own.length ? "pick" : "drop"); setRaw(next);
+    cue(next.own.length + next.their.length > pick.own.length + pick.their.length || next.own[0] !== pick.own[0] && next.own.length ? mine ? "lift" : "aim" : "drop"); haptic("tap"); setRaw(next);
   };
   // 新手也看得懂：先点了队友的线，再点自己的也行
   const picked = new Set([...pick.own, ...pick.their, ...(mode?.k === "solo" ? mode.fast ? mode.solo.slots.slice(0, 2) : mode.solo.slots : [])]), own0 = pick.own[0] !== undefined ? v.stands.flatMap(s => s.wires).find(w => w.id === pick.own[0]) : undefined;
@@ -85,28 +98,30 @@ export function Table({ snap, me, go, busy, note, pop, focus, playing, skip }: {
     if (can.accuse) chip("accuse", "指认短板", () => start({ k: "accuse" })); if (can.cons) chip("cons", "换约束", () => start({ k: "cons" })); if (can.pass) chip("pass", "跳过", () => start({ k: "pass" })); if (can.name) chip("name", "点名", () => start({ k: "name" })); if (can.foul) chip("foul", "有人说了数字", () => start({ k: "foul" }));
   }
   const waitText = v.step === "snip" ? can?.snip ? `谁来剪 ${v.top}？想剪就抢` : `谁有 ${v.top}？等人来抢` : v.asking && v.asking.seat !== me ? thinking(v, v.asking, name) : v.step === "free" ? "你的线剪完了，等队友" : v.players.some(p => p.alive) && my && !my.alive ? `你剪完了。等${name(v.doer)}` : `等${name(v.doer)}剪线`;
-  const title = playing ? note || "…" : plan && !(v.step === "snip" && !mode) ? plan.title : waitText, lw = lens && v.stands[lens.stand].wires.find(w => w.id === lens.id), box = root.current?.getBoundingClientRect(), turnMine = !playing && !!plan;
+  const title = sure ? sure.why : playing ? note || "…" : plan && !(v.step === "snip" && !mode) ? plan.title : waitText, lw = lens && v.stands[lens.stand].wires.find(w => w.id === lens.id), box = root.current?.getBoundingClientRect(), turnMine = !playing && !!plan;
   const seen = card && card !== "order" && card !== "talk" && card !== "role" ? v.gear.find(g => g.id === card) : null, gearGo = (id: GearId) => { if (id === "6" || id === "9") { setCard(null); cue("pick"); void send({ type: "GEAR", id }); } else if (id === "3" || id === "5") start({ k: "cut", with: id }); else if (id === "10") start({ k: "cut", xy: "gear" }); else if (id === "9-9") { const s = can?.fast.find(q => !q.why); if (s) start({ k: "solo", solo: s, fast: true }); } else start({ k: "gear", id }); };
   const roleGo = () => { const r = my!.role; if (r === "double" || r === "triple") start({ k: "cut", with: r }); else if (r === "xy") start({ k: "cut", xy: "role" }); else start({ k: r === "walkie" ? "walkie" : "radar" }); }, stuckMine = can?.stuck && !playing && !ask;
   const grid = ask && !playing && (ask.k === "cell" && v.id !== 68 || ask.k === "link");
+  // 看得见钳子架在哪根上，再决定剪不剪
+  const aimed = !playing && !ask && (!mode || mode.k === "cut") && pick.their.length ? pick.their : null, hover = focus?.tone === "ask" ? { ids: focus.ids, text: "", grip: true } : aimed ? { ids: aimed, text: own0 ? pick.own.map(id => { const w = v.stands.flatMap(s => s.wires).find(q => q.id === id)!; return w.flip ? pick.val ? say(pick.val) : "" : say(wireVal(w)); }).filter(Boolean).join(" 或 ") : "", grip: busy } : null;
   return <section className="bb-table" ref={root} data-n={v.n} data-rows={others.length} data-mine={my?.stands.length ?? 0} data-turn={turnMine || undefined} data-dark={v.id === 50 || undefined} data-playing={playing || undefined} data-testid="bb-table" data-step={v.step} data-seq={v.seq}>
     <div className="bb-left"><Device v={v} clock={snap.clock === null ? null : clock} open={() => { cue("flip"); setCard("order"); }}/><Gears v={v} me={me} open={k => { cue("tap"); setCard(k); }}/></div>
     {/* 要在图上挑一格的时候，图占线架的位置，按钮留在下面 */}
     {grid ? <div className="bb-stands bb-gridbox"><Grid v={v} picks={ask.picks} on={pick.pick} pick={k => { cue("pick"); setRaw(r => ({ ...r, pick: k })); }}/></div> :
     <div className="bb-stands" style={{ "--r": others.length } as CSSProperties}>{others.map(({ i, s, k, two }) => <article key={s} className="bb-stand" data-stand={s} data-seat={i} data-doer={v.doer === i && v.step === "turn" || undefined} data-tagged={v.stands[s].wires.some(w => w.tags.length) || undefined}>{plate(i, k === 0, s)}{row(s, false)}{two && <span className="sr">{k ? "下面那架" : "上面那架"}</span>}</article>)}</div>}
     <div className="bb-dock" data-ask={ask ? ask.k : undefined}>
-      <div className="bb-line" onClick={() => { if (playing) skip(); }}><p role="status" data-testid="bb-title">{title}</p>{!playing && wait && wait.kind !== "brief" && wait.total > 0 && <span className="bb-count2" data-low={sec <= 10 || undefined} aria-label={`还有 ${sec} 秒`}>{sec}</span>}{me >= 0 && <button type="button" className="bb-talk" aria-label="给大家看表情" aria-expanded={card === "talk"} onClick={() => { cue("tap"); setCard(card === "talk" ? null : "talk"); }}>说</button>}</div>
+      <div className="bb-line" onClick={() => { if (playing) skip(); }}><p role="status" data-testid="bb-title" data-sure={!!sure || undefined}><span key={title}>{title}</span></p>{!playing && wait && wait.kind !== "brief" && wait.total > 0 && <span className="bb-count2" data-low={sec <= 10 || undefined} role="img" aria-label={`还有 ${sec} 秒`}><Seg text={String(sec)}/></span>}{me >= 0 && <button type="button" className="bb-talk" aria-label="给大家看表情" aria-expanded={card === "talk"} onClick={() => { cue("tap"); setCard(card === "talk" ? null : "talk"); }}>说</button>}</div>
       {card === "talk" && <div className="bb-emotes" role="group" aria-label="表情">{EMOTES.filter(e => ![44, 49, 63].includes(v.id) || e === "赞").map(e => <button type="button" key={e} onClick={() => { setCard(null); void go({ type: "EMOTE", emote: e }); }}>{e}</button>)}</div>}
       {plan?.vals && <div className="bb-vals" role="group" aria-label="选数字">{plan.vals.map(n => <button type="button" key={n} aria-pressed={pick.val === n} data-y={n === YEL || undefined} onClick={() => { cue("pick"); setRaw(r => ({ ...r, val: n })); }}>{n === YEL ? "黄" : say(n)}</button>)}</div>}
       {plan?.seats && <div className="bb-seats" role="group" aria-label="选人">{plan.seats.map(i => <button type="button" key={i} style={seatStyle(i)} aria-pressed={pick.seats.includes(i)} onClick={() => seatPick(i)}><Hat i={i}/>{i === me ? "我自己" : name(i)}</button>)}</div>}
-      {plan?.picks && !grid && <div className="bb-picks" role="group">{plan.picks.map(([k, t]) => <button type="button" key={k} aria-pressed={pick.pick === k} disabled={off} onClick={() => { cue("pick"); if (plan.quick) { const p = makePlan(v, mode, { ...pick, pick: k }, name); if (p?.move) void send(p.move); } else setRaw(r => ({ ...r, pick: k })); }}>{t}</button>)}</div>}
       {ask?.k === "cons" && pick.pick && <p className="bb-tip">{CONS[pick.pick as "A"].text}</p>}
       {my && <div className="bb-hand" style={seatStyle(me)}>{my.stands.map((s, k) => <article key={s} className="bb-stand" data-stand={s} data-seat={me} data-tagged={v.stands[s].wires.some(w => w.tags.length) || undefined} data-chosen={!!plan?.stands && pick.seats.includes(s) || undefined}>{plate(me, k === 0, s)}{row(s, true)}</article>)}</div>}
-      {me >= 0 && <div className="bb-acts">{chips.length > 0 && <div className="bb-chips">{chips}</div>}<div className="bb-go">
-        {plan?.back && <button type="button" className="bb-btn" disabled={busy} onClick={() => { cue("drop"); clear(); }}>返回</button>}
-        {v.step === "snip" && !mode && can?.snip ? <button type="button" className="bb-btn main" data-testid="bb-go" disabled={off} onClick={() => void send({ type: "SNIP" })}>我来剪 {v.top}</button> : plan?.quick ? null : <button type="button" className="bb-btn main" data-testid="bb-go" data-danger={plan?.danger || undefined} data-ready={!!plan?.move || undefined} disabled={off || !plan?.move} onClick={() => { if (plan?.move) { cue("press"); void send(plan.move); } }}>{playing ? "看完再动手" : plan ? plan.go : stuckMine ? "没有能剪的" : `等${name(v.asking?.seat ?? v.doer)}`}</button>}
+      {me >= 0 && <div className="bb-acts">{plan?.picks && !grid && <div className="bb-picks" data-many={plan.picks.length > 5 || undefined} role="group">{plan.picks.map(([k, t]) => <button type="button" key={k} aria-pressed={pick.pick === k} disabled={off} onClick={() => { cue("pick"); setRaw(r => ({ ...r, pick: k })); }}>{t}</button>)}</div>}{chips.length > 0 && !plan?.picks && !plan?.vals && <div className="bb-chips">{chips}</div>}<div className="bb-go">
+        {sure ? <button type="button" className="bb-btn" data-testid="bb-rethink" onClick={() => { cue("drop"); setSure(null); }}>再想想</button> : (plan?.back || picked.size > 0 && plan && !playing) && <button type="button" className="bb-btn" data-testid="bb-back" disabled={busy} onClick={() => { cue("drop"); clear(); }}>{plan?.back ? "返回" : "重选"}</button>}
+        {v.step === "snip" && !mode && can?.snip ? <button type="button" className="bb-btn main" data-testid="bb-go" disabled={off} onClick={() => { haptic("tap"); void send({ type: "SNIP" }); }}>我来剪 {v.top}</button> : <button type="button" className="bb-btn main" data-testid="bb-go" data-danger={plan?.danger || !!sure || undefined} data-ready={!!plan?.move || undefined} data-wait={sure && !sure.armed || undefined} disabled={off || !plan?.move} onClick={press}>{playing ? "看完再动手" : sure ? "确定" : plan ? plan.go : stuckMine ? "没有能剪的" : `等${name(v.asking?.seat ?? v.doer)}`}</button>}
       </div></div>}
     </div>
+    {hover && <Hover root={root} {...hover}/>}
     {lens && lw && box && !(lens.stand >= 0 && v.stands[lens.stand].seat === me) && <div className="bb-lens" style={{ left: Math.max(62, Math.min(box.width - 62, lens.x - box.left)), top: Math.max(118, lens.y - box.top - 6) }}><Tile w={{ ...lw, tags: [] }} tall pos={0}/><p><b>左起第 {v.stands[lens.stand].wires.findIndex(w => w.id === lens.id) + 1} 根</b>{lw.tags.map((t, i) => <span key={i}>{tagSay(t)}</span>)}{lw.cut ? <span>剪过了</span> : plan?.their && lw.no ? <span>{lw.no}</span> : null}</p></div>}
     {pop && <div className="bb-pop" key={pop.id} data-kind={pop.kind} aria-hidden="true">{pop.img && <Pic src={pop.img}/>}<b>{pop.title}</b>{pop.text && <small>{pop.text}</small>}</div>}
     {card === "order" && <Sheet title={`第 ${v.id} 关 ${mission(v.id).name}`} close={() => setCard(null)}><Brief v={v} name={name}/></Sheet>}

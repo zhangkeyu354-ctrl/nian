@@ -20,7 +20,7 @@ const ctx = await browser.newContext({ viewport: null }), p = await ctx.newPage(
 p.on("websocket", ws => ws.on("framereceived", f => { const t = String(f.payload), i = t.indexOf("["); if (!/^4[23]/.test(t) || i < 0) return; try { const a = JSON.parse(t.slice(i)), s = a[0] === "bb:update" ? a[1] : a[0]?.snapshot; if (s?.players && "cleared" in s) snap = s; } catch { /* 别的消息 */ } }));
 // 记下每一声什么时候响、是哪一段；网页里的定时器慢下来
 await p.addInitScript(`globalThis.__name = f => f; globalThis.__cues = []; const k = ${SLOW};
-  const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (when, off, dur) { __cues.push({ at: Date.now(), wait: Math.max(0, when - this.context.currentTime) / k, off, dur, level: this.__vol?.gain.value ?? 1 }); return start.call(this, when, off, dur); };
+  const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (when, off, dur) { __cues.push({ at: Date.now(), wait: Math.max(0, when - this.context.currentTime) / k, off, dur, level: this.__vol?.gain.value ?? 1, rate: this.playbackRate.value }); return start.call(this, when, off, dur); };
   const link = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...rest) { if (to instanceof GainNode) this.__vol = to; return link.call(this, to, ...rest); };
   const r0 = performance.now(), now = performance.now.bind(performance), later = globalThis.setTimeout, every = globalThis.setInterval, frame = globalThis.requestAnimationFrame; performance.now = () => r0 + (now() - r0) / k; globalThis.setTimeout = (f, ms, ...a) => later(f, (ms ?? 0) * k, ...a); globalThis.setInterval = (f, ms, ...a) => every(f, (ms ?? 0) * k, ...a); globalThis.requestAnimationFrame = f => frame(() => f(performance.now()));`);
 const cdp = await ctx.newCDPSession(p); await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
@@ -29,7 +29,7 @@ cdp.on("Page.screencastFrame", e => { void cdp.send("Page.screencastFrameAck", {
 await p.goto(base + "/?game=bb"); await p.locator(".bb-form input").first().fill("阿月"); await p.getByRole("button", { name: "开一桌" }).click(); for (let n = 2; n <= seats; n++) { await p.getByTestId("bb-add-bot").click(); await p.locator(`.bb-people li:not(.add):nth-child(${n})`).waitFor(); }
 const pick = async () => { await p.getByTestId("bb-mission").click(); await wait(500); await p.getByTestId("bb-m-" + level).click(); await wait(700); await p.getByTestId("bb-pick").click(); await wait(500); };
 await cdp.send("Animation.enable"); await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 / SLOW }); await cdp.send("Page.startScreencast", { format: "jpeg", quality: 88, maxWidth: 780, maxHeight: 1688, everyNthFrame: 1 });
-const rnd = (n: number) => Math.floor(Math.random() * n), tile = (id: number) => p.locator(`.bb-tile[data-wire="${id}"] .bb-body`).click({ force: true }), go = async () => { await wait(550); await p.getByTestId("bb-go").click(); }, over = () => snap?.view?.step === "over", ready = async () => !await p.locator(".bb-table[data-playing]").count() && await p.locator(".bb-table[data-turn]").count() > 0;
+const rnd = (n: number) => Math.floor(Math.random() * n), tile = (id: number) => p.locator(`.bb-tile[data-wire="${id}"] .bb-body`).click({ force: true }), go = async () => { await wait(700); await p.getByTestId("bb-go").click(); await raw(60); if (await p.getByTestId("bb-rethink").count()) { await wait(1300); await p.getByTestId("bb-go").click(); } }, over = () => snap?.view?.step === "over", ready = async () => !await p.locator(".bb-table[data-playing]").count() && await p.locator(".bb-table[data-turn]").count() > 0;
 /** 把电脑想好的一步，照着界面一下一下点出来。点不出来的返回 false。 */
 async function press(m: NonNullable<ReturnType<typeof botMove>>): Promise<boolean> {
   const num = (v: number) => p.locator(".bb-vals button", { hasText: new RegExp(`^${v === YEL ? "黄" : v}$`) }).click();
@@ -56,13 +56,16 @@ for (let k = 0; k < times && !ok; k++) {
   console.log(k, over() ? win ? "过关" : "爆炸" : "收工", list.length); if (!ok) { on = false; await p.getByTestId("bb-lobby").click(); await p.getByTestId("bb-start").waitFor(); if (win) await pick(); }
 }
 await cdp.send("Page.stopScreencast"); if (!ok) { await browser.close(); throw Error("没录到想要的结果，再跑一次"); }
-const cues = await p.evaluate(() => (globalThis as unknown as { __cues: { at: number; wait: number; off: number; dur: number; level: number }[] }).__cues);
+const cues = await p.evaluate(() => (globalThis as unknown as { __cues: { at: number; wait: number; off: number; dur: number; level: number; rate: number }[] }).__cues);
 await browser.close(); server.kill(); rmSync(data, { recursive: true, force: true });
 const zero = list[0].t, real = (t: number) => (t - zero) / SLOW / 1000;
 writeFileSync(join(out, "list.txt"), list.map((x, i) => `file 'frames/${x.f}'\nduration ${(list[i + 1] ? real(list[i + 1].t) - real(x.t) : .04).toFixed(4)}`).join("\n") + "\n"); writeFileSync(join(out, "marks.json"), JSON.stringify(marks.map(([t, s]) => [real(t).toFixed(1), s])));
 // 声音：把每一声按时刻叠到一条音轨上
-const RATE = 44100, src = execFileSync("ffmpeg", ["-loglevel", "error", "-i", "apps/web/public/assets/bb/sound.mp3", "-f", "f32le", "-ac", "1", "-ar", String(RATE), "-"], { maxBuffer: 1 << 28 }), clip = new Float32Array(src.buffer, src.byteOffset, src.length >> 2), track = new Float32Array(Math.ceil(real(list.at(-1)!.t) * RATE) + RATE);
-for (const c of cues) { const at = Math.round((real(c.at) + c.wait) * RATE), from = Math.round(c.off * RATE); for (let i = 0; i < c.dur * RATE; i++) if (at + i >= 0 && at + i < track.length) track[at + i] += (clip[from + i] ?? 0) * c.level; }
+const RATE = 44100, src = execFileSync("ffmpeg", ["-loglevel", "error", "-i", "apps/web/public/assets/bb/sound.mp3", "-f", "f32le", "-ac", "2", "-ar", String(RATE), "-"], { maxBuffer: 1 << 28 }), clip = new Float32Array(src.buffer, src.byteOffset, src.length >> 2), track = new Float32Array((Math.ceil(real(list.at(-1)!.t) * RATE) + RATE) * 2);
+for (const c of cues) {
+  const at = Math.round((real(c.at) + c.wait) * RATE), from = c.off * RATE;
+  for (let i = 0; i < c.dur / c.rate * RATE; i++) { const x = from + i * c.rate, a = Math.floor(x), t = x - a; if (at + i < 0 || (at + i) * 2 >= track.length) continue; for (const k of [0, 1]) track[(at + i) * 2 + k] += ((clip[a * 2 + k] ?? 0) * (1 - t) + (clip[a * 2 + 2 + k] ?? 0) * t) * c.level; }
+}
 writeFileSync(join(out, "sound.raw"), Buffer.from(track.buffer));
-execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-i", join(out, "list.txt"), "-f", "f32le", "-ac", "1", "-ar", String(RATE), "-i", join(out, "sound.raw"), "-af", "alimiter=limit=0.8", "-r", "60", "-c:v", "libx264", "-preset", "fast", "-crf", "21", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-shortest", join(out, "full.mp4")]);
+execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-i", join(out, "list.txt"), "-f", "f32le", "-ac", "2", "-ar", String(RATE), "-i", join(out, "sound.raw"), "-af", "alimiter=limit=0.8", "-r", "60", "-c:v", "libx264", "-preset", "fast", "-crf", "21", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-shortest", join(out, "full.mp4")]);
 console.log(list.length, "帧", cues.length, "声", Math.round(real(list.at(-1)!.t)), "秒"); process.exit(0);

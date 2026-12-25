@@ -43,7 +43,7 @@ async function check(p: Page, where: string) {
     const rows = all(".bb-stand .bb-row").map(box); rows.forEach((r, i) => rows.forEach((q, j) => { if (i < j && Math.min(r.right, q.right) - Math.max(r.left, q.left) > 4 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 3) out.push("线架叠在一起"); }));
     const plate = document.querySelector<HTMLElement>(".bb-plate"); if (plate && plate.scrollHeight > plate.clientHeight + 3) out.push(`面板的字放不下：${plate.textContent}`); const more = document.querySelector<HTMLElement>(".bb-more"); if (more && more.scrollWidth > more.clientWidth + 1) out.push(`关名放不下：${more.textContent}`);
     for (const w of all(".bb-stands .bb-who")) if (w.scrollWidth > w.clientWidth + 2) out.push(`名牌放不下：${w.textContent}`);
-    for (const b of all(".bb-app button")) { const r = box(b); if (!r.width || b.matches(".bb-tile") || b.closest(".bb-gears, .bb-chips, .bb-roles")) continue; if (r.left < -1 || r.right > innerWidth + 1) out.push(`按钮出屏：${b.textContent}`); if (b.scrollWidth > b.clientWidth + 2) out.push(`按钮字放不下：${b.textContent}`); }
+    for (const b of all(".bb-app button")) { const r = box(b); if (!r.width || b.matches(".bb-tile") || b.closest(".bb-gears, .bb-chips, .bb-roles, .bb-picks[data-many]")) continue; if (r.left < -1 || r.right > innerWidth + 1) out.push(`按钮出屏：${b.textContent}`); if (b.scrollWidth > b.clientWidth + 2) out.push(`按钮字放不下：${b.textContent}`); }
     for (const el of all(".bb-app *")) if (!el.closest("svg, .bb-tags") && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim()) && parseFloat(getComputedStyle(el).fontSize) < 12 && box(el).width) { out.push(`字小于 12px：${el.className || el.tagName} ${el.textContent!.slice(0, 12)}`); break; }
     return [...new Set(out)];
   });
@@ -64,7 +64,7 @@ async function step(p: Page): Promise<string> {
     if (all(".bb-picks button").length && !document.querySelector('.bb-picks [aria-pressed="true"]')) return one(".bb-picks button"); if (all(".bb-seats button").length && !document.querySelector('.bb-seats [aria-pressed="true"]')) return one(".bb-seats button");
     if (/再点自己一根/.test(document.querySelector(".bb-line p")?.textContent ?? "")) { const l = own.filter(t => t.dataset.state !== "on"); if (l.length) return hit(l[Math.floor(rnd() * l.length)]); }
     const half = document.querySelector('.bb-stands .bb-tile[data-state="on"]')?.closest('.bb-row'); if (half) { const l = their.filter(t => half.contains(t)); if (l.length) return hit(l[Math.floor(rnd() * l.length)]); }
-    const v = on.map(val), safe = their.filter(t => v.includes(val(t))); if (on.length && safe.length) return hit(safe[0]);
+    const v = on.map(val), safe = their.filter(t => val(t) && v.includes(val(t))); if (on.length && safe.length) return hit(safe[0]);
     if (all(".bb-vals button").length && !document.querySelector('.bb-vals [aria-pressed="true"]')) return one(".bb-vals button"); if (all(".bb-cell[data-pick], .bb-node:not(:disabled)[data-pick]").length) return one(".bb-cell[data-pick], .bb-node[data-pick]"); 
     if (own.length && (!on.length || !their.length || rnd() < .15)) return hit(own[Math.floor(rnd() * own.length)]); if (their.length) { const soft = their.filter(t => val(t) !== "r"); return hit((soft.length ? soft : their)[Math.floor(rnd() * (soft.length || their.length))]); } return one(".bb-chip") ?? one(".bb-go .bb-btn");
   }, [Array.from({ length: 8 }, rnd), [...known]] as [number[], [string, string][]]);

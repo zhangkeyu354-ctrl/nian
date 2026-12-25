@@ -23,3 +23,6 @@ export function Tile({ w, tall, state, pos, danger, press }: { w: WireView; tall
     {w.tags.length > 0 && <span className="bb-tags" data-n={w.tags.length}>{w.tags.map((t, i) => <i key={i} data-k={t.k} data-y={t.v === YEL && t.k === "n" || undefined}>{tagText(t)}</i>)}</span>}
   </button>;
 }
+const SEG = ["abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg"], BAR: Record<string, string> = { a: "M4 1h12l-3 3.6H7z", b: "M18.6 3.2v14.6l-3.2-2.6V6.4z", c: "M18.6 20.2v14.6l-3.2-3.2v-8.8z", d: "M4 37h12l-3-3.6H7z", e: "M1.4 20.2v14.6l3.2-3.2v-8.8z", f: "M1.4 3.2v14.6l3.2-2.6V6.4z", g: "M3 19l2.6-2h8.8L17 19l-2.6 2H5.6z" };
+/** 炸弹上的数码管。text 只有数字和冒号，没亮的段也隐约看得见 */
+export const Seg = ({ text, className = "" }: { text: string; className?: string }) => <span className={"bb-seg7 " + className} aria-hidden="true">{[...text].map((c, i) => c === ":" ? <svg key={i} viewBox="0 0 8 38" data-dot=""><path d="M2 11h4v4H2zM2 24h4v4H2z"/></svg> : <svg key={i} viewBox="0 0 20 38">{Object.entries(BAR).map(([k, d]) => <path key={k} d={d} data-off={!SEG[+c]?.includes(k) || undefined}/>)}</svg>)}</span>;

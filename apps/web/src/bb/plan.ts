@@ -1,6 +1,6 @@
-import { CONS, GEARS, GRID68, loners, pairsFor, postable, RED, ROLES, sums, valName, YEL, type Answer, type ConsId, type GearId, type Move, type Solo, type Special, type State, type View, type With } from "../../../../packages/bomb-busters/src/engine.ts";
+import { CONS, GEARS, GRID68, loners, pairsFor, postable, RED, ROLES, sums, valName, YEL, type Answer, type ConsId, type GearId, type Move, type Solo, type Special, type State, type View, type WireView, type With } from "../../../../packages/bomb-busters/src/engine.ts";
 import { wireVal } from "./art.tsx";
-import { asking, say, spotOf, type Name } from "./words.ts";
+import { asking, say, spotOf, tagSay, type Name } from "./words.ts";
 
 /** 正在做哪件事。没选就是普通剪线。 */
 export type Mode = { k: "cut"; with?: With; xy?: "gear" | "role" } | { k: "solo"; solo: Solo; fast?: boolean } | { k: "red" } | { k: "special"; s: Special } | { k: "gear"; id: GearId } | { k: "walkie" | "radar" | "coffee" | "accuse" | "pass" | "cons" | "name" | "foul" };
@@ -9,7 +9,7 @@ export const NONE: Picked = { own: [], their: [], seats: [], val: null, pick: nu
 export interface Plan {
   title: string; /** 大按钮上的字 */ go: string; /** 选齐了才有 */ move: Move | null; danger?: boolean; /** 能退出来 */ back?: boolean;
   own?: Set<number>; ownMax?: number; pairs?: [number, number][]; their?: Set<number>; theirMax?: number; /** 只能在同一架上挑 */ same?: boolean; /** 点一根就是整架 */ whole?: boolean; /** 点哪根都算点这个人 */ asSeat?: boolean; free?: boolean;
-  vals?: number[]; seats?: number[]; seatMax?: number; stands?: number[]; picks?: [string, string][]; /** 点了就算，不用再按大按钮 */ quick?: boolean;
+  vals?: number[]; seats?: number[]; seatMax?: number; stands?: number[]; picks?: [string, string][]; 
 }
 const mine = (v: View) => v.players[v.me]?.stands.flatMap(i => v.stands[i].wires) ?? [];
 const all = (v: View) => v.stands.flatMap(s => s.wires);
@@ -25,8 +25,8 @@ export function makePlan(v: View, mode: Mode | null, p: Picked, name: Name): Pla
     const w = asking(v, a, name), send = (answer: Answer): Move => ({ type: "ANSWER", id: a.id, answer }), slot = p.own[0], base = { title: w.title };
     if (a.k === "cell") return { ...base, go: p.pick ? w.go : "先选一格", picks: a.picks!.map(k => { const [r, c] = k.split(":").map(Number), g = v.id === 68 ? GRID68[r] : null; return [k, g ? `和 ${say(g[1 - c] as number)} 一对，${g[2] > 0 ? "进一格" : g[2] < 0 ? "退一格" : "不动"}` : k]; }), move: p.pick ? send({ pick: p.pick }) : null };
     if (a.k === "link") return { ...base, go: p.pick ? w.go : "先选一组", picks: a.picks!.map(k => [k, k]), move: p.pick ? send({ pick: p.pick }) : null };
-    if (a.k === "side" || a.k === "face") return { ...base, go: "", picks: [["left", w.go + "左边"], ["right", w.go + "右边"]], quick: true, move: p.pick ? send({ pick: p.pick }) : null };
-    if (a.k === "rotate") return { ...base, go: "", picks: [["left", "往左转"], ["stay", "不转"], ["right", "往右转"]], quick: true, move: p.pick ? send({ pick: p.pick }) : null };
+    if (a.k === "side" || a.k === "face") return { ...base, go: p.pick ? `${w.go}${p.pick === "left" ? "左边" : "右边"}` : "先选一边", picks: [["left", "左边"], ["right", "右边"]], move: p.pick ? send({ pick: p.pick }) : null };
+    if (a.k === "rotate") return { ...base, go: p.pick ? `就这样：${p.pick === "left" ? "往左转" : p.pick === "right" ? "往右转" : "不转"}` : "先选一个", picks: [["left", "往左转"], ["stay", "不转"], ["right", "往右转"]], move: p.pick ? send({ pick: p.pick }) : null };
     if (a.k === "cons") return { ...base, go: p.pick ? `挑「${CONS[p.pick as ConsId].name}」` : "先挑一张", picks: a.picks!.map(c => [c, CONS[c as ConsId].name]), move: p.pick ? send({ pick: p.pick }) : null };
     if (a.k === "stand" || a.k === "heart") return { ...base, go: p.seats.length ? `${w.go}${v.players[me].stands.indexOf(p.seats[0]) ? "下面" : "上面"}这架` : "点一架自己的线", stands: a.seats!, move: p.seats.length ? send({ seat: p.seats[0] }) : null };
     if (a.k === "who") return { ...base, go: p.seats.length ? `${w.go}：${name(p.seats[0])}` : "点一个人", seats: a.seats!, move: p.seats.length ? send({ seat: p.seats[0] }) : null };
@@ -55,6 +55,8 @@ export function makePlan(v: View, mode: Mode | null, p: Picked, name: Name): Pla
   if (!can.turn) return null;
   // ── 剪线 ──
   const m = mode?.k === "cut" ? mode : { k: "cut" as const, with: undefined, xy: undefined }, k = m.with === "double" ? 2 : m.with === "triple" || m.with === "3" ? 3 : 1, whole = m.with === "5", tool = !!m.with || !!m.xy, own = mine(v).filter(w => !w.cut && !w.why && wireVal(w) !== RED && !(m.with && wireVal(w) === YEL) && !(tool && w.flip) && !(v.danger && wireVal(w) === v.danger)), picked = p.own.map(id => mine(v).find(w => w.id === id)!).filter(Boolean), blind = picked[0]?.flip, vals = picked.map(w => w.flip ? p.val ?? 0 : wireVal(w)), their = new Set(k === 1 ? targets(v, tool) : v.stands.flatMap(s => { const l = s.wires.filter(w => targets(v, tool).has(w.id)); return l.length > 1 ? l.map(w => w.id) : []; })), room = p.their.length ? v.stands.find(s => s.wires.some(w => w.id === p.their[0]))!.wires.filter(w => their.has(w.id)).length : 99, need = whole ? 1 : Math.min(k, room), enough = whole ? p.their.length > 0 : k === 1 ? p.their.length === 1 : p.their.length === need, xyOk = !m.xy || picked.length === 2 && vals[0] !== vals[1];
+  // 自己没有一根现在能剪的：别再叫人点线，直接指给他能按的
+  if (!tool && !own.length) return { title: can.red ? "手里只剩红线了，点「亮出红线」" : can.pass ? "你的线现在都剪不了，点「跳过」或者用装备" : "你的线现在都剪不了，看看装备", go: "没有能剪的线", own: new Set(), move: null };
   const tname = m.with ? m.with === "double" || m.with === "triple" ? ROLES[m.with].name : GEARS[m.with].name : m.xy ? GEARS["10"].name : "", extra = vals[0] && !m.xy ? pay(v, vals[0], p) : { miss: null, plan: {}, move: {} };
   const title = blind ? "这根你自己看不见。先说它是几，再点队友一根。猜错当场爆炸" : !picked.length ? tool ? `${tname}：先点${m.xy ? "自己两根不一样的线" : "自己一根线"}` : v.need !== null ? `你来剪 ${v.need}：先点自己的 ${v.need}` : "轮到你：先点自己一根线，再点队友一根" : m.xy && picked.length < 2 ? "再点自己一根不一样的线" : !enough ? whole ? "点一个队友的线架" : k > 1 ? `在队友同一架上点 ${need} 根（${p.their.length}／${need}）` : `点队友一根线，猜它${m.xy ? `是 ${vals[0]} 或 ${vals[1]}` : `也是${vals[0] > 12 ? "黄线" : ` ${vals[0]}`}`}` : extra.miss ?? (k > 1 || whole ? `里面有一根是 ${vals[0]} 就算剪中` : "选好了，下剪吧");
   const go = !picked.length ? "先点自己一根线" : blind && p.val === null ? "先说它是几" : m.xy && !xyOk ? "要两根不一样的" : !enough ? "再点队友的线" : extra.miss ?? (whole ? `探测${name(v.stands.find(s => s.wires.some(w => w.id === p.their[0]))!.seat)}整架有没有 ${vals[0]}` : k > 1 ? `探测这 ${p.their.length} 根有没有 ${vals[0]}` : `剪${spotOf(v, p.their[0], name)}，说它是 ${m.xy ? `${vals[0]} 或 ${vals[1]}` : say(vals[0])}`);
@@ -95,4 +97,12 @@ export function toggle(plan: Plan, p: Picked, id: number, mineSide: boolean, v: 
   if (max === 1) return { ...p, [key]: [id], ...(mineSide ? { pick: null } : {}) };
   if (mineSide) return { ...p, own: [...cur, id].slice(-max) };
   const s = v.stands.find(x => x.wires.some(w => w.id === id))!, here = cur.filter(x => s.wires.some(w => w.id === x)); return { ...p, their: [...here, id].slice(-max) };
+}
+/** 一眼就能看出点错了的：和这根前面的提示对不上，或者和左右已经亮出来的数排不上。只看桌上明摆着的，不帮人推理。 */
+export function doubt(v: View, m: Move, name: Name): string | null {
+  if (m.type !== "CUT" || m.at.length !== 1) return null; const id = m.at[0], s = v.stands.find(x => x.wires.some(w => w.id === id)); if (!s) return null;
+  const at = s.wires.findIndex(w => w.id === id), w = s.wires[at], vals = [m.val, m.val2].filter((x): x is number => x !== undefined), it = `${spotOf(v, id, name)}`, said = vals.map(say).join(" 或 ");
+  const clash = w.tags.find(t => vals.every(x => t.k === "n" ? t.v !== x : t.k === "not" ? t.v === x : t.k === "par" ? x > 12 || x % 2 !== t.v : false)); if (clash) return `${it}${tagSay(clash)}，还要说它是 ${said} 吗？`;
+  if (w.x || w.flip) return null; const shown = (q: WireView) => q.x || q.flip ? 0 : q.c === "b" ? q.v! : q.c === undefined ? q.tags.find(t => t.k === "n" && t.v <= 12)?.v ?? 0 : 0;
+  const low = Math.max(0, ...s.wires.slice(0, at).map(shown)), high = Math.min(99, ...s.wires.slice(at + 1).map(shown).filter(Boolean)); if (vals.every(x => x <= 12 && x < low)) return `它左边已经有 ${low} 了，还要说它是 ${said} 吗？`; if (vals.every(x => x <= 12 && x > high)) return `它右边有个 ${high}，还要说它是 ${said} 吗？`; return null;
 }

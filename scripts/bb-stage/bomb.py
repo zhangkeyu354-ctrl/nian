@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from gear import *
 import random
 INK, CREAM, ORANGE = "#23303a", "#f1e6cc", "#dd6a2b"
-WIRE = dict(b="#2a6fb3", y="#f4c60c", r="#cf3527", h="#2a2d32")
+WIRE = dict(b="#2a6fb3", y="#f4c60c", r="#cf3527", h="#23262b")
 bake = lambda c="#e8dcc0": mat("bake", c, .42, 0, .25)
 brass = lambda: mat("brass", "#d8a34a", .28, .95, .2)
 copper = lambda: mat("copper", "#d0733c", .3, 1)
@@ -16,7 +16,7 @@ def screw(x, y, z, r=.13, a=.6, m=None):
 # ── 接线端子：上半截露着线，下半截是写数字的牌子 ──
 def block(kind, cut=False, H=2.4, L=1.0):
     """H 是整块的高，L 是牌子的高；宽是 1。short 的给别人的线架用"""
-    c = WIRE[kind]; dark = kind == "h"; body = bake("#3b4148" if dark else "#d9ccae" if not cut else "#b9ae96"); T, B = H / 2, -H / 2; W0, W1 = B + L + .06, T - .07; tall = H > 2
+    c = WIRE[kind]; dark = kind == "h"; body = bake("#535d66" if dark else "#d9ccae" if not cut else "#b9ae96"); T, B = H / 2, -H / 2; W0, W1 = B + L + .06, T - .07; tall = H > 2
     box(0, .12, B + .01, .95, .5, H - .02, body, .08); box(0, -.12, W0, .74, .12, W1 - W0, mat("well", "#1d2227" if dark else "#57503f", .75), .05)
     zs = [W1 - .2, W0 + .17] if tall else []
     for z in zs: box(0, -.17, z - .12, .7, .16, .24, steel() if dark else brass(), .04)
@@ -29,9 +29,9 @@ def block(kind, cut=False, H=2.4, L=1.0):
             for i in range(7 if tall else 4):
                 a = i * 2 * pi / (6 if tall else 4); o = Vector((math.cos(a), math.sin(a), 0)) * (.09 if i < 6 else 0); rod(e + o - v * .1, e + o * 1.7 + v * ((.15 if tall else .06) + .04 * (i % 3)), .04, copper(), 8)
     for z in zs: screw(0, -.58, z, .12, .5 if z > mid else -.4)
-    lab = {"h": "#4a525b", "y": "#f6cb1c", "r": "#c9372b"}.get(kind, "#fbf4e2"); lab = mix(lab, "#8d8674", .32) if cut else lab
+    lab = {"h": "#6c7883", "y": "#f6cb1c", "r": "#c9372b"}.get(kind, "#fbf4e2"); lab = mix(lab, "#8d8674", .32) if cut else lab
     box(0, -.17, B + .07, .82, .1, L - .08, mat("label", lab, .5, 0, .2), .06)
-    if dark: [box(0, -.225, B + L / 2 - .17 + i * .15, .4, .012, .045, mat("rib", "#353b43", .6), .01) for i in range(3)]
+    if dark: [box(0, -.225, B + L / 2 - .17 + i * .15, .4, .012, .045, mat("rib", "#4b555f", .6), .01) for i in range(3)]
     if kind == "r": plate(star(9, .33, .18, .2), .04, mat("bang", "#fbe9c8", .5), 0, -.235, B + L / 2 + .02, .008)
 # ── 引爆盘 ──
 def panel(w, h):
