@@ -35,6 +35,12 @@ export const catalog: Catalog = {
     { section: "base", name: "规则程序", kind: "community", note: "在开源项目 Open Agricola 上改成联机版，按 Apache-2.0 许可使用，作者 titanxxh 和各位贡献者。", sources: [{ title: "Open Agricola", url: "https://github.com/titanxxh/open-agricola" }] },
     { section: "base", name: "中文卡文", kind: "community", note: "来自 Open Agricola 的中文翻译，少量词句由本站统一。", sources: [{ title: "Open Agricola 中文翻译", url: "https://github.com/titanxxh/open-agricola-i18n" }] },
   ],
+  pq: [
+    { section: "base", name: "各选各的 · 3–6 人", kind: "official", note: "45 张肖像、五张加一个问号、五轮 1、1、1、2、2 分、同分一起赢，照出版社规则书。", sources: [{ title: "Oink Games · Petiquette 官方页面", url: "https://oinkgames.com/en/games/analog/petiquette/", locator: "玩法介绍" }, { title: "Gigamic · Petiquette 法文规则书", url: "https://www.gigamic.com/jeux-de-voyage/1515-petiquette-3421277852517.html", locator: "规则书 PDF" }] },
+    { section: "variant", name: "一起猜 · 2–6 人", kind: "official", note: "一个人先选，其他人合起来交一张，三样全同才算对上，照规则书的合作玩法。", sources: [{ title: "Gigamic · Petiquette 法文规则书", url: "https://www.gigamic.com/jeux-de-voyage/1515-petiquette-3421277852517.html", locator: "合作玩法" }] },
+    { section: "house", name: "网上的安排", kind: "site", note: "选牌和看答案有倒计时，时间到了还没交就空着。一起猜默认每人主答一次，房主可以改成 1 到 9 轮。交牌由一个人点，他能交给别人。", sources: [] },
+    { section: "house", name: "亮牌后的「规律」和画", kind: "site", note: "规律是网站按看得见的动物、帽子、数字数出来的，只给大家聊天用，不影响得分。肖像取自 19 世纪的动物书，帽子和画廊由本站制作，没有用原版的图。", sources: [] },
+  ],
   tt: [
     { section: "base", name: "基础 40 关 · 2–4 人", kind: "official", note: "流程、判定和十章钟面照出版社规则书。「苏醒」「限制」「幻影」是官方章名，其他章名是本站起的。", sources: [{ title: "Libellud · Take Time 英文规则书", url: "https://cdn.svc.asmodee.net/production-libellud/uploads/2025/09/TT_RULES_EN_WEB.pdf", locator: "全文" }, { title: "Libellud · Take Time 简体中文规则书", url: "https://cdn.svc.asmodee.net/production-libelludv2/uploads/2026/08/TT_RULES_CNS_20250408_compressed.pdf", locator: "全文" }] },
     { section: "variant", name: "幻影 4 关", kind: "official", note: "会动的沙影雀，和一枚重生标记。每面钟的数字按实物照片和试玩录像核对。", sources: [{ title: "Libellud · Take Time: Mirage", url: "https://www.libellud.com/game/take-time-mirage/", locator: "扩展介绍" }] },
