@@ -137,35 +137,81 @@ export type Card = { id: number; kind: "tree" | "shrub"; faces: [Face] } | { id:
 export const packOf = (card: number): Pack | null => card < 161 ? null : card < 197 ? "alpine" : card < 233 ? "edge" : "rare";
 export const WINTERS = [158, 159, 160];
 
-/** 哪两种印在一张牌上、各是什么颜色，由这里自己配：固定种子，每次启动都一样，存档里的牌号才对得上。 */
+/** 原版每张实体牌印的是哪两种、各带什么颜色的叶子，逐张照牌表抄下来（出处见 docs/woodland/规则.md），不要改成随机搭配。
+ *  写法：种类.颜色；对半牌用 + 连接，前一半在左边或上边。顺序就是牌号，存档认牌号，不能调换。 */
+const DECK: ["one" | "lr" | "tb" | "winter", string][] = [
+  /* 基础版 */
+  ["one", `
+    linden.linden linden.linden linden.linden linden.linden linden.linden linden.linden linden.linden linden.linden linden.linden oak.oak oak.oak oak.oak
+    oak.oak oak.oak oak.oak oak.oak fir.fir fir.fir fir.fir fir.fir fir.fir fir.fir birch.birch birch.birch birch.birch birch.birch birch.birch birch.birch
+    birch.birch birch.birch birch.birch birch.birch beech.beech beech.beech beech.beech beech.beech beech.beech beech.beech beech.beech beech.beech
+    beech.beech beech.beech maple.maple maple.maple maple.maple maple.maple maple.maple maple.maple douglas.douglas douglas.douglas douglas.douglas
+    douglas.douglas douglas.douglas douglas.douglas douglas.douglas chestnut.chestnut chestnut.chestnut chestnut.chestnut chestnut.chestnut
+    chestnut.chestnut chestnut.chestnut chestnut.chestnut chestnut.chestnut chestnut.chestnut chestnut.chestnut chestnut.chestnut`],
+  ["lr", `
+    hare.linden+badger.douglas hare.oak+horseshoe.linden hare.fir+fox.oak raccoon.douglas+hare.maple boar.maple+hare.fir longeared.maple+hare.linden
+    raccoon.fir+roe.beech longeared.maple+badger.douglas barbastelle.chestnut+boar.oak bear.linden+raccoon.fir marten.maple+bear.chestnut
+    reddeer.linden+bear.beech barbastelle.fir+marten.chestnut lynx.douglas+hare.birch boar.birch+marten.oak badger.chestnut+gnat.oak
+    fox.linden+carpenterbee.douglas boar.maple+roe.chestnut fallow.linden+boar.douglas fallow.linden+roe.birch reddeer.fir+fallow.maple
+    carpenterbee.douglas+lynx.beech dormouse.beech+barbastelle.oak horseshoe.beech+dormouse.douglas fox.linden+wolf.fir dormouse.fir+longeared.beech
+    bechstein.beech+dormouse.oak gnat.birch+carpenterbee.douglas wolf.douglas+gnat.chestnut roe.linden+squeaker.maple bechstein.oak+wolf.fir
+    roe.fir+lynx.linden marten.beech+bechstein.birch hare.beech+reddeer.chestnut wolf.maple+horseshoe.linden squeaker.chestnut+reddeer.oak
+    fox.beech+squeaker.oak lynx.douglas+raccoon.birch squeaker.oak+lynx.fir hare.birch+marten.chestnut lynx.chestnut+fox.douglas
+    hare.birch+reddeer.chestnut carpenterbee.fir+hare.maple badger.chestnut+fallow.birch`],
+  ["tb", `
+    goshawk.douglas+moss.linden woodpecker.linden+ant.birch chaffinch.birch+ant.beech owl.beech+stagbeetle.maple fritillary.oak+salamander.chestnut
+    emperor.chestnut+turtle.maple camberwell.maple+turtle.birch tortoiseshell.fir+salamander.douglas bullfinch.douglas+frog.linden
+    chaffinch.maple+stagbeetle.birch goshawk.fir+ant.beech woodpecker.linden+toad.oak jay.birch+fern.chestnut owl.beech+strawberry.maple
+    fritillary.oak+blackberry.fir emperor.chestnut+moss.douglas camberwell.maple+fireflies.linden tortoiseshell.fir+blackberry.birch
+    bullfinch.douglas+hedgehog.beech peacock.fir+hedgehog.oak squirrel.douglas+toad.chestnut squirrel.chestnut+fireflies.maple chaffinch.beech+toad.fir
+    jay.birch+fireflies.douglas fritillary.beech+moss.linden peacock.oak+chanterelle.fir peacock.chestnut+fireflies.beech tortoiseshell.maple+mole.oak
+    goshawk.fir+hedgehog.chestnut woodpecker.douglas+strawberry.maple jay.maple+flyagaric.fir owl.birch+pennybun.douglas squirrel.beech+salamander.linden
+    emperor.birch+frog.oak peacock.linden+toad.beech camberwell.birch+frog.oak bullfinch.douglas+parasol.chestnut goshawk.oak+toad.maple
+    jay.chestnut+fern.fir owl.maple+toad.douglas bullfinch.fir+fern.linden squirrel.oak+strawberry.birch fritillary.oak+blackberry.beech
+    emperor.linden+flyagaric.oak camberwell.chestnut+chanterelle.birch tortoiseshell.beech+mole.maple chaffinch.maple+parasol.fir
+    woodpecker.linden+pennybun.douglas`],
+  ["winter", "- - -"],
+  /* 高山 */
+  ["one", `
+    larch.larch larch.larch larch.larch larch.larch larch.larch larch.larch larch.larch stonepine.stonepine stonepine.stonepine stonepine.stonepine
+    stonepine.stonepine stonepine.stonepine stonepine.stonepine stonepine.stonepine`],
+  ["tb", `
+    apollo.stonepine+trumpet.larch apollo.douglas+edelweiss.stonepine apollo.larch+blueberry.birch apollo.fir+newt.stonepine eagle.beech+trumpet.stonepine
+    vulture.fir+gentian.larch eagle.larch+newt.douglas raven.larch+gentian.beech raven.douglas+blueberry.stonepine vulture.larch+newt.fir
+    vulture.stonepine+edelweiss.larch eagle.fir+gentian.stonepine`],
+  ["lr", `
+    marmot.beech+chamois.stonepine marmot.larch+capercaillie.douglas snowhare.fir+marmot.stonepine steinbock.larch+marmot.birch
+    chamois.larch+capercaillie.beech snowhare.larch+chamois.douglas savi.fir+steinbock.stonepine capercaillie.larch+savi.stonepine
+    capercaillie.stonepine+steinbock.douglas savi.larch+snowhare.stonepine`],
+  /* 林缘 */
+  ["one", `
+    elder.linden elder.maple elder.birch elder.oak hazel.chestnut hazel.oak hazel.beech hazel.birch blackthorn.douglas blackthorn.birch blackthorn.fir
+    blackthorn.maple`],
+  ["tb", `
+    mapfly.linden+digitalis.douglas mapfly.maple+nettle.birch mapfly.oak+cricket.fir mapfly.fir+vole.maple magpie.beech+digitalis.birch
+    magpie.fir+nettle.chestnut magpie.birch+cricket.beech nightingale.beech+digitalis.maple nightingale.oak+nettle.maple nightingale.chestnut+vole.beech
+    barnowl.birch+digitalis.oak barnowl.maple+cricket.oak`],
+  ["lr", `
+    sow.birch+bees.maple bison.oak+sow.maple sow.fir+wildcat.chestnut pipistrelle.linden+squeaker.fir squeaker.chestnut+cranefly.beech
+    polecat.fir+squeaker.douglas bees.beech+pipistrelle.maple wildcat.oak+bees.birch pipistrelle.birch+bison.beech bison.beech+polecat.maple
+    cranefly.birch+polecat.oak wildcat.maple+cranefly.oak`],
+  /* 珍稀 */
+  ["one", `
+    moorbirch.birch palm.palm turkeyoak.oak xmasfir.fir`],
+  ["tb", `
+    whinchat.chestnut+salamander.beech robin.birch+vole.linden cardinal.maple+sayfirefly.linden cuckoo.birch+chanterelle.douglas
+    mistletoe.linden+tulip.chestnut brimstone.douglas+cinquefoil.fir`],
+  ["lr", `
+    gnat.oak+redpanda.bamboo bison.beech+stork.oak genet.oak+badger.beech elk.birch+troll.douglas arcticfox.oak+sable.fir`],
+];
 function build(): Card[] {
-  let seed = 20261225; const rnd = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
-  const mix = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const all = (side: Side) => (Object.keys(SPECIES) as Sp[]).filter(x => sp(x).side === side && !sp(x).pack).flatMap(x => Array.from({ length: sp(x).count }, () => x));
-  /** 同一种动物的几张尽量颜色都不同 */
-  const paint = (list: Sp[]) => { const start = new Map<Sp, number>(), used = new Map<TreeId, number>(TREES.map(t => [t, 0])), mine = new Map<Sp, Set<TreeId>>(); return list.map(x => { start.set(x, 1); const had = mine.get(x) ?? new Set(); mine.set(x, had); const free = TREES.filter(t => !had.has(t)), from = free.length ? free : [...TREES], low = Math.min(...from.map(t => used.get(t)!)), best = from.filter(t => used.get(t) === low), pick = best[rnd(best.length)]; had.add(pick); used.set(pick, used.get(pick)! + 1); return { sp: x, sym: pick }; }); };
-  const pair = (a: { sp: Sp; sym: TreeId }[], b: { sp: Sp; sym: TreeId }[]) => { for (let round = 0; round < 50; round++) { let bad = false; a.forEach((x, i) => { const y = b[i]; if (x.sp === y.sp || x.sym === y.sym) { bad = true; const j = rnd(b.length); [b[i], b[j]] = [b[j], b[i]]; } }); if (!bad) break; } };
   const cards: Card[] = [];
-  for (const t of TREES) for (let i = 0; i < sp(t).count; i++) cards.push({ id: cards.length, kind: "tree", faces: [{ sp: t, sym: t, slot: null }] });
-  const sides = mix(paint(all("side"))), l = sides.slice(0, 44), r = sides.slice(44); pair(l, r);
-  l.forEach((x, i) => cards.push({ id: cards.length, kind: "lr", faces: [{ ...x, slot: "left" }, { ...r[i], slot: "right" }] }));
-  const top = mix(paint(all("top"))), bottom = mix(paint(all("bottom"))); pair(top, bottom);
-  top.forEach((x, i) => cards.push({ id: cards.length, kind: "tb", faces: [{ ...x, slot: "top" }, { ...bottom[i], slot: "bottom" }] }));
-  for (let i = 0; i < 3; i++) cards.push({ id: cards.length, kind: "winter", faces: [] });
-  // 扩展接在后面，基础版的牌号不变。每一种带哪几种颜色照原版（野牛、驼鹿、臆羚的得分认颜色），谁和谁印在一起还是自己排。
-  type Half = { sp: Sp; sym: TreeId }; const halves = (o: Partial<Record<Sp, TreeId[]>>) => (Object.entries(o) as [Sp, TreeId[]][]).flatMap(([id, syms]) => syms.map((sym): Half => ({ sp: id, sym })));
-  const one = (id: Sp, sym: TreeId) => cards.push({ id: cards.length, kind: sp(id).side as "tree", faces: [{ sp: id, sym, slot: null }] });
-  const two = (kind: "lr" | "tb", a: Half[], b: Half[]) => { pair(a, b); a.forEach((x, i) => cards.push({ id: cards.length, kind, faces: kind === "lr" ? [{ ...x, slot: "left" }, { ...b[i], slot: "right" }] : [{ ...x, slot: "top" }, { ...b[i], slot: "bottom" }] })); };
-  const beside = (o: Partial<Record<Sp, TreeId[]>>) => { const a = mix(halves(o)); two("lr", a.slice(0, a.length / 2), a.slice(a.length / 2)); };
-  for (let i = 0; i < 7; i++) one("larch", "larch"); for (let i = 0; i < 7; i++) one("stonepine", "stonepine");
-  two("tb", mix(halves({ apollo: ["stonepine", "douglas", "larch", "fir"], eagle: ["beech", "larch", "fir"], vulture: ["fir", "larch", "stonepine"], raven: ["larch", "douglas"] })), mix(halves({ newt: ["stonepine", "douglas", "fir"], trumpet: ["larch", "stonepine"], blueberry: ["birch", "stonepine"], edelweiss: ["stonepine", "larch"], gentian: ["larch", "beech", "stonepine"] })));
-  beside({ marmot: ["beech", "larch", "stonepine", "birch"], capercaillie: ["douglas", "beech", "larch", "stonepine"], chamois: ["stonepine", "larch", "douglas"], snowhare: ["fir", "larch", "stonepine"], savi: ["fir", "stonepine", "larch"], steinbock: ["larch", "stonepine", "douglas"] });
-  for (const { sp: id, sym } of halves({ elder: ["linden", "maple", "birch", "oak"], hazel: ["chestnut", "oak", "beech", "birch"], blackthorn: ["douglas", "birch", "fir", "maple"] })) one(id, sym);
-  two("tb", mix(halves({ mapfly: ["linden", "maple", "oak", "fir"], magpie: ["beech", "fir", "birch"], nightingale: ["beech", "oak", "chestnut"], barnowl: ["birch", "maple"] })), mix(halves({ digitalis: ["douglas", "birch", "maple", "oak"], cricket: ["fir", "beech", "oak"], nettle: ["birch", "chestnut", "maple"], vole: ["maple", "beech"] })));
-  beside({ bees: ["maple", "beech", "birch"], pipistrelle: ["linden", "maple", "birch"], cranefly: ["beech", "birch", "oak"], bison: ["oak", "beech", "beech"], polecat: ["fir", "maple", "oak"], wildcat: ["chestnut", "oak", "maple"], squeaker: ["fir", "chestnut", "douglas"], sow: ["birch", "maple", "fir"] });
-  one("moorbirch", "birch"); one("palm", "palm"); one("turkeyoak", "oak"); one("xmasfir", "fir");
-  two("tb", halves({ whinchat: ["chestnut"], robin: ["birch"], cardinal: ["maple"], cuckoo: ["birch"], mistletoe: ["linden"], brimstone: ["douglas"] }), mix(halves({ salamander: ["beech"], vole: ["linden"], sayfirefly: ["linden"], chanterelle: ["douglas"], tulip: ["chestnut"], cinquefoil: ["fir"] })));
-  two("lr", halves({ gnat: ["oak"], bison: ["beech"], genet: ["oak"], elk: ["birch"], arcticfox: ["oak"] }), mix(halves({ redpanda: ["bamboo"], stork: ["oak"], badger: ["beech"], troll: ["douglas"], sable: ["fir"] })));
+  for (const [kind, text] of DECK) for (const word of text.trim().split(/\s+/)) {
+    const id = cards.length; if (kind === "winter") { cards.push({ id, kind, faces: [] }); continue; }
+    const [a, b] = word.split("+").map(x => { const [s, sym] = x.split("."); return { sp: s as Sp, sym: sym as TreeId }; });
+    if (kind === "one") cards.push({ id, kind: sp(a.sp).side as "tree" | "shrub", faces: [{ ...a, slot: null }] });
+    else cards.push({ id, kind, faces: kind === "lr" ? [{ ...a, slot: "left" }, { ...b, slot: "right" }] : [{ ...a, slot: "top" }, { ...b, slot: "bottom" }] });
+  }
   return cards;
 }
 export const CARDS = build();
