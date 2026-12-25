@@ -43,6 +43,7 @@
     "verify:tw-browsers": "tsx scripts/verify-tw-browsers.ts",
     "verify:hw-browsers": "tsx scripts/verify-hw-browsers.ts",
     "verify:fv-browsers": "tsx scripts/verify-fv-browsers.mts",
+    "verify:tt-browsers": "tsx scripts/verify-tt-browsers.ts",
     "verify:wl-browsers": "tsx scripts/verify-wl-browsers.ts",
     "verify:gc-browsers": "tsx scripts/verify-gc-browsers.ts",
     "verify:ld-browsers": "tsx scripts/verify-ld-browsers.ts",

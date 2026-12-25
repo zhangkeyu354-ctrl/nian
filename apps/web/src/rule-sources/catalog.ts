@@ -35,6 +35,14 @@ export const catalog: Catalog = {
     { section: "base", name: "规则程序", kind: "community", note: "在开源项目 Open Agricola 上改成联机版，按 Apache-2.0 许可使用，作者 titanxxh 和各位贡献者。", sources: [{ title: "Open Agricola", url: "https://github.com/titanxxh/open-agricola" }] },
     { section: "base", name: "中文卡文", kind: "community", note: "来自 Open Agricola 的中文翻译，少量词句由本站统一。", sources: [{ title: "Open Agricola 中文翻译", url: "https://github.com/titanxxh/open-agricola-i18n" }] },
   ],
+  tt: [
+    { section: "base", name: "基础 40 关 · 2–4 人", kind: "official", note: "流程、判定和十章钟面照出版社规则书。「苏醒」「限制」「幻影」是官方章名，其他章名是本站起的。", sources: [{ title: "Libellud · Take Time 英文规则书", url: "https://cdn.svc.asmodee.net/production-libellud/uploads/2025/09/TT_RULES_EN_WEB.pdf", locator: "全文" }, { title: "Libellud · Take Time 简体中文规则书", url: "https://cdn.svc.asmodee.net/production-libelludv2/uploads/2026/08/TT_RULES_CNS_20250408_compressed.pdf", locator: "全文" }] },
+    { section: "variant", name: "幻影 4 关", kind: "official", note: "会动的沙影雀，和一枚重生标记。每面钟的数字按实物照片和试玩录像核对。", sources: [{ title: "Libellud · Take Time: Mirage", url: "https://www.libellud.com/game/take-time-mirage/", locator: "扩展介绍" }] },
+    { section: "variant", name: "重生标记", kind: "official", note: "打过全部 40 关以后，可以给任何一关加难度。盘面放不下的组合会自动关掉。", sources: [{ title: "Libellud · Take Time 英文规则书", url: "https://cdn.svc.asmodee.net/production-libellud/uploads/2025/09/TT_RULES_EN_WEB.pdf", locator: "Rebirth" }] },
+    { section: "house", name: "会动的指针", kind: "site", note: "翻开以后，只要有一个起点能让钟打开，指针会自己走过去。", sources: [] },
+    { section: "house", name: "参考目标", kind: "site", note: "商量时点「参考」给出的六个数，是本站按概率算的，不是官方攻略，照着放也不保证过关。", sources: [] },
+    { section: "house", name: "自动重发", kind: "site", note: "少数几关光看牌背就知道不可能完成，网上会直接重新发牌。", sources: [] },
+  ],
   wl: [
     { section: "base", name: "基础版 · 2–5 人", kind: "official", note: "开局、拿牌、出牌、付费、能力、奖励、三场雪和算分，照出版社 2026 年 2 月的英文规则书。", sources: [{ title: "Lookout · Forest Shuffle 英文规则书", url: "https://www.lookout-spiele.de/upload/en_forrestshuffle.html_Forest_Shuffle_175_Rules_EN_WEB_260209.pdf", locator: "全文" }] },
     { section: "base", name: "57 种动植物", kind: "official", note: "每一种的费用、住哪一面、张数、能力、奖励和得分，照出版社 2026 年 5 月的牌表。中文说明是本站重写的。", sources: [{ title: "Lookout · Forest Shuffle 牌表", url: "https://www.lookout-spiele.de/upload/en_forrestshuffle.html_Forest_Shuffle_175_Appendix_EN_WEB_260518.pdf", locator: "基础版部分" }] },

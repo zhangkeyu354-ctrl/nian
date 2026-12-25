@@ -62,7 +62,7 @@ export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
  * 「1 人」档：一个人就能开局的游戏——自带单人模式，或开局前能加人机补位（2026-12-19 用户确认）。
  * 不能加人机的游戏（猜词、画画、语音推理等）不放进来。新游戏若支持人机，记得加到这里。
  */
-export const SOLO_GAMES = ["wl", "gc", "fv", "lv", "mi", "ab", "aw", "ag", "gh", "rt", "lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const SOLO_GAMES = ["tt", "wl", "gc", "fv", "lv", "mi", "ab", "aw", "ag", "gh", "rt", "lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 /**
  * 大厅分类（参考 Board Game Arena 的快捷标签和「机制」筛选，2026-12-16 用户确认）。
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
@@ -72,11 +72,11 @@ export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
   { key: "role", label: "身份推理", games: ["gc", "ab", "aw", "we", "avalon", "quest", "ll", "di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
   { key: "word", label: "文字猜词", games: ["ld", "we", "uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
-  { key: "card", label: "纸牌出牌", games: ["wl", "fv", "lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
-  { key: "strategy", label: "策略烧脑", games: ["wl", "lv", "mi", "ag", "gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
+  { key: "card", label: "纸牌出牌", games: ["tt", "wl", "fv", "lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
+  { key: "strategy", label: "策略烧脑", games: ["tt", "wl", "lv", "mi", "ag", "gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["fv", "lv", "mi", "ab", "aw", "rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
-  { key: "team", label: "合作组队", games: ["ld", "rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
-  { key: "duo", label: "两人也好玩", games: ["wl", "ld", "lv", "mi", "ab", "ag", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+  { key: "team", label: "合作组队", games: ["tt", "ld", "rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
+  { key: "duo", label: "两人也好玩", games: ["tt", "wl", "ld", "lv", "mi", "ab", "ag", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
@@ -113,6 +113,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
+  { id: "tt", added: "2026-12-25", title: "时序谜局", en: "Take Time", min: 2, max: 4, tag: "合作 · 默契", time: "每关 5–10 分钟", blurb: "先一起商量，看了牌就不能再说话。每人把日牌、月牌暗着放到钟面六个时段，让点数一圈只增不减，钟才会打开。四十面钟一关比一关难，加上「幻影」四面，人不够能加电脑。", art: img("/assets/hall/tt-card.webp"), bg: "#1f3350", fill: true, online: "/?game=tt", join: (c) => "/?game=tt&room=" + c.toUpperCase() },
   { id: "wl", added: "2026-12-25", title: "森森不息", en: "Forest Shuffle", min: 2, max: 5, tag: "种树 · 搭配得分", time: "40–60 分钟", blurb: "种下一棵棵树，让鹿、狐狸、猫头鹰、蝴蝶和蘑菇住到树的四面。手牌既是住户也是费用，付对颜色还有奖励。第三场雪落下，这一年就结束，比谁的森林最热闹。能加高山、林缘扩展，人不够能加电脑。", art: img("/assets/hall/wl-card.webp"), bg: "#dfeec8", fill: true, online: "/?game=wl", join: (c) => "/?game=wl&room=" + c.toUpperCase() },
   { id: "gc", added: "2026-12-25", title: "无间风云", en: "Good Cop Bad Cop", min: 4, max: 8, tag: "身份 · 对峙", time: "10–30 分钟", blurb: "警队里有内鬼。每人三张底细，决定你是忠诚还是变节。查别人、拿枪、瞄准，把对方的首领打倒就赢，全程能说真话也能骗人。能选潜伏战线、晋升、僵尸三种扩展，人不够能加电脑。", art: img("/assets/hall/gc-card.webp"), bg: "#23375b", fill: true, online: "/?game=gc", join: (c) => "/?game=gc&room=" + c.toUpperCase() },
   { id: "ld", added: "2026-12-25", title: "神秘导语", en: "Landmarks", min: 2, max: 10, tag: "猜词 · 丛林寻宝", time: "15–20 分钟", blurb: "只有向导看得到整座岛，一次只能给一个词。大家猜这个词该挨着哪个旧词，翻开丛林找宝藏，避开陷阱和诅咒，再赶在水喝完前离岛。人多可以分两队抢宝藏。", art: img("/assets/hall/ld-card.webp"), bg: "#0f6b78", fill: true, online: "/?game=ld", join: (c) => "/?game=ld&room=" + c.toUpperCase() },

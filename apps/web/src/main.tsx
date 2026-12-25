@@ -77,6 +77,7 @@ const Agricola = lazy(() => import("./ag/Agricola.tsx").then(m => ({ default: m.
 const Landmarks = lazy(() => import("./ld/Landmarks.tsx").then(m => ({ default: m.Landmarks })));
 const Woodland = lazy(() => import("./wl/Woodland.tsx").then(m => ({ default: m.Woodland })));
 const GoodCop = lazy(() => import("./gc/GoodCop.tsx").then(m => ({ default: m.GoodCop })));
+const TakeTime = lazy(() => import("./tt/TakeTime.tsx").then(m => ({ default: m.TakeTime })));
 const LasVegas = lazy(() => import("./lv/LasVegas.tsx").then(m => ({ default: m.LasVegas })));
 const Miams = lazy(() => import("./mi/Miams.tsx").then(m => ({ default: m.Miams })));
 const GrandHotel = lazy(() => import("./gh/GrandHotel.tsx").then(m => ({ default: m.GrandHotel })));
@@ -147,6 +148,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "ld": return <Landmarks {...credentials} />;
     case "wl": return <Woodland {...credentials} />;
     case "gc": return <GoodCop {...credentials} />;
+    case "tt": return <TakeTime {...credentials} />;
     case "lv": return <LasVegas {...credentials} />;
     case "mi": return <Miams {...credentials} />;
     case "gh": return <GrandHotel {...credentials} />;
@@ -274,6 +276,8 @@ if (!resumeIfDropped()) { watchSoloRoom(); watchRoom(); createRoot(document.getE
       <Suspense fallback={null}><Agricola /></Suspense>
     ) : q.get("game") === "ld" ? (
       <Suspense fallback={null}><Landmarks /></Suspense>
+    ) : q.get("game") === "tt" ? (
+      <Suspense fallback={null}><TakeTime /></Suspense>
     ) : q.get("game") === "wl" ? (
       <Suspense fallback={null}><Woodland /></Suspense>
     ) : q.get("game") === "gc" ? (
