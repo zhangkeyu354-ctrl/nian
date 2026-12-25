@@ -1,4 +1,4 @@
-/** 162 张自制地形，每种玩法 54 张，不是原版牌库。对抗的来自用户给的交接包 V2；入门、标准由 scripts/landmarks-art/maps.ts 排，险度照原版量出来的来。
+/** 162 张自制地形，每种玩法 54 张，不是原版牌库。都由 scripts/landmarks-art/maps.ts 排：入门、标准的险度照原版，对抗的诅咒比原版更贴近宝藏，两队远近和风险差不多。
 每张 37 格，次序同 hex.ts。. 空地，s 起始，g 宝藏，j 绿队宝藏，b 蓝队宝藏，w 水源，t 陷阱，c 诅咒，a 护身符，x 出口。
 只给服务器发牌用，网页代码不要引用，免得答案跟着打包出去。 */
 export const MAPS = {
@@ -43,24 +43,24 @@ export const MAPS = {
     "c.atw.swc..ssg.cw..tx.gc.tt..wtctg.g.", "a..ct.wxcgss.gt.tsc....w.t.gtcwwt.cg.", "gwx.tcgc..w.tt.t.wws.g.t.sstc..c.ga.c",
   ],
   versus: [
-    "c..g.c..bc.jbj..bassg...cs.jcb....c.j", "...ccb.bc.jg.j.abssc.cgjsc..b.......j", "..cabj.jb...bss.cc.jsgjc...cc.g.....b",
-    "..cajc.j.b..b.j..c...cggbcsc...ssbj..", ".....j.j.c.g..c..j.ssc.jbasbcbc.c.g.b", "cjc.j.b..b.b..sg..jass......gccbjc.c.",
-    "ca.jj...sc.g.sscj.j..b..b...bcbgc..c.", "bjccb..c......a..g.j...j.ccjc.bs.bgss", "..gc.ssa.bjs.cjgbcc..bc....c.j.....jb",
-    "g.jbcb...cs....bss....ca.g.c..jccjb.j", "....c..j.j.j..c..gcj.bab..b.bs.ccsscg", "j.j..a..s..j.ssbg.g.b...cbb..cccj..cc",
-    "..a.g.jb.g..cb...c.b..cjjcj.cb.ss.c.s", ".j.gj.c...s.bcc.ssb.j....jc.bag..c.bc", "cccba...j.jc..cj..c...ggjss.bb.s..b..",
-    "b.j..gc.c.jcc..bjsacj..ss..c..b..b.g.", "c.c.b.jcjc.ac..gb..sbg.c.ss..j.b..j..", ".b.c..jc.jg..jcj..as..cc.ss...g.c.bbb",
-    "b.c.c.b..cja..c.s.b...ssgjjccbj.....g", ".....c..jbga...ss.cjgcsjcj...cc.b.bb.", "c.j.c...gcj.jb.cc..j.bb.b..assc..sg..",
-    "g.bj......jcjbcbcss.gca.s....cb.j...c", "..b.g....c.cbjcc..j.abc.c.g....ssjbjs", "c...bcg.jbjc.b.gajbs.....ssc.c.c...j.",
-    "c...b...bcjg..j.ab.cbcg.....j.sscc.sj", ".c.cb..j.cjb...jssgb.a.s.c.c.g.b.j..c", "c.bc..bcj.g..........jbj.cs.bagssjc.c",
-    "..c.jc..b.ssajb..sc.gc..bg.j...cbj..c", "cjc..jg....b..c.b.jcssj...as..c.cbbg.", "b...bbssjcc.s.g...c...g.cj.cbc...ja.j",
-    "j...j...g.a.b.cb...gj.c...sccccssb.bj", ".gs..css.g.a...b..bcj.ccj..jc.cb..j.b", "j.b....gcsabb.gss..cc..bc...jj.j...cc",
-    "gc......c.j.cjbc.ssb.cb.sj.aj.g....cb", "c.j.a.jc..cbccbb....g...jb...gjsc..ss", "..jg..gbjb.c...cjss.j.a.s.ccc.c..b.b.",
-    "..c....cc.gbssjj..js..c...b.bjgbcac..", ".b..b.c.a....jj..cb.cjg..cc.bsj..ssgc", ".s...ss.cc..cjcg.b.g..bja..cj.c.b.jb.",
-    "..s.cgssb...jb.jc..c..bjbc.a..jgc..c.", "c.c.c...j.bsscb...s..j.jja..cgbbg..c.", "a....j.j.bss.cj..sc.c.g.jbb.cb.cg...c",
-    "ss.c.s.bjg.b...cj..ccca..g....jbcb..j", "j.bb....cjcs.g.jcssg...b.c..j..cabc..", "..c.c.c..bsccjajss.b...cj..g..bjb.g..",
-    "cb.jcc.s.c..ssab..b..cg..j.jjc..b.g..", "c.gca...b..c.gbj..csjc..bss...jjcb...", "..bs.j.ssbc.gc..ag..jbj..c......jcccb",
-    "ccj.cg.aj..c.c...ss...j.scbbb..g.j..b", "c.gc.a..j..bcg.ss...cbsjj.c.b.j.b..c.", "....j.gb.ccjb..g.c.c..ss..casb.b..cjj",
-    "s..gssc..j...j.bb.j.....cac.c.cbjg.cb", "j.b.ssb..cs.jbc.g.j....c.g..cc.j.c.ba", "cj.j..c....jg.sb.bb.ssj..gcacc....c.b",
+    "cb..b....b.....cgcgc..ss.ajbs.c.j.jcj", "..bj......acgcb.....cjcj...bb.sscjcsg", "...bbcacj.c..gj.....b.bssj..csccg..j.",
+    ".cb......a..bbcb.jjcss.g.gjsc.c..jc..", ".bjgb..cjgcjc.jc.cs..b.bss.c........a", ".cb....jc....bj..s...basscc.bcj.ggc.j",
+    "bgc.cj.bcjcb.......cg..b.ss..j.s..jca", ".ja..b..cgcc.j...b.c.bcj..s..bcss.jg.", "bc.j..bb.bagc......j...s.c..ssc.ccgjj",
+    "bj..ba.b.cg.jc.sscjc..sg...j....c.cb.", "jc......cg.g.js...j.ss.bcbcbc.bjc.a..", "...acsbc.jss.cg.c..jb....c.jb.gcb...j",
+    "gjbgjcac.c..c..b.cb....jss.b.cs.j....", ".jcbj..acjb...gjc......s.b..ss.b.cgcc", "j.bb.jcgj..c..c.cg..j.bcss..a.sc....b",
+    "cgbjj....bbcgc.jc.ss..c..s......abcj.", ".jcjacb..jc....ss.jbc.sc..g.bc.b.g...", "jb.jgcj..b.c.bcgc.sc...assj...b.c....",
+    ".ca..b...jcgcbcgc...s...bcss..jj..b.j", "cja....g..j.bcbssbbjc.sc....cg.j....c", ".ssc..sjjc.cb.agjb..b..cg......ccj..b",
+    "jbcs.ccss..bg...jb..cj..jg..a.c....bc", ".gc...cjg..b.bc.j...baccs..j.ssc..bj.", "....j.jcgcb..s.g.jcss.cbc.a..b.b.c.j.",
+    "..c.jcaj.b..s....css..gcbc..j.g..bcbj", "bcssj.jscccg.bg...........cj..abc.jb.", "jca....js..bcss.jbjbc...c...b..g..gcc",
+    "b..b.b.c.scj..gssg.j.c.cbj....ca..jc.", "gb.j.c..b...gcj.asscjb..s...bc.c...cj", "jcbb.cj.ja...cc..s..b.css...g.c...bgj",
+    "bjg.jac.g..bj.c.ccb..b.jss.c.cs......", "j.....b.abc...c.j.g.jgc.bccb.cjss...s", ".b.c.j.sg.g.ssc.c.....ba.ccj..bb..jcj",
+    ".ssccbsj.bb.cgc....jc........jacjb.g.", ".....gcg....c..jbjcajc.cjbss..bcsb...", "gcbjjj...bc....b.gs..jacss.c..c...bc.",
+    ".cgjbbca..j.gc..jc.s.....ss.jc.c.b.b.", "...bcss..gas..j..gc..cj.bc.c..jjb.bc.", "b..scj.ssa..cgc.bjgc.bc..j...b....jc.",
+    "bcjb..g.....b..j..cbcj..ss.gajs.ccc..", "..a.b.jg...gc..jc..cbj.bb.ss.cjcs..c.", "...jc.jccjsc.bg.ss.aj.b...b....cg.bc.",
+    ".ss..csjjjcbc...babgc..........gccjb.", "j.gc.cbc..cj.s..jb.ss.b..gc..c..ab.j.", "scb.ss..j.gca..j.j....cb.bb...cg.cjc.",
+    "....a.jc..j....cg.bj.b..cc.bssgbcsc.j", ".b.sj..ssc.bgcc.a.c.g...jj.c.jb....cb", "b.cb...jc.cj.cs.j..bss.gcbj..ac...g..",
+    "c..jgsscg..s..ca....bccjc.bjb.b...j..", "....cgs..jcss...bc.ajb..bc.ccj...gj.b", "b..bgc.ac.c..jjjgcbb.c..s....ss...jc.",
+    "...jb.b...jc....b.a.cgcb.cjc.ssj..scg", "cbj.gb.cgc.j...abcc....s....ss.b.cj.j", "b.cjbccgb..ga.cj.sc..j.ss.....cjb....",
   ],
 } as const;
 

@@ -1,5 +1,6 @@
 // 神秘导语的自制合作地图：按原版照片量出来的「有多险」去排，让诅咒、陷阱和宝藏混在一起（2026-12-25，玩家反馈原来的太简单）。
-// 用法：npx tsx scripts/landmarks-art/maps.ts [easy|standard] [种子]       生成 54 张和验证路线，写到 /tmp/ld-<玩法>.json
+// 对抗图另有一套：两队要公平，诅咒比原版再贴近宝藏一些（同一天的第二条反馈）。
+// 用法：npx tsx scripts/landmarks-art/maps.ts [easy|standard|versus] [种子]       生成 54 张和验证路线，写到 /tmp/ld-<玩法>.json
 //       npx tsx scripts/landmarks-art/maps.ts report                       只量现在的地图，和原版比
 // 原版的格局一张都不动，也不照抄：新图转、翻以后和任何一张至少差 MIN_DIFF 格。
 import { writeFileSync } from "node:fs";
@@ -92,5 +93,70 @@ function make(mode: Coop) {
   }
   writeFileSync(`/tmp/ld-${mode}.json`, JSON.stringify({ maps: done.map(d => d.map), routes: done.map(d => d.path) })); console.log(mode, "54 张好了");
 }
+
+/** 对抗图：险不险，和两队公不公平。 */
+function duel(m: string | string[]) {
+  const at = (k: string) => NEAR.flatMap((_, i) => k.includes(m[i]) ? [i] : []), near = (i: number, k: string) => NEAR[i].filter(n => k.includes(m[n])).length, s = at("s"), home = (i: number) => Math.min(...s.map(x => DIST[i][x]));
+  const box = at("gjb"), c = at("c"), side = (k: string) => ({ far: avg(at(k).map(home)), risk: at(k).filter(i => near(i, "c")).length, first: at(k).filter(i => home(i) === 1).length }), j = side("j"), b = side("b");
+  return { 宝藏挨着诅咒: avg(box.map(i => near(i, "c") ? 1 : 0)), 每份宝藏旁的诅咒: avg(box.map(i => near(i, "c"))), 落单的诅咒: c.filter(i => !near(i, "gjb")).length, 每个诅咒旁的宝藏: avg(c.map(i => near(i, "gjb"))), 出发格旁的险: c.filter(i => home(i) === 1).length, 出发格旁的宝藏: j.first + b.first + at("g").filter(i => home(i) === 1).length,
+    出发到宝藏: avg(box.map(home)), 宝藏抱团: avg(box.map(i => near(i, "gjb"))), 诅咒抱团: avg(c.map(i => near(i, "c"))), 两队远近差: Math.abs(j.far - b.far), 两队风险差: Math.abs(j.risk - b.risk), 两队起步差: Math.abs(j.first - b.first) };
+}
+type Duel = ReturnType<typeof duel>;
+const AIM: Duel = { 宝藏挨着诅咒: .8, 每份宝藏旁的诅咒: 1.15, 落单的诅咒: 0, 每个诅咒旁的宝藏: 1.9, 出发格旁的险: 2, 出发格旁的宝藏: 1.5, 出发到宝藏: 2.8, 宝藏抱团: 1.1, 诅咒抱团: .5, 两队远近差: 0, 两队风险差: 0, 两队起步差: 0 };
+const STEP: Duel = { 宝藏挨着诅咒: .1, 每份宝藏旁的诅咒: .2, 落单的诅咒: .5, 每个诅咒旁的宝藏: .4, 出发格旁的险: 1, 出发格旁的宝藏: .8, 出发到宝藏: .3, 宝藏抱团: .4, 诅咒抱团: .5, 两队远近差: .35, 两队风险差: .7, 两队起步差: .7 };
+const fair = (d: Duel) => d.宝藏挨着诅咒 >= .7 && d.落单的诅咒 === 0 && d.两队远近差 <= .5 && d.两队风险差 <= 1 && d.两队起步差 <= 1 && d.出发格旁的宝藏 <= 3;
+
+/** 从已放的格子到每一格最省的走法。 */
+function walk(on: boolean[], cost: (i: number) => number) {
+  const d: number[] = on.map(o => o ? 0 : 1e9), from = Array<number>(SIZE).fill(-1), done = new Set<number>();
+  for (;;) { let u = -1; for (let i = 0; i < SIZE; i++) if (!done.has(i) && d[i] < 1e9 && (u < 0 || d[i] < d[u])) u = i; if (u < 0) return { d, from }; done.add(u); for (const n of NEAR[u]) if (!on[n] && d[u] + cost(n) < d[n]) { d[n] = d[u] + cost(n); from[n] = u; } }
+}
+const first = (i: number, on: boolean[], from: number[]) => { while (!on[from[i]]) i = from[i]; return i; };
+/** 某一队不碰诅咒、不碰金色，凑齐 4 份的走法；谁先手都能用。 */
+function win(m: string, mine: string): number[] | null {
+  const on = Array.from(m, c => c === "s"), path: number[] = [], other = mine === "j" ? "b" : "j"; let theirs = 0;
+  while (Array.from(m).some((c, i) => c === mine && !on[i])) {
+    const { d, from } = walk(on, i => m[i] === "c" ? 1e6 : m[i] === "g" ? 1e5 : m[i] === other ? 4 : 1), goal = Array.from(m).flatMap((c, i) => c === mine && !on[i] ? [i] : []).sort((x, y) => d[x] - d[y])[0]; if (d[goal] >= 1e5) return null;
+    const c = first(goal, on, from); on[c] = true; path.push(c); if (m[c] === other && ++theirs >= 4) return null;
+  }
+  return path.length <= 29 ? path : null;
+}
+/** 模拟两队对局，猜中率和合作一样。返回：先手赢、绿队赢、因为诅咒分出胜负、平均步数。 */
+function fight(m: string, games: number) {
+  let lead = 0, green = 0, hex = 0, steps = 0;
+  for (let k = 0; k < games; k++) {
+    const on = Array.from(m, c => c === "s"), start = k % 2, gold = [0, 0], curse = [0, 0], charm = [0, 0]; charm[1 - start] = 1; let left = 1, t = start, winner = -1;
+    for (let n = 0; n < 34 && winner < 0; n++) {
+      const mine = t ? "b" : "j", debt = curse[t] > charm[t], { d, from } = walk(on, i => m[i] === "c" ? 12 : m[i] === mine || m[i] === "g" ? .5 : m[i] === "." || m[i] === "a" ? 1 : 5);
+      const list = NEAR.flatMap((_, i) => !on[i] && (debt ? m[i] === "a" : m[i] === mine || m[i] === "g") ? [i] : []).sort((x, y) => d[x] - d[y]), goal = list[0] ?? NEAR.findIndex((_, i) => !on[i] && d[i] < 1e9); if (goal < 0) break;
+      const aim = first(goal, on, from), refs = NEAR[aim].filter(i => on[i]), ref = refs[int(refs.length)], others = NEAR[ref].filter(i => !on[i] && i !== aim), put = rnd() < .65 || !others.length ? aim : others[int(others.length)], c = m[put], to = c === "j" ? 0 : c === "b" ? 1 : t;
+      on[put] = true; steps++; if ("gjb".includes(c)) gold[to]++; if (c === "a") { charm[t]++; left = 0; } if (c === "c") curse[t]++;
+      const lost = [0, 1].find(x => curse[x] - charm[x] > left); if (lost !== undefined) { winner = 1 - lost; hex++; } else if (gold[to] >= 4) { if (curse[to] > charm[to]) { winner = 1 - to; hex++; } else winner = to; } t = 1 - t;
+    }
+    if (winner === start) lead++; if (winner === 0) green++;
+  }
+  return { 先手赢: lead / games, 绿队赢: green / games, 诅咒定胜负: hex / games, 平均步数: steps / games };
+}
+function reportDuel() {
+  const line = (list: readonly string[]) => { const all = list.map(m => ({ ...duel(m), ...fight(m, 400) })), lean = avg(list.map(m => Math.abs(fight(m, 400).绿队赢 - .5))); return { ...Object.fromEntries(Object.keys(all[0]).map(k => [k, avg(all.map(x => x[k as "先手赢"])).toFixed(2)])), 偏向一队: lean.toFixed(2) }; };
+  const a = line(MAPS.versus) as Record<string, string>, b = line(SAMPLES.versus) as Record<string, string>; console.log("versus"); console.table(Object.fromEntries(Object.keys(a).map(k => [k, { 自制: a[k], 原版: b[k] }])));
+}
+function makeDuel() {
+  const done: { map: string; j: number[]; b: number[] }[] = [], keys = Object.keys(AIM) as (keyof Duel)[], gap = (d: Duel) => keys.reduce((n, k) => n + ((d[k] - AIM[k]) / STEP[k]) ** 2, 0) + (fair(d) ? 0 : 12);
+  for (let i = 0; done.length < 54; i++) {
+    if (i > 3000) throw Error(`只凑到 ${done.length} 张`);
+    const cells = Array<string>(SIZE).fill("."); for (const c of TRIANGLES[int(TRIANGLES.length)]) cells[c] = "s";
+    const free = cells.flatMap((c, k) => c === "." ? [k] : []); for (const k of "ccccccaggjjjjbbbb") cells[free.splice(int(free.length), 1)[0]] = k;
+    let now = gap(duel(cells)); const spots = cells.flatMap((c, k) => c === "s" ? [] : [k]);
+    for (let step = 0, heat = 6; step < 4000; step++, heat *= .9988) {
+      const a = spots[int(spots.length)], b = spots[int(spots.length)]; if (cells[a] === cells[b]) continue;
+      [cells[a], cells[b]] = [cells[b], cells[a]]; const then = gap(duel(cells)); if (then <= now || rnd() < Math.exp((now - then) / heat)) now = then; else [cells[a], cells[b]] = [cells[b], cells[a]];
+    }
+    const map = cells.join(""); if (!fair(duel(map)) || [...SAMPLES.versus, ...done.map(d => d.map)].some(o => differ(map, o) < MIN_DIFF)) continue;
+    const f = fight(map, 800); if (Math.abs(f.绿队赢 - .5) > .07) continue;
+    const j = win(map, "j"), b = win(map, "b"); if (j && b) done.push({ map, j, b });
+  }
+  writeFileSync("/tmp/ld-versus.json", JSON.stringify({ maps: done.map(d => d.map), routes: done.map(d => ({ "green-wins-green-starts": d.j, "green-wins-blue-starts": d.j, "blue-wins-green-starts": d.b, "blue-wins-blue-starts": d.b })) })); console.log("versus 54 张好了");
+}
 const what = process.argv[2] ?? "report"; seed = Number(process.argv[3] ?? 20261225);
-if (what === "report") { report("easy"); report("standard"); } else make(what as Coop);
+if (what === "report") { report("easy"); report("standard"); reportDuel(); } else if (what === "versus") makeDuel(); else make(what as Coop);

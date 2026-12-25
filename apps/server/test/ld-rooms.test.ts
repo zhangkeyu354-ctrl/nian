@@ -19,7 +19,7 @@ function offline(names = ["甲", "乙", "丙"], mode: Mode = "easy") {
   room.partyHostId = ids[0]; for (const id of ids) room.connections.set(id, 1);
   const act = (seat: number, a: LdAction) => room.command(ids[seat], a, true), state = () => room.file.state!;
   act(0, { type: "SETTINGS", settings: { mode } });
-  const finish = () => { for (let i = 0; room.phase !== "over" && i < 40; i++) { act(waiting(state())[0], { type: "CLUE", word: String.fromCharCode(0x4e00 + i * 3) }); act(waiting(state())[0], { type: "PLACE", cell: frontier(state())[0], clue: state().clue! }); } };
+  const finish = () => { for (let i = 0; room.phase !== "over" && i < 40; i++) { act(waiting(state())[0], { type: "CLUE", word: String.fromCharCode(0x9100 + i * 3) }); act(waiting(state())[0], { type: "PLACE", cell: frontier(state())[0], clue: state().clue! }); } };
   return { store, dir, room, ids, act, state, finish, seats: made.seats, code: made.code, pass: (ms: number) => { now += ms; } };
 }
 describe("神秘导语：房间", () => {
@@ -27,8 +27,8 @@ describe("神秘导语：房间", () => {
     const g = offline(); g.act(0, { type: "NAV", target: g.ids[1] }); g.act(0, { type: "START" }); expect(g.state().navs).toEqual([1]);
     const hidden = (r: typeof g.room, i: number) => r.snapshot(r.file.players[i]).view!.cells.filter(c => c === null).length;
     expect([0, 1, 2].map(i => hidden(g.room, i))).toEqual([34, 0, 34]); expect(g.room.snapshot().view!.cells.filter(c => c === null)).toHaveLength(34);
-    expect(JSON.stringify(g.room.snapshot(g.room.file.players[0]))).not.toContain("easy" + g.room.file.maps[0].slice(4)); g.act(1, { type: "CLUE", word: "梅雨" });
-    const again = new LdRooms(g.dir, () => 1_000_000).get(g.code)!; expect(hidden(again, 1)).toBe(0); expect(again.snapshot().view!.clue).toBe("梅雨"); expect(again.file.state!.water).toBe(6);
+    expect(JSON.stringify(g.room.snapshot(g.room.file.players[0]))).not.toContain("easy" + g.room.file.maps[0].slice(4)); g.act(1, { type: "CLUE", word: "淋湿" });
+    const again = new LdRooms(g.dir, () => 1_000_000).get(g.code)!; expect(hidden(again, 1)).toBe(0); expect(again.snapshot().view!.clue).toBe("淋湿"); expect(again.file.state!.water).toBe(6);
   });
   it("对抗：分队、每队两人、向导跟着队走", () => {
     const g = offline(["甲", "乙", "丙", "丁", "戊"], "versus"); g.act(1, { type: "TEAM", target: g.ids[1], team: 0 }); expect(() => g.act(1, { type: "TEAM", target: g.ids[2], team: 1 })).toThrow(/自己/);
@@ -39,8 +39,8 @@ describe("神秘导语：房间", () => {
   it("向导断线 45 秒后同伴才能接手地图；拍板的人太久没动可以换人", () => {
     const g = offline(); g.act(0, { type: "START" }); expect(() => g.act(1, { type: "TAKE_MAP" })).toThrow(/刚操作过/);
     g.room.connections.delete(g.ids[0]); expect(g.room.snapshot().wait).toMatchObject({ seat: 0, offline: true, seconds: 45 }); g.pass(LD_OFFLINE_MS); g.act(1, { type: "TAKE_MAP" }); expect(g.state().navs).toEqual([1]);
-    g.room.connections.set(g.ids[0], 1); g.act(1, { type: "CLUE", word: "梅雨" }); expect(waiting(g.state())).toEqual([2]); expect(() => g.act(0, { type: "MARK", cell: frontier(g.state())[0] })).toThrow();
-    const h = offline(); h.act(0, { type: "START" }); h.act(0, { type: "CLUE", word: "梅雨" }); h.room.snapshot(); h.pass(LD_SLOW_MS - 1000); h.act(2, { type: "MARK", cell: frontier(h.state())[0] }); h.pass(1000); h.act(2, { type: "PASS_LEAD" }); expect(waiting(h.state())).toEqual([2]);
+    g.room.connections.set(g.ids[0], 1); g.act(1, { type: "CLUE", word: "淋湿" }); expect(waiting(g.state())).toEqual([2]); expect(() => g.act(0, { type: "MARK", cell: frontier(g.state())[0] })).toThrow();
+    const h = offline(); h.act(0, { type: "START" }); h.act(0, { type: "CLUE", word: "淋湿" }); h.room.snapshot(); h.pass(LD_SLOW_MS - 1000); h.act(2, { type: "MARK", cell: frontier(h.state())[0] }); h.pass(1000); h.act(2, { type: "PASS_LEAD" }); expect(waiting(h.state())).toEqual([2]);
     expect(() => h.act(2, { type: "QUIT" })).toThrow(/房主/); h.pass(LD_SLOW_MS); h.act(2, { type: "QUIT" }); expect(h.state().reason).toBe("quit");
   });
   it("打完等演出结束才给派对房结果，下一局换人当向导、不重复地图", () => {
@@ -57,10 +57,10 @@ describe("神秘导语：房间", () => {
     const act = (s: Socket, token: string, action: object, version = last.get(s)!.version) => call(s, "ld:act", { code, token, version, action }), settle = () => new Promise(r => setTimeout(r, 40)); await settle();
     expect(await act(b, tb, { type: "START" })).toMatchObject({ ok: false }); expect(await act(a, ta, { type: "START" })).toMatchObject({ ok: true }); await settle();
     expect(last.get(a)!.view!.map).toBe(true); expect(last.get(b)!.view!.cells.filter(Boolean)).toEqual(["start", "start", "start"]);
-    const v = last.get(a)!.version, two = await Promise.all([act(a, ta, { type: "CLUE", word: "梅雨" }, v), act(a, ta, { type: "CLUE", word: "梅雨" }, v)]); expect(two.filter(x => x.ok)).toHaveLength(1); await settle(); expect(last.get(b)!.view!.water).toBe(6);
+    const v = last.get(a)!.version, two = await Promise.all([act(a, ta, { type: "CLUE", word: "淋湿" }, v), act(a, ta, { type: "CLUE", word: "淋湿" }, v)]); expect(two.filter(x => x.ok)).toHaveLength(1); await settle(); expect(last.get(b)!.view!.water).toBe(6);
     expect(await act(b, ta, { type: "PLACE", cell: 0 })).toMatchObject({ ok: false });
     // 别人同时在标位置，桌面版本变了，拍板照样算数；词对不上就不算
     const old = last.get(b)!.version, cell = last.get(b)!.view!.words.findIndex((_, i) => open(last.get(b)!.view!, i)); await act(b, tb, { type: "MARK", cell }); await settle(); expect(last.get(b)!.version).toBeGreaterThan(old);
-    expect(await act(b, tb, { type: "PLACE", cell, clue: "别的" }, old)).toMatchObject({ ok: false }); expect(await act(b, tb, { type: "PLACE", cell, clue: "梅雨" }, old)).toMatchObject({ ok: true }); expect(await act(b, tb, { type: "PLACE", cell, clue: "梅雨" }, old)).toMatchObject({ ok: false });
+    expect(await act(b, tb, { type: "PLACE", cell, clue: "别的" }, old)).toMatchObject({ ok: false }); expect(await act(b, tb, { type: "PLACE", cell, clue: "淋湿" }, old)).toMatchObject({ ok: true }); expect(await act(b, tb, { type: "PLACE", cell, clue: "淋湿" }, old)).toMatchObject({ ok: false });
   });
 });

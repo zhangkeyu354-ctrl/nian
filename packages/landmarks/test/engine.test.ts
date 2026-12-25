@@ -9,7 +9,7 @@ import { WORDS } from "../src/words.ts";
 const routes = JSON.parse(readFileSync(new URL("./routes.json", import.meta.url), "utf8")) as { easy: number[][]; standard: number[][]; versus: Record<string, number[]>[]; sample_easy: number[][]; sample_standard: number[][] };
 const abc = ["甲", "乙", "丙"], blankMap = "sss" + ".".repeat(34);
 let id = 0;
-const go = (s: State, cell: number) => { apply(s, s.navs[s.turn], { type: "CLUE", word: "词" + ++id }); if (s.mode !== "versus") expect(s.water + s.stock + 1 + s.words.filter(Boolean).length).toBe(TILES); apply(s, s.leads[s.turn], { type: "PLACE", cell }); };
+const go = (s: State, cell: number) => { apply(s, s.navs[s.turn], { type: "CLUE", word: String.fromCodePoint(0x5000 + ++id) }); if (s.mode !== "versus") expect(s.water + s.stock + 1 + s.words.filter(Boolean).length).toBe(TILES); apply(s, s.leads[s.turn], { type: "PLACE", cell }); };
 /** 不管地图，按给定的顺序翻出东西来 */
 const run = (mode: Mode, list: string) => { const s = setup({ mode, map: blankMap, words: abc, teams: mode === "versus" ? [0, 0, 1, 1] : [0, 0], navs: mode === "versus" ? [0, 2] : [0], first: 0 });
   for (const k of list.split(",")) { expect(s.phase, list).not.toBe("over"); const c = frontier(s)[0]; s.cells[c] = k as Kind; go(s, c); } return s; };
@@ -32,6 +32,13 @@ describe("神秘导语：地图", () => {
     const mean = (l: readonly string[]) => l.reduce((n, m) => n + near(m), 0) / l.length;
     for (const m of MAPS.easy) expect(near(m), m).toBeGreaterThan(.3); for (const m of MAPS.standard) expect(near(m), m).toBeGreaterThanOrEqual(.5);
     for (const mode of ["easy", "standard"] as const) expect(mean(MAPS[mode])).toBeGreaterThan(mean(SAMPLES[mode]) - .03);
+  });
+  it("自制对抗图：每个诅咒都守着宝藏，两队一样难（玩家反馈：对决模式也要让诅咒跟宝箱混一起）", () => {
+    for (const m of MAPS.versus) {
+      const at = (k: string) => Array.from(m).flatMap((c, i) => k.includes(c) ? [i] : []), hot = (k: string) => at(k).filter(i => NEAR[i].some(n => m[n] === "c")).length;
+      for (const c of at("c")) expect(NEAR[c].some(n => "gjb".includes(m[n])), m).toBe(true);
+      expect(hot("gjb"), m).toBeGreaterThanOrEqual(7); expect(Math.abs(hot("j") - hot("b")), m).toBeLessThanOrEqual(1);
+    }
   });
   it("合作图照验证路线走，都能拿满宝藏离岛", () => {
     for (const mode of ["easy", "standard"] as const) [...routes[mode], ...routes[`sample_${mode}`]].forEach((path, i) => {
@@ -93,27 +100,27 @@ describe("神秘导语：流程和保密", () => {
   });
   it("拍板的人轮流当，别人只能标记", () => {
     const s = start(), c = frontier(s)[0]; expect(waiting(s)).toEqual([0]);
-    expect(() => apply(s, 1, { type: "CLUE", word: "梅雨" })).toThrow(/写词/); apply(s, 0, { type: "CLUE", word: "梅雨" }); expect(s.water).toBe(6);
+    expect(() => apply(s, 1, { type: "CLUE", word: "淋湿" })).toThrow(/写词/); apply(s, 0, { type: "CLUE", word: "淋湿" }); expect(s.water).toBe(6);
     expect(() => apply(s, 0, { type: "MARK", cell: c })).toThrow(); expect(() => apply(s, 2, { type: "PLACE", cell: c })).toThrow(/拍板/);
     apply(s, 2, { type: "MARK", cell: c }); expect(s.marks[2]).toBe(c); passLead(s); expect(waiting(s)).toEqual([2]); s.cells[c] = "empty"; apply(s, 2, { type: "PLACE", cell: c }); expect(s.leads[0]).toBe(3);
     expect(() => apply(s, 3, { type: "PLACE", cell: c })).toThrow();
   });
   it("不能放远处，也不能放在旧词上", () => {
-    const s = start(); apply(s, 0, { type: "CLUE", word: "梅雨" }); const far = s.words.findIndex((w, i) => !w && !open(s, i));
+    const s = start(); apply(s, 0, { type: "CLUE", word: "淋湿" }); const far = s.words.findIndex((w, i) => !w && !open(s, i));
     for (const c of [far, s.words.findIndex(Boolean), -1, 37, 1.5]) expect(() => apply(s, 1, { type: "PLACE", cell: c })).toThrow(/挨着/);
   });
   it("说犯规：收回就退水重写，不收回就继续", () => {
-    const s = start(); apply(s, 0, { type: "CLUE", word: "梅雨" }); apply(s, 2, { type: "OBJECT" }); expect(waiting(s)).toEqual([0]);
+    const s = start(); apply(s, 0, { type: "CLUE", word: "淋湿" }); apply(s, 2, { type: "OBJECT" }); expect(waiting(s)).toEqual([0]);
     expect(() => apply(s, 1, { type: "PLACE", cell: frontier(s)[0] })).toThrow(/答复/); apply(s, 0, { type: "ANSWER", redo: true }); expect([s.water, s.phase, s.clue]).toEqual([7, "write", null]);
     apply(s, 0, { type: "CLUE", word: "潮湿" }); apply(s, 1, { type: "OBJECT" }); apply(s, 0, { type: "ANSWER", redo: false }); expect(s.phase).toBe("place");
   });
   it("向导掉线，同伴接过地图，原来的向导只能看", () => {
-    const s = start(); replaceNav(s, 1); expect(s.navs).toEqual([1]); expect(s.leads[0]).toBe(2); apply(s, 1, { type: "CLUE", word: "梅雨" }); expect(() => apply(s, 0, { type: "MARK", cell: frontier(s)[0] })).toThrow();
+    const s = start(); replaceNav(s, 1); expect(s.navs).toEqual([1]); expect(s.leads[0]).toBe(2); apply(s, 1, { type: "CLUE", word: "淋湿" }); expect(() => apply(s, 0, { type: "MARK", cell: frontier(s)[0] })).toThrow();
     expect(viewFor(s, 0).map).toBe(true); replaceNav(s, 2); expect(() => replaceNav(s, 3)).toThrow(/没人选/);
   });
   it("词：查重、包含、空格、太长、标点；同字只提醒", () => {
-    const s = start(); for (const w of ["雨伞", " 雨伞 ", "雨伞架", "", "两 个", "太长太长太长啊", "什么？", "……"]) expect(wordError(s, w), w).not.toBe("");
-    for (const w of ["伞", "梅雨", "NASA", "迈克尔·乔丹", "24小时"]) expect(wordError(s, w), w).toBe(""); expect(shared(s, "梅雨")).toEqual(["雨伞"]);
+    const s = start(); for (const w of ["雨伞", " 雨伞 ", "雨伞架", "", "两 个", "梅雨", "钢铁", "太长太长太长啊", "什么？", "……"]) expect(wordError(s, w), w).not.toBe("");
+    for (const w of ["淋湿", "NASA", "迈克尔·乔丹", "24小时"]) expect(wordError(s, w), w).toBe(""); expect(shared(s, "梅雨")).toEqual(["雨伞"]);
   });
   it("发牌：不重复最近的图和词，三个词没有相同的字", () => {
     expect(new Set(WORDS).size).toBe(WORDS.length); let n = 7; const rand = (k: number) => (n = n * 48271 % 2147483647) % k, maps: string[] = [], words: string[] = [];

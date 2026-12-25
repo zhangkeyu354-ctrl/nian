@@ -56,7 +56,7 @@ const dock = (p: Page) => p.evaluate(() => document.querySelector(".ld-dock h2")
 /** 轮到谁就动谁：向导给词，拍板的人挑一格放下。 */
 async function step(p: Page, choose?: (cells: number[]) => number): Promise<string> {
   if (await p.locator(".ld-mask").count()) return "";
-  if (await p.getByTestId("ld-word").count()) { let w = ""; do w = WORDS[word++ * 7 % WORDS.length]; while (used.has(w)); used.add(w); await p.getByTestId("ld-word").fill(w); if (await p.getByTestId("ld-send").isEnabled()) { await p.getByTestId("ld-send").click(); return "给词 " + w; } return "重想"; }
+  if (await p.getByTestId("ld-word").count()) { let w = ""; const seen = (await p.locator(".ld-top").allTextContents()).join(""); do w = WORDS[word++ * 7 % WORDS.length]; while (used.has(w) || Array.from(w).some(c => seen.includes(c))); used.add(w); await p.getByTestId("ld-word").fill(w); if (await p.getByTestId("ld-send").isEnabled()) { await p.getByTestId("ld-send").click(); return "给词 " + w; } return "重想"; }
   if (!await p.getByTestId("ld-place").count()) return "";
   if (await p.getByTestId("ld-place").isDisabled()) { const cells = await p.locator(".ld-hit[data-open]").evaluateAll(l => l.map(e => +(e as HTMLElement).dataset.cell!)); if (!cells.length) return ""; const c = choose?.(cells) ?? cells[word * 5 % cells.length]; await p.locator(`.ld-hit[data-cell="${c}"]`).click(); return "选 " + c; }
   await p.getByTestId("ld-place").click(); return "放下";

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { coop, other, party, RANK, shared, waiting, wordError, type View } from "../../../../packages/landmarks/src/engine.ts";
+import { coop, other, party, RANK, waiting, wordError, type View } from "../../../../packages/landmarks/src/engine.ts";
 import type { LdAction, LdSnapshot } from "../../../../packages/landmarks/src/protocol.ts";
 import { Item, isItem, NAMES, TEAMS, useSeconds } from "./parts.tsx";
 import { cue } from "./sfx.ts";
@@ -16,7 +16,7 @@ export function Dock(p: Props) {
     ? <><h2>{who(v.objection)}觉得「{v.clue}」犯规</h2><p>方位、字形、谐音、字数都不能拿来暗示。</p><div className="ld-row"><button type="button" className="ld-btn" disabled={busy} data-testid="ld-keep" onClick={() => void go({ type: "ANSWER", redo: false })}>不犯规，继续</button><button type="button" className="ld-btn main" disabled={busy} data-testid="ld-redo" onClick={() => void go({ type: "ANSWER", redo: true })}>收回，换一个词</button></div></>
     : <><h2>「{v.clue}」算不算犯规？</h2><p>等{name(nav)}答复。收回的话会换一个词，不多扣水。</p></>;
   else if (v.phase === "write") body = me === nav ? <Write key={v.steps.length} v={v} go={go} busy={busy} aim={p.aim}/>
-    : <div className="ld-place"><span className="ld-plank" data-team={versus ? v.turn : undefined} aria-hidden="true">{[0, 1, 2].map(n => <i key={n} style={{ "--n": n } as CSSProperties}/>)}</span><div><h2>{name(nav)}正在想词</h2><p>{versus && !mine ? `轮到${team}。他们放下的词，你们之后也能接着用。` : v.steps.length ? "先看看岛上有哪些词，等会儿一起猜他指哪里。" : v.map ? "你看过地图，这局不能再选位置。" : "向导看得到整张地图。他给一个词，你们把它放到意思相关的旧词旁边。"}</p></div></div>;
+    : <div className="ld-place"><span className="ld-plank" data-team={versus ? v.turn : undefined} aria-hidden="true">{[0, 1, 2].map(n => <i key={n} style={{ "--n": n } as CSSProperties}/>)}</span><div><h2>{name(nav)}正在想词</h2><p>{versus && !v.steps.length ? `护身符一共两枚：岛上藏着一枚，后出手的${TEAMS[other(v.first)]}手里先有一枚。` : versus && !mine ? `轮到${team}。他们放下的词，你们之后也能接着用。` : v.steps.length ? "先看看岛上有哪些词，等会儿一起猜他指哪里。" : v.map ? "你看过地图，这局不能再选位置。" : "向导看得到整张地图。他给一个词，你们把它放到意思相关的旧词旁边。"}</p></div></div>;
   else {
     const can = mine && !v.knows[me] && me >= 0, others = Object.entries(v.marks).filter(([i]) => +i !== me), agree = pick !== null ? others.filter(([, c]) => c === pick).length : 0, team_ = party(v, v.turn).length;
     body = <div className="ld-place"><span className="ld-plank" key={v.clue} data-new data-team={versus ? v.turn : undefined}><Word w={v.clue!}/></span><div>
@@ -28,12 +28,12 @@ export function Dock(p: Props) {
 }
 
 function Write({ v, go, busy, aim }: { v: View; go: Go; busy: boolean; aim: string[] | null }) {
-  const [text, setText] = useState(""), [typing, setTyping] = useState(false), input = useRef<HTMLInputElement>(null), bad = text.trim() && !typing ? wordError(v, text) : "", same = text.trim() && !typing && !bad ? shared(v, text) : [], ok = !!text.trim() && !bad && !typing;
+  const [text, setText] = useState(""), [typing, setTyping] = useState(false), input = useRef<HTMLInputElement>(null), bad = text.trim() && !typing ? wordError(v, text) : "", ok = !!text.trim() && !bad && !typing;
   const send = () => { if (!ok || busy) return; input.current?.blur(); cue("word"); void go({ type: "CLUE", word: text }); };
   useEffect(() => { if (matchMedia("(hover: hover)").matches) input.current?.focus(); }, []);
   return <form className="ld-write" onSubmit={e => { e.preventDefault(); if (!typing) send(); }}><h2>给一个词，带他们去下一格</h2>
     <div className="ld-row"><input ref={input} data-testid="ld-word" value={text} maxLength={14} autoComplete="off" enterKeyHint="send" placeholder="写一个词" aria-label="线索词" onChange={e => setText(e.target.value)} onCompositionStart={() => setTyping(true)} onCompositionEnd={e => { setTyping(false); setText(e.currentTarget.value); }} onKeyDown={e => { if (e.key === "Enter" && e.nativeEvent.isComposing) e.preventDefault(); }}/><button className="ld-btn main" data-testid="ld-send" disabled={busy || !ok}>{busy ? "正在给出" : "给出这个词"}</button></div>
-    <p data-bad={!!bad || undefined} role={bad ? "alert" : undefined}>{bad || (same.length ? `和「${same.join("」「")}」有相同的字，大家没意见就能用` : aim ? `去这格，词要让人想到「${aim.join("」「")}」` : v.steps.length ? "点一个亮着的格子标成目标。不能暗示方位、字形和字数" : "先点一个想去的格子，看看它挨着哪些旧词")}</p></form>;
+    <p data-bad={!!bad || undefined} role={bad ? "alert" : undefined}>{bad || (aim ? `去这格，词要让人想到「${aim.join("」「")}」` : v.steps.length ? "点一个亮着的格子标成目标。不能暗示方位、字形和字数" : "先点一个想去的格子，看看它挨着哪些旧词")}</p></form>;
 }
 
 /** 在等的人掉线或太久没动，同伴可以替他，或者不等了。 */

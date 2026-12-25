@@ -82,9 +82,10 @@ export function wordError(s: Pick<State, "words">, raw: string): string {
   for (const x of s.words) { if (!x) continue; const o = norm(x);
     if (o === n) return `「${x}」岛上已经有了`;
     if (long && Array.from(o).length > 1 && (o.includes(n) || n.includes(o))) return `和岛上的「${x}」太像了，换一个词`; }
+  const [x] = shared(s, w); if (x) { const mine = Array.from(n), c = Array.from(norm(x)).find(c => mine.includes(c) && /\p{Script=Han}/u.test(c)); return `「${x}」里已经有「${c}」字了，换一个词`; }
   return "";
 }
-/** 和岛上哪些词有相同的字。不算犯规，只提醒向导一声。 */
+/** 和岛上哪些词有相同的汉字。玩家反馈后改成不能用（2026-12-25）。 */
 export const shared = (s: Pick<State, "words">, raw: string) => { const mine = new Set(Array.from(norm(raw)).filter(c => /\p{Script=Han}/u.test(c))); return s.words.filter((x): x is string => !!x && Array.from(norm(x)).some(c => mine.has(c))); };
 
 /** 当前在等谁。 */
