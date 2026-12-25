@@ -1,6 +1,7 @@
 // 神秘导语的自制合作地图：按原版照片量出来的「有多险」去排，让诅咒、陷阱和宝藏混在一起（2026-12-25，玩家反馈原来的太简单）。
 // 对抗图另有一套：两队要公平，诅咒比原版再贴近宝藏一些（同一天的第二条反馈）。
 // 用法：npx tsx scripts/landmarks-art/maps.ts [easy|standard|versus] [种子]       生成 54 张和验证路线，写到 /tmp/ld-<玩法>.json
+//       npx tsx scripts/landmarks-art/maps.ts check <37 格>                 新抄来的原版图查重、找路线
 //       npx tsx scripts/landmarks-art/maps.ts report                       只量现在的地图，和原版比
 // 原版的格局一张都不动，也不照抄：新图转、翻以后和任何一张至少差 MIN_DIFF 格。
 import { writeFileSync } from "node:fs";
@@ -159,4 +160,6 @@ function makeDuel() {
   writeFileSync("/tmp/ld-versus.json", JSON.stringify({ maps: done.map(d => d.map), routes: done.map(d => ({ "green-wins-green-starts": d.j, "green-wins-blue-starts": d.j, "blue-wins-green-starts": d.b, "blue-wins-blue-starts": d.b })) })); console.log("versus 54 张好了");
 }
 const what = process.argv[2] ?? "report"; seed = Number(process.argv[3] ?? 20261225);
-if (what === "report") { report("easy"); report("standard"); reportDuel(); } else if (what === "versus") makeDuel(); else make(what as Coop);
+if (what === "check") { // 新抄来的原版图：和现有的差几格、有没有拿满宝藏的走法
+  const m = process.argv[3], all = Object.values(MAPS).flat().concat(Object.values(SAMPLES).flat() as never[]) as string[]; console.log(JSON.stringify({ 最少差几格: Math.min(...all.filter(o => o !== m).map(o => differ(m, o))), 路线: m.includes("x") ? route(m) : [win(m, "j"), win(m, "b")] }));
+} else if (what === "report") { report("easy"); report("standard"); reportDuel(); } else if (what === "versus") makeDuel(); else make(what as Coop);

@@ -124,7 +124,7 @@ describe("神秘导语：流程和保密", () => {
   });
   it("发牌：不重复最近的图和词，三个词没有相同的字", () => {
     expect(new Set(WORDS).size).toBe(WORDS.length); let n = 7; const rand = (k: number) => (n = n * 48271 % 2147483647) % k, maps: string[] = [], words: string[] = [];
-    for (let i = 0; i < 67; i++) { const d = deal("standard", maps, words, rand); expect(maps).not.toContain(d.mapId); maps.push(d.mapId); expect(shared({ words: [d.words[0], d.words[1]] }, d.words[2])).toEqual([]); for (const w of d.words) { expect(words).not.toContain(w); words.push(w); } }
+    for (let i = 0; i < MAPS.standard.length + SAMPLES.standard.length; i++) { const d = deal("standard", maps, words, rand); expect(maps).not.toContain(d.mapId); maps.push(d.mapId); expect(shared({ words: [d.words[0], d.words[1]] }, d.words[2])).toEqual([]); for (const w of d.words) { expect(words).not.toContain(w); words.push(w); } }
     expect(maps).toContain(deal("standard", maps, words, rand).mapId);
   });
 });

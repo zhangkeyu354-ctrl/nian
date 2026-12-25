@@ -64,7 +64,7 @@ export const MAPS = {
   ],
 } as const;
 
-/** 公开照片和规则书里能看清的 49 张原版地形（交接包 V2 到 V6 抄录，按 12 种摆法去重）。原版整副 150 张没有公开，凑不齐。只用地形，起始词另抽。 */
+/** 公开照片和规则书里能看清的 52 张原版地形（交接包 V2 到 V8 抄录，按 12 种摆法去重）。原版整副 150 张没有公开，凑不齐。只用地形，起始词另抽。 */
 export const SAMPLES = {
   easy: [
     "....ccag..t.wwg.t.tt...ss.g..scx..w..", // official-de-setup-green
@@ -92,6 +92,7 @@ export const SAMPLES = {
     ".g.s.tws..t.scc..c.t...t.xw...a..g.gw", // de-kalender
     "..t..gwx..ctt...ss.ct..swac..wg.....g", // de-bonbon
     "w...wg.g..s.xcgss..a.t.t.cw..tt.....c", // nl-beer
+    "g....tcs..a.ss.wtwtt...wg.g..ccx.....", // nez-dirty
   ],
   standard: [
     "gt.ggw.x..cwctc.act.g.t.wts.w.ss.ct..", // cn-photo-yellow
@@ -107,6 +108,7 @@ export const SAMPLES = {
     "..gctgw.w..x.tccgc.awg.s..ttss.tw..ct", // de-universum
     "g..ctt.tc.w.a.ggtst..c.ssgwtwcwx..c..", // dt2025-music
     "g...c.wwt.wg.ttcw.tgxcc.s.cgssta..t..", // gbg2025-trousers
+    "..gw.gcw.tctt.ctcc...gwas.wgts.x..s.t", // nez-rain
   ],
   versus: [
     "gbbsc..ss..jcc..cjbj..ba.g....c...j.c", // official-de-components-red
@@ -120,5 +122,6 @@ export const SAMPLES = {
     "j.cjcbs.bccs......scg.g.cj...a.b.j.b.", // pl-brokul
     ".gjjc.b.a.bj..b...c.sb....ss.gcjc..cc", // dt2025-sandwich
     "cgb....cj.c.c.cj.b...bb.ssc...sjgj..a", // gbg2025-course
+    "bj.cj...b.j...gccb..cacs....ssj.g.b.c", // nez-care
   ],
 } as const;
