@@ -95,9 +95,9 @@ export function Overlay({ show, view, name, colorOf, me, onSkip, team }: { show:
     full = true;
     const cancelled = view.race?.index === show.race && !!view.race.cancelledBy, first = show.places.find((x) => x.place === 1);
     body = <div className="mg-podium">
-      {!cancelled && <Confetti n={36} />}
-      <h2>第 {show.race + 1} 场{cancelled ? "取消，不发奖牌" : " · 颁奖"}</h2>
-      {!cancelled && <div className="mg-steps">{[2, 1, 3].map((n) => {
+      {!cancelled && first && <Confetti n={36} />}
+      <h2>第 {show.race + 1} 场{cancelled ? "取消，不发奖牌" : first ? " · 颁奖" : "没有人冲线，不发奖牌"}</h2>
+      {!cancelled && first && <div className="mg-steps">{[2, 1, 3].map((n) => {
         const list = show.places.filter((x) => x.place === n), pl = list[0];
         return <div key={n} className={"mg-step p" + n + (pl ? "" : " empty")}>
           <div className={"mg-step-who" + (list.length > 1 ? " many" : "")}>{list.map((x) => <figure key={x.racer} style={pc(x.owner)}>{n === 1 && <Medal kind="crown" size={42} />}<img src={token(art(x.racer))} alt="" /><figcaption><b>{racerName(x.racer)}</b><small>{who(x.owner)}</small>{n === 2 && first?.racer === x.racer && <small>军师猜中，再拿亚军</small>}</figcaption></figure>)}</div>
@@ -128,6 +128,8 @@ export function Overlay({ show, view, name, colorOf, me, onSkip, team }: { show:
       <div className={"mg-squad n" + show.winners.length} style={pc(show.winners[0])}>{show.winners.slice(0, 2).flatMap((id) => team?.(id) ?? []).map((r, i) => <img key={r} src={token(r)} alt={racerName(r)} style={{ "--i": i } as React.CSSProperties} />)}</div>
       <ol>{rows.map((r) => <li key={r.player} className={show.winners.includes(r.player) ? "win" : ""} style={pc(r.player)}><i>{1 + rows.filter((x) => x.total > r.total).length}</i><span>{name(r.player)}{r.player === me && "（你）"}</span><b>{r.total} 分</b></li>)}</ol>
     </div>;
+  } else if (show.kind === "stalled") {
+    body = <div className="mg-stalled" data-testid="ma-stalled"><b>谁都到不了终点了</b><p>这场提前结束，没冲线的选手不拿剩下的分。</p></div>;
   } else if (show.kind === "count") {
     body = <div key={show.n} className={"mg-count" + (show.n === 0 ? " go" : "")}>{show.n === 0 ? "开跑！" : show.n}</div>;
   } else if (show.kind === "start") {

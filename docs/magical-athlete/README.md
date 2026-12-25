@@ -33,6 +33,8 @@
 
 结算顺序按规则书：赛道格 → 当前玩家 → 顺时针其他人。能力发动统一走 `fire()`（顺便让挪挪蹭 1 格，并做循环保护）。
 
+谁都动不了时本场立刻结束，没冲线的不拿剩下的分（规则书 p23 Fiddly Details #5）。`raceIsStalled()` 把所有选项和随机骰点推演完，确认局面闭环且没人移动才结束，不按回合数截断。只对有 `settings.endStalledRace` 的新局生效，旧存档照旧重放。
+
 ## 测试
 - `packages/magical-athlete/test/racers.test.ts`：36 人的能力逐个测试（固定骰子点数）。
 - `packages/magical-athlete/test/simulation.test.ts`：3–6 人各 25 局随机整局打完；隐私检查；可重放。

@@ -235,6 +235,7 @@
 .mg-count { font: 400 190px/1 var(--title); color: var(--sun); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; animation: mg-count .5s var(--snap) both; }
 .mg-count.go { font-size: 116px; color: var(--cream); }
 @keyframes mg-count { from { transform: scale(2.6); opacity: 0; } }
+.mg-stalled { width: 100%; padding: 22px 18px; text-align: center; color: var(--cream); background: var(--ink); animation: mg-veil .28s both; } .mg-stalled b { display: block; font: 400 40px/1.15 var(--title); color: var(--sun); } .mg-stalled p { margin: 8px 0 0; font-size: 16px; }
 .mg-start { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px 12px; text-align: center; background: var(--ink); animation: mg-veil .28s both; }
 @keyframes mg-veil { from { opacity: 0; } }
 .mg-start > small { font-size: 15px; font-weight: 700; color: var(--sun); } .mg-start > b { display: block; font: 400 42px/1.1 var(--title); } .mg-start > p { max-width: 24em; margin: 4px auto 10px; font-size: 14px; color: #e0d6e8; }

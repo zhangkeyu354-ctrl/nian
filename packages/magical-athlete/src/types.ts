@@ -126,6 +126,8 @@ export type Fx =
     }
   | { kind: "warp"; racer: string; from: number; to: number }
   | { kind: "trip"; racer: string }
+  /** 谁都动不了，本场提前结束 */
+  | { kind: "stalled" }
   | { kind: "finish"; racer: string; place: number }
   | { kind: "out"; racer: string }
   | { kind: "chip"; player: string; value: number }
@@ -171,6 +173,8 @@ export interface Settings {
   secondWindOnly?: boolean;
   /** 2026-11-26 用户要求：Twist 事件整局（Match）共用一副 13 张牌、不放回。缺省 = 旧房间每场重开 13 张（保证旧存档重放一致） */
   twistMatchDeck?: true;
+  /** 谁都动不了时立刻结束本场（规则书 p23 #5）。缺省 = 旧房间，保证旧存档重放一致 */
+  endStalledRace?: true;
   races: number;
   /** standard：每人每场 1 名；double：2 人局 / 3 人双选手变体，每人每场 2 名 */
   variant: "standard" | "double";

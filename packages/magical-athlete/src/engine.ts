@@ -89,6 +89,7 @@ export function createMAGame(opts: CreateMAOptions): MAState {
     ...(opts.settings?.secondWindPreview === true ? { secondWindPreview: true } : {}),
     ...(opts.settings?.secondWindPreview === true && opts.settings?.secondWindOnly === true ? { secondWindOnly: true } : {}),
     ...(opts.settings?.twistMatchDeck === true ? { twistMatchDeck: true as const } : {}),
+    ...(opts.settings?.endStalledRace === true ? { endStalledRace: true as const } : {}),
     races,
     variant,
     deal,
@@ -292,6 +293,8 @@ interface Ctx {
   unforcedEpoch?: number;
   romanticSeen?: Map<string, string>;
   provingForcedTurn?: boolean;
+  /** Enumerate every random die, but settle insertion cycles exactly like a live turn. */
+  provingStall?: boolean;
   proofRolls?: number[];
   proofRollIndex?: number;
   unforcedDie?: boolean;
@@ -1124,6 +1127,16 @@ interface TurnFlags {
   lastRacer?: string;
 }
 
+/** Next die of a speculative replay; the caller branches on all six values. */
+function proofRoll(c: Ctx): number {
+  const index = c.proofRollIndex ?? 0;
+  if (index >= 12) throw new ProofBudget();
+  const value = c.proofRolls?.[index];
+  if (value === undefined) throw new ProofDie();
+  c.proofRollIndex = index + 1;
+  return value;
+}
+
 /** Racer-owned rolls, including auxiliary dice; player roll-offs stay unchanged. */
 function racerDie(s: MAState, c: Ctx, t: Token) {
   for (let safety = 0; safety < SAFETY; safety++) {
@@ -1135,13 +1148,8 @@ function racerDie(s: MAState, c: Ctx, t: Token) {
       c.unforcedEpoch = (c.unforcedEpoch ?? 0) + 1;
     }
     let raw = d6(s);
-    if (!stunner && c.provingForcedTurn) {
-      const index = c.proofRollIndex ?? 0;
-      if (index >= 12) throw new ProofBudget();
-      const value = c.proofRolls?.[index];
-      if (value === undefined) throw new ProofDie();
-      c.proofRollIndex = index + 1;
-      raw = value;
+    if (!stunner && (c.provingForcedTurn || c.provingStall)) {
+      raw = proofRoll(c);
     }
     if (stunner) {
       fire(s, c, stunner, `${rname(stunner)}【全场看呆】：${rname(t)} 的骰点视为 1。`, "sw_stunner");
@@ -2284,7 +2292,7 @@ function nextTurn(s: MAState, f: TurnFlags, c: Ctx) {
   delete r.insertionResume;
   const cursed = r.twist?.drawn.includes(8);
   if (cursed) {
-    const skipped = r.twist?.fixedDice?.[r.current] ?? d6(s);
+    const skipped = r.twist?.fixedDice?.[r.current] ?? (c.provingStall ? proofRoll(c) : d6(s));
     const slots = r.order.flatMap(id => r.tokens.filter(t => t.owner === id));
     const resume = f.resumeAfter ?? r.current;
     const cursor = f.resumeAfter
@@ -2469,12 +2477,13 @@ function setupUnit(s: MAState, c: Ctx) {
 // ---------------------------------------------------------------- 单元调度
 const strip = (s: MAState) => JSON.stringify({ ...s, turn: null, pending: null });
 
-function runUnit(snapshot: string, answers: string[], provingForcedTurn = false, proofRolls?: number[]): {
+function runUnit(snapshot: string, answers: string[], provingForcedTurn = false, proofRolls?: number[], provingStall = false): {
   s: MAState; need: Decision | null; unforcedDie?: boolean; continuation?: boolean; proofDie?: boolean;
 } {
   const s: MAState = JSON.parse(snapshot);
   const c: Ctx = {
     provingForcedTurn,
+    provingStall,
     proofRolls,
     answers,
     i: 0,
@@ -2613,10 +2622,71 @@ function checkpointStalemate(s: MAState): MAState {
   return s;
 }
 
+/**
+ * 规则书 p23 Fiddly Details #5：“If you ever enter a loop where no one can finish or move at all,
+ * the race ends immediately: no one gets the remaining points unless they've already finished.”
+ *
+ * 从当前回合开始，把每个可选项、每颗真正随机的骰子的六种点数全部推演一遍。只有所有走得到的局面
+ * 构成闭环，而且途中没有人移动、冲线或出局，才算「谁都动不了」；任何一条分支能动就继续比赛。
+ * 「固定骰」事件下允许来回移动：每个人每回合走的都一样，闭环就表示永远没人能冲线（沿用局面完全重复的既有房规）。
+ * 原地反复得分（如灵魂伴侣每回合传送到星星上）不算能前进，已得的分保留（SW-CYCLE-01）。
+ * 推演量超过 budget 视为无法证明，也继续比赛，不是回合数上限。
+ */
+function raceIsStalled(s: MAState): boolean {
+  const r = race(s);
+  if (!s.settings.endStalledRace || !r.setup) return false;
+  // 骰子能掷出高点时总有人能前进；只有点数被惊艳者或「固定骰」事件锁住才可能全场停住。
+  if (!r.twist?.fixedDice && !holders(s, "sw_stunner").some(active)) return false;
+  if (r.twist?.monster && !r.twist.monster.finished) return false;
+  const ends = r.twist?.fixedDice ? ["finish", "out"] : ["finish", "out", "move"];
+  const start: MAState = JSON.parse(strip(s));
+  start.log = [];
+  const chips = start.players.map((p) => p.chips);
+  // 插队、额外回合转一圈会被引擎叫停并轮到别人，叫停进度也决定后面怎么走。
+  const key = (x: MAState) => JSON.stringify([forcedTurnKey(x, false, true), race(x).forcedCycle, race(x).forcedCycleBlocked]);
+  const nodes = new Set([key(start)]);
+  const paths = [{ snapshot: strip(start), answers: [] as string[], rolls: [] as number[] }];
+  for (let budget = 0; paths.length; budget++) {
+    if (budget >= 1024) return false;
+    const { snapshot, answers, rolls } = paths.pop()!;
+    let result: ReturnType<typeof runUnit>;
+    try {
+      result = runUnit(snapshot, answers, false, rolls, true);
+    } catch {
+      return false;
+    }
+    const next = result.s;
+    if (
+      next.phase !== "race" ||
+      race(next).over ||
+      !onlyAddedAwards(chips, next) ||
+      next.log.some((l) => l.fx && ends.includes(l.fx.kind) && !(l.fx.kind === "move" && l.fx.from === l.fx.to))
+    )
+      return false;
+    if (result.proofDie) {
+      for (let value = 1; value <= 6; value++) paths.push({ snapshot, answers, rolls: [...rolls, value] });
+    } else if (result.need) {
+      for (const option of result.need.options) paths.push({ snapshot, answers: [...answers, option.value], rolls });
+    } else {
+      const reached = key(next);
+      if (nodes.has(reached)) continue;
+      nodes.add(reached);
+      next.log = [];
+      paths.push({ snapshot: strip(next), answers: [], rolls: [] });
+    }
+  }
+  return true;
+}
+
 /** 自动推进到下一个需要有人选择的地方 */
 function advance(s: MAState): MAState {
   for (let guard = 0; guard < 1000; guard++) {
     if (s.phase !== "race" || !s.race || s.race.over) return s;
+    if (raceIsStalled(s)) {
+      log(s, "没有人能再冲过终点，本场立即结束；没冲线的选手不拿剩下的分。", { kind: "stalled" });
+      endRace(s);
+      continue;
+    }
     const snapshot = strip(s);
     const res = runUnit(snapshot, []);
     if (res.need) {
@@ -2966,6 +3036,7 @@ export function waitingFor(s: MAState): string[] {
 /** 测试用：直接摆好一场比赛（跳过选秀），位置可指定，然后自动推进到第一个选择 */
 export function testRace(opts: {
   secondWindPreview?: boolean;
+  endStalledRace?: boolean;
   racers: string[];
   pos?: number[];
   seed?: number;
@@ -2992,7 +3063,10 @@ export function testRace(opts: {
             ].slice(0, 3 - players.length),
           ],
     seed: opts.seed ?? 1,
-    settings: opts.secondWindPreview ? { secondWindPreview: true } : {},
+    settings: {
+      ...(opts.secondWindPreview ? { secondWindPreview: true } : {}),
+      ...(opts.endStalledRace ? { endStalledRace: true as const } : {}),
+    },
   });
   s.players = s.players.slice(0, opts.racers.length);
   s.seats = s.seats.slice(0, opts.racers.length);
