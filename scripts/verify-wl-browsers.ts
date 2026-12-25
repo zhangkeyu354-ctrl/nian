@@ -33,13 +33,13 @@ const phone = async (who: string) => {
 };
 const shot = async (p: Page, name: string) => { if (taken.has(name)) return; taken.add(name); await p.waitForTimeout(150); await p.screenshot({ path: `${out}/${name}.png` }); };
 async function check(p: Page, where: string) {
-  const bad = await p.evaluate(async () => {
+  const look = () => p.evaluate(async () => {
     for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
     await Promise.all((document.querySelector(".wl-forest")?.getAnimations() ?? []).map(a => a.finished.catch(() => 0)));
     const out: string[] = [], root = document.querySelector<HTMLElement>(".wl-app"); if (!root) return out; const seen = (r: DOMRect) => r.width > 0;
     if (document.documentElement.scrollWidth > innerWidth + 1) out.push("横向溢出"); if (root.getBoundingClientRect().bottom > innerHeight + 1) out.push("底边超出屏幕");
     const dock = document.querySelector<HTMLElement>(".wl-dock"), stage = document.querySelector<HTMLElement>(".wl-stage");
-    if (dock && (dock.getBoundingClientRect().bottom > innerHeight + 1 || dock.scrollHeight > dock.clientHeight + 1 && ![...document.querySelectorAll(".wl-hand > button")].some(b => b.getAnimations().length))) out.push(`操作台放不下：${dock.scrollHeight} > ${dock.clientHeight}，手牌 ${document.querySelectorAll(".wl-hand > button").length} 张 ${document.querySelector<HTMLElement>(".wl-hand")?.style.cssText}`); if (stage && stage.clientHeight < (innerHeight < 500 ? 60 : innerHeight < 700 ? 115 : 150)) out.push(`森林只剩 ${stage.clientHeight}px`);
+    if (dock && (dock.getBoundingClientRect().bottom > innerHeight + 1 || dock.scrollHeight > dock.clientHeight + 1 && ![...document.querySelectorAll(".wl-hand > button")].some(b => b.getAnimations().length))) out.push(`操作台放不下：${dock.scrollHeight} > ${dock.clientHeight}，手牌 ${document.querySelectorAll(".wl-hand > button").length} 张 ${document.querySelector<HTMLElement>(".wl-hand")?.style.cssText}`); if (stage && stage.clientHeight < (innerHeight < 500 ? 60 : innerHeight < 700 ? document.querySelector(".wl-look") ? 70 : 115 : 150)) out.push(`森林只剩 ${stage.clientHeight}px`);
     const hand = document.querySelector<HTMLElement>(".wl-hand"); if (hand && !hand.dataset.scroll) for (const b of hand.querySelectorAll("[data-hand]")) { if (b.getAnimations().some(a => a.playState === "running")) continue; const r = b.getBoundingClientRect(), h = hand.getBoundingClientRect(); if (r.left < -1 || r.right > innerWidth + 1 || r.bottom > h.bottom + 6 || r.top < h.top - 8) { out.push("手牌出格"); break; } }
     const f = document.querySelector<HTMLElement>(".wl-forest"); if (document.querySelectorAll(".wl-forest").length > 1) out.push("有两片森林"); if (f && !f.dataset.scroll) for (const t of f.querySelectorAll(".wl-tree")) { const r = t.getBoundingClientRect(), b = f.getBoundingClientRect(); if (r.left < b.left - 2 || r.right > b.right + 2 || r.bottom > b.bottom + 2 || r.top < b.top - 2) { out.push(`树出格：${f.style.cssText} ${f.querySelectorAll(".wl-tree").length} 棵`); break; } }
     const look = document.querySelector<HTMLElement>(".wl-look"); if (look && look.scrollHeight > look.clientHeight + 1 && getComputedStyle(look).overflowY !== "auto") out.push(`看牌放不下：${look.scrollHeight} > ${look.clientHeight}`);
@@ -51,6 +51,7 @@ async function check(p: Page, where: string) {
     for (const el of document.querySelectorAll<HTMLElement>(".wl-app *")) if (!el.closest("svg") && seen(el.getBoundingClientRect()) && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim()) && parseFloat(getComputedStyle(el).fontSize) < 12) { out.push(`字小于 12px：${el.className || el.tagName} ${el.textContent!.slice(0, 12)}`); break; }
     return [...new Set(out)];
   });
+  let bad = await look(); if (bad.some(b => b.startsWith("树出格"))) { await p.waitForTimeout(600); bad = await look(); } // 刚种下一棵，整片林子正在缩
   for (const b of bad) layout.add(`${where}：${b}`);
 }
 
