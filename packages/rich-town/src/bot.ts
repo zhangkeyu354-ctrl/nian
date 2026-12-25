@@ -11,6 +11,7 @@ function lotGain(s: State, p: number, t: TileId) { const T = TILES[t], n = Math.
 function tileEV(s: State, p: number, t: TileId, steps: number) {
   const P = s.players[p], q = s.props[t], T = TILES[t]; let v = 0; void steps;
   if (s.blocks[t] === "mine") v -= 500; if (s.coins[t]) v += 40; if (s.dest === t) v += destPrize(s, p).cash + 400; if (s.npcs[t]) v -= 150;
+  /* 要停下才拿到的局，落点上有什么才要紧 */ if (s.mode.exact) { if (s.chests.includes(t)) v += 600; if (s.gifts.includes(t)) v += 150; if (s.pets[t]) v += 150; if (s.gods[t]) v += GOD[s.gods[t]].good ? 400 : -500; }
   if (T.price) { if (!q) v += P.cash > buyCost(s, t, p) + 800 ? 200 + lotGain(s, p, t) * 0.5 : 0; else if (q.owner === p) v += q.lv < 5 && q.type !== "chain" ? 700 : 0; else if (q.owner !== p) v -= (rentFor(s, p, t) * (q.type === "hotel" ? 2 : 1) + (q.type === "hotel" ? 700 : 0)) * (P.cards.includes("free") ? 0.3 : 1); }
   else v += ({ bank: 200, all: 300, duel: 300, fate: 30, news: 60, chance: 350, shop: 200, magic: 250, lotto: 60, casino: 60, hosp: 80, jail: 60, metro: 150, task: 300, pool: Math.min(1500, s.pool * 0.4), black: 100, oil: 0, site: 150, tour: -400, tech: -200 } as Record<string, number>)[T.kind];
   return v;
