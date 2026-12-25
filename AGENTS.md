@@ -41,6 +41,10 @@
 - 上线新游戏时，在 `apps/server/test/table-state.test.ts` 的 `END` 里登记这款游戏整局打完时的状态，否则状态页数不到它打完几局。改统计后跑 `npm run verify:site-stats`。
 - 上线新游戏时，除注册进 `attachParty([...])` 外，还必须把它的房间表登记进 `apps/server/src/main.ts` 的 `allStores()`，否则平滑更新重启时会被 `party.releaseLost` 误判为未能接回并退回房间。
 
+## 关卡类游戏必须能存档（2026-12-25 起，用户要求）
+
+- 有关卡、战役、逐关解锁的游戏，统一用 `apps/server/src/saves.ts` 和 `apps/web/src/SavedGames.tsx`，不要各写一套。做法见 `docs/关卡存档接入办法.md`。
+
 ## 新游戏必须接入派对房（2026-12-04 起，用户裁定）
 
 - 大厅 `GAMES` 里的每一款游戏都必须能在派对房里玩。新游戏上线时同时完成：① `apps/server/src/party-adapters/<代号>.ts` 写接入层（参考 `lobby.ts`、`versioned.ts`、`wt.ts`）；② 在 `apps/server/src/main.ts` 的 `attachParty([...])` 列表里注册；③ 在 `apps/web/src/main.tsx` 的 `renderPartyGame` 里加 `case`，游戏组件要能接收 `{ code, token }` 直接入座。

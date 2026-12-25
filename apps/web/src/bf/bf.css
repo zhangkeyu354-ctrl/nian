@@ -281,12 +281,11 @@
   .bf-cardface .bf-cf-text { font-size: 10.5px; }
 }
 
-/* ———— 存档码、托管、教学、规则、放大、加载 ———— */
-.bf-savecode { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: #1b1427; border: 1px dashed var(--bf-gold2); font-size: 13px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
-.bf-savecode b { font: 700 18px/1 ui-monospace, Menlo, monospace; letter-spacing: .18em; color: #ffe08a; }
-.bf-savecode small { width: 100%; color: var(--bf-dim); }
-.bf-loadcamp { display: flex; gap: 6px; margin: 6px 0; }
-.bf-loadcamp input { flex: 1; min-width: 0; font: 600 15px ui-monospace, Menlo, monospace; letter-spacing: .15em; text-transform: uppercase; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--bf-line); background: #120d1a; color: var(--bf-ink); }
+/* 通用存档（SavedGames.tsx）配色 */
+.bf-world { --sg-ink: var(--bf-ink); --sg-dim: var(--bf-dim); --sg-panel: var(--bf-panel); --sg-line: var(--bf-line); --sg-main: var(--bf-gold); --sg-on: #241a10; --sg-field: #120d1a; --sg-bad: #ffb3a1; }
+.bf-world .saved-games h2 { color: var(--bf-gold); }
+
+/* ———— 托管、教学、规则、放大、加载 ———— */
 .bf-auto { font-style: normal; font-size: 11px; color: #ffd9b0; background: #5a3a20; border-radius: 99px; padding: 1px 6px; margin-left: auto; }
 .bf-auto + .bf-turn { margin-left: 4px; }
 .bf-coach { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 8px 10px; border-radius: 12px; background: linear-gradient(#2c3a24, #1e2a1a); border: 1px solid #6b9a4a; font-size: 13.5px; line-height: 1.5; }

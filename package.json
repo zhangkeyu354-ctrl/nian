@@ -48,6 +48,7 @@
     "verify:wl-browsers": "tsx scripts/verify-wl-browsers.ts",
     "verify:gc-browsers": "tsx scripts/verify-gc-browsers.ts",
     "verify:ld-browsers": "tsx scripts/verify-ld-browsers.ts",
+    "verify:saves": "tsx scripts/verify-saves-browsers.mts",
     "verify:lv-browsers": "tsx scripts/verify-lv-browsers.ts",
     "verify:mi-browsers": "tsx scripts/verify-mi-browsers.ts",
     "verify:ab-browsers": "tsx scripts/verify-ab-browsers.ts",

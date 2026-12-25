@@ -29,6 +29,7 @@ import { feel } from "../drawing/feel.ts";
 import { useRoomErrorToast, useTurnAlert } from "../feel/index.ts";
 import { createBFRoom, savedName, useBFRoom } from "./bf-net.ts";
 import { ICON_PATHS } from "./icon-paths.ts";
+import { SavedGames, SaveNote } from "../SavedGames.tsx";
 import "./bf.css";
 import { getStory, type StoryMoment } from "./story.ts";
 import { abilityHelp, STATUS_HELP } from "./boss-guide.ts";
@@ -331,6 +332,7 @@ function Lobby({ net, snap, seated }: { net: Net; snap: BFRoomSnapshot; seated: 
       <button className="bf-btn bf-mini bf-howto" onClick={() => setRules(true)}>怎么玩？</button>
       {rules && <RulesSheet onClose={() => setRules(false)} />}
       <StoryGate mode={snap.mode} bossId={snap.bossId} moment="before" />
+      {snap.mode === "campaign" && !camp && seated && <SavedGames socket={net.socket} game="bf" code={snap.code} people={snap.seats.map((s) => s.id + s.connected).join()} />}
       <section className="bf-card">
         <h2>冒险团</h2>
         <ul className="bf-seats">
@@ -358,7 +360,7 @@ function Lobby({ net, snap, seated }: { net: Net; snap: BFRoomSnapshot; seated: 
           <button className="bf-btn" data-testid="bf-add-bot" onClick={() => act({ type: "ADD_BOT" })}>＋ 机器人队友</button>
         )}
         {!seated && <p className="bf-note">你在观战。</p>}
-        {locked && seated && <p className="bf-note">读档后系统会按昵称把你对回上次的英雄；对不上的话，点别人旁边的按钮换过去。</p>}
+        {locked && seated && <p className="bf-note">读档后系统会把你对回上次的英雄；对不上的话，点别人旁边的按钮换过去。</p>}
       </section>
 
       {seated && me && !camp?.pendingLoot && (
@@ -416,18 +418,12 @@ function Lobby({ net, snap, seated }: { net: Net; snap: BFRoomSnapshot; seated: 
             </button>
           ))}
         </div>
-        {snap.mode === "campaign" && snap.campaignCode && (
-          <p className="bf-savecode" data-testid="bf-savecode">
-            冒险团存档码 <b>{snap.campaignCode}</b>
-            <small>记下这 6 个字母，换房间或隔天也能用它继续战役。</small>
-          </p>
-        )}
-        {snap.mode === "campaign" && !camp && host && <LoadCampaign onLoad={(code) => act({ type: "LOAD_CAMPAIGN", code })} />}
+        {snap.mode === "campaign" && camp && <SaveNote code={snap.campaignCode} />}
         {snap.mode === "campaign" && camp && (
           <p className="bf-note">
             已通关 {progress + 1} 关 · 英雄 {unlocks(progress).raceLevel} 级 · 职业 {unlocks(progress).clsLevel} 级
             {host && (
-              <button className="bf-link" onClick={() => confirm("重开冒险团会清空战役进度，确定吗？") && act({ type: "RESET_CAMPAIGN" })}>重开冒险团</button>
+              <button className="bf-link" onClick={() => confirm("从头开始一个新的冒险团？现在的进度会留在存档里，随时能接着打。") && act({ type: "RESET_CAMPAIGN" })}>换个冒险团</button>
             )}
           </p>
         )}
@@ -719,16 +715,6 @@ function CardZoom() {
   );
 }
 
-function LoadCampaign({ onLoad }: { onLoad: (code: string) => void }) {
-  const [code, setCode] = useState("");
-  return (
-    <div className="bf-loadcamp">
-      <input value={code} maxLength={6} placeholder="已有存档码？" onChange={(e) => setCode(e.target.value.toUpperCase())} data-testid="bf-loadcode" />
-      <button className="bf-btn bf-mini" disabled={code.length !== 6} onClick={() => onLoad(code)} data-testid="bf-loadcamp">继续冒险</button>
-    </div>
-  );
-}
-
 // ———————————————————— 规则与教学 ————————————————————
 
 const RULES: [string, string][] = [
@@ -740,7 +726,7 @@ const RULES: [string, string][] = [
   ["保护", "保护牌可以减少魔王对某位英雄的一次攻击。看清攻击列表，优先保护快要倒下的队友。"],
   ["状态", "中毒：每回合掉血。惊恐：只能随机出牌。麻痹：手牌上限变少。着火：每回合烧掉一张牌或掉 2 血。"],
   ["诅咒", "被诅咒时会拿到一张背面朝上的诅咒牌，下个行动阶段翻开生效。"],
-  ["战役", "从教学关打起，每通关一关解锁下一关、升级英雄并挑选战利品。记下冒险团存档码，随时能继续。"],
+  ["战役", "从教学关打起，每通关一关解锁下一关、升级英雄并挑选战利品。打完一关自动存档，下次你们谁开房间都能接着打。"],
 ];
 
 /** 魔王动向：最近发生的魔王能力，错过弹窗也能回看 */
@@ -1543,6 +1529,7 @@ function Verdict({ net, snap, host }: { net: Net; snap: BFRoomSnapshot; host: bo
         {/* 还有人没选战利品时剧情先收起，不挡住领奖；选完自动展开 */}
         {won && !snap.campaign?.pendingLoot && <StoryGate mode={snap.mode} bossId={v.bossId} moment="victory" />}
         {won && snap.campaign && !snap.campaign.pendingLoot && v.bossId === BOSS_ORDER[BOSS_ORDER.length - 1] && <Finale camp={snap.campaign} />}
+        {snap.mode === "campaign" && snap.campaignCode && <p className="bf-note" data-testid="bf-saved">已自动存档，下次开房间能接着打。</p>}
         {host ? (
           <button className="bf-btn bf-primary" data-testid="bf-back" disabled={!!snap.campaign?.pendingLoot}
             onClick={async () => setMsg((await net.lobby({ type: "BACK_TO_LOBBY" })) ?? "")}>

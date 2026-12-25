@@ -1,4 +1,5 @@
 import { cutName } from "./name.ts";
+import { attachSaves, saveStoreBeside, type SaveLink } from "./saves.ts";
 import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -61,7 +62,7 @@ export interface BFRoomFile {
   bossId: string;
   difficulty: Difficulty;
   campaign: Campaign | null;
-  /** 冒险团存档码：房间被清理后可用它在新房间继续战役 */
+  /** 冒险团存档码：平时按人认存档（saves.ts），换了手机才用得上它 */
   campaignCode?: string | null;
   round: number;
   setup: SetupOptions | null;
@@ -93,8 +94,8 @@ export class BFRoom {
   state: GameState | null = null;
   connections = new Map<string, number>();
   botTimer: NodeJS.Timeout | null = null;
-  /** 由房间仓库注入：按存档码读冒险团 */
-  loadCampaign?: (code: string) => Campaign | null;
+  /** 由房间仓库注入：按存档码读冒险团；used 表示这份存档归这个房间接着写 */
+  loadCampaign?: (code: string) => { campaign: Campaign; used(): void } | null;
   constructor(public file: BFRoomFile) {
     if (file.campaign?.pendingLoot) file.campaign = completePendingLoot(file.campaign);
     if (file.setup) {
@@ -113,6 +114,9 @@ export class BFRoom {
     return token ? (this.file.players.find((p) => p.token === token)?.playerId ?? null) : null;
   }
   hostId(): string | null {
+    // 房主跟着人走，读档、换英雄重排座位后不能换人
+    const kept = this.file.seats.find((s) => !s.bot && s.id === this.file.hostId);
+    if (kept) return kept.id;
     return this.file.seats.find((s) => !s.bot)?.id ?? this.file.players[0]?.playerId ?? null;
   }
   isKicked(token: string | null | undefined): boolean {
@@ -283,23 +287,8 @@ export class BFRoom {
     } else if (t === "LOAD_CAMPAIGN") {
       const code = String(action.code ?? "").trim().toUpperCase();
       const saved = this.loadCampaign?.(code) ?? fail("BF_NO_CAMPAIGN");
-      // 按存档里的英雄重排座位：已在房间的真人依次接手，空位由机器人补上
-      const humans = f.seats.filter((x) => !x.bot);
-      if (humans.length > saved.heroes.length) fail("BF_CAMPAIGN_SIZE");
-      // 先按昵称对上自己上次的英雄，对不上的人再依次补到空着的英雄上
-      const owner: (typeof humans[number] | undefined)[] = saved.heroes.map((h) => humans.find((p) => p.name === h.name));
-      const used = new Set(owner.filter(Boolean));
-      const rest = humans.filter((p) => !used.has(p));
-      for (let i = 0; i < owner.length && rest.length; i++) if (!owner[i]) owner[i] = rest.shift();
-      f.seats = saved.heroes.map((h, i) => {
-        const p = owner[i];
-        return p ? { ...p, race: h.race, cls: h.cls } : { id: "bot:" + randomBytes(3).toString("hex"), name: h.name, race: h.race, cls: h.cls, bot: true };
-      });
-      saved.heroes.forEach((h, i) => (h.name = f.seats[i].name));
-      f.campaign = saved;
-      f.campaignCode = code;
-      f.mode = "campaign";
-      f.bossId = this.nextBoss();
+      this.adoptCampaign(saved.campaign, code);
+      saved.used();
     } else if (t === "RESET_CAMPAIGN") {
       f.campaignCode = null;
       f.campaign = null;
@@ -307,6 +296,32 @@ export class BFRoom {
     } else if (t === "START") {
       this.start();
     } else fail("BAD_ACTION");
+  }
+  /** 读档：按存档里的英雄重排座位，在房间的真人依次接手，空位由机器人补上。slots 是 playerId → 上次玩的第几位英雄 */
+  adoptCampaign(saved: Campaign, code: string, slots = new Map<string, string>()) {
+    const f = this.file;
+    const humans = f.seats.filter((x) => !x.bot);
+    if (humans.length > saved.heroes.length) fail("BF_CAMPAIGN_SIZE");
+    // 先认人（上次用这台设备玩的是谁），再对昵称，都对不上的依次补到空着的英雄上
+    const owner: (typeof humans[number] | undefined)[] = saved.heroes.map(() => undefined);
+    let rest = humans;
+    const seat = (match: (p: typeof humans[number], i: number) => boolean) => {
+      for (let i = 0; i < owner.length; i++) if (!owner[i]) owner[i] = rest.find((p) => match(p, i));
+      rest = rest.filter((p) => !owner.includes(p));
+    };
+    seat((p, i) => slots.get(p.id) === String(i));
+    seat((p, i) => p.name === saved.heroes[i].name);
+    for (let i = 0; i < owner.length && rest.length; i++) if (!owner[i]) owner[i] = rest.shift();
+    f.seats = saved.heroes.map((h, i) => {
+      const p = owner[i];
+      return p ? { ...p, race: h.race, cls: h.cls } : { id: "bot:" + randomBytes(3).toString("hex"), name: h.name, race: h.race, cls: h.cls, bot: true };
+    });
+    saved.heroes.forEach((h, i) => (h.name = f.seats[i].name));
+    f.campaign = completePendingLoot(saved);
+    f.campaignCode = code;
+    f.mode = "campaign";
+    f.bossId = this.nextBoss();
+    this.botLoot();
   }
   private nextBoss() {
     const c = this.file.campaign;
@@ -431,14 +446,37 @@ export class BFRoom {
   }
 }
 
+const roomKey = (room: BFRoom) => `bf:${room.code}:${room.file.createdAt}`;
+const campaignLabel = (c: Campaign) => {
+  // 一场都没打过的不算进度
+  if (!Object.keys(c.results).length) return { title: "" };
+  const next = BOSS_ORDER.find((id) => BOSSES[id].order === c.progress + 1);
+  return { title: next ? `接下来：${BOSSES[next].order === 0 ? "教学关" : `第 ${BOSSES[next].order} 关`} ${BOSSES[next].name}` : "全部通关，还能回头挑战", detail: `打赢了 ${c.progress + 1} 关 · ${c.heroes.length} 位英雄` };
+};
+const cleanCampaign = (v: unknown): Campaign | null => {
+  const c = v as Campaign | null;
+  if (!c || typeof c !== "object" || !Array.isArray(c.heroes) || c.heroes.length < 2 || c.heroes.length > MAX_SEATS || !Number.isInteger(c.progress)) return null;
+  if (c.heroes.some((h) => !RACES.includes(h?.race) || !CLASSES.includes(h?.cls))) return null;
+  return { ...c, results: c.results ?? {}, lootStorage: c.lootStorage ?? [], pendingLoot: c.pendingLoot ?? null, gone: c.gone ?? [], heroes: c.heroes.map((h) => ({ ...h, loot: h.loot ?? [], removed: h.removed ?? [] })) };
+};
+
 export class BFRoomStore {
   rooms = new Map<string, BFRoom>();
   touched = new Map<string, number>();
-  campaignDir: string;
+  /** 2026-12-25 以前的冒险团存档，只读；读出来以后写进通用存档，存档码不变 */
+  private oldCampaigns: string;
+  readonly saves;
+  /** 联机时由 attachBossFighters 换成会记下在场的人的那个 */
+  link: SaveLink<Campaign>;
   constructor(private dir: string) {
     mkdirSync(dir, { recursive: true });
-    this.campaignDir = join(dir, "..", "bf-campaigns");
-    mkdirSync(this.campaignDir, { recursive: true });
+    this.oldCampaigns = join(dir, "..", "bf-campaigns");
+    const saves = (this.saves = saveStoreBeside(dir));
+    const key = (code: string) => { const room = this.rooms.get(code); return room && roomKey(room); };
+    this.link = {
+      write: (code, data, prefer) => { const k = key(code); return k ? saves.write("bf", k, data, campaignLabel(data), [], prefer) : null; },
+      release: (code) => { const k = key(code); if (k) saves.release(k); },
+    };
     for (const f of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
       try {
         const room = this.wire(new BFRoom(JSON.parse(readFileSync(join(dir, f), "utf8"))));
@@ -467,24 +505,26 @@ export class BFRoomStore {
   }
   wire(room: BFRoom) {
     room.loadCampaign = (code) => {
-      if (!/^[A-Z0-9]{6}$/.test(code)) return null;
-      try {
-        return JSON.parse(readFileSync(join(this.campaignDir, code + ".json"), "utf8")) as Campaign;
-      } catch {
-        return null;
-      }
+      const saved = this.saves.byCode("bf", code);
+      const campaign = cleanCampaign(saved ? this.saves.read(saved.id) : this.oldCampaign(code));
+      return campaign && { campaign, used: () => { if (saved) this.saves.bind(saved.id, roomKey(room)); else this.saves.release(roomKey(room)); } };
     };
     return room;
+  }
+  oldCampaign(code: string): unknown {
+    if (!/^[A-Z0-9]{6}$/.test(code)) return null;
+    try {
+      return JSON.parse(readFileSync(join(this.oldCampaigns, code + ".json"), "utf8"));
+    } catch {
+      return null;
+    }
   }
   save(room: BFRoom) {
     this.touched.set(room.code, Date.now());
     const c = room.file.campaign;
-    const code = room.file.campaignCode;
-    if (c && code) {
-      const cp = join(this.campaignDir, code + ".json");
-      writeFileSync(cp + ".tmp", JSON.stringify(c));
-      renameSync(cp + ".tmp", cp);
-    }
+    if (!c) this.link.release(room.code);
+    // 这份存档被别的房间接走以后，这里会另存一份，存档码跟着换
+    else room.file.campaignCode = this.link.write(room.code, c, room.file.campaignCode) ?? room.file.campaignCode;
     const target = join(this.dir, room.code + ".json");
     writeFileSync(target + ".tmp", JSON.stringify(room.file));
     renameSync(target + ".tmp", target);
@@ -522,7 +562,7 @@ export function bfErrorText(e: unknown): { error: string; code: string } {
     BF_LOCKED_BOSS: "这一关还没解锁。",
     BF_LOOT_PENDING: "还有人没选战利品。",
     BF_NO_CAMPAIGN: "找不到这个冒险团存档码。",
-    BF_CAMPAIGN_SIZE: "房间里的真人比存档里的英雄多，请先移出多余的人。",
+    BF_CAMPAIGN_SIZE: "房间里的真人比这份存档的英雄多，坐不下。可以少来几个人，或者从头开始一份新的。",
     BF_NOT_OVER: "战斗还没结束。",
     TOO_MANY_ROOMS: "服务器上的房间太多了，请稍后再试。",
     VOTE_ACTIVE: "当前已有正在进行的托管投票。",
@@ -565,6 +605,21 @@ export function attachBossFighters(io: Server, dataDir: string, opts: { maxRooms
       sock.emit(BF_EVENTS.update, room.snapshot(seat, now, tok));
     }
   };
+  store.link = attachSaves<Campaign>(io, {
+    game: "bf", store: store.saves, channel: sockRoom,
+    seat: (socket) => {
+      const room: BFRoom | undefined = socket.data.bfRoom, i = room ? room.seatOf(socket.data.bfSeat ?? null) : -1;
+      return room && i >= 0 ? { code: room.code, player: room.file.seats[i].id, name: room.file.seats[i].name, slot: String(i) } : null;
+    },
+    room: (code) => { const room = store.rooms.get(code); return room ? { key: roomKey(room), host: room.hostId(), open: room.file.stage === "lobby" } : null; },
+    clean: cleanCampaign, label: campaignLabel, old: (code) => store.oldCampaign(code),
+    load: (code, data, slots, saveCode) => {
+      const room = store.rooms.get(code)!;
+      try { room.adoptCampaign(data, saveCode, slots); } catch (e) { throw Error(bfErrorText(e).error); }
+      store.save(room);
+      broadcast(room);
+    },
+  });
   setInterval(() => {
     const now = Date.now();
     for (const room of store.rooms.values()) {
