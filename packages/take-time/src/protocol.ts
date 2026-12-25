@@ -7,6 +7,8 @@ export const TT_DEFAULT: TtSettings = { clock: "1-1", tokens: [], pace: "normal"
 /** 进度：打过几次；过了的记下是几个人、带了哪几枚标记过的 */
 export interface Book { tried: Record<string, number>; done: Record<string, { n: number; tokens: TokenId[] }> }
 export const emptyBook = (): Book => ({ tried: {}, done: {} });
+/** 这一桌的存档：过关进度，加上接下来打哪面钟、怎么打 */
+export interface Progress { book: Book; clock: string; tokens: TokenId[]; free: boolean; /** 上次没过，多给几次明放 */ bonus: number }
 /** 讨论时点一下就能说的话。at 和 v 按表盘时段填 */
 export const PHRASES = ["按参考目标来", "小牌先放", "大牌明放", "前两张明放", "听房主的", "同意", "我有不同想法", "我准备好了"] as const;
 export type TtAction =
@@ -27,6 +29,7 @@ export interface TtSnapshot {
   /** 揭晓了多久（毫秒）：刚结束才从头演，回来的人直接看结果 */
   ended: number | null;
   /** 派对房：房主点了结束这一桌 */ closed: boolean;
+  /** 这一桌的存档码；还没打过就是 null */ saveCode: string | null;
 }
 const ids = CLOCKS.map(c => c.id);
 /** 官方：一关一关往下打，打过（不管过没过）就能去下一关。幻影在打完第一章以后开放。 */

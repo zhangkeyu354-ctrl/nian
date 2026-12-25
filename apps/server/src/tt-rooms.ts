@@ -4,9 +4,10 @@ import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { aimOf, apply, CLOCK, MAX, MIN, setup, TOKEN_IDS, tokenFits, viewFor, waiting, type Move, type State } from "../../../packages/take-time/src/engine.ts";
 import { botMove, type Think } from "../../../packages/take-time/src/bot.ts";
-import { cleanBook, emptyBook, mergeBook, nextClock, tokenOpen, TT_DEFAULT, TT_EVENTS, unlocked, type Book, type Line, type Pace, type TtAction, type TtSettings, type TtSnapshot } from "../../../packages/take-time/src/protocol.ts";
+import { cleanBook, emptyBook, frontier, mergeBook, chapterOf, doneCount, nextClock, tokenOpen, TT_DEFAULT, TT_EVENTS, unlocked, type Book, type Line, type Pace, type Progress, type TtAction, type TtSettings, type TtSnapshot } from "../../../packages/take-time/src/protocol.ts";
 import { afterEmpty } from "./empty-table.ts";
 import { onEngineClose } from "./engine-close.ts";
+import { attachSaves, saveStoreBeside, type SaveLink, type SaveStore } from "./saves.ts";
 import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 
 /** 电脑放牌前想多久。没说话的游戏，停顿本身会被人当成线索，所以每张都差不多。 */
@@ -24,12 +25,21 @@ const RATE: Record<Pace, number> = { slow: 2, normal: 1, fast: .5 };
 const SHOW = { deal: 1800, play: 700, spin: 900, bird: 700 };
 
 type Seat = { id: string; name: string; token: string; bot?: true };
-type TtFile = { schema: 1; code: string; createdAt: number; updatedAt: number; version: number; hostId: string | null; players: Seat[]; state: State | null; settings: TtSettings; match: number; book: Book; /** 这一关上次没过，下次多几次明放 */ bonus: number; /** 这一桌过了哪几关，派对房记分用 */ won: string[]; closed: boolean; chat: Line[]; said: number };
+type TtFile = { schema: 1; code: string; createdAt: number; updatedAt: number; version: number; hostId: string | null; players: Seat[]; state: State | null; settings: TtSettings; match: number; book: Book; /** 这一关上次没过，下次多几次明放 */ bonus: number; /** 这一桌过了哪几关，派对房记分用 */ won: string[]; closed: boolean; chat: Line[]; said: number; /** 关卡存档码，见 saves.ts */ saveCode?: string | null };
 type Options = { clock?: () => number; maxRooms?: number; idleMs?: number };
 
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", CODE = /^[A-HJ-NP-Z2-9]{4}$/;
 const channel = (code: string) => "tt:" + code;
 const fail = (message: string): never => { throw Error(message); };
+const saveKey = (f: TtFile) => `tt:${f.code}:${f.createdAt}`;
+/** 旧存档或改坏的内容，只留认得的 */
+export function cleanProgress(raw: unknown): Progress | null {
+  const r = raw as Partial<Progress> | null; if (!r || typeof r !== "object") return null;
+  const book = cleanBook(r.book, TOKEN_IDS), free = r.free === true; if (!Object.keys(book.tried).length) return null;
+  const clock = typeof r.clock === "string" && Object.hasOwn(CLOCK, r.clock) && unlocked(book, free, r.clock) ? r.clock : frontier(book);
+  return { book, free, clock, tokens: TOKEN_IDS.filter(t => Array.isArray(r.tokens) && r.tokens.includes(t) && tokenFits(t, CLOCK[clock]) && tokenOpen(book, free, t)), bonus: Number.isInteger(r.bonus) ? Math.max(0, Math.min(3, r.bonus!)) : 0 };
+}
+const progressLabel = (p: Progress) => Object.keys(p.book.tried).length ? { title: `接下来：${p.clock.replace("M", "幻")} ${chapterOf(p.clock).name}`, detail: `解开了 ${doneCount(p.book)} 面钟` } : { title: "" };
 const clean = (v: unknown, n: number) => typeof v === "string" ? Array.from(v.trim().replace(/[\p{Cc}\p{Cf}]/gu, "")).slice(0, n).join("") : "";
 const cleanName = (v: unknown) => clean(v, 12);
 /** 只有开局前改选项才核对版本。局里别人随时在动，能不能做由引擎判断。 */
@@ -38,6 +48,8 @@ const strict = (action: unknown) => ["START", "SETTINGS"].includes((action as Tt
 export class TtRoom {
   connections = new Map<string, number>();
   partyHostId: string | null = null;
+  /** 联机时由 attachTt 接上 */
+  saves: SaveLink<Progress> | null = null;
   private away = new Map<string, number>();
   private spoke = new Map<string, number>();
   /** 现在这一步从什么时候开始、到什么时候为止。 */
@@ -60,7 +72,19 @@ export class TtRoom {
   }
   /** 派对房开局时补电脑。 */
   addBots(n: number) { for (let i = 0; i < n && this.playerCount < MAX; i++) this.transact(() => this.newBot()); }
+  /** 下次接着打要用的东西：过了这面就停在下一面 */
+  progress(): Progress {
+    const f = this.file, r = f.state?.step === "over" ? f.state.result : null, clock = r?.pass || !f.state && f.won.includes(f.settings.clock) ? nextClock(f.settings.clock) ?? f.settings.clock : f.settings.clock;
+    return { book: f.book, clock, free: f.settings.free, bonus: f.bonus, tokens: f.settings.tokens.filter(t => tokenFits(t, CLOCK[clock])) };
+  }
+  /** 读档：和房主自己带来的进度合在一起，不会变少 */
+  resume(p: Progress, saveCode: string) {
+    if (this.file.state) fail("这一局已经开始了");
+    this.transact(() => { const f = this.file; f.book = mergeBook(p.book, f.book); f.settings = { ...f.settings, clock: p.clock, tokens: [...p.tokens], free: p.free }; f.bonus = p.bonus; f.saveCode = saveCode; });
+  }
   save() {
+    // 在这个房间里打过，或者读过档，才算这一桌的进度；只带来自己的进度还不算
+    if (this.saves && (this.file.saveCode || Object.keys(this.file.book.tried).length && this.file.match)) this.file.saveCode = this.saves.write(this.code, this.progress(), this.file.saveCode) ?? this.file.saveCode;
     const f = this.file, target = join(this.directory, f.code + ".json");
     f.updatedAt = this.now(); mkdirSync(this.directory, { recursive: true });
     try { writeFileSync(target + ".tmp", JSON.stringify(f), { mode: 0o600 }); renameSync(target + ".tmp", target); }
@@ -178,7 +202,7 @@ export class TtRoom {
   snapshot(p?: Seat): TtSnapshot {
     const f = this.file; this.trackAway();
     return {
-      code: f.code, version: f.version, mySeat: p?.id ?? null, match: f.match, settings: f.settings, book: f.book, chat: f.chat, closed: f.closed,
+      code: f.code, version: f.version, mySeat: p?.id ?? null, match: f.match, settings: f.settings, book: f.book, chat: f.chat, closed: f.closed, saveCode: f.saveCode ?? null,
       players: f.players.map((x, i) => ({ id: x.id, name: x.name, online: this.live(x), host: x.id === (this.partyHostId ?? f.hostId), ...(x.bot ? { bot: true } : {}), ...(!x.bot && f.state && this.auto(i) ? { auto: true } : {}) })),
       view: f.state ? viewFor(f.state, f.players.findIndex(x => x.id === p?.id)) : null, wait: this.wait(), ended: f.state?.step === "over" ? this.now() - this.overAt : null,
     };
@@ -188,6 +212,8 @@ export class TtRoom {
 export class TtRooms {
   readonly rooms = new Map<string, TtRoom>();
   onPartyHostChanged?: (room: TtRoom) => void;
+  /** 联机时由 attachTt 接上 */
+  saves: { store: SaveStore; link: SaveLink<Progress> } | null = null;
   private intents = new Map<string, { code: string; at: number }>();
   constructor(readonly directory: string, readonly now: () => number = Date.now, readonly maxRooms = 300, readonly idleMs = 6 * 60 * 60 * 1000, private readonly protectedRoom: (code: string) => boolean = () => false) {
     mkdirSync(directory, { recursive: true });
@@ -219,7 +245,7 @@ export class TtRooms {
     if (this.rooms.size >= this.maxRooms) fail("房间已满，请稍后再试");
     let code: string; do code = Array.from({ length: 4 }, () => CHARS[randomInt(CHARS.length)]).join(""); while (this.rooms.has(code));
     const now = this.now(), room = new TtRoom({ schema: 1, code, createdAt: now, updatedAt: now, version: 0, hostId: null, players: [], state: null, settings: { ...TT_DEFAULT }, match: 0, book: emptyBook(), bonus: 0, won: [], closed: false, chat: [], said: 0 }, this.directory, this.now);
-    room.save(); this.rooms.set(code, room); if (intent) this.intents.set(intent, { code, at: now });
+    room.saves = this.saves?.link ?? null; room.save(); this.rooms.set(code, room); if (intent) this.intents.set(intent, { code, at: now });
     return room;
   }
   createParty(names: string[], hostIndex: number, bots = 0) {
@@ -232,8 +258,8 @@ export class TtRooms {
   }
   /** 派对房再开一桌：接着上一桌的进度往下打 */
   inherit(code: string, from: unknown) {
-    const room = this.get(code), old = this.get(from); if (!room || !old || old === room || !old.file.closed) return; const f = old.file, last = f.state, next = last?.result?.pass ? nextClock(last.clock) : null;
-    room.transact(() => { room.file.settings = { ...f.settings, tokens: [...f.settings.tokens], clock: next ?? last?.clock ?? f.settings.clock }; room.file.settings.tokens = room.file.settings.tokens.filter(t => tokenFits(t, CLOCK[room.file.settings.clock])); room.file.book = structuredClone(f.book); room.file.bonus = next ? 0 : f.bonus; });
+    const room = this.get(code), old = this.get(from); if (!room || !old || old === room || !old.file.closed) return; const f = old.file, saved = this.saves?.store.bound(saveKey(f)); if (saved) this.saves!.store.bind(saved.id, saveKey(room.file)); const last = f.state, next = last?.result?.pass ? nextClock(last.clock) : null;
+    room.transact(() => { room.file.saveCode = saved?.code ?? null; room.file.settings = { ...f.settings, tokens: [...f.settings.tokens], clock: next ?? last?.clock ?? f.settings.clock }; room.file.settings.tokens = room.file.settings.tokens.filter(t => tokenFits(t, CLOCK[room.file.settings.clock])); room.file.book = structuredClone(f.book); room.file.bonus = next ? 0 : f.bonus; });
   }
   joinParty(code: string, name: string) { const room = this.get(code); return room && !room.file.state && room.playerCount < MAX ? room.claim(name) : null; }
   drop(code: string) { if (this.rooms.delete(code)) rmSync(join(this.directory, code + ".json"), { force: true }); }
@@ -250,6 +276,14 @@ export function attachTt(io: Server, directory: string, options: Options = {}) {
     seen.set(r.code, r.waitKey());
   };
   store.onPartyHostChanged = broadcast;
+  const saves = saveStoreBeside(directory);
+  store.saves = { store: saves, link: attachSaves<Progress>(io, {
+    game: "tt", store: saves, channel, clean: cleanProgress, label: progressLabel,
+    seat: socket => { const r = socket.data.ttRoom as TtRoom | undefined, p = r?.me(socket.data.ttToken); return r && p ? { code: r.code, player: p.id, name: p.name } : null; },
+    room: code => { const r = store.get(code); return r ? { key: saveKey(r.file), host: r.partyHostId ?? r.file.hostId, open: !r.file.state } : null; },
+    load: (code, p, _slots, saveCode) => { const r = store.get(code)!; r.resume(p, saveCode); broadcast(r); },
+  }) };
+  for (const r of store.rooms.values()) r.saves = store.saves.link;
   let nextPrune = 0;
   const loop = setInterval(() => {
     for (const r of store.rooms.values()) {

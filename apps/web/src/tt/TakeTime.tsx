@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import "./tt.css";
 import { CLOCK, MAX, MIN, TOKEN_IDS, TOKENS, tokenFits, type TokenId } from "../../../../packages/take-time/src/engine.ts";
 import { chapterOf, frontier, tokenOpen, type Pace, type TtAction, type TtSettings, type TtSnapshot } from "../../../../packages/take-time/src/protocol.ts";
+import { SavedGames, SaveNote } from "../SavedGames.tsx";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { getNickname, NICKNAME_MAX, setNickname } from "../nickname.ts";
 import { rejectFeedback } from "../feel/index.ts";
@@ -68,13 +69,14 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: TtSnapshot; me:
     {out && <Confirm title={`移走${short(out.name)}？`} text="这个人现在不在线。移走以后，想玩要重新进房间坐下。" yes="移走" no={() => setOut(null)} ok={() => { void go({ type: "KICK_OFFLINE", target: out.id }); setOut(null); }}/>}
     {heir && <Confirm title={`把房主给${short(heir.name)}？`} text="给了以后，选关和开局都由新房主来定，你要拿回来得请人再给你。" yes="给出去" no={() => setHeir(null)} ok={() => { void go({ type: "TRANSFER_HOST", target: heir.id }); setHeir(null); }}/>}
     {me < 0 && !party ? <form className="tt-sit" onSubmit={x => { x.preventDefault(); if (name.trim()) void net.claim(name.trim()).then(err => { if (err) rejectFeedback(err); }); }}><label>昵称<input value={name} maxLength={NICKNAME_MAX} autoComplete="nickname" onChange={x => setName(x.target.value)}/></label><button className="tt-btn main" disabled={!net.online || !name.trim() || n >= MAX}>{n >= MAX ? "坐满了" : "坐下"}</button></form> : <>
+      {!snap.saveCode && !snap.match && me >= 0 && net.socket && <SavedGames socket={net.socket} game="tt" code={snap.code} people={snap.players.map(p => p.id + p.online).join()}/>}
       <h2>这一面钟</h2><button type="button" className="tt-now" data-testid="tt-pick" onClick={() => { cue("deal"); setPick(true); }}><span className="tt-thumb"><Pic n={"art-" + c.ch}/></span><span><small>{chapterName(c.ch)}　{chapterOf(c.id).name}</small><b>{c.id.replace("M", "幻")}</b><em>{rules.map(x => x.short).join("，")}</em></span><u>{host ? "换一面" : "看看"}</u></button>
       <button type="button" className="tt-more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "收起更多选项" : "更多选项：节奏、自由选关、重生标记"}</button>
       {more && <><div className="tt-seg" role="group" aria-label="节奏">{(Object.keys(PACES) as Pace[]).map(k => <button type="button" key={k} aria-pressed={set.pace === k} disabled={off} onClick={() => { cue("pick"); change({ pace: k }); }}><b>{PACES[k][0]}</b><small>{PACES[k][1]}</small></button>)}</div>
         <Switch id="tt-free" on={set.free} off={off} set={() => change({ free: !set.free })} name="自由选关" text="44 面钟和重生标记全部打开，不用一关一关来"/>
         <h2>重生标记</h2><p className="tt-tip">四十面都打过以后，加上标记重新来一遍，会更难。{opened.length ? "" : "现在还没解锁，想先试试可以打开自由选关。"}</p><div className="tt-tokens">{TOKEN_IDS.map((t: TokenId) => { const open = opened.includes(t), fits = tokenFits(t, c), on = set.tokens.includes(t); return <button type="button" key={t} data-testid={"tt-token-" + t} aria-pressed={on} disabled={off || !open || !fits} onClick={() => { cue(on ? "drop" : "pick"); change({ tokens: on ? set.tokens.filter(x => x !== t) : [...set.tokens, t] }); }}><b>{TOKENS[t].name}</b><small>{!open ? "未解锁" : !fits ? "这一面用不了" : TOKENS[t].text}</small></button>; })}</div></>}</>}</div>
     {(me >= 0 || party) && <footer>{host ? <button type="button" className="tt-btn main" data-testid="tt-start" disabled={busy || !!why} onClick={() => { cue("lock"); void go({ type: "START" }); }}>{why || "发牌，开始"}</button> : <p role="status">{n < MIN ? why : "等房主开始"}</p>}</footer>}
-    {pick && <Sheet title="选一面钟" close={() => setPick(false)}><Levels book={snap.book} free={set.free} now={set.clock} off={off} pick={id => { setPick(false); change({ clock: id }); }}/></Sheet>}
+    {pick && <Sheet title="选一面钟" close={() => setPick(false)}><SaveNote code={snap.saveCode}/><Levels book={snap.book} free={set.free} now={set.clock} off={off} pick={id => { setPick(false); change({ clock: id }); }}/></Sheet>}
   </section>;
 }
 

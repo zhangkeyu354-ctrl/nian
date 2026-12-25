@@ -27,6 +27,8 @@ function played(want: number) {
   store.save(room);
   const c = room.file.campaign!, m = store.saves.byCode("bf", room.file.campaignCode!)!, key = m.room!;
   store.saves.write("bf", key, c, m, [{ device: deviceKey(ids[0]), name: "阿明", slot: "0" }, { device: deviceKey(ids[1]), name: "小雨", slot: "1" }]);
+  // 时序谜局放一份打到 1-3 的
+  store.saves.write("tt", "tt:昨天那桌", { book: { tried: { "1-1": 2, "1-2": 1 }, done: { "1-1": { n: 2, tokens: [] }, "1-2": { n: 2, tokens: [] } } }, clock: "1-3", tokens: [], free: false, bonus: 0 }, { title: "接下来：1-3", detail: "解开了 2 面钟" }, [{ device: deviceKey(ids[0]), name: "阿明" }, { device: deviceKey(ids[1]), name: "小雨" }]);
   return { wins: c.progress + 1, code: room.file.campaignCode!, title: m.title };
 }
 const day1 = played(3); console.log("第一天", day1); check("第一天真的打赢了关卡", day1.wins >= 1);
@@ -66,6 +68,11 @@ try {
   await c.getByTestId("saved-game-code-open").click(); await c.getByTestId("saved-game-code").fill("zzzzzz"); await c.getByTestId("saved-game-code-load").click(); await c.locator(".saved-games-error").waitFor(); await c.getByTestId("saved-games").scrollIntoViewIfNeeded(); await shot(c, "4-派对房-存档码不对");
   await c.getByTestId("saved-game-code").fill(day1.code.toLowerCase()); await c.getByTestId("saved-game-code-load").click(); await d.getByTestId("save-note").waitFor(); check("派对房用存档码接着打", await d.getByTestId("save-code").innerText() === day1.code);
   c.on("dialog", x => void x.accept()); await c.getByRole("button", { name: "换个冒险团" }).click(); await c.getByTestId("saved-game").waitFor(); check("从头开始以后，旧存档还在", (await c.getByTestId("saved-game").innerText()).includes(day1.title));
+  // 时序谜局：换小雨开桌
+  const sit = async (p: Page, url: string, name: string) => { await p.goto(url); await p.waitForURL(/room=[A-Z0-9]{4}/); await p.locator(".tt-sit input").fill(name); await p.locator(".tt-sit button").click(); await p.getByTestId("tt-pick").waitFor(); };
+  const e = await phone(ids[0]), g = await phone(ids[1], { width: 360, height: 640 }); await sit(g, BASE + "/?game=tt&new=1", "小雨"); const t2 = new URL(g.url()).searchParams.get("room")!; await sit(e, `${BASE}/?game=tt&room=${t2}`, "阿明"); await g.getByTestId("saved-game").waitFor(); await e.getByTestId("saved-game").waitFor();
+  await g.getByTestId("saved-games").scrollIntoViewIfNeeded(); await shot(g, "5-时序谜局-房主"); await e.getByTestId("saved-games").scrollIntoViewIfNeeded(); await shot(e, "6-时序谜局-队友"); check("时序谜局没有横向溢出", await fits(g) && await fits(e));
+  await g.getByTestId("saved-game-load").click(); await g.getByTestId("saved-games").waitFor({ state: "detached" }); check("时序谜局停在该打的那一关", (await g.getByTestId("tt-pick").innerText()).includes("1-3")); await g.getByTestId("tt-pick").click(); await g.getByTestId("save-note").waitFor(); await shot(g, "7-时序谜局-选关"); check("时序谜局读档后看得到存档码", /^[A-Z0-9]{6}$/.test(await g.getByTestId("save-code").innerText()));
   check("页面没有报错", !errors.length); if (errors.length) console.log(errors);
 } catch (e) { console.error(e); bad.push("中途停下"); } finally { await browser.close(); const gone = new Promise(r => srv.once("exit", r)); srv.kill(); await gone; rmSync(root, { recursive: true, force: true }); }
 console.log(bad.length ? "没通过：" + bad.join("；") : "全部通过"); process.exit(bad.length ? 1 : 0);

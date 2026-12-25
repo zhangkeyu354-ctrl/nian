@@ -1,3 +1,4 @@
+import { SaveNote } from "../SavedGames.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PE } from "react";
 import { aimOf, birdPath, CLOCK, dialAt, doomed, has, rankOf, suitOf, whyNotAt, whyNotCard, whyNotUp, type Card as CardId, type Ev, type View } from "../../../../packages/take-time/src/engine.ts";
 import { chapterOf, nextClock, PHRASES, type TtAction, type TtSnapshot } from "../../../../packages/take-time/src/protocol.ts";
@@ -124,7 +125,7 @@ export function Table({ snap, me, go, busy, host, party }: { snap: TtSnapshot; m
     {drag && <span className="tt-drag" style={{ left: drag.x, top: drag.y, "--w": Math.max(56, cw) + "px" } as CSSProperties}><Card suit={suitOf(drag.card)} v={rankOf(drag.card)} up/></span>}
     {ask && <Confirm title={ask.title} text={ask.text} yes={ask.yes} no={() => setAsk(null)} ok={ask.ok}/>}
     {sheet === "rules" && <Sheet title={`${v.clock.replace("M", "幻")}　${chapterOf(v.clock).name}`} close={() => setSheet(null)}><ul className="tt-rulelist">{clockRules(v.clock, v.tokens).map((x, i) => <li key={i}><b>{x.short}</b><span>{x.text}</span></li>)}{c.rules.map((rs, d) => rs.length > 0 && <li key={"d" + d}><b>{d + 1} 号时段</b><span>{rs.map(x => ruleText(x, c)).join("；")}。</span></li>)}</ul></Sheet>}
-    {sheet === "levels" && <Sheet title="选一面钟" close={() => setSheet(null)}><Levels book={snap.book} free={snap.settings.free} now={v.clock} off={busy} pick={id => { setSheet(null); void go({ type: "SETTINGS", settings: { clock: id } }); }}/></Sheet>}
+    {sheet === "levels" && <Sheet title="选一面钟" close={() => setSheet(null)}><SaveNote code={snap.saveCode}/><Levels book={snap.book} free={snap.settings.free} now={v.clock} off={busy} pick={id => { setSheet(null); void go({ type: "SETTINGS", settings: { clock: id } }); }}/></Sheet>}
     {sheet === "talk" && <Sheet title="商量一下" close={() => setSheet(null)}><ul className="tt-chat">{snap.chat.map(l => <li key={l.id} data-me={l.seat === me || undefined} style={seatHue(l.seat)}><b>{name(l.seat)}</b><span>{l.text}</span></li>)}{!snap.chat.length && <li className="none">还没有人说话。看过牌的人就不能再说了，要商量趁现在。</li>}</ul>
       <div className="tt-phrases">{PHRASES.map(p => <button type="button" key={p} disabled={busy} onClick={() => { cue("say"); void go({ type: "SAY", text: p }); }}>{p}</button>)}</div>
       <form className="tt-say" onSubmit={e => { e.preventDefault(); const t = text.trim(); if (t) void go({ type: "SAY", text: t }).then(ok => { if (ok) { cue("say"); setText(""); } }); }}><input value={text} maxLength={60} placeholder="说点什么" aria-label="说点什么" onChange={e => setText(e.target.value)}/><button className="tt-btn main" disabled={busy || !text.trim()}>发送</button></form></Sheet>}

@@ -9,6 +9,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { newCampaign } from "../../../packages/boss-fighters/src/index.ts";
 import { attachBossFighters } from "../src/bf-rooms.ts";
 import { deviceKey, SaveStore } from "../src/saves.ts";
+import { attachTt, cleanProgress } from "../src/tt-rooms.ts";
+import { takeTimeParty } from "../src/party-adapters/tt.ts";
 
 const temp = () => mkdtempSync(join(tmpdir(), "saves-"));
 const mate = (device: string, name = device, slot?: string) => ({ device, name, ...(slot ? { slot } : {}) });
@@ -50,7 +52,7 @@ describe("魔王试炼接上通用存档（真连接）", () => {
   const stop: (() => void)[] = [];
   afterEach(() => { for (const f of stop.splice(0)) f(); });
   async function server(root: string) {
-    const http = createServer(), io = new Server(http), store = attachBossFighters(io, join(root, "bf-rooms"), { maxRooms: 50, idleMs: 1e9 });
+    const http = createServer(), io = new Server(http), store = attachBossFighters(io, join(root, "bf-rooms"), { maxRooms: 50, idleMs: 1e9 }), tt = attachTt(io, join(root, "tt-rooms"));
     await new Promise<void>(ok => http.listen(0, "127.0.0.1", ok)); const url = "http://127.0.0.1:" + (http.address() as AddressInfo).port;
     const close = () => { io.close(); http.close(); }; stop.push(close);
     const phone = async (n: number | null) => {
@@ -59,7 +61,7 @@ describe("魔王试炼接上通用存档（真连接）", () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return (event: string, req: object) => s.timeout(3000).emitWithAck(event, req) as Promise<any>;
     };
-    return { store, phone, close };
+    return { store, tt, phone, close };
   }
   type Phone = Awaited<ReturnType<Awaited<ReturnType<typeof server>>["phone"]>>;
   const sit = async (p: Phone, code: string, name: string) => { const { token } = await p("bf:claim", { code, name }); return (action: object) => p("bf:lobby", { code, token, action }); };
@@ -96,6 +98,21 @@ describe("魔王试炼接上通用存档（真连接）", () => {
     expect((await c("saves:load", { game: "bf", code: r3, saveCode: "ZZZZZZ" })).ok).toBe(false);
     expect((await c("saves:load", { game: "bf", code: r3, saveCode: file.campaignCode!.toLowerCase() })).ok).toBe(true);
     expect(two.store.rooms.get(r3)!.file.campaign!.progress).toBe(3);
+  });
+
+  it("时序谜局：打过才存；换房主开新桌能接着打，进度只多不少；派对房再来一局用同一份", async () => {
+    const s = await server(temp()), a = await s.phone(1), b = await s.phone(2), { code } = await a("tt:create", {}), join = async (p: Phone, c: string, name: string) => { const { token } = await p("tt:claim", { code: c, name }); return { token, act: (action: object) => p("tt:act", { code: c, token, version: s.tt.get(c)!.file.version, action }) }; };
+    const A = await join(a, code, "甲"); await join(b, code, "乙"); await A.act({ type: "BOOK", book: { tried: { "1-1": 2, "1-2": 1 }, done: { "1-1": { n: 2, tokens: [] } } } });
+    const room = s.tt.get(code)!; expect(room.file.saveCode ?? null).toBeNull();
+    await A.act({ type: "SETTINGS", settings: { clock: "1-2" } }); expect((await A.act({ type: "START" })).ok).toBe(true); expect(room.file.saveCode).toMatch(/^[A-Z0-9]{6}$/);
+    room.transact(() => { const f = room.file; f.book.done["1-2"] = { n: 2, tokens: [] }; f.won.push("1-2"); f.state = null; });
+    const b2 = await s.phone(2), r2 = (await b2("tt:create", {})).code, B = await join(b2, r2, "乙乙"); await B.act({ type: "BOOK", book: { tried: { "1-1": 9 }, done: {} } });
+    const list = await b2("saves:list", { game: "tt", code: r2 }); expect(list).toMatchObject({ host: true, saves: [{ title: expect.stringContaining("接下来：1-3"), detail: "解开了 2 面钟", names: ["甲", "乙"] }] });
+    expect((await b2("saves:load", { game: "tt", code: r2, id: list.saves[0].id })).ok).toBe(true); const now = s.tt.get(r2)!.file;
+    expect(now).toMatchObject({ saveCode: room.file.saveCode, settings: { clock: "1-3" }, book: { tried: { "1-1": 9, "1-2": 1 } } }); expect(Object.keys(now.book.done)).toEqual(["1-1", "1-2"]);
+    now.closed = true; const party = takeTimeParty(s.tt), again = party.start([{ name: "甲" }, { name: "乙" }], { hostIndex: 0, addBots: 0, settings: party.replaySettings!(r2) }), next = s.tt.get(again.code)!;
+    next.save(); expect(next.file.saveCode).toBe(room.file.saveCode); expect(s.store.saves.bound(`tt:${again.code}:${next.file.createdAt}`)?.code).toBe(room.file.saveCode);
+    expect(cleanProgress({ book: { tried: { "1-1": 1 } }, clock: "9-3", tokens: ["wrap", "x"], bonus: 99 })).toEqual({ book: { tried: { "1-1": 1 }, done: {} }, clock: "1-1", tokens: [], free: false, bonus: 3 }); expect(cleanProgress({ book: {} })).toBeNull();
   });
 
   it("以前记下的旧存档码照样能用，码不变，之后按人也找得到", async () => {

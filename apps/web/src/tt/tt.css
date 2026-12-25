@@ -275,3 +275,6 @@
 /* 键盘弹出来只剩半屏：先保住钟和按钮 */
 @container tt (max-width: 559px) and (max-height: 540px) { .tt-app .tt-chips { display: none; } .tt-table[data-step="talk"] .tt-hand-row { display: none; } .tt-hand-list { --w: 42px !important; } .tt-after { height: 236px; } .tt-plan { min-height: 0; } .tt-stage { overflow: clip; } }
 @media (prefers-reduced-motion: reduce) { .tt-app *, .tt-app *::before { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .01s !important; transition-delay: 0s !important; animation-iteration-count: 1 !important; } }
+/* 通用存档（SavedGames.tsx）配色；标题字体只收了本游戏用到的字，这里用正文字体 */
+.tt-app { --sg-ink: var(--ink); --sg-dim: var(--soft); --sg-panel: #fbf4e0; --sg-line: var(--line); --sg-main: #d79a35; --sg-on: #2a1906; --sg-field: #fffdf3; --sg-bad: var(--red); }
+.tt-app .saved-games h2 { margin: 0 0 4px; font-family: inherit; font-size: 16px; font-weight: 800; line-height: 1.4; }
