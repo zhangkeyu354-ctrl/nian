@@ -152,7 +152,7 @@
 .wl-app .wl-pop { position: absolute; z-index: 6; left: 50%; top: 50%; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 8px; animation: wl-pop .42s cubic-bezier(.2, 1.300, .4, 1) both; }
 .wl-pop .wl-card { --w: 108px; }
 .wl-pop > span:not(.wl-card) { padding: 5px 15px; border-radius: 17px; background: #243524e6; color: #fdf8e6; font-size: 14px; white-space: nowrap; }
-.wl-pop > span b { margin-right: 6px; color: #ffe28a; }
+.wl-pop > span:not(.wl-card) b { margin-right: 6px; color: #ffe28a; }
 .wl-app .wl-pop:not([data-kind="played"]) { left: 0; right: 0; translate: 0 -50%; width: 100%; padding: 22px 10px; background: radial-gradient(closest-side, #f2f8fcf5 45%, #e6f0f800); padding: 44px 10px; }
 .wl-pop strong { font: 400 38px/1.1 var(--display); letter-spacing: .06em; color: #2f5578; }
 .wl-app .wl-pop:not([data-kind="played"]) > span { background: none; color: #35526b; font-size: 15px; font-weight: 600; }
