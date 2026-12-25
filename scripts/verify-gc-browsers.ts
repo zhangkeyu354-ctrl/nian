@@ -21,7 +21,7 @@ for (const k of ["GC", "DBD", "PARTY"]) env[k + "_DATA_DIR"] = join(data, k.toLo
 const log = openSync(join(data, "server.log"), "w"), server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], { env, stdio: ["ignore", log, log] });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(base + "/api/health")).ok) break; } catch { /* 还没起来 */ } await new Promise(r => setTimeout(r, 200)); }
 const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
-const errors: string[] = [], layout = new Set<string>(), results: string[] = [], taken = new Set<string>();
+let promos = 0; const errors: string[] = [], layout = new Set<string>(), results: string[] = [], taken = new Set<string>();
 const phone = async (who: string) => {
   const p = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: width < 700, hasTouch: true })).newPage();
   await p.addInitScript(`globalThis.__name = f => f; globalThis.__gcPace = ${pace}`);
@@ -62,7 +62,7 @@ async function step(p: Page): Promise<string> {
     const one = (s: string) => { const l = [...document.querySelectorAll<HTMLButtonElement>(s)].filter(b => !b.disabled); if (!l.length) return ""; const b = l[Math.floor(rnd() * l.length)]; b.dataset.auto = ""; return `${s} ${b.textContent}`; };
     if (document.querySelector(".gc-mask")) return one(".gc-sheet > header button");
     if (!document.querySelector(".gc-say[data-hot]")) return rnd() < .1 ? one('.gc-switch[aria-checked="false"]') : "";
-    return one('[data-testid="gc-ready"]') || one('[data-testid="gc-sure"]') || one('[data-testid="gc-go"]') || one(".gc-mine .gc-row .gc-pickcard[data-ok]:not([data-on])") || one(".gc-seat[data-pick]:not([data-on])") || (rnd() < .3 ? one('[data-testid="gc-skill"]') : "") || one('.gc-act[data-k="shoot"]:not([data-no]), .gc-act[data-k="bite"]:not([data-no])') || (rnd() < .5 ? one('.gc-act[data-k="arm"]:not([data-no])') : "") || one(".gc-act:not([data-no])") || one('[data-testid="gc-use"], [data-testid="gc-pass"]') || one(".gc-do .gc-btn");
+    return one('[data-testid="gc-ready"]') || one('[data-testid="gc-sure"]') || one('[data-testid="gc-go"]') || one(".gc-mine .gc-row .gc-pickcard[data-ok]:not([data-on])") || one(".gc-seat[data-pick]:not([data-on])") || (rnd() < .3 ? one('[data-testid="gc-skill"]') : "") || one('.gc-act[data-k="promo"]:not([data-no])') || one('.gc-act[data-k="shoot"]:not([data-no]), .gc-act[data-k="bite"]:not([data-no])') || (rnd() < .5 ? one('.gc-act[data-k="arm"]:not([data-no])') : "") || one(".gc-act:not([data-no])") || one('[data-testid="gc-use"], [data-testid="gc-pass"]') || one(".gc-do .gc-btn");
   }, Array.from({ length: 8 }, rnd));
   if (!did) return ""; await p.locator("[data-auto]").first().click({ timeout: 1200 }); return did;
 }
@@ -74,7 +74,7 @@ async function drive(pages: [Page, string][], until: () => Promise<boolean>, tag
     for (const [p, who] of pages) {
       const head = await title(p), key = head.replace(/\d+/g, "#").replace(/(老陈|阿Sir|眼镜蛇|小马|茶餐厅|大飞|铁头|房主小张|玩家小李|你)/g, "某"), hot = await p.locator(".gc-say[data-hot], .gc-pop").count();
       if (head && hot && !seen.has(who + key)) { seen.add(who + key); await check(p, `${tag}${who} ${head}`); if (process.env.GC_ALL) await shot(p, `${tag}${who}-${String(++n).padStart(2, "0")}-${key.replace(/[^\p{L}#]/gu, "").slice(0, 16)}`); }
-      try { const did = await step(p); if (did && process.env.GC_DEBUG) console.log(Math.round(performance.now()), who, head, "→", did); } catch (e) { if (process.env.GC_DEBUG) console.log(who, String(e).slice(0, 160)); /* 画面正在变，下一圈再试 */ }
+      try { const did = await step(p); if (did.includes('data-k="promo"')) promos++; if (did && process.env.GC_DEBUG) console.log(Math.round(performance.now()), who, head, "→", did); } catch (e) { if (process.env.GC_DEBUG) console.log(who, String(e).slice(0, 160)); /* 画面正在变，下一圈再试 */ }
     }
     const now = (await Promise.all(pages.map(([p]) => title(p)))).join(); if (now !== heads) { heads = now; idle = Date.now(); }
     await pages[0][0].waitForTimeout(40);
@@ -82,7 +82,7 @@ async function drive(pages: [Page, string][], until: () => Promise<boolean>, tag
   }
 }
 const myTurn = async (p: Page) => await p.locator(".gc-act:enabled").count() > 0;
-const options = async (p: Page, m = mod) => { const b = p.getByTestId("gc-mod-" + m); if (await b.getAttribute("aria-pressed") !== "true") { await b.click(); await p.locator(`[data-testid="gc-mod-${m}"][aria-pressed="true"]`).waitFor(); } };
+const options = async (p: Page, m = mod) => { const b = p.getByTestId("gc-mod-" + m); if (await b.getAttribute("aria-pressed") !== "true") { await b.click(); await p.locator(`[data-testid="gc-mod-${m}"][aria-pressed="true"]`).waitFor(); } if (m === "promoted" && await p.getByTestId("gc-first").getAttribute("aria-checked") !== "true") { await p.getByTestId("gc-first").click(); await p.locator('[data-testid="gc-first"][aria-checked="true"]').waitFor(); } };
 const bots = async (p: Page, upTo: number) => { for (let n = await p.locator(".gc-people li:not(.add)").count(); n < upTo; n++) { await p.getByTestId("gc-add-bot").click(); await p.locator(`.gc-people li:not(.add):nth-child(${n + 1})`).waitFor(); } };
 
 async function normal() {
@@ -124,6 +124,7 @@ process.on("SIGTERM", () => { server.kill("SIGKILL"); process.exit(1); });
 let fail: unknown;
 try { if (!only || only === "normal") await normal(); if (!only || only === "party") await party(); if (!only || only === "crowd") await crowd(); } catch (e) { fail = e; }
 await browser.close(); server.kill("SIGKILL");
+if (mod === "promoted" && only !== "crowd") { if (!promos) errors.push("晋升模式一张晋升牌都没用过，等于没测"); else results.push(`用过 ${promos} 次晋升牌`); }
 for (const r of results) console.log("✓", r);
 for (const l of layout) console.log("版式：", l);
 for (const e of new Set(errors)) console.log("报错：", e);

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { EQUIPS, SIDES, type CardView, type EquipId, type Ev, type Kind, type PlayerView, type Side, type View } from "../../../../packages/good-cop/src/engine.ts";
+import { EQUIPS, SIDES, type CardView, type EquipId, type Ev, type Kind, type PlayerView, type PromoId, type Side, type View } from "../../../../packages/good-cop/src/engine.ts";
 import type { GcSnapshot } from "../../../../packages/good-cop/src/protocol.ts";
 import { beat } from "../../../../packages/good-cop/src/show.ts";
 import { short } from "./art.tsx";
@@ -14,12 +14,12 @@ export interface Bubble { id: number; seat: number; text: string }
 type Card = CardView; type P = PlayerView;
 
 /** 把一件事记到画面用的局面上；演完会换成服务器发来的正式局面。 */
-function patch(v: View, e: Ev, next: View) {
+export function patch(v: View, e: Ev, next: View) {
   const p = v.players[e.p] as P | undefined, to = next.players[e.p] as P | undefined, me = v.me, at = e.at as number, list = e.cards as EquipId[] | undefined; if (!p || !to) return;
   const lose = (q: P, id?: EquipId) => { q.held = Math.max(0, q.held - 1); if (q.hand && id) { const i = q.hand.indexOf(id); if (i >= 0) q.hand = q.hand.filter((_, j) => j !== i); } }, know = (seat: number, i: number, c: Card): Card => { const { mine: _m, seen: _s, ...rest } = c, now = next.players[seat].cards[i]; return seat === me ? { ...rest, mine: true, k: rest.k ?? now.k } : { ...rest, ...(rest.k && !rest.up ? { seen: true as const } : {}) }; };
   switch (e.t) {
     case "turn": v.actor = v.doer = e.p; v.step = "act"; v.action = null; v.dir = next.dir; break; case "borrow": v.doer = e.q as number; break;
-    case "act": v.step = "react"; v.action = { k: e.k as "inv", by: e.p, ...(e.q !== undefined ? { seat: e.q as number, at } : {}), ...(e.gun !== undefined ? { gun: e.gun as number } : {}), ...(e.to !== undefined ? { targets: [e.to as number] } : {}) }; break;
+    case "act": v.step = "react"; v.action = { k: e.k as "inv", by: e.p, ...(e.q !== undefined ? { seat: e.q as number, at } : {}), ...(e.promo ? { promo: e.promo as PromoId } : {}), ...(e.gun !== undefined ? { gun: e.gun as number } : {}), ...(e.to !== undefined ? { targets: [e.to as number] } : {}) }; break;
     case "fizzle": case "rethink": v.action = null; break; case "redirect": if (v.action) v.action.targets = [e.to as number]; break;
     case "up": p.cards[at] = { ...p.cards[at], up: true, k: e.k as Kind }; break; case "down": p.cards[at] = { ...p.cards[at], up: false, ...(e.p === me ? {} : { seen: true }) }; break;
     case "mix": p.cards = p.cards.map((c, i) => c.up ? c : e.p === me ? to.cards[i].up ? c : to.cards[i] : { up: false, k: null }); break;
@@ -85,7 +85,7 @@ function perform(S: Rig, e: Ev, v: View, was: Map<string, R | null>) {
     case "medal": cue("coin"); S.fly(deck, S.bust(e.p), { cls: "gc-flymedal", html: '<img src="/assets/gc/i-medal.webp" alt="">', w: 44, h: 44, ms: 620 }); break; case "end": cue("end"); break;
   }
 }
-function popOf(e: Ev, v: View, name: (i: number) => string): Omit<Pop, "id"> | null {
+export function popOf(e: Ev, v: View, name: (i: number) => string): Omit<Pop, "id"> | null {
   const who = name(e.p);
   switch (e.t) {
     case "use": return { kind: "gear", card: e.card as string, title: `${who}用了` }; case "skill": return { kind: "cover", card: e.id as string, title: `${who}的卧底本事` }; case "promoted": return { kind: "promo", card: e.id as string, title: `${who}晋升了` }; case "blown": return { kind: "cover", card: e.id as string, title: `${who}的卧底身份暴露` };

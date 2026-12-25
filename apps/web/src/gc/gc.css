@@ -296,3 +296,13 @@
 @container gc (min-width: 820px) and (min-height: 520px) { .gc-entry, .gc-lobby { flex-direction: row; flex-wrap: wrap; align-content: stretch; } .gc-entry .gc-poster, .gc-lobby .gc-poster { flex: 1 1 46%; height: auto; background-image: url("/assets/gc/poster.webp"); background-position: center; position: sticky; top: 0; min-height: 100%; box-shadow: none; } .gc-form { flex: 1 1 42%; max-width: none; margin: 0; padding: 24px 32px 90px; align-content: center; } .gc-lobby > footer { position: absolute; right: 0; bottom: 0; width: 45%; } .gc-mask { align-items: center; } .gc-sheet { border-radius: 16px; } }
 @container gc (min-width: 560px) and (max-height: 330px) { .gc-top, .gc-app[data-party] .gc-top { height: 32px; } .gc-app .gc-tool, .gc-app[data-party] .gc-tool { min-height: 32px; } .gc-table[data-wide] .gc-mine, .gc-table[data-wide] .gc-mine:not(:has(.gc-hand[data-n="2"])) { --w: 48px; } .gc-table[data-wide] .gc-say { min-height: 36px; } .gc-table[data-wide] .gc-do { flex-wrap: nowrap; align-items: center; min-height: 56px; margin-top: 0; } .gc-table[data-wide] .gc-do:has(.gc-act ~ [data-k="promo"], .gc-skill) { flex-wrap: wrap; } .gc-table[data-wide] .gc-act { flex: 1 1 22%; height: 46px; } .gc-act img { height: 26px; margin-top: -4px; } .gc-act b { font-size: 13px; } .gc-table[data-wide] .gc-steady { flex-wrap: nowrap; } .gc-table[data-wide] .gc-do .gc-btn, .gc-table[data-wide] .gc-do .gc-btn.main { flex: 1 1 0; order: 0; min-height: 44px; padding: 0 8px; font-size: 14px; } .gc-do > .gc-skill { min-height: 36px !important; } }
 @media (prefers-reduced-motion: reduce) { .gc-app *, .gc-app *::before { animation: none !important; transition: none !important; } }
+/* 特警能留两张，再摸就有三张、四张（选弃哪张之前）：牌缩小，一排放得下 */
+.gc-app .gc-table .gc-mine:has(.gc-hand:is([data-n="3"], [data-n="4"])) { --row: 100cqw; --n: 6; gap: 8px; --w: min(62px, calc((var(--row) - 72px) / var(--n))); }
+.gc-app .gc-table .gc-mine:has(.gc-hand[data-n="4"]) { --n: 7; }
+.gc-app .gc-table[data-wide] .gc-mine:has(.gc-hand:is([data-n="3"], [data-n="4"])) { --row: clamp(292px, 31cqw, 400px); }
+.gc-app .gc-hand:is([data-n="3"], [data-n="4"]) { gap: 4px; }
+.gc-app .gc-hand:is([data-n="3"], [data-n="4"]) .gc-gear > b { word-break: break-all; }
+/* 竖屏一排三四个装备名：图在上、字在下 */
+.gc-app .gc-table:not([data-wide]) .gc-steady:has(> .gc-btn:nth-child(3)) { gap: 6px; }
+.gc-app .gc-table:not([data-wide]) .gc-steady:has(> .gc-btn:nth-child(3)) > .gc-btn { flex-direction: column; justify-content: center; gap: 1px; min-width: 0; padding: 4px 2px 5px; font-size: 13px; line-height: 1.15; }
+.gc-app .gc-table:not([data-wide]) .gc-steady:has(> .gc-btn:nth-child(3)) > .gc-btn > img { width: 26px; height: 26px; margin: 0; }
