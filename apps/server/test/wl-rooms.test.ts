@@ -15,7 +15,7 @@ function table(names = ["甲", "乙"], bots = 0) {
   const ids = room.file.players.map(p => p.id); room.command(ids[0], { type: "SETTINGS", settings: { starterId: ids[0] } }, true); room.command(ids[0], { type: "START" }, true);
   return { store, dir, room, ids, state: () => room.file.state!, pass: (ms: number) => { now += ms; } };
 }
-describe("万木成林房间", () => {
+describe("森森不息房间", () => {
   it("到点没动就替他摸牌，不替他打牌", () => { const f = table(); f.room.tick(); f.pass(WL_LIMIT.turn * 1000 - 1000); expect(f.room.tick()).toBe(false); f.pass(9000); expect(f.room.tick()).toBe(true); expect(f.state().players[0].hand).toHaveLength(7); expect(f.state().players[0].trees).toHaveLength(0); });
   it("断线满 45 秒由电脑代打，回来就停；全桌都不在时停表", () => {
     const f = table(); f.room.connections.delete(f.ids[0]); f.room.tick(); expect(f.room.snapshot().wait).toMatchObject({ kind: "offline", seat: 0 }); f.pass(WL_OFFLINE_MS + 1000); f.room.tick(); f.pass(3000); expect(f.room.tick()).toBe(true); f.room.connections.set(f.ids[0], 1); expect(f.room.snapshot().players[0].auto).toBeUndefined();

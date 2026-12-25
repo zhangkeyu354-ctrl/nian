@@ -1,4 +1,4 @@
-"""《万木成林》的音效，全部现算出来：木头、落叶、风、拨弦。用法：python3 scripts/woodland-art/sound.py
+"""《森森不息》的音效，全部现算出来：木头、落叶、风、拨弦。用法：python3 scripts/woodland-art/sound.py
 输出 apps/web/public/assets/wl/sound.mp3，并把起点和长度写进 apps/web/src/wl/sfx.ts。"""
 import pathlib, re, subprocess, wave
 import numpy as np

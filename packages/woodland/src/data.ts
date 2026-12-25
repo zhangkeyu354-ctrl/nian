@@ -1,4 +1,4 @@
-/** 《万木成林》的物种表。数字是规则，说明文字是本站自己写的；出处见 docs/woodland/规则.md。 */
+/** 《森森不息》的物种表。数字是规则，说明文字是本站自己写的；出处见 docs/woodland/规则.md。 */
 export const TREES = ["linden", "oak", "fir", "birch", "beech", "maple", "douglas", "chestnut"] as const;
 /** 叶子颜色：基础 8 种，高山两种，珍稀牌再加棕榈；竹子只是个印记，不是树种 */
 export type TreeId = (typeof TREES)[number] | "larch" | "stonepine" | "palm" | "bamboo";

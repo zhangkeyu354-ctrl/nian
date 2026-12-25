@@ -6,7 +6,7 @@ export function woodlandParty(store: WlRooms): PartyAdapter {
     game: "wl", min: 2, max: 5, bots: true,
     start(members, opts) {
       const count = members.length + opts.addBots;
-      if (!members.length || count > 5) throw Error("万木成林需要 2–5 名玩家");
+      if (!members.length || count > 5) throw Error("森森不息需要 2–5 名玩家");
       const made = store.createParty(members.map(m => m.name), opts.hostIndex ?? 0, opts.addBots), from = (opts.settings as { from?: unknown } | undefined)?.from; if (from) store.inherit(made.code, from); return made;
     },
     /** 再来一局：沿用上一局的节奏和扩展 */

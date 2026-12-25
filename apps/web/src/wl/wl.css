@@ -1,4 +1,4 @@
-/* 万木成林。背景、树、动植物都是自己画的（scripts/woodland-art）。安静的草坡，牌是米白纸，亮金色＝现在能点。 */
+/* 森森不息。背景、树、动植物都是自己画的（scripts/woodland-art）。安静的草坡，牌是米白纸，亮金色＝现在能点。 */
 @font-face { font-family: "WL Title"; src: url("/assets/wl/title.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
 .wl-app {
   --ink: #2c2a22; --soft: #66604e; --paper: #f8efd9; --line: #d8c9a2; --moss: #3e5b34; --gold: #f0b93c; --deep: #243524;

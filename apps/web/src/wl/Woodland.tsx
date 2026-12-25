@@ -23,7 +23,7 @@ function Shell({ code, party, tools, children, stage, root, live, sub }: { code?
     return () => { clearTimeout(late); removeEventListener("resize", set); window.visualViewport?.removeEventListener("resize", set); };
   }, [party]);
   return <main className="wl-app" onPointerDownCapture={primeAudio} ref={ref} data-party={party || undefined} data-wl-stage={stage} data-testid="wl-room" data-code={code}>
-    <header className="wl-top">{!party && <a className="wl-tool" href="/" onClick={e => { if (!live || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); setLeaving(true); }}>‹ 大厅</a>}<h1>万木成林{sub && <small>{sub}</small>}</h1>
+    <header className="wl-top">{!party && <a className="wl-tool" href="/" onClick={e => { if (!live || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); setLeaving(true); }}>‹ 大厅</a>}<h1>森森不息{sub && <small>{sub}</small>}</h1>
       <div className="wl-tools">{tools}<button type="button" className="wl-tool" onClick={() => { cue("tap"); setRules(true); }}>规则</button><button type="button" className="wl-tool" aria-pressed={!mute} onClick={() => { setMuted(!mute); setMute(!mute); if (mute) cue("bonus"); }}>{mute ? "音效关" : "音效开"}</button></div></header>
     {leaving && <Confirm title="要回大厅吗？" text={`你会离开这桌，其他人可以继续，你的座位先由电脑代打。房号是 ${code}，记好了再走，回来还能接着玩。`} yes="离开这桌" no={() => setLeaving(false)} ok={() => location.assign("/")}/>}
     {children}<div className="wl-layer" aria-hidden="true"/>{rules && <Rules close={() => setRules(false)}/>}
@@ -33,7 +33,7 @@ function Shell({ code, party, tools, children, stage, root, live, sub }: { code?
 const sitLater = (code: string) => { try { if (getNickname()) sessionStorage.setItem("wl-sit", code); } catch { /* 无痕模式 */ } };
 const sitNow = (code: string) => { try { if (sessionStorage.getItem("wl-sit") !== code) return false; sessionStorage.removeItem("wl-sit"); return true; } catch { return false; } };
 const CAST = [["beech", "0"], ["maple", "1"], ["fir", "2"], ["reddeer", "3"], ["fox", "4"], ["owl", "5"], ["hedgehog", "6"], ["flyagaric", "7"], ["peacock", "8"]];
-const Poster = () => <div className="wl-poster" role="img" aria-label="鹿、狐狸、猫头鹰和刺猬住在树林里"><i/>{CAST.map(([k, n]) => <img key={k} data-n={n} src={pic(k)} alt=""/>)}<h2>万木成林</h2></div>;
+const Poster = () => <div className="wl-poster" role="img" aria-label="鹿、狐狸、猫头鹰和刺猬住在树林里"><i/>{CAST.map(([k, n]) => <img key={k} data-n={n} src={pic(k)} alt=""/>)}<h2>森森不息</h2></div>;
 
 function Entry({ direct, nonce }: { direct: boolean; nonce: string }) {
   const [name, setName] = useState(getNickname() || ""), [code, setCode] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false);
