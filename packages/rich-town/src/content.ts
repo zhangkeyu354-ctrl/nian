@@ -10,8 +10,8 @@ export const CARDS: CardDef[] = [
   { id: "car", name: "汽车", cost: 150, target: "none", text: "开上以后每回合可以掷 1 到 3 颗骰子，进医院时会报废" },
   { id: "turtle", name: "乌龟卡", cost: 70, target: "player", hostile: true, text: "让一名对手接下来 3 回合都只能走 1 步" },
   { id: "swap", name: "换位卡", cost: 45, target: "player", hostile: true, text: "和一名玩家交换位置" },
-  { id: "block", name: "路障", cost: 30, target: "near", text: "放在前方 10 格以内，下一个经过的人必须停下" },
-  { id: "mine", name: "地雷", cost: 25, target: "near", text: "放在前方 10 格以内，下一个经过的人送医院，停 2 回合" },
+  { id: "block", name: "路障", cost: 30, target: "near", text: "放在前后 10 格以内，下一个经过的人必须停下" },
+  { id: "mine", name: "地雷", cost: 25, target: "near", text: "放在前后 10 格以内，下一个经过的人送医院，停 2 回合" },
   { id: "bomb", name: "定时炸弹", cost: 25, target: "player", hostile: true, text: "塞给一名对手，走满 15 步爆炸，住院 2 回合；碰到别人就传给他" },
   { id: "free", name: "免租卡", cost: 25, target: "none", keep: true, text: "付租时使用，这次不用付" },
   { id: "buy", name: "购地卡", cost: 35, target: "none", keep: true, text: "踩到别人的地时使用，按现值强行买下" },
@@ -34,7 +34,7 @@ export const CARDS: CardDef[] = [
   { id: "stay", name: "停留卡", cost: 20, target: "anyone", hostile: true, text: "自己马上在原地再停一次；对手则是下回合不能动，在原地再停一次" },
   { id: "angel", name: "天使卡", cost: 160, target: "street", text: "一条街上每块地都加盖一层，别人的也会加" },
   { id: "devil", name: "恶魔卡", cost: 80, target: "street", text: "一条街上每块地都少一层，自己的也会少" },
-  { id: "missile", name: "飞弹", cost: 100, target: "near", text: "炸前方 10 格以内的一格和前后各一格：楼少一层，人送医院停 2 回合" },
+  { id: "missile", name: "飞弹", cost: 100, target: "near", text: "炸前后 10 格以内的一格和它两边各一格：楼少一层，人送医院停 2 回合" },
   { id: "doll", name: "机器娃娃", cost: 15, target: "none", text: "清掉前方 10 格的路障、地雷、怪人和神仙，拆掉自己身上的炸弹；已经附身的神仙清不掉" },
   { id: "warp", name: "传送机", cost: 70, lab: true, target: "warp", hostile: true, text: "把自己或对手送到指定的格子，不触发那一格" },
   { id: "blame", name: "嫁祸卡", cost: 40, target: "none", keep: true, text: "别人对你用道具时，转给另一个人承受" },
@@ -127,15 +127,18 @@ export const POLICIES: { id: string; name: string; text: string }[] = [
   { id: "rent", name: "旅游推广", text: "全城租金加两成，2 轮" }, { id: "cheap", name: "建材补贴", text: "所有人加盖打七折，2 轮" }, { id: "gift", name: "发消费券", text: "每人 25 点券" },
   { id: "poor", name: "扶助落后", text: "总资产最少的两人各拿 600 元" }, { id: "rich", name: "富人税", text: "总资产最多的人交 600 元进奖金池" }, { id: "cut", name: "修新路", text: "开通一条近道，4 轮" }, { id: "sale", name: "百货节", text: "道具七折，3 轮" }, { id: "calm", name: "整顿治安", text: "清掉路上的路障、地雷和怪人" },
 ];
-export type RoleId = "rent" | "old" | "vip" | "trick" | "kid" | "rich" | "ninja" | "wilful";
-/** 八个技能都取自《大富翁11》的角色天赋（出处见 README），只留我们有对应神仙和道具的。text 前面的名字是原版天赋名。 */
+export type RoleId = "rent" | "old" | "vip" | "trick" | "kid" | "rich" | "ninja" | "wilful" | "cowboy" | "slugger" | "star" | "tinker";
+/** 前八个技能取自《大富翁11》的角色天赋，后四个是道具专精，取自《大富翁10》和《大富翁11》（出处见 README），只留我们有对应神仙和道具的。text 前面的名字是原版天赋名。 */
 export const ROLES: { id: RoleId; name: string; /** 原版是谁的 */ from: string; text: string }[] = [
   { id: "rent", name: "历练", from: "孙小美", text: "收租多两成" }, { id: "old", name: "居安思危", from: "阿土伯", text: "付租少两成，土地公多附身 3 回合" }, { id: "vip", name: "会员价", from: "糖糖", text: "百货和黑市的道具打八五折" }, { id: "trick", name: "心机", from: "沙隆巴斯", text: "离开百货时得到一张乌龟卡" },
   { id: "kid", name: "天真", from: "金贝贝", text: "财神和福神多附身 3 回合，别人不能对你用送神卡" }, { id: "rich", name: "传奇", from: "钱夫人", text: "碰到乞丐不用给钱；有神仙附身时，别人不能对你用抢夺卡和查税卡" }, { id: "ninja", name: "忍术", from: "忍太郎", text: "神仙附身时得到一件机器娃娃，天使和恶魔附身时间翻倍" }, { id: "wilful", name: "随心所欲", from: "莎拉公主", text: "穷神和衰神不会附身" },
+  { id: "cowboy", name: "牛仔", from: "约翰乔", text: "路障能放到前后 20 格，每次用掉有一半机会拿回来" }, { id: "slugger", name: "本垒打", from: "小丹尼", text: "地雷和飞弹能打到前后 20 格，好神仙多附身 1 回合" },
+  { id: "star", name: "机缘", from: "舞美拉", text: "开局多一个遥控骰子，捡礼物箱时多拿一件" }, { id: "tinker", name: "神奇", from: "科学怪人", text: "每次用机器娃娃，随机得到一件道具" },
 ];
-/** 八个人物，每人固定一个技能；编号就是 art.ts 里的画。 */
+/** 十二个人物，每人固定一个技能；编号就是 art.ts 里的画。 */
 export const LOOKS: { name: string; role: RoleId }[] = [
   { name: "小条", role: "rent" }, { name: "紫薯", role: "rich" }, { name: "阿柴", role: "vip" }, { name: "闪电", role: "trick" }, { name: "圆子", role: "kid" }, { name: "豆包", role: "wilful" }, { name: "海带", role: "ninja" }, { name: "年糕", role: "old" },
+  { name: "刺刺", role: "cowboy" }, { name: "板栗", role: "slugger" }, { name: "豆腐", role: "star" }, { name: "罐头", role: "tinker" },
 ];
 export const ROLE = Object.fromEntries(ROLES.map((g) => [g.id, g])) as Record<RoleId, (typeof ROLES)[number]>;
 /** 赛马：每局打乱顺序。chance 加起来是 100，pay 是押 1 赔几。 */

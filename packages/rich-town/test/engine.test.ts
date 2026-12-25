@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MAPS, STREETS, TILES } from "../src/map.ts";
 import { CARD, CARDS, CHANCES, FATES, FREE, LOOKS, MINIS, NEWS, PUBLIC, SALE, TOOLS } from "../src/content.ts";
-import { inside, firmOf, showAt, soonText, ahead, halted, chairman, barred, place, turnOrder, targetOf, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
-import type { GodId, RoleId } from "../src/content.ts";
+import { inReach, inside, firmOf, showAt, soonText, ahead, halted, chairman, barred, place, turnOrder, targetOf, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State } from "../src/engine.ts";
+import type { CardId, GodId, RoleId } from "../src/content.ts";
 import { TUG, openTable, playTable, tugAt } from "../src/table.ts";
 import { botAct } from "../src/bot.ts";
 import { PIECE, SCENE } from "../trial/stage/yard.ts";
@@ -106,7 +106,8 @@ describe("规则", () => {
   it("慈善晚会：钱给最穷的人，捐最多的得好神仙和道具；自己最穷时给倒数第二", () => {
     const g = duo(31, [], []), s = g.s; s.props = {}; s.players.forEach((P, i) => { P.cash = 5000 + i * 1000; P.cards = []; }); s.pend = { k: "gala", p: -1, got: {} };
     expect(apply(s, 3, { a: "give", n: 2100 })).toBeTruthy(); for (const [i, n] of [[1, 200], [2, 0], [3, 500], [0, 1000]]) expect(apply(s, i, { a: "give", n })).toBeNull();
-    expect(s.players.map((P) => P.cash).slice(1)).toEqual([5800 + 1700, 7000, 7500]); expect(s.players[0].god).toBeTruthy(); expect(s.players[0].cards.length).toBeGreaterThan(0);
+    // 送来的好神仙是随机的，要是小财神，会另外收每人一笔见面礼
+    const fee = 7000 - s.players[2].cash; expect(fee > 0).toBe(s.players[0].god!.id === "cai"); expect(s.players.map((P) => P.cash + fee).slice(1)).toEqual([5800 + 1700, 7000, 7500]); expect(s.players[0].god).toBeTruthy(); expect(s.players[0].cards.length).toBeGreaterThan(0);
   });
   it("街上盖楼，管这条街的公司轮末涨价，拆楼就跌；大地块看盖了什么", () => {
     for (const S of STREETS) expect(S.co >= 0 && S.co < 5).toBe(true); for (const M of MAPS) expect(new Set(M.streets.map((i) => STREETS[i].co)).size).toBe(5);
@@ -195,13 +196,31 @@ describe("街景", () => {
 describe("选人物和初始资金", () => {
   it("选了谁就是谁，没选的分剩下的，技能跟着人物走", () => {
     for (let seed = 1; seed < 30; seed++) { const s = begin(8, seed, { looks: [6, undefined, 0], mode: { roles: true } }); expect(s.looks![0]).toBe(6); expect(s.looks![2]).toBe(0); expect(new Set(s.looks).size).toBe(8); s.players.forEach((P, i) => expect(P.role).toBe(LOOKS[s.looks![i]].role)); }
-    expect(new Set(LOOKS.map((l) => l.role)).size).toBe(8); expect(begin(2, 1, { looks: [3] }).players[0].role).toBeNull(); expect(() => begin(2, 1, { looks: [3, 3] })).toThrow("重复");
+    expect(new Set(LOOKS.map((l) => l.role)).size).toBe(12); expect(LOOKS).toHaveLength(12); expect(begin(3, 1, { looks: [8, 11] }).looks!.slice(0, 2)).toEqual([8, 11]); expect(begin(2, 1, { looks: [3] }).players[0].role).toBeNull(); expect(() => begin(2, 1, { looks: [3, 3] })).toThrow("重复");
   });
   it("初始资金每档都生效，抢先达标的目标跟着加", () => {
     for (const cash of RULES.cashes) { const s = begin(3, 2, { mode: { cash, goal: true } }); s.players.forEach((P) => expect(P.cash).toBe(cash)); expect(targetOf(s.mode) - cash).toBe(RULES.target - RULES.cash); }
     expect(begin(2, 1).players[0].cash).toBe(RULES.cash);
   });
-  it("八个技能照《大富翁11》的天赋生效", () => {
+  it("路障、地雷、飞弹前后 10 格都能用，再远不行，银行和自己脚下不行", () => {
+    MAPS.forEach((_, map) => { for (const id of ["block", "mine", "missile"] as const) {
+      const s = begin(2, 5, { map, first: 0 }); clean(s); const P = s.players[0], l = MAPS[map].props; P.pos = l[Math.floor(l.length / 2)]; s.pend = { k: "act", p: 0 }; const ok = inReach(s, 0, id), back = TILES[P.pos].prev[0], front = TILES[P.pos].next[0];
+      expect(ok).toContain(back); expect(ok).toContain(front); expect(ok).not.toContain(P.pos); expect(ok).not.toContain(MAPS[map].start); expect(ok).toHaveLength(new Set(ok).size);
+      const far = MAPS[map].tiles.find((t) => !ok.includes(t) && t !== P.pos && t !== MAPS[map].start)!; P.cards = [id]; expect(apply(s, 0, { a: "card", card: id, tile: far })).toContain("够得到"); expect(P.cards).toEqual([id]);
+      if (id !== "missile") { expect(apply(s, 0, { a: "card", card: id, tile: back })).toBeNull(); expect(s.blocks[back]).toBe(id); expect(inReach(s, 0, id)).not.toContain(back); }
+    } });
+    const { s, q, Q } = (() => { const s = begin(2, 5, { first: 0 }); clean(s); return { s, q: 1, Q: s.players[1] }; })(); const at = "5"; s.players[0].pos = TILES[at].next[0]; Q.pos = TILES[at].prev[0]; s.players[0].cards = ["mine"]; s.pend = { k: "act", p: 0 }; expect(apply(s, 0, { a: "card", card: "mine", tile: at })).toBeNull(); s.cur = q; s.idx = 1; Q.cards = ["remote"]; s.pend = { k: "act", p: q }; expect(apply(s, q, { a: "card", card: "remote", n: 3 })).toBeNull(); expect(Q.where).toBe("hosp");
+  });
+  it("四个道具专精角色：放得更远，用了有回报", () => {
+    const one = (role: RoleId, cards: CardId[], seed = 5) => { const s = begin(2, seed, { mode: { roles: true }, roles: [role, "vip"], first: 0 }); const start = [...s.players[0].cards]; clean(s); const P = s.players[0], l = MAPS[0].props; P.pos = l[Math.floor(l.length / 2)]; P.cards = [...cards]; P.god = null; s.pend = { k: "act", p: 0 }; return { s, P, start }; };
+    const n = (role: RoleId, id: CardId) => inReach(one(role, []).s, 0, id).length; for (const [r, far, near] of [["cowboy", ["block"], ["mine", "missile"]], ["slugger", ["mine", "missile"], ["block"]]] as [RoleId, CardId[], CardId[]][]) { for (const c of far) expect(n(r, c)).toBeGreaterThan(n("vip", c)); for (const c of near) expect(n(r, c)).toBe(n("vip", c)); }
+    let back = 0; for (let k = 0; k < 200; k++) { const { s, P } = one("cowboy", ["block"], k + 1); const t = inReach(s, 0, "block")[0]; expect(apply(s, 0, { a: "card", card: "block", tile: t })).toBeNull(); expect(s.blocks[t]).toBe("block"); if (P.cards.includes("block")) back++; } expect(back).toBeGreaterThan(70); expect(back).toBeLessThan(130);
+    expect(one("star", []).start.filter((c) => c === "remote")).toHaveLength(2); expect(one("vip", []).start.filter((c) => c === "remote")).toHaveLength(1);
+    for (const [r, k] of [["star", 2], ["vip", 1]] as [RoleId, number][]) { const { s, P } = one(r, ["remote"]); s.gifts = [TILES[P.pos].next[0]]; s.cut = null; expect(apply(s, 0, { a: "card", card: "remote", n: 1 })).toBeNull(); expect(P.cards).toHaveLength(k); }
+    for (const [r, k] of [["tinker", 1], ["vip", 0]] as [RoleId, number][]) { const { s, P } = one(r, ["doll"]); expect(apply(s, 0, { a: "card", card: "doll" })).toBeNull(); expect(P.cards).toHaveLength(k); }
+    const { s, P } = one("slugger", ["invite"]); s.gods = { [TILES[P.pos].next[0]]: "cai" }; expect(apply(s, 0, { a: "card", card: "invite" })).toBeNull(); expect(P.god!.left).toBe(RULES.god + 1); const b = one("slugger", ["invite"]); b.s.gods = { [TILES[b.P.pos].next[0]]: "qiong" }; apply(b.s, 0, { a: "card", card: "invite" }); expect(b.P.god!.left).toBe(RULES.god);
+  });
+  it("前八个技能照《大富翁11》的天赋生效", () => {
     const two = (a: RoleId, b: RoleId = "vip") => { const s = begin(2, 5, { mode: { roles: true }, roles: [a, b], first: 0 }); clean(s); return s; }, lot = MAPS[0].props.find((t) => TILES[t].kind === "lot")!;
     const rent = (a: RoleId, b: RoleId) => { const s = two(a, b); s.props = { [lot]: { owner: 1, lv: 2 } }; return rentFor(s, 0, lot); }, base = rent("vip", "vip"); expect(rent("vip", "rent") / base).toBeCloseTo(1.2, 1); expect(rent("old", "vip") / base).toBeCloseTo(0.8, 1);
     const call = (role: RoleId, god: GodId) => { const s = two(role); s.players[0].god = null; s.players[0].cards = ["invite"]; s.gods = { [TILES[s.players[0].pos].next[0]]: god }; s.pend = { k: "act", p: 0 }; expect(apply(s, 0, { a: "card", card: "invite" })).toBeNull(); return s.players[0]; };
