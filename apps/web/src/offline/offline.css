@@ -1,0 +1,36 @@
+.off-hall { min-height: 100dvh; box-sizing: border-box; max-width: 900px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 28px); color: #f4ede0; }
+.off-hall h1 { margin: 0; font-size: 30px; line-height: 1.2; font-weight: 800; }
+.off-hall header p { margin: 4px 0 16px; color: #b9aa93; font-size: 15px; }
+.off-state { background: #241c15; border: 1px solid #45372a; border-radius: 16px; padding: 16px; }
+.off-state.ok { background: #1d2a20; border-color: #3f5c45; }
+.off-state h2 { margin: 0 0 6px; font-size: 18px; font-weight: 700; }
+.off-state p { margin: 8px 0 0; color: #c9bba5; font-size: 14px; }
+.off-state ol { margin: 8px 0 0; padding-left: 1.4em; list-style: decimal; font-size: 16px; line-height: 1.9; }
+.off-state p.off-note { color: #ffc9a0; }
+.off-hall button { min-height: 48px; font: inherit; }
+.off-state > button, .off-sheet button, .off-fresh { width: 100%; border: 0; border-radius: 12px; padding: 12px 16px; font-size: 17px; font-weight: 700; background: #efb53c; color: #2a1a05; }
+.off-state > button { margin-top: 8px; }
+.off-state > button:disabled { opacity: .5; }
+.off-fresh { margin-top: 12px; background: #3b5d63; color: #f3fbfa; }
+.off-bar { position: relative; height: 40px; margin-top: 10px; border-radius: 12px; background: #3a2d21; overflow: hidden; display: grid; place-items: center; }
+.off-bar i { position: absolute; inset: 0; background: #a9782a; transform-origin: 0 50%; transition: transform .2s linear; }
+.off-bar b { position: relative; font-size: 16px; font-variant-numeric: tabular-nums; }
+.off-grid { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 18px 12px; }
+.off-grid button { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; border-radius: 14px; }
+.off-grid button:active { opacity: .75; }
+.off-cover { position: relative; display: block; aspect-ratio: 4/3; border-radius: 14px; overflow: hidden; background: #2b2119; }
+.off-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.off-cover em { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 7px; background: #17110d; color: #e6d8c0; font-style: normal; font-size: 12px; }
+.off-cover em.on { background: #efb53c; color: #2a1a05; font-weight: 700; }
+.off-grid b { display: block; font-weight: 700; margin-top: 8px; font-size: 16px; line-height: 1.3; }
+.off-grid small { display: block; color: #a99a84; font-size: 13px; }
+.off-hall footer { margin-top: 28px; text-align: center; }
+.off-hall footer a { color: #b9aa93; font-size: 14px; display: inline-block; padding: 12px; }
+.off-sheet { position: fixed; inset: 0; z-index: 50; display: grid; align-items: end; justify-items: center; background: rgba(8, 5, 3, .66); }
+.off-sheet section { box-sizing: border-box; width: 100%; max-width: 480px; display: grid; gap: 10px; padding: 20px 16px calc(env(safe-area-inset-bottom) + 14px); background: #241c15; border-radius: 20px 20px 0 0; }
+.off-sheet h2 { margin: 0; font-size: 21px; }
+.off-sheet p { margin: 0 0 6px; color: #c9bba5; }
+.off-sheet button { background: #3d3025; color: #f4ede0; }
+.off-sheet button.main { background: #efb53c; color: #2a1a05; }
+.off-sheet button.quiet { background: none; color: #b9aa93; font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { .off-bar i { transition: none; } }

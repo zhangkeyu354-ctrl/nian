@@ -545,7 +545,9 @@ const http = createServer((req, res) => {
     res.end();
     return;
   }
-  if (missing) file = join(WEB, "index.html");
+  // 离线版是单独的一套网页（/offline/），别拿大厅首页顶替
+  const offline = /^\/offline(\/|$)/.test(url.pathname);
+  if (missing) file = join(WEB, offline ? "offline/index.html" : "index.html");
   if (!existsSync(file)) {
     res.statusCode = 503;
     res.end("前端尚未构建，请先运行 npm run build");
@@ -565,7 +567,7 @@ const http = createServer((req, res) => {
   // 页面本身不让任何浏览器留副本：微信内置浏览器会无视 no-cache，一直显示旧页面（2026-11-21 用户遇到）。
   // index.html 只有几 KB，脚本和样式文件名带哈希，仍然长期缓存，不影响流量。
   if (file.endsWith(".html")) {
-    if (file.endsWith("index.html") && req.method === "GET") stats.countOpen(req, res);
+    if (!offline && file.endsWith("index.html") && req.method === "GET") stats.countOpen(req, res);
     res.setHeader("cache-control", "no-store, no-cache, must-revalidate, max-age=0");
     res.setHeader("pragma", "no-cache");
     res.setHeader("expires", "0");
@@ -573,6 +575,7 @@ const http = createServer((req, res) => {
   else if (/-[A-Za-z0-9_-]{8}\.(js|css)$/.test(file))
     res.setHeader("cache-control", "public, max-age=31536000, immutable");
   // 大厅封面等带内容指纹（?v=）的素材：换图时地址会变，可以长期缓存，回访不再重新请求
+  else if (offline) res.setHeader("cache-control", "no-cache"); // 后台脚本和清单每次都要拿最新的
   else if (url.searchParams.has("v") && /^\/assets\//.test(url.pathname))
     res.setHeader("cache-control", "public, max-age=31536000, immutable");
   else res.setHeader("cache-control", "public, max-age=604800, stale-while-revalidate=86400");

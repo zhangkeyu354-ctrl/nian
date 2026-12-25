@@ -41,6 +41,10 @@
 - 上线新游戏时，在 `apps/server/test/table-state.test.ts` 的 `END` 里登记这款游戏整局打完时的状态，否则状态页数不到它打完几局。改统计后跑 `npm run verify:site-stats`。
 - 上线新游戏时，除注册进 `attachParty([...])` 外，还必须把它的房间表登记进 `apps/server/src/main.ts` 的 `allStores()`，否则平滑更新重启时会被 `party.releaseLost` 误判为未能接回并退回房间。
 
+## 离线版（2026-12-25 起，用户要求）
+
+- `/offline/` 是能断网和电脑玩的一套网页，直接复用各游戏的房间代码，说明见 `docs/离线版.md`。改了收进离线版的游戏后，打包会一起检查；大改再跑 `npm run verify:offline -- <代号>`。
+
 ## 关卡类游戏必须能存档（2026-12-25 起，用户要求）
 
 - 有关卡、战役、逐关解锁的游戏，统一用 `apps/server/src/saves.ts` 和 `apps/web/src/SavedGames.tsx`，不要各写一套。做法见 `docs/关卡存档接入办法.md`。

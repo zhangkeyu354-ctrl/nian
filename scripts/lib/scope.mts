@@ -6,7 +6,7 @@ export const ROOT = resolve(import.meta.dirname, "../..");
 /** 前端目录名和大厅代号不一样的；其余目录名就是代号 */
 const ALIAS: Record<string, string[]> = { undercover: ["uc"], arthur: ["avalon", "quest"], cs: ["crime-scene"], drawing: ["fa", "tp"] };
 /** 前端目录里不是游戏的 */
-const NOT_GAME = new Set(["feel", "fonts", "rule-sources", "voice"]);
+const NOT_GAME = new Set(["feel", "fonts", "offline", "rule-sources", "voice"]);
 
 export type Level = "none" | "notice" | "game" | "shared";
 export type Scope = { level: Level; games: string[]; hall: boolean; files: string[]; why: string[] };
