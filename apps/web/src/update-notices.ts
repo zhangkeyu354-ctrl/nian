@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-26-tg", date: "2026-12-26", game: "纸牌帮", title: "新游戏：纸牌帮", text: "· 3–10 人合作的德州扑克，一局 20 分钟左右，人不够能加电脑\n· 谁也不能说自己的牌，只能靠拿筹码告诉大家自己排第几。从弱到强排对了，金库就开\n· 开三座金库就赢，响三次警报就输\n· 不会德州也能玩：屏幕上一直写着你现在是什么牌型\n· 筹码点一下再确定，也能直接拖到自己面前。拿了就不能反悔的时候，按钮会变红\n· 四种难度，还有奥马哈、香蕉船、换牌投票、荷官、小丑、秘密工具可以加\n· 普通房和派对房都能玩" },
+  { id: "2026-12-26-tg-dev", dev: true, date: "2026-12-26", game: "纸牌帮", title: "纸牌帮首版（Claude）", text: "代号 tg。规则引擎 packages/the-gang（poker.ts 判牌型，engine.ts 按步骤走，data.ts 放人数、挑战、专家、工具），电脑只看自己看得到的牌来估排位。房间 tg-rooms.ts，派对 party-adapters/tg.ts。桌面、人物、筹码、金库门是 Blender 渲染（scripts/tg-stage），牌面、封面、音效、标题字在 scripts/the-gang-art。版式检查 npx tsx scripts/verify-tg-looks.ts（30 种局面 × 4 种屏幕），整局检查 npm run verify:tg-browsers。裁定见 docs/the-gang/规则.md。没做：对抗版、豪华版里没公开牌面的 4 张工具。" },
   { id: "2026-12-26-ld-v8", date: "2026-12-26", game: "神秘导语", title: "神秘导语：又添了 3 张原版地图", text: "· 入门、标准、双队对抗各多一张，都是照实体卡的公开照片逐格抄的，现在一共有 52 张原版地图" },
   { id: "2026-12-26-gc-promo", date: "2026-12-26", game: "无间风云", title: "无间风云：用晋升牌不再报错", text: "· 晋升玩法里，有人一用晋升牌，全桌的网页就会出错，要刷新才能接着玩。现在修好了\n· 手里有三四张装备、要挑一张弃掉时，牌不会再超出屏幕，按钮上的字也看得清了\n· 其余三种玩法不受影响\n谢谢反馈的玩家，害你们一直刷新，抱歉" },
   { id: "2026-12-26-gc-promo-dev", dev: true, date: "2026-12-26", game: "无间风云", title: "晋升牌演出报错（Claude，反馈 #4521）", text: "stage.ts 的 patch() 在演「宣布行动」时自己拼一份 action，漏了 promo，plan() 读牌名就崩。服务器和规则没问题，所以刷新能好。当初验收没打开「开局先发一张晋升牌」，一局里没人攒得到晋升牌，等于没测到。补了 gc-replay.test.tsx：21 张能发动的牌和四种玩法，照演出一步步画每个人的画面；浏览器验收在晋升模式会自动发牌，一张都没用过就算没通过。" },

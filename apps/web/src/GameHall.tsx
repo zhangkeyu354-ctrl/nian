@@ -62,7 +62,7 @@ export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
  * 「1 人」档：一个人就能开局的游戏——自带单人模式，或开局前能加人机补位（2026-12-19 用户确认）。
  * 不能加人机的游戏（猜词、画画、语音推理等）不放进来。新游戏若支持人机，记得加到这里。
  */
-export const SOLO_GAMES = ["bb", "pq", "tt", "wl", "gc", "fv", "lv", "mi", "ab", "aw", "ag", "gh", "rt", "lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const SOLO_GAMES = ["tg", "bb", "pq", "tt", "wl", "gc", "fv", "lv", "mi", "ab", "aw", "ag", "gh", "rt", "lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 /**
  * 大厅分类（参考 Board Game Arena 的快捷标签和「机制」筛选，2026-12-16 用户确认）。
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
@@ -72,10 +72,10 @@ export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
   { key: "role", label: "身份推理", games: ["gc", "ab", "aw", "we", "avalon", "quest", "ll", "di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
   { key: "word", label: "文字猜词", games: ["ld", "we", "uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
-  { key: "card", label: "纸牌出牌", games: ["tt", "wl", "fv", "lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
-  { key: "strategy", label: "策略烧脑", games: ["bb", "tt", "wl", "lv", "mi", "ag", "gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
+  { key: "card", label: "纸牌出牌", games: ["tg", "tt", "wl", "fv", "lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
+  { key: "strategy", label: "策略烧脑", games: ["tg", "bb", "tt", "wl", "lv", "mi", "ag", "gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["fv", "lv", "mi", "ab", "aw", "rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
-  { key: "team", label: "合作组队", games: ["bb", "pq", "tt", "ld", "rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
+  { key: "team", label: "合作组队", games: ["tg", "bb", "pq", "tt", "ld", "rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
   { key: "duo", label: "两人也好玩", games: ["bb", "pq", "tt", "wl", "ld", "lv", "mi", "ab", "ag", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
@@ -113,6 +113,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
+  { id: "tg", added: "2026-12-26", title: "纸牌帮", en: "The Gang", min: 3, max: 10, tag: "合作 · 德州扑克", time: "15–30 分钟", blurb: "一伙人合作的德州扑克。谁也不能说自己的牌，只能靠拿筹码告诉大家自己排第几，拿错了还能从别人手里换。从弱到强全排对，金库就开。有挑战、专家和八种牌局，人不够能加电脑。", art: img("/assets/hall/tg-card.webp"), bg: "#1d4a4e", fill: true, online: "/?game=tg", join: (c) => "/?game=tg&room=" + c.toUpperCase() },
   { id: "bb", added: "2026-12-25", title: "炸弹克星", en: "Bomb Busters", min: 2, max: 5, tag: "合作 · 推理", time: "10–30 分钟", blurb: "大家一起拆弹。自己的线自己看得见，队友的线要靠提示猜，两根一样的才能一起剪，剪到红线就爆炸。66 关，从只有六个数字的训练打起，一路加上红线、装备、约束和小机器人，人不够能加电脑。", art: img("/assets/hall/bb-card.webp"), bg: "#1f6b62", fill: true, online: "/?game=bb", join: (c) => "/?game=bb&room=" + c.toUpperCase() },
   { id: "pq", added: "2026-12-25", title: "动物礼仪师", en: "Petiquette", min: 2, max: 6, tag: "默契 · 找规律", time: "10–15 分钟", blurb: "墙上挂着五张戴帽子的动物肖像，还空着一格。你觉得该挂哪张？没有标准答案，和别人挂得一模一样才得分。也可以大家一起猜一个人的心思。人不够能加电脑。", art: img("/assets/hall/pq-card.webp"), bg: "#234a3d", fill: true, online: "/?game=pq", join: (c) => "/?game=pq&room=" + c.toUpperCase() },
   { id: "tt", added: "2026-12-25", title: "时序谜局", en: "Take Time", min: 2, max: 4, tag: "合作 · 默契", time: "每关 5–10 分钟", blurb: "先一起商量，看了牌就不能再说话。每人把日牌、月牌暗着放到钟面六个时段，让点数一圈只增不减，钟才会打开。四十面钟一关比一关难，加上「幻影」四面，人不够能加电脑。", art: img("/assets/hall/tt-card.webp"), bg: "#1f3350", fill: true, online: "/?game=tt", join: (c) => "/?game=tt&room=" + c.toUpperCase() },

@@ -49,6 +49,15 @@ export const catalog: Catalog = {
     { section: "house", name: "参考目标", kind: "site", note: "商量时点「参考」给出的六个数，是本站按概率算的，不是官方攻略，照着放也不保证过关。", sources: [] },
     { section: "house", name: "自动重发", kind: "site", note: "少数几关光看牌背就知道不可能完成，网上会直接重新发牌。", sources: [] },
   ],
+  tg: [
+    { section: "base", name: "基础规则、挑战牌、专家牌 · 3–6 人", kind: "official", note: "筹码、亮牌、金库、警报、10 张挑战和 10 位专家，照出版社英文规则书。中文牌名是本站译的。", sources: [{ title: "KOSMOS · The Gang 英文规则书", url: "https://cdn.shopify.com/s/files/1/0104/6331/3977/files/683887_TheGang_Manual-Web_051624.pdf?v=1780594213", locator: "全文" }] },
+    { section: "base", name: "7–10 人和撤退筹码", kind: "official", note: "0 星筹码、撤退筹码的枚数和放法，照出版社多人扩充的规则书。", sources: [{ title: "KOSMOS · The Gang 7–10 人规则书", url: "https://cdn.shopify.com/s/files/1/0104/6331/3977/files/683891-TheGang710-Manual.pdf?v=1780594137", locator: "全文" }] },
+    { section: "variant", name: "小丑、特殊金库、荷官、奥马哈、七张梭哈、香蕉船、换牌投票", kind: "official", note: "照豪华版英文规则书。单副牌不够发的人数会直接关掉，不会偷偷加牌。", sources: [{ title: "Thames & Kosmos · The Gang Deluxe Edition", url: "https://thamesandkosmos.com/products/the-gang-deluxe-edition", locator: "规则书第 12–19 页" }] },
+    { section: "variant", name: "6 种秘密工具", kind: "official", note: "照 2025 年单独出的工具包，最多 6 人用。豪华版的 10 张工具有 4 张没有公开牌面，没有放进来。", sources: [{ title: "IELLO · The Gang 工具与金库", url: "https://iello.fr/jeux/the-gang-equipements-et-coffres/", locator: "组件说明" }, { title: "Undécent · 实物评测", url: "https://undecent.fr/2026/06/16/test-the-gang/", locator: "工具牌照片" }] },
+    { section: "house", name: "网上改的地方", kind: "site", note: "最后一枚筹码被拿走，这一轮马上定下来，按钮会提前变红提醒。每一步有时间，到点由电脑代拿。聊天换成几句不会泄密的话。请专家要全员同意，半分钟没回应算同意。", sources: [] },
+    { section: "house", name: "规则书没写清的地方", kind: "site", note: "0 星和 1 星的牌完全一样大时，按平手算对。一起猜的时候没猜成一致，按票数最多的算。撬棍一次开到两座带锁的金库，两道锁都在下一场生效。", sources: [] },
+    { section: "house", name: "没有做的部分", kind: "site", note: "对抗版 The Gang: Rivals，和玩家自己写的两人玩法。人不够可以加电脑。", sources: [] },
+  ],
   bb: [
     { section: "base", name: "基本规则、装备、角色 · 2–5 人", kind: "official", note: "剪线、提示、引爆盘、18 件装备和 5 种随身装备，照出版社规则书；说不清的地方照官方问答。", sources: [{ title: "Cocktail Games · Bomb Busters 英文规则书", url: "https://www.cocktailgames.com/wp-content/uploads/2023/10/BombBusters_rules_EN.pdf", locator: "全文" }, { title: "Cocktail Games · 官方问答（2026-10-30 版）", url: "https://www.cocktailgames.com/nos-jeux/bomb-busters-faq/", locator: "各关问答" }] },
     { section: "variant", name: "第 1–66 关", kind: "official", note: "61 关照任务卡一张张核对过，关名是本站起的。第 19、30、42、54、66 关要边听官方录音边玩，没有做。", sources: [{ title: "Cocktail Games · Bomb Busters", url: "https://www.cocktailgames.com/jeu/bomb-busters/", locator: "任务卡" }] },
