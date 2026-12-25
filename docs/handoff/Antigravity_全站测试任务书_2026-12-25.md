@@ -27,6 +27,12 @@
 - 不结束不是你启动的程序。只用 Playwright 自带的 Chromium，不用登录过账号的浏览器。
 - 日本时间 04:45 到 05:45 不开浏览器，只看截图、写报告。
 
+## 0.5 命令权限（站长 2026-12-25 选定，开跑前由站长设好）
+
+- 只给这个测试项目用 Turbo：Antigravity 的 Settings > Projects，选 `D:\claude-tmp\final-qa-3` 这个项目，把预设从 Inherit Global 改成 Turbo。全局设置不要改。测完改回 Inherit Global。
+- 加几条禁止规则（Deny 比 Turbo 优先）：`command(git push)`、`command(git reset)`、`command(git clean)`。
+- Turbo 不会拦你碰别的文件夹，所以更要自己守住：只写 `D:\claude-tmp\final-qa-3` 和 `D:\claude-tmp\final-qa-3-data`，不进 `E:\DBD-BoardGame-Web`。删东西前先把完整路径写出来核对，不用通配符删，不对盘符根目录或上级目录做删除。
+
 ## 1. 环境
 
 ```powershell
