@@ -22,6 +22,10 @@ describe("牌", () => {
     for (const id of kinds) expect(base.flatMap(c => [...c.faces]).filter(f => f.sp === id), id).toHaveLength(sp(id).count);
     for (const c of CARDS) if (c.faces.length === 2) expect(c.faces[0].sp).not.toBe(c.faces[1].sp); expect(new Set(CARDS.flatMap(c => [...c.faces]).filter(f => f.sp === "roe").map(f => f.sym)).size).toBe(5);
   });
+  it("两半的搭配和叶子颜色照原版实体牌，抽官方图例上的几张", () => {
+    const deck = CARDS.map(c => c.faces.map(f => `${f.sp}.${f.sym}`).join("+")); for (const x of ["chaffinch.maple+parasol.fir", "woodpecker.linden+pennybun.douglas"]) expect(deck).toContain(x);
+    const colors = (id: Sp) => [...new Set(CARDS.filter(c => packOf(c.id) === null).flatMap(c => [...c.faces]).filter(f => f.sp === id).map(f => f.sym))].sort(); expect(colors("carpenterbee")).toEqual(["douglas", "fir"]); expect(colors("gnat")).toEqual(["birch", "chestnut", "oak"]);
+  });
   it("开局：2 人移出 30 张，每人 6 张，牌堆剩 119，三张冬天都在下面三分之一", () => {
     for (const [n, left] of [[2, 119], [3, 123], [4, 127], [5, 131]]) { const s = setup(n, rng(n)); expect(s.deck).toHaveLength(left); expect(s.players.every(p => p.hand.length === 6)).toBe(true); expect(Math.max(...WINTERS.map(w => s.deck.indexOf(w)))).toBeLessThan(Math.ceil((left + 6 * n - 3) / 3) + 3); }
   });

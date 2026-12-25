@@ -41,7 +41,7 @@ export const catalog: Catalog = {
     { section: "variant", name: "高山、林缘", kind: "official", note: "各 36 张。每一种的费用、位置、张数、能力、奖励和得分，照出版社 2026 年 5 月的牌表。", sources: [{ title: "Lookout · Forest Shuffle 牌表", url: "https://www.lookout-spiele.de/upload/en_forrestshuffle.html_Forest_Shuffle_175_Appendix_EN_WEB_260518.pdf", locator: "高山、林缘部分" }, { title: "Lookout · Alpine 官方页面", url: "https://www.lookout-spiele.de/en/games/forestshufflealpine.html" }] },
     { section: "variant", name: "珍稀牌、特殊山洞", kind: "official", note: "15 张珍稀牌和 5 个山洞，照《探索》的英文规则书。鹳和槲寄生按牌表收 1 张，个别印次不一样。", sources: [{ title: "Lookout · Exploration 英文规则书", url: "https://www.lookout-spiele.de/upload/en_exploration.html_Mischwald_Entdeckungen_Regeln_EN_V7.pdf", locator: "全文" }] },
     { section: "house", name: "圣诞冷杉提前定", kind: "site", note: "第三场雪翻出来时，圣诞冷杉默认挡下。主人想让它结束，点开那棵树改掉就行，不用全桌停下来等。", sources: [] },
-    { section: "house", name: "哪两种印在同一张牌上", kind: "site", note: "一张牌印着哪两种、带什么叶子，是本站自己排的，和实体牌不同。每一种的张数没有变。", sources: [] },
+    { section: "base", name: "哪两种印在同一张牌上", kind: "secondary", note: "每张牌印着哪两种、带什么叶子，照玩家整理的实体牌表逐张抄下来。基础版 161 张里有 49 张和官方图例对得上，其余没有和实体牌逐张核对。", sources: [{ title: "玩家整理的逐张牌表", url: "https://github.com/Augustine-C/forest-shuffle/blob/3f7981ec6c73838e593ed12b69a36a3fad25ca50/server/src/game/data/cardsData.json", locator: "全文" }] },
     { section: "house", name: "能力和奖励可以不用", kind: "site", note: "免费放牌、藏牌、一次放几张这类能力，可以少做或不做；摸牌的能力自动生效，手满 10 张就停。", sources: [] },
     { section: "house", name: "没有做的部分", kind: "site", note: "先选牌再开局的玩法、单人模式和促销牌没有做。沼委陵菜的叶子颜色没有找到资料，是本站定的。", sources: [] },
   ],
