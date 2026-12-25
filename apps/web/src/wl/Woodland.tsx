@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import "./wl.css";
 import { MAX, MIN } from "../../../../packages/woodland/src/engine.ts";
-import type { WlAction, WlSettings, WlSnapshot, Pace } from "../../../../packages/woodland/src/protocol.ts";
+import type { Rare, WlAction, WlSettings, WlSnapshot, Pace } from "../../../../packages/woodland/src/protocol.ts";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { getNickname, NICKNAME_MAX, setNickname } from "../nickname.ts";
 import { rejectFeedback } from "../feel/index.ts";
-import { pic, short } from "./art.tsx";
+import { Cave, pic, short } from "./art.tsx";
 import { Final } from "./Final.tsx";
 import { createRoom, seatKey, useWlRoom, type WlNet } from "./net.ts";
 import { Confirm, Sheet } from "./parts.tsx";
@@ -39,7 +39,7 @@ function Entry({ direct, nonce }: { direct: boolean; nonce: string }) {
   const [name, setName] = useState(getNickname() || ""), [code, setCode] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const go = async () => { setBusy(true); setError(""); const r = await createRoom(nonce); setBusy(false); if (r.ok) { sitLater(r.code); location.replace("/?game=wl&room=" + r.code); } else setError(r.error); };
   useEffect(() => { if (direct) void go(); }, []);
-  return <Shell stage="entry"><section className="wl-entry"><Poster/><div className="wl-form"><p>种树，让鹿、狐狸、猫头鹰和蘑菇住到树的四面。手牌既是住户也是费用，搭配得越巧分越高。2 到 5 人，约一小时，人不够能加电脑。</p>
+  return <Shell stage="entry"><section className="wl-entry"><Poster/><div className="wl-form"><p>种树，让鹿、狐狸、猫头鹰和蘑菇住到树的四面。手牌既是住户也是费用，搭配得越巧分越高。2 到 5 人，约一小时，人不够能加电脑。还能加高山、林缘两盒扩展。</p>
     <label>昵称<input value={name} maxLength={NICKNAME_MAX} autoComplete="nickname" placeholder="你叫什么" onChange={e => setName(e.target.value)}/></label>
     <button type="button" className="wl-btn main" disabled={busy} onClick={() => { if (name.trim()) setNickname(name.trim()); void go(); }}>{busy ? "正在开桌…" : "开一桌"}</button>
     <form className="wl-join" onSubmit={e => { e.preventDefault(); if (name.trim()) setNickname(name.trim()); sitLater(code); location.href = "/?game=wl&room=" + code; }}><input value={code} maxLength={4} aria-label="朋友的房号" placeholder="房号" onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}/><button className="wl-btn" disabled={code.length !== 4}>进朋友的桌</button></form>
@@ -49,6 +49,8 @@ function Entry({ direct, nonce }: { direct: boolean; nonce: string }) {
 const FACES = ["fox", "owl", "hare", "hedgehog", "bear"];
 const PACES: Record<Pace, [string, string]> = { slow: ["慢慢来", "一回合 150 秒"], normal: ["正常", "一回合 90 秒"], fast: ["快一点", "一回合 60 秒"] };
 
+const RARE: Record<Rare, [string, string]> = { off: ["不用", "只用普通牌"], mix: ["洗进牌堆", "15 张都混进去"], deal: ["每人发两张", "开局就在手里"] };
+const EXTRA = [["alpine", "高山", "雪线上的动物", "steinbock"], ["edge", "林缘", "多了灌木", "elder"], ["caves", "特殊山洞", "每人挑一个", ""]] as const;
 function Lobby({ snap, me, host, party, net, go, busy }: { snap: WlSnapshot; me: number; host: boolean; party: boolean; net: WlNet; go: (a: WlAction) => Promise<boolean>; busy: boolean }) {
   const [name, setName] = useState(getNickname() || ""), [note, setNote] = useState(""), [out, setOut] = useState<{ id: string; name: string; bot: boolean } | null>(null), [heir, setHeir] = useState<{ id: string; name: string } | null>(null), n = snap.players.length, set = snap.settings, away = snap.players.find(p => !p.online), why = n < MIN ? `还差 ${MIN - n} 个人，能加电脑` : away ? `等${short(away.name)}回来` : "", off = !host || busy;
   const change = (settings: Partial<WlSettings>) => void go({ type: "SETTINGS", settings });
@@ -61,7 +63,8 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: WlSnapshot; me:
     {out && <Confirm title={`移走${short(out.name)}？`} text="这个人现在不在线。移走以后，想玩要重新进房间坐下。" yes="移走" no={() => setOut(null)} ok={() => { void go({ type: "KICK_OFFLINE", target: out.id }); setOut(null); }}/>}
     {heir && <Confirm title={`把房主给${short(heir.name)}？`} text="给了以后，节奏和开局都由对方来定，想拿回来要对方再给你。" yes="给出房主" no={() => setHeir(null)} ok={() => { void go({ type: "TRANSFER_HOST", target: heir.id }); setHeir(null); }}/>}
     {me < 0 && !party ? <form className="wl-sit" onSubmit={x => { x.preventDefault(); if (name.trim()) void net.claim(name.trim()).then(err => { if (err) rejectFeedback(err); }); }}><label>昵称<input value={name} maxLength={NICKNAME_MAX} autoComplete="nickname" onChange={x => setName(x.target.value)}/></label><button className="wl-btn main" disabled={!net.online || !name.trim() || n >= MAX}>{n >= MAX ? "坐满了" : "坐下"}</button></form> : <>
-      
+      <h2>扩展</h2><div className="wl-extra" role="group" aria-label="加哪些扩展">{EXTRA.map(([k, t, d, img]) => <button type="button" key={k} data-extra={k} aria-pressed={set[k]} disabled={off} onClick={() => { cue("pick"); change({ [k]: !set[k] }); }}>{k === "caves" ? <Cave/> : <img src={pic(img)} alt=""/>}<span><b>{t}</b><small>{d}</small></span><u aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.500 6.300L5 8.800L9.500 3.600" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></u></button>)}</div>
+      <h2>珍稀牌</h2><div className="wl-seg" role="group" aria-label="珍稀牌">{(Object.keys(RARE) as Rare[]).map(k => <button type="button" key={k} data-rare={k} aria-pressed={set.rare === k} disabled={off} onClick={() => { cue("pick"); change({ rare: k }); }}><b>{RARE[k][0]}</b><small>{RARE[k][1]}</small></button>)}</div>
       <h2>节奏</h2><div className="wl-seg" role="group" aria-label="节奏">{(Object.keys(PACES) as Pace[]).map(k => <button type="button" key={k} aria-pressed={set.pace === k} disabled={off} onClick={() => { cue("pick"); change({ pace: k }); }}><b>{PACES[k][0]}</b><small>{PACES[k][1]}</small></button>)}</div>
       <label className="wl-starter">谁先行动<select value={set.starterId ?? ""} disabled={off} onChange={x => change({ starterId: x.target.value || null })}><option value="">随机</option>{snap.players.map(p => <option key={p.id} value={p.id}>{short(p.name)}</option>)}</select></label></>}</div>
     {(me >= 0 || party) && <footer>{host ? <button type="button" className="wl-btn main" data-testid="wl-start" disabled={busy || !!why} onClick={() => { cue("grow"); void go({ type: "START" }); }}>{why || "发牌，开始"}</button> : <p role="status">{n < MIN ? why : "等房主开始"}</p>}</footer>}

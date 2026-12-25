@@ -1,5 +1,5 @@
 // 万木成林浏览器验收：先 npm run build 再运行。两部 390×844 手机加电脑，只用界面点击：
-//   普通房：建房、加入、开局、拿牌、拖牌、付牌、看别人的森林、中途刷新、看规则和图鉴、打到第三场雪、结算、再来一局。
+//   普通房：建房、加入、开局（高山、林缘、珍稀牌、特殊山洞全开，WL_EXTRA 可改）、拿牌、拖牌、付牌、看别人的森林、中途刷新、看规则和图鉴、打到第三场雪、结算、再来一局。
 //   派对房：选游戏、开局、打完、回派对房结算。满座：派对房 1 人加 4 个电脑，开着「规则速览」换八种屏幕量版式。
 // 每换一种画面就检查：没有横向溢出，牌桌和操作台一屏放下，按钮不出屏、字放得下，字不小于 12px，控制台零报错。
 // 三段可以同时跑，各开各的服务器。WL_ONLY=normal / party / crowd 只跑一段；WL_OUT、WL_SEED、WL_SIZE=360x640、WL_PACE=1（正常速度）、WL_BOTS 可改；WL_ALL=1 每种画面都截图。
@@ -60,11 +60,14 @@ async function step(p: Page): Promise<string> {
     let k = 0; const rnd = () => dice[k++ % dice.length]; document.querySelectorAll("[data-auto]").forEach(n => n.removeAttribute("data-auto"));
     const one = (s: string) => { const l = [...document.querySelectorAll<HTMLButtonElement>(s)].filter(b => !b.disabled); if (!l.length) return ""; const b = l[Math.floor(rnd() * l.length)]; b.dataset.auto = ""; return `${s} ${b.getAttribute("aria-label") ?? b.textContent}`; };
     if (document.querySelector(".wl-mask")) return one(".wl-sheet > header button"); if (!document.querySelector(".wl-play[data-mine]")) return "";
+    if (document.querySelector(".wl-dens")) return one('[data-testid="wl-den"]') || one(".wl-dens button");
     if (document.querySelector('[data-testid="wl-confirm"]')) return one('[data-testid="wl-confirm"]') || (document.querySelector('.wl-spot[aria-pressed="true"]') ? "" : one(".wl-spot")) || one(".wl-hand [data-good]:not([data-paid])") || (document.querySelector(".wl-line")!.textContent!.includes("张手牌付掉") ? one(".wl-hand > button:not([data-paid]):not([data-plan])") : "") || one(".wl-act .wl-btn");
     if (document.querySelector(".wl-look")) return one('[data-testid="wl-take"]') || one('[data-testid^="wl-half"]') || (rnd() < .5 ? one('[data-testid="wl-sapling"]') : "") || one(".wl-act .wl-btn");
+    if (document.querySelector('[data-testid="wl-cave"]') && document.querySelector(".wl-row > [data-good]")) return rnd() < .6 && one(".wl-row > [data-good]") || one('[data-testid="wl-cave"]') || one(".wl-row > [data-good]");
+    if (document.querySelector('[data-testid="wl-skip"]') && document.querySelector(".wl-row > [data-good]")) return one(".wl-row > [data-good]");
     if (document.querySelector('[data-testid="wl-cave"]')) return rnd() < .5 ? one('[data-testid="wl-cave"]') : one('.wl-hand > button:not([data-paid])') || one('[data-testid="wl-cave"]');
     const asked = one('[data-testid="wl-batch"]') || one('[data-testid="wl-skip"]'); if (asked) { document.querySelectorAll("[data-auto]").forEach(n => n.removeAttribute("data-auto")); return rnd() < .5 && one(".wl-hand > button:not([data-off])") || one('[data-testid="wl-batch"]') || one('[data-testid="wl-skip"]'); }
-    const held = document.querySelectorAll(".wl-hand > button").length; return (rnd() < (held < 5 ? .8 : .2) ? rnd() < .4 && one(".wl-row > button") || one(".wl-deck") : "") || one(".wl-hand > button") || one(".wl-deck");
+    if (document.querySelector(".wl-line")!.textContent!.startsWith("再拿")) return rnd() < .3 && one(".wl-row > button") || one(".wl-deck"); const held = document.querySelectorAll(".wl-hand > button").length; return (rnd() < (held < 5 ? .8 : .2) ? rnd() < .4 && one(".wl-row > button") || one(".wl-deck") : "") || one(".wl-hand > button") || one(".wl-deck");
   }, Array.from({ length: 9 }, rnd));
   if (!did) return ""; await p.locator("[data-auto]").first().click({ timeout: 1200, force: true }); return did;
 }
@@ -92,12 +95,12 @@ async function normal() {
   await a.goto(base + "/?game=wl"); await a.locator(".wl-entry").waitFor({ timeout: 20000 }); await a.waitForTimeout(900); await check(a, "入口"); await shot(a, "01-入口");
   await a.locator(".wl-form input").first().fill("房主小张"); await a.getByRole("button", { name: "开一桌" }).click(); await a.locator('.wl-people b:has-text("房主小张")').waitFor(); assert(await a.getByTestId("wl-start").isDisabled(), "人不够不能开始");
   await b.goto(`${base}/?game=wl&room=${await a.getByTestId("wl-code").textContent()}`); await b.locator(".wl-sit input").fill("玩家小李"); await b.locator(".wl-sit .wl-btn").click(); await a.locator('.wl-people b:has-text("玩家小李")').waitFor();
-  await bots(a, total); assert.equal(await b.getByTestId("wl-start").count(), 0); await a.waitForTimeout(600); await check(a, "准备"); await check(b, "玩家准备"); await shot(a, "02-普通房-房主准备"); await shot(b, "03-普通房-玩家准备");
-  await a.getByTestId("wl-start").click(); for (const p of [a, b]) await p.locator(".wl-play").waitFor();
+  await bots(a, total); for (const s of (process.env.WL_EXTRA ?? "alpine,edge,caves,mix").split(",").filter(Boolean)) { await a.locator(`[data-extra="${s}"], [data-rare="${s}"]`).click(); await a.locator(`[data-extra="${s}"][aria-pressed="true"], [data-rare="${s}"][aria-pressed="true"]`).waitFor(); } assert.equal(await b.getByTestId("wl-start").count(), 0); await a.waitForTimeout(600); await check(a, "准备"); await check(b, "玩家准备"); await shot(a, "02-普通房-房主准备"); await shot(b, "03-普通房-玩家准备");
+  await a.getByTestId("wl-start").click(); for (const p of [a, b]) await p.locator(".wl-play").waitFor(); if ((process.env.WL_EXTRA ?? "caves").includes("caves")) { const who = await Promise.race([a, b].map(p => p.locator(".wl-dens").waitFor({ timeout: 20000 }).then(() => p))); await who.waitForTimeout(300); await check(who, "挑山洞"); await shot(who, "13-普通房-挑山洞"); }
   let reloaded = false, dragged = false, watched = false, mid = false;
   await drive([[a, "房主"], [b, "玩家"]], async () => await a.locator(".wl-final").count() > 0, "普通房", async () => {
     const left = await deck(a);
-    if (!dragged && await mine(a) && !await a.locator('.wl-look, [data-testid="wl-confirm"], [data-testid="wl-skip"], .wl-hand[data-scroll]').count() && !(await title(a)).startsWith("再拿")) {
+    if (!dragged && await mine(a) && !await a.locator('.wl-look, .wl-dens, [data-testid="wl-confirm"], [data-testid="wl-skip"], .wl-hand[data-scroll]').count() && !(await title(a)).startsWith("再拿")) {
       const tree = a.locator('.wl-hand > button:has(.wl-card[data-kind="tree"])').first(), from = await tree.count() ? await tree.boundingBox({ timeout: 500 }).catch(() => null) : null, to = await a.locator(".wl-forest").boundingBox();
       if (from && to) { dragged = true; await a.mouse.move(from.x + 20, from.y + 30); await a.mouse.down(); await a.mouse.move(from.x + 30, from.y - 20, { steps: 4 }); await a.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 }); await a.locator(".wl-drag[data-ok]").waitFor({ timeout: 2000 }).catch(async e => { await a.screenshot({ path: `${out}/拖牌失败.png` }); throw e; }); await shot(a, "04-普通房-拖一棵树"); await a.mouse.up(); await a.getByTestId("wl-confirm").waitFor({ timeout: 2000 }); }
     }

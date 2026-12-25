@@ -1,17 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { face, sp, type Slot } from "../../../../packages/woodland/src/data.ts";
-import { treeSp, type Dweller, type Tree } from "../../../../packages/woodland/src/engine.ts";
+import { isShrub, type Dweller, type Tree } from "../../../../packages/woodland/src/engine.ts";
 import { pic, SPOT } from "./art.tsx";
 
 export interface Target { tree: number; slot: Slot }
 const SLOTS: Slot[] = ["top", "left", "right", "bottom"];
-export const treeName = (t: Tree) => { const id = treeSp(t); return id ? sp(id).name : "树苗"; };
+export const treeName = (t: Tree) => { return t.sapling ? "树苗" : sp(face(t.card, 0).sp).name; };
 function Lives({ d, i, n }: { d: Dweller; i: number; n: number }) { const f = face(d.card, d.half); return <span className="wl-lives" data-lives={d.card} data-sp={f.sp} style={{ "--i": i, "--n": n } as CSSProperties}><img src={pic(f.sp)} alt={sp(f.sp).name} draggable={false}/></span>; }
 
 /** 一棵树和住在它四面的动植物。open 是现在能放的位置。 */
 export function TreeView({ t, at, open, ghost, onSlot, onTree, picked }: { t: Tree; at: number; open?: Set<Slot>; ghost?: { card: number; half: number } | null; onSlot?: (slot: Slot) => void; onTree?: () => void; picked?: Slot }) {
-  const id = treeSp(t), who = SLOTS.flatMap(s => t.slots[s].map(d => sp(face(d.card, d.half).sp).name));
-  return <div className="wl-tree" data-tree={at} data-open={open?.size ? true : undefined}>
+  const id = t.sapling ? null : face(t.card, 0).sp, who = SLOTS.flatMap(s => t.slots[s].map(d => sp(face(d.card, d.half).sp).name));
+  return <div className="wl-tree" data-tree={at} data-shrub={isShrub(t) || undefined} data-sp={id ?? "sapling"} data-open={open?.size ? true : undefined}>
     <button type="button" className="wl-trunk" data-sapling={t.sapling || undefined} aria-label={`${treeName(t)}，住着${who.length ? who.join("、") : "还没有住户"}`} onClick={onTree}><img src={pic(id ?? "sapling")} alt="" draggable={false}/></button>
     {SLOTS.map(slot => { const here = t.slots[slot], can = open?.has(slot), show = here.slice(-4); return <div key={slot} className="wl-slot" data-slot={slot} data-can={can || undefined}>
       {show.map((d, i) => <Lives key={d.card} d={d} i={i} n={show.length}/>)}{here.length > 2 && <i className="wl-many">×{here.length}</i>}

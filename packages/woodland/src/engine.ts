@@ -150,7 +150,7 @@ function run(s: State) {
   if (s.again > 0) s.again--; else s.actor = (s.actor + 1) % s.players.length;
   s.turn++; s.step = "turn"; log(s, "turn", s.actor); const p = s.players[s.actor], n = p.later; if (n) { delete p.later; draw(s, n, "elk"); }
 }
-function smuggle(s: State, cards: number[]) { s.clearing = s.clearing.filter(c => !cards.includes(c)); log(s, "cave", s.actor, { count: cards.length, den: "smuggler" }); bury(s, cards); }
+function smuggle(s: State, cards: number[]) { s.clearing = s.clearing.filter(c => !cards.includes(c)); log(s, "cave", s.actor, { count: cards.length, den: "smuggler", cards }); bury(s, cards); }
 const settled = (card: number, half: number, tree: number, matched: boolean, sapling = false, quiet = false, pay: number[] = []): Job => ({ k: "resolve", card, half: sapling ? -1 : half, tree, slot: sapling ? null : face(card, half).slot, matched, ...(pay.length ? { pay } : {}), ...(quiet ? { quiet } : {}) });
 const answered = (s: State) => { s.ask = null; s.step = "turn"; };
 

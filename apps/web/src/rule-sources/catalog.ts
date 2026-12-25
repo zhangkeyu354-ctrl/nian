@@ -38,9 +38,12 @@ export const catalog: Catalog = {
   wl: [
     { section: "base", name: "基础版 · 2–5 人", kind: "official", note: "开局、拿牌、出牌、付费、能力、奖励、三场雪和算分，照出版社 2026 年 2 月的英文规则书。", sources: [{ title: "Lookout · Forest Shuffle 英文规则书", url: "https://www.lookout-spiele.de/upload/en_forrestshuffle.html_Forest_Shuffle_175_Rules_EN_WEB_260209.pdf", locator: "全文" }] },
     { section: "base", name: "57 种动植物", kind: "official", note: "每一种的费用、住哪一面、张数、能力、奖励和得分，照出版社 2026 年 5 月的牌表。中文说明是本站重写的。", sources: [{ title: "Lookout · Forest Shuffle 牌表", url: "https://www.lookout-spiele.de/upload/en_forrestshuffle.html_Forest_Shuffle_175_Appendix_EN_WEB_260518.pdf", locator: "基础版部分" }] },
+    { section: "variant", name: "高山、林缘", kind: "official", note: "各 36 张。每一种的费用、位置、张数、能力、奖励和得分，照出版社 2026 年 5 月的牌表。", sources: [{ title: "Lookout · Forest Shuffle 牌表", url: "https://www.lookout-spiele.de/upload/en_forrestshuffle.html_Forest_Shuffle_175_Appendix_EN_WEB_260518.pdf", locator: "高山、林缘部分" }, { title: "Lookout · Alpine 官方页面", url: "https://www.lookout-spiele.de/en/games/forestshufflealpine.html" }] },
+    { section: "variant", name: "珍稀牌、特殊山洞", kind: "official", note: "15 张珍稀牌和 5 个山洞，照《探索》的英文规则书。鹳和槲寄生按牌表收 1 张，个别印次不一样。", sources: [{ title: "Lookout · Exploration 英文规则书", url: "https://www.lookout-spiele.de/upload/en_exploration.html_Mischwald_Entdeckungen_Regeln_EN_V7.pdf", locator: "全文" }] },
+    { section: "house", name: "圣诞冷杉提前定", kind: "site", note: "第三场雪翻出来时，圣诞冷杉默认挡下。主人想让它结束，点开那棵树改掉就行，不用全桌停下来等。", sources: [] },
     { section: "house", name: "哪两种印在同一张牌上", kind: "site", note: "一张牌印着哪两种、带什么叶子，是本站自己排的，和实体牌不同。每一种的张数没有变。", sources: [] },
     { section: "house", name: "能力和奖励可以不用", kind: "site", note: "免费放牌、藏牌、一次放几张这类能力，可以少做或不做；摸牌的能力自动生效，手满 10 张就停。", sources: [] },
-    { section: "house", name: "没有做的部分", kind: "site", note: "先选牌再开局的玩法和各个扩展还没有做。", sources: [] },
+    { section: "house", name: "没有做的部分", kind: "site", note: "先选牌再开局的玩法、单人模式和促销牌没有做。沼委陵菜的叶子颜色没有找到资料，是本站定的。", sources: [] },
   ],
   gc: [
     { section: "base", name: "基础版 · 4–8 人", kind: "official", note: "底细、枪、装备、受伤和胜负照出版社第四版英文规则书。4 到 7 人用几张底细，来自较早版本的说明，第四版没有逐张核对过。", sources: [{ title: "Overworld Games · Good Cop Bad Cop 第四版英文规则书", url: "https://pullthepingames.com/images/rules/goodcopbadcop/gcbc_4th_edition_rules_english.pdf", locator: "全文" }] },
