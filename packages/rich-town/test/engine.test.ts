@@ -163,6 +163,24 @@ describe("整局", () => {
   it("状态能存成文字再接着玩，结果一样", () => { const a = create(4, 9); const b: State = JSON.parse(JSON.stringify(a)); const x = { a: "roll", dice: 1 }; apply(a, a.cur, x); apply(b, b.cur, x); expect(JSON.stringify(a)).toBe(JSON.stringify(b)); });
 });
 
+describe("停下才拿到", () => {
+  /** 从起点后第 1 格出发走 n 步，东西放在第 at 步那格。 */
+  const go = (exact: boolean, n: number, at: number, put: (s: State, t: string) => void) => { const s = create(4, 7, { mode: { exact } }), p = s.cur, P = s.players[p]; s.props = {}; s.blocks = {}; s.gods = {}; s.pets = {}; s.npcs = {}; s.coins = {}; s.chests = []; s.gifts = []; s.crooks = []; s.dest = "0"; P.god = P.pet = null; P.pos = "19"; P.cards = ["remote"]; const path: string[] = []; let t = P.pos; for (let i = 0; i < 6; i++) path.push((t = TILES[t].next[0])); put(s, path[at - 1]); const pt = P.pt, cash = P.cash; expect(apply(s, p, { a: "card", card: "remote", n })).toBeNull(); return { s, P, pt, cash, t: path[at - 1] }; };
+  it("路过不算，正好停下才算；关着的时候和以前一样", () => {
+    for (const [exact, n, hit] of [[true, 3, false], [true, 2, true], [false, 3, true], [undefined, 3, true]] as [boolean, number, boolean][]) {
+      expect(!!go(exact, n, 2, (s, t) => { s.gods[t] = "qiong"; }).P.god).toBe(hit); expect(!!go(exact, n, 2, (s, t) => { s.pets[t] = "cat"; }).P.pet).toBe(hit);
+      const c = go(exact, n, 2, (s, t) => { s.chests = [t]; }); expect(c.P.pt - c.pt >= RULES.chest).toBe(hit); expect(c.s.chests.length).toBe(hit ? 0 : 1);
+      expect(go(exact, n, 2, (s, t) => { s.gifts = [t]; }).s.gifts.length).toBe(hit ? 0 : 1); expect(Object.keys(go(exact, n, 2, (s, t) => { s.npcs[t] = "thief"; }).s.npcs).length).toBe(hit ? 0 : 1);
+    }
+  });
+  it("被外星人带走只带一次，点券路过照样捡，路障拦下也算停下", () => {
+    const a = go(true, 2, 2, (s, t) => { s.npcs[t] = "alien"; }); expect(a.s.npcs).toEqual({}); expect(a.P.pos).not.toBe(a.t);
+    const b = go(true, 3, 2, (s, t) => { s.coins[t] = 30; }); expect(b.P.pt - b.pt).toBeGreaterThanOrEqual(30);
+    expect(go(true, 4, 2, (s, t) => { s.blocks[t] = "block"; s.gods[t] = "qiong"; }).P.god?.id).toBe("qiong");
+  });
+  it("整局打得完", () => { for (let n = 2; n <= 8; n += 2) for (let seed = 1; seed <= 4; seed++) { const s = create(n, seed, { map: seed % 2, mode: { exact: true, knock: seed === 4, roles: seed === 3 } }); let g = 0; while (!s.over) { expect(++g).toBeLessThan(20000); const p = next(s); expect(apply(s, p, botAct(s, p))).toBeNull(); } } });
+});
+
 describe("开局", () => {
   it("每人一样的六件小道具，没有别的；有技能也一样", () => { const s = create(4, 9, { mode: { roles: true }, roles: ["ninja", "rich", "vip", "trick"] }); for (const P of s.players) expect(P.cards).toEqual(RULES.start); });
   it("小游戏第一名够买一件普通道具，垫底不够", () => { const mid = SALE.map((c) => c.cost).sort((a, b) => a - b)[Math.floor(SALE.length / 2)], low = Math.min(...CARDS.map((c) => c.cost).filter((c) => c > 15)); expect(RULES.miniAll[1][0]).toBeGreaterThanOrEqual(mid); for (const l of [...RULES.miniAll, ...RULES.miniDuel]) expect(l.at(-1)!).toBeLessThan(low); });
