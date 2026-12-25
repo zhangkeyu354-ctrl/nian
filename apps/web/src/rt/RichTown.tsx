@@ -116,7 +116,7 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
        </li>)}{host&&n<8&&<li className="rt-add"><button type="button" data-testid="rt-add-bot" disabled={busy} onClick={()=>void room.act({type:"ADD_BOT"})}>＋ 加电脑</button></li>}</ul>
       {g&&me&&<Looks s={s} me={me.id} busy={busy} faces={faces} act={room.act}/>}
       {g?.team&&(n<3?<p className="rt-dim">再来几个人就能选队，两人一队要 4、6 或 8 个人</p>:<Teams s={s} me={me?.id} host={host} busy={busy} act={room.act}/>)}
-      {g&&!host&&<div className="rt-sum"><b>这一局</b>{[MAPS[g.map]?.name,END[g.end][0]+"，"+winBy(g),`每人 ${yuan(g.cash??RULES.cash)} 元开局`,...(g.end==="round"?[`打 ${rounds(g,n)} 轮`]:[]),g.team?"两人一队":"各打各的",...(g.roles?["有角色技能"]:[])].map(x=><span key={x}>{x}</span>)}</div>}
+      {g&&!host&&<div className="rt-sum"><b>这一局</b>{[MAPS[g.map]?.name,END[g.end][0]+"，"+winBy(g),`每人 ${yuan(g.cash??RULES.cash)} 元开局`,...(g.end==="round"?[`打 ${rounds(g,n)} 轮`]:[]),g.team?"两人一队":"各打各的",...(g.roles?["有角色技能"]:[]),...(g.exact?["神仙和宝箱要停在那格才拿到"]:[])].map(x=><span key={x}>{x}</span>)}</div>}
       {g&&host&&<div className="rt-set">
        <Pick label="地图" value={g.map} disabled={busy} options={MAPS.map(m=>[m.id,m.name])} change={v=>set({map:v})}/>
        <p className="rt-dim">{MAPS[g.map]?.text}</p>
@@ -126,6 +126,8 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
        <Pick label="初始资金" value={g.cash??RULES.cash} disabled={busy} options={RULES.cashes.map(v=>[v,v%10000?v<10000?v/1000+"千":v/10000+"万":v/10000+"万"])} change={v=>set({cash:v})}/>
        <Pick label="两人一队" value={g.team} disabled={busy} options={[[false,"不分队"],[true,"分队"]]} change={v=>set({team:v})}/>
        <Pick label="角色技能" value={g.roles} disabled={busy} options={[[false,"不要"],[true,"要"]]} change={v=>set({roles:v})}/>
+       <Pick label="神仙和宝箱" value={g.exact===true} disabled={busy} options={[[false,"路过就拿到"],[true,"停下才拿到"]]} change={v=>set({exact:v})}/>
+       <p className="rt-dim">{g.exact?"神仙、随从、怪人、宝箱、礼物箱，要正好停在那一格才算，好的坏的都一样":"神仙、随从、怪人、宝箱、礼物箱，走过那一格就算"}。路上的点券和目的地一直是路过就算</p>
       </div>}
       <footer>{!me?<><label>昵称<input value={name} maxLength={NICKNAME_MAX} onChange={e=>changeName(e.target.value)}/></label><button type="button" className="rt-go" disabled={busy||s.party||!name.trim()||n>=8} onClick={()=>void room.claim(named())}>坐下</button></>
        :host?<><small role="status">{waits||"人齐了，随时可以开始"}</small><button type="button" className="rt-go" data-testid="rt-start" disabled={busy||!!waits} onClick={()=>void room.act({type:"START"})}>开始</button></>
