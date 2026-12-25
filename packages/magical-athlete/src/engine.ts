@@ -42,6 +42,12 @@ class RaceOver {}
 /** Only disposable cycle proofs request an exhaustive auxiliary die branch. */
 class ProofDie {}
 class ProofBudget {}
+/**
+ * 推演用的缓存和额度。同一局面的「插队能否绕回来」结论与随机数无关，可以重复用。
+ * raceIsClosed 会换上自己的一份：额度连同里面嵌套的推演一起算，单步耗时才有上限；
+ * 缓存也从空的开始，重启后重放时用掉的额度才会一样。
+ */
+let proofs = { forced: new Map<string, boolean>(), left: Infinity };
 
 // ---------------------------------------------------------------- 随机数（mulberry32，状态存在 state.rng）
 function nextRandom(s: MAState) {
@@ -315,7 +321,7 @@ function ask(s: MAState, c: Ctx, d: Decision): string {
 
 /** Semantic state, excluding only replay/display metadata. */
 function stateKey(s: MAState, includeScores = true) {
-  const { lastRoll: _roll, stalemateSeen: _seen, ...r } = race(s);
+  const { lastRoll: _roll, stalemateSeen: _seen, turnsSeen: _turns, ...r } = race(s);
   return JSON.stringify({
     ...s, log: [], version: 0, turn: null, pending: null,
     players: includeScores ? s.players : s.players.map(p => ({ ...p, chips: [] })),
@@ -2170,7 +2176,7 @@ function turnUnit(s: MAState, c: Ctx) {
 }
 
 function forcedTurnKey(s: MAState, ignoreCurrent = false, ignoreAwards = false) {
-  const { forcedCycle: _anchor, forcedCycleBlocked: _blocked, stalemateSeen: _stalemate, ...r } = race(s);
+  const { forcedCycle: _anchor, forcedCycleBlocked: _blocked, stalemateSeen: _stalemate, turnsSeen: _turns, ...r } = race(s);
   // USER_RULING 2026-10-29: added star/skill awards do not prevent a forced
   // repeat. Keep every score value that can change a later legal outcome.
   const sensitive = ignoreAwards
@@ -2215,15 +2221,27 @@ function romanticReaction(s: MAState, c: Ctx, source: Token, action: () => void)
   log(s, `（循环：${rname(source)} 反复回到相同局面，保留完整一轮所得分，到此停止）`);
 }
 
-/** A bounded proof search, never a turn limit. Unknown branches keep the turn. */
 function proveForcedTurn(snapshot: string): boolean {
   const start: MAState = JSON.parse(snapshot);
+  const key = JSON.stringify([forcedTurnKey(start), race(start).forcedCycleBlocked]);
+  const known = proofs.forced.get(key);
+  if (known !== undefined) return known;
+  const result = searchForcedTurn(start);
+  if (proofs.forced.size >= 256) proofs.forced.clear();
+  proofs.forced.set(key, result);
+  return result;
+}
+
+/** A bounded proof search, never a turn limit. Unknown branches keep the turn. */
+function searchForcedTurn(start: MAState): boolean {
   start.log = [];
   const initial = forcedTurnKey(start, false, true);
   const nodes = new Map([[initial, strip(start)]]);
   const edges = new Map<string, Set<string>>();
   const paths = [{ node: initial, answers: [] as string[], rolls: [] as number[] }];
-  for (let budget = 0; paths.length && budget < 1024; budget++) {
+  // 证明成立时用不到 100 个分支；走满 1024 个要近半秒，会卡住整台服务器。旧存档保持原上限，重放不变。
+  const limit = start.settings.endStalledRace ? 256 : 1024;
+  for (let budget = 0; paths.length && budget < limit; budget++) {
     const { node, answers, rolls } = paths.pop()!;
     let result: ReturnType<typeof runUnit>;
     try {
@@ -2480,6 +2498,7 @@ const strip = (s: MAState) => JSON.stringify({ ...s, turn: null, pending: null }
 function runUnit(snapshot: string, answers: string[], provingForcedTurn = false, proofRolls?: number[], provingStall = false): {
   s: MAState; need: Decision | null; unforcedDie?: boolean; continuation?: boolean; proofDie?: boolean;
 } {
+  if (--proofs.left < 0) throw new ProofBudget();
   const s: MAState = JSON.parse(snapshot);
   const c: Ctx = {
     provingForcedTurn,
@@ -2622,13 +2641,21 @@ function checkpointStalemate(s: MAState): MAState {
   return s;
 }
 
+function digest(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
 /**
  * 规则书 p23 Fiddly Details #5：“If you ever enter a loop where no one can finish or move at all,
  * the race ends immediately: no one gets the remaining points unless they've already finished.”
  *
  * 从当前回合开始，把每个可选项、每颗真正随机的骰子的六种点数全部推演一遍。只有所有走得到的局面
- * 构成闭环，而且途中没有人移动、冲线或出局，才算「谁都动不了」；任何一条分支能动就继续比赛。
- * 「固定骰」事件下允许来回移动：每个人每回合走的都一样，闭环就表示永远没人能冲线（沿用局面完全重复的既有房规）。
+ * 构成闭环，而且途中没有人冲线或出局，才结束；任何一条分支能走出去就继续比赛。分两种：
+ * - 途中没有人移动：「谁都动不了」，立刻结束。
+ * - 有人来回移动（如走过去又被巨婴推回来）：按「完整局面重复、怎么选都脱不了困」的房规结束（用户裁定 2026-11-25）。
+ *   「固定骰」下直接推演；其他情况等同一局面在本场第二次出现才推演，省得每回合都算一大遍。
  * 原地反复得分（如灵魂伴侣每回合传送到星星上）不算能前进，已得的分保留（SW-CYCLE-01）。
  * 推演量超过 budget 视为无法证明，也继续比赛，不是回合数上限。
  */
@@ -2638,7 +2665,31 @@ function raceIsStalled(s: MAState): boolean {
   // 骰子能掷出高点时总有人能前进；只有点数被惊艳者或「固定骰」事件锁住才可能全场停住。
   if (!r.twist?.fixedDice && !holders(s, "sw_stunner").some(active)) return false;
   if (r.twist?.monster && !r.twist.monster.finished) return false;
-  const ends = r.twist?.fixedDice ? ["finish", "out"] : ["finish", "out", "move"];
+  // 每个局面最多推演两次：第一次只看有没有人能动，再次出现时才看来回移动能不能脱困。只记摘要，撞了也只是少推演一次。
+  const mark = digest(JSON.stringify([forcedTurnKey(s, false, true), r.forcedCycle, r.forcedCycleBlocked]));
+  const seen = r.turnsSeen ?? [];
+  const times = seen.filter((x) => x === mark).length;
+  const fixed = !!r.twist?.fixedDice;
+  if (times > (fixed ? 0 : 1)) return false;
+  r.turnsSeen = [...seen.slice(-63), mark];
+  return raceIsClosed(s, fixed || times === 1);
+}
+
+/** 走遍所有选项和骰点：全部绕回已知局面，且没人冲线、出局（allowMoves 为 false 时也没人移动）才返回 true。 */
+function raceIsClosed(s: MAState, allowMoves: boolean): boolean {
+  const outer = proofs;
+  proofs = { forced: new Map(), left: 1024 };
+  try {
+    return exploreRace(s, allowMoves);
+  } catch {
+    return false;
+  } finally {
+    proofs = outer;
+  }
+}
+
+function exploreRace(s: MAState, allowMoves: boolean): boolean {
+  const ends = allowMoves ? ["finish", "out"] : ["finish", "out", "move"];
   const start: MAState = JSON.parse(strip(s));
   start.log = [];
   const chips = start.players.map((p) => p.chips);
@@ -2646,15 +2697,11 @@ function raceIsStalled(s: MAState): boolean {
   const key = (x: MAState) => JSON.stringify([forcedTurnKey(x, false, true), race(x).forcedCycle, race(x).forcedCycleBlocked]);
   const nodes = new Set([key(start)]);
   const paths = [{ snapshot: strip(start), answers: [] as string[], rolls: [] as number[] }];
-  for (let budget = 0; paths.length; budget++) {
-    if (budget >= 1024) return false;
+  while (paths.length) {
     const { snapshot, answers, rolls } = paths.pop()!;
-    let result: ReturnType<typeof runUnit>;
-    try {
-      result = runUnit(snapshot, answers, false, rolls, true);
-    } catch {
-      return false;
-    }
+    const result = runUnit(snapshot, answers, false, rolls, true);
+    // 嵌套推演把额度用光时会当成「不成立」继续往下算，这样的结果不能当证明。
+    if (proofs.left < 0) return false;
     const next = result.s;
     if (
       next.phase !== "race" ||

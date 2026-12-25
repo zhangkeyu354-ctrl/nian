@@ -94,9 +94,10 @@ export function Overlay({ show, view, name, colorOf, me, onSkip, team }: { show:
   } else if (show.kind === "podium") {
     full = true;
     const cancelled = view.race?.index === show.race && !!view.race.cancelledBy, first = show.places.find((x) => x.place === 1);
-    body = <div className="mg-podium">
+    body = <div className={"mg-podium" + (!cancelled && !first ? " none" : "")}>
       {!cancelled && first && <Confetti n={36} />}
       <h2>第 {show.race + 1} 场{cancelled ? "取消，不发奖牌" : first ? " · 颁奖" : "没有人冲线，不发奖牌"}</h2>
+      {!cancelled && !first && <p>已经得到的分都保留</p>}
       {!cancelled && first && <div className="mg-steps">{[2, 1, 3].map((n) => {
         const list = show.places.filter((x) => x.place === n), pl = list[0];
         return <div key={n} className={"mg-step p" + n + (pl ? "" : " empty")}>

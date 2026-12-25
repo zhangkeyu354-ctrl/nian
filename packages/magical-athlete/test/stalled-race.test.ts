@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { testRace } from "../src/engine.ts";
-import type { MAState } from "../src/types.ts";
+import { createMAGame, reduceMA, testRace } from "../src/engine.ts";
+import type { MACommand, MAState } from "../src/types.ts";
 import { answer } from "./helpers.ts";
 
 /** 冠军已冲线，其余选手挤在惊艳者身边；冠军放最后一位，不参与行动。 */
@@ -116,4 +116,40 @@ describe("固定骰下永远没人能冲线", () => {
   it("军师走 5 格、能越过惊艳者冲线：继续比赛", () => {
     expect(stalled(play(fixed({ p1: 1, p2: 1, p3: 1, p4: 3, p5: 6, p6: 1 }, 8), 12))).toBe(false);
   });
+});
+
+describe("8 人整局里真的出现过的死循环（固定种子）", () => {
+  /** 随机作答，直到有一场被提前结束、整局打完或走满 limit 步 */
+  function run(seed: number, limit: number) {
+    let a = seed;
+    const pick = <T,>(xs: T[]) => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return xs[Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * xs.length)];
+    };
+    let s = createMAGame({
+      players: Array.from({ length: 8 }, (_, i) => ({ id: "p" + i, name: "P" + i })),
+      seed,
+      settings: { races: 4, variant: "standard", deal: "draft", bananaBackwardPass: true, independentMasterminds: true, secondWindPreview: true, twistMatchDeck: true, endStalledRace: true },
+    });
+    for (let i = 0; i < limit && s.phase !== "over" && !stalled(s); i++) {
+      let c: MACommand;
+      if (s.phase === "draft") c = { type: "DRAFT", player: s.draft!.order[s.draft!.step], racer: pick(s.draft!.pool) };
+      else if (s.phase === "choose") {
+        const p = s.players.find((x) => !x.choices.length)!;
+        c = { type: "CHOOSE", player: p.id, racer: pick(p.hand.filter((x) => !p.used.includes(x))) };
+      } else c = { type: "ANSWER", player: s.pending!.player, value: pick(s.pending!.options).value };
+      s = reduceMA(s, c);
+    }
+    return s;
+  }
+  it("惊艳者 + 巨婴：走过去又被推回来，也会结束，冠军保留", () => {
+    const s = run(1000063, 400);
+    expect(stalled(s)).toBe(true);
+    expect(s.log.find((l) => l.fx?.kind === "podium")!.fx).toMatchObject({ race: 0, places: [{ racer: "sw_null", place: 1 }] });
+  }, 20000);
+  it("惊艳者 + 船长插队 + 水管 + 黏黏怪：同样结束", () => {
+    expect(stalled(run(2000330, 600))).toBe(true);
+  }, 20000);
 });

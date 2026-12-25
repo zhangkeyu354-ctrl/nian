@@ -40,6 +40,8 @@ export interface Token {
 export interface RaceState {
   /** Server-only exact states seen at mandatory decision boundaries this race. */
   stalemateSeen?: string[];
+  /** Server-only：惊艳者在场时，本场各回合开头的局面摘要，用来发现来回移动的死循环 */
+  turnsSeen?: number[];
   /** Stable identifier; the finale shares index with its scheduled race. */
   instanceId?: string;
   twist?: { triggered: boolean; remaining: number[]; drawn: number[]; reversed?: boolean; chips?: number[]; fixedDice?: Record<string, number>; monster?: { pos: number; finished?: boolean }; finalePending?: boolean };
