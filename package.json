@@ -46,6 +46,7 @@
     "verify:pq-browsers": "tsx scripts/verify-pq-browsers.ts",
     "verify:tt-browsers": "tsx scripts/verify-tt-browsers.ts",
     "verify:wl-browsers": "tsx scripts/verify-wl-browsers.ts",
+    "verify:bb-browsers": "tsx scripts/verify-bb-browsers.ts",
     "verify:gc-browsers": "tsx scripts/verify-gc-browsers.ts",
     "verify:ld-browsers": "tsx scripts/verify-ld-browsers.ts",
     "verify:saves": "tsx scripts/verify-saves-browsers.mts",
