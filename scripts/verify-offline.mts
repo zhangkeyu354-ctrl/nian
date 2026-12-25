@@ -47,7 +47,8 @@ async function one(g: string) {
       for (const end = Date.now() + ms; Date.now() < end;) {
         await p.evaluate(never => {
           const re = new RegExp(never), w = window as unknown as { hit?: Record<string, number> }, hit = (w.hit ??= {});
-          const list = [...document.querySelectorAll<HTMLElement>("#root button,#root [role=button],body > div button,#root [data-testid]")].filter(b => { const r = b.getBoundingClientRect(); return !(b as HTMLButtonElement).disabled && r.width > 4 && r.height > 4 && !b.closest("[inert]") && (b.matches("button,[role=button]") || getComputedStyle(b).cursor === "pointer"); })
+          const inner = [...document.querySelectorAll("iframe")].flatMap(f => [...f.contentDocument?.querySelectorAll<HTMLElement>("button") ?? []]); // 大富翁的棋盘是套在里面的另一个网页
+          const list = [...document.querySelectorAll<HTMLElement>("#root button,#root [role=button],body > div button,#root [data-testid]"), ...inner].filter(b => { const r = b.getBoundingClientRect(); return !(b as HTMLButtonElement).disabled && r.width > 4 && r.height > 4 && !b.closest("[inert]") && (b.matches("button,[role=button]") || getComputedStyle(b).cursor === "pointer"); })
             .map(b => ({ b, n: (b.getAttribute("aria-label") || b.textContent || "?").trim().replace(/\d+/g, "#").slice(0, 16) })).filter(x => !re.test(x.n));
           if (!list.length) return; const ws = list.map(x => 1 / (1 + (hit[x.n] ?? 0))); let r = Math.random() * ws.reduce((a, b) => a + b, 0), k = 0; while ((r -= ws[k]) > 0 && k < ws.length - 1) k++;
           const { b, n } = list[k], q = b.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: q.x + q.width / 2, clientY: q.y + q.height / 2, pointerId: 1 }; hit[n] = (hit[n] ?? 0) + 1;
