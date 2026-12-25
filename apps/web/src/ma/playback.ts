@@ -17,6 +17,7 @@ export type Show = (
   | { kind: "start"; race: number; track: string; text: string; finale?: boolean }
   | { kind: "note"; racer: string; text: string }
   | { kind: "count"; n: number }
+  | { kind: "stalled" }
   | { kind: "stats"; race: number; rows: RacerStat[] }
   | { kind: "podium"; race: number; places: Array<{ racer: string; owner: string; place: number; points: number }> }
   | { kind: "champion"; winners: string[]; totals: Array<{ player: string; total: number }> }) & {duration?:number};
@@ -466,6 +467,12 @@ export function usePlayback(view: MAView) {
           await wait(300);
           break;
         }
+        case "stalled":
+          // 比赛提前结束的原因必须看得到，减少动态效果时也停一下
+          showIt({ kind: "stalled" });
+          play(sfxOops);
+          await wait(3200, 2600);
+          break;
         case "podium":
           for (const place of fx.places) if (place.place === 3) emitRaceFx("bronze", place.racer, undefined, undefined, k);
           // 领奖台：3、2、1 依次登台（CSS 里按名次延迟），号角 + 一小段欢呼

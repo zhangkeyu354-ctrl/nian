@@ -16,6 +16,7 @@ describe("魔法运动员房间", () => {
     expect(room.state!.settings.bananaBackwardPass).toBe(true);
     expect(room.file.independentMasterminds).toBe(true);
     expect(room.state!.settings.independentMasterminds).toBe(true);
+    expect(room.state!.settings.endStalledRace).toBe(true);
     store.save(room);
     const restored = new MARoomStore(dir).rooms.get(room.code)!;
     expect(restored.state).toEqual(room.state);
@@ -32,9 +33,11 @@ describe("魔法运动员房间", () => {
     const oldFile = structuredClone(room.file);
     delete oldFile.bananaBackwardPass;
     delete oldFile.independentMasterminds;
+    delete oldFile.endStalledRace;
     const restored = new MARoom(oldFile);
     expect(restored.state!.settings).not.toHaveProperty("bananaBackwardPass");
     expect(restored.state!.settings).not.toHaveProperty("independentMasterminds");
+    expect(restored.state!.settings).not.toHaveProperty("endStalledRace");
     const d = restored.state!.draft!;
     const token = restored.file.players.find(p => p.playerId === d.order[d.step])!.token;
     restored.apply(token, 0, { type: "DRAFT", racer: d.pool[0] });
