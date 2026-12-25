@@ -49,7 +49,7 @@ function Entry({ direct, nonce }: { direct: boolean; nonce: string }) {
 const FACES = ["fox", "owl", "hare", "hedgehog", "bear"];
 const PACES: Record<Pace, [string, string]> = { slow: ["慢慢来", "一回合 150 秒"], normal: ["正常", "一回合 90 秒"], fast: ["快一点", "一回合 60 秒"] };
 
-const RARE: Record<Rare, [string, string]> = { off: ["不用", "只用普通牌"], mix: ["洗进牌堆", "15 张都混进去"], deal: ["每人发两张", "开局就在手里"] };
+const RARE: Record<Rare, [string, string]> = { off: ["不用", "只用普通牌"], mix: ["洗进牌堆", "15 张都混进去"], deal: ["每人发两张", "直接拿在手里"] };
 const EXTRA = [["alpine", "高山", "雪线上的动物", "steinbock"], ["edge", "林缘", "多了灌木", "elder"], ["caves", "特殊山洞", "每人挑一个", ""]] as const;
 function Lobby({ snap, me, host, party, net, go, busy }: { snap: WlSnapshot; me: number; host: boolean; party: boolean; net: WlNet; go: (a: WlAction) => Promise<boolean>; busy: boolean }) {
   const [name, setName] = useState(getNickname() || ""), [note, setNote] = useState(""), [out, setOut] = useState<{ id: string; name: string; bot: boolean } | null>(null), [heir, setHeir] = useState<{ id: string; name: string } | null>(null), n = snap.players.length, set = snap.settings, away = snap.players.find(p => !p.online), why = n < MIN ? `还差 ${MIN - n} 个人，能加电脑` : away ? `等${short(away.name)}回来` : "", off = !host || busy;
