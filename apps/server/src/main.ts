@@ -11,6 +11,8 @@ import { attachMi } from "./mi-rooms.ts";
 import { miamsParty } from "./party-adapters/mi.ts";
 import { attachLd } from "./ld-rooms.ts";
 import { landmarksParty } from "./party-adapters/ld.ts";
+import { attachBb } from "./bb-rooms.ts";
+import { bombBustersParty } from "./party-adapters/bb.ts";
 import { attachGc } from "./gc-rooms.ts";
 import { attachPq } from "./pq-rooms.ts";
 import { petiquetteParty } from "./party-adapters/pq.ts";
@@ -443,7 +445,7 @@ const http = createServer((req, res) => {
     };
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
-      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["az",azStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["fv",fvStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["gh",ghStore],["mi",miStore],["gc",gcStore],["tt",ttStore],["wl",wlStore],["pq",pqStore],["lv",lvStore],["ld",ldStore],["ab",abStore],["aw",awStore],["ag",agStore],["uc",ucStore],["we",weStore],["jx",jxStore],["tw",twStore],["avalon",avalonStore],["quest",questStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["lc",lcStore],["rt",rtStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
+      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["az",azStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["fv",fvStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["gh",ghStore],["mi",miStore],["gc",gcStore],["tt",ttStore],["wl",wlStore],["bb",bbStore],["pq",pqStore],["lv",lvStore],["ld",ldStore],["ab",abStore],["aw",awStore],["ag",agStore],["uc",ucStore],["we",weStore],["jx",jxStore],["tw",twStore],["avalon",avalonStore],["quest",questStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["lc",lcStore],["rt",rtStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
       ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
       ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
       ["wt", () => !!wtStore?.hasRoom(code)],
@@ -477,7 +479,7 @@ const http = createServer((req, res) => {
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
       ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["hm", hmStore], ["az", azStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore], ["fv", fvStore],
-      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["gh", ghStore], ["mi", miStore], ["gc", gcStore], ["tt", ttStore], ["wl", wlStore], ["pq", pqStore], ["lv", lvStore], ["ld", ldStore], ["ab", abStore], ["aw", awStore], ["ag", agStore], ["uc", ucStore], ["we", weStore], ["jx", jxStore], ["tw", twStore], ["avalon", avalonStore],["quest",questStore],["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["lc", lcStore], ["rt", rtStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
+      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["gh", ghStore], ["mi", miStore], ["gc", gcStore], ["tt", ttStore], ["wl", wlStore], ["bb", bbStore], ["pq", pqStore], ["lv", lvStore], ["ld", ldStore], ["ab", abStore], ["aw", awStore], ["ag", agStore], ["uc", ucStore], ["we", weStore], ["jx", jxStore], ["tw", twStore], ["avalon", avalonStore],["quest",questStore],["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["lc", lcStore], ["rt", rtStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
     const dp = (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(code) ?? (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(up);
@@ -545,7 +547,9 @@ const http = createServer((req, res) => {
     res.end();
     return;
   }
-  if (missing) file = join(WEB, "index.html");
+  // 离线版是单独的一套网页（/offline/），别拿大厅首页顶替
+  const offline = /^\/offline(\/|$)/.test(url.pathname);
+  if (missing) file = join(WEB, offline ? "offline/index.html" : "index.html");
   if (!existsSync(file)) {
     res.statusCode = 503;
     res.end("前端尚未构建，请先运行 npm run build");
@@ -565,7 +569,7 @@ const http = createServer((req, res) => {
   // 页面本身不让任何浏览器留副本：微信内置浏览器会无视 no-cache，一直显示旧页面（2026-11-21 用户遇到）。
   // index.html 只有几 KB，脚本和样式文件名带哈希，仍然长期缓存，不影响流量。
   if (file.endsWith(".html")) {
-    if (file.endsWith("index.html") && req.method === "GET") stats.countOpen(req, res);
+    if (!offline && file.endsWith("index.html") && req.method === "GET") stats.countOpen(req, res);
     res.setHeader("cache-control", "no-store, no-cache, must-revalidate, max-age=0");
     res.setHeader("pragma", "no-cache");
     res.setHeader("expires", "0");
@@ -573,6 +577,7 @@ const http = createServer((req, res) => {
   else if (/-[A-Za-z0-9_-]{8}\.(js|css)$/.test(file))
     res.setHeader("cache-control", "public, max-age=31536000, immutable");
   // 大厅封面等带内容指纹（?v=）的素材：换图时地址会变，可以长期缓存，回访不再重新请求
+  else if (offline) res.setHeader("cache-control", "no-cache"); // 后台脚本和清单每次都要拿最新的
   else if (url.searchParams.has("v") && /^\/assets\//.test(url.pathname))
     res.setHeader("cache-control", "public, max-age=31536000, immutable");
   else res.setHeader("cache-control", "public, max-age=604800, stale-while-revalidate=86400");
@@ -806,6 +811,7 @@ const miStore = attachMi(io, resolve(process.env.MI_DATA_DIR ?? join(DATA, "../m
 const ldStore = attachLd(io, resolve(process.env.LD_DATA_DIR ?? join(DATA, "../ld-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const pqStore = attachPq(io, resolve(process.env.PQ_DATA_DIR ?? join(DATA, "../pq-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const wlStore = attachWl(io, resolve(process.env.WL_DATA_DIR ?? join(DATA, "../wl-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
+const bbStore = attachBb(io, resolve(process.env.BB_DATA_DIR ?? join(DATA, "../bb-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const gcStore = attachGc(io, resolve(process.env.GC_DATA_DIR ?? join(DATA, "../gc-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const ttStore = attachTt(io, resolve(process.env.TT_DATA_DIR ?? join(DATA, "../tt-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const lvStore = attachLv(io, resolve(process.env.LV_DATA_DIR ?? join(DATA, "../lv-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
@@ -1030,6 +1036,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   petiquetteParty(pqStore),
   takeTimeParty(ttStore),
   woodlandParty(wlStore),
+  bombBustersParty(bbStore),
   lasVegasParty(lvStore),
   landmarksParty(ldStore),
   abracaWhatParty(abStore),
@@ -1355,7 +1362,7 @@ function allStores() {
   return {
     dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, az: azStore, sp: spStore, dd: ddStore,
     ps: psStore, sk: skStore, nn: nnStore, hd: hdStore, fl: flStore, fv: fvStore, rr: rrStore, xb: xbStore, dp: dpStore, ll: llStore, ek: ekStore,
-    pkm: pkmStore, scout: scoutStore, rt: rtStore, di: diStore, nd: ndStore, cr: crStore, gh: ghStore, mi: miStore, gc: gcStore, tt: ttStore, wl: wlStore, pq: pqStore, lv: lvStore, ld: ldStore, ab: abStore, aw: awStore, ag: agStore, uc: ucStore, we: weStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
+    pkm: pkmStore, scout: scoutStore, rt: rtStore, di: diStore, nd: ndStore, cr: crStore, gh: ghStore, mi: miStore, gc: gcStore, tt: ttStore, wl: wlStore, bb: bbStore, pq: pqStore, lv: lvStore, ld: ldStore, ab: abStore, aw: awStore, ag: agStore, uc: ucStore, we: weStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
     sc: scStore, md: mdStore, hw: hwStore, ww: wwStore, kb: kbStore, nm: nmStore, lt: ltStore, wm: wmStore, cb: cbStore, gm: gmStore,
     ca: caStore, sd: sdStore, cz: czStore, un: unStore, lc: lcStore, ba: baStore, bf: bfStore, ta: taStore, cs: csStore, itb: itbStore, wt: wtStore, party: partyStore,
   };

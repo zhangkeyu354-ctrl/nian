@@ -21,7 +21,7 @@ export const ROUNDS: Record<number, number> = { 2: 50, 3: 45, 4: 40, 5: 35, 6: 3
 /** 短局轮数 */
 export const SHORT = 16;
 
-export interface Mode { /** 局长：短、标准、长 */ len?: "short" | "normal" | "long"; /** 两人一队（人数要是 4、6、8） */ team?: boolean; /** 每人在哪队，没给就是坐对面的两个人一队 */ teams?: number[]; /** 先到目标资产就赢 */ goal?: boolean; /** 破产出局，打到剩一个 */ knock?: boolean; /** 角色技能 */ roles?: boolean; /** 开局每人多少钱，没给就是 RULES.cash */ cash?: number }
+export interface Mode { /** 局长：短、标准、长 */ len?: "short" | "normal" | "long"; /** 两人一队（人数要是 4、6、8） */ team?: boolean; /** 每人在哪队，没给就是坐对面的两个人一队 */ teams?: number[]; /** 先到目标资产就赢 */ goal?: boolean; /** 破产出局，打到剩一个 */ knock?: boolean; /** 角色技能 */ roles?: boolean; /** 开局每人多少钱，没给就是 RULES.cash */ cash?: number; /** 神仙、随从、怪人、宝箱、礼物箱要正好停在那格才算；没有就是路过也算 */ exact?: boolean }
 export interface Regret { text: string; cash?: number; tile?: TileId }
 export interface Player {
   cash: number; dep: number; loan: number; pt: number; pos: TileId; cards: CardId[]; stocks: number[]; /** 手里每家股票一共花了多少钱买的，算买入价用；送的按当时股价算。老存档没有 */ paid?: number[];
@@ -453,14 +453,29 @@ function step(s: State, left: number) {
   const nx = nextOf(s, P.pos, P.back); if (nx.length > 1) { if (P.sleep) { enter(s, pick(s, nx), left); return; } s.pend = { k: "fork", p, options: nx, left }; return; }
   enter(s, nx[0], left);
 }
-function enter(s: State, t: TileId, left: number) {
-  const p = s.cur, P = s.players[p], from = P.pos, M = mapOf(s); P.pos = t; ev(s, "step", { p, tile: t }); stat(P, "steps"); let rest = left - 1; if (!P.back) P.since++;
-  if (!P.back && M.via[t]) P.via = M.via[t]; if (!P.back && s.cut?.at === from && s.cut.to === t) P.via = "small";
-  if (s.coins[t]) { P.pt += s.coins[t]; stat(P, "ptRoad", s.coins[t]); ev(s, "coin", { p, n: s.coins[t] }); delete s.coins[t]; }
+/** 拿走这一格的宝箱、礼物箱，遇上神仙和随从。 */
+function grab(s: State, p: number, t: TileId) {
+  const P = s.players[p];
   if (s.chests.includes(t)) { s.chests = s.chests.filter((x) => x !== t); P.pt += RULES.chest; stat(P, "ptChest", RULES.chest); ev(s, "chest", { p, n: RULES.chest, text: `抢到宝箱，拿 ${RULES.chest} 点券` }); }
   if (s.gifts.includes(t)) { s.gifts = s.gifts.filter((x) => x !== t); for (let i = P.role === "star" ? 2 : 1; i > 0; i--) addCard(s, p, pick(s, TOOLS)); }
   if (s.gods[t]) { const g = s.gods[t]; delete s.gods[t]; setGod(s, p, g); }
   if (s.pets[t]) { const g = s.pets[t]; delete s.pets[t]; setPet(s, p, g); }
+}
+/** 碰到这一格的怪人；出局或被带走就返回 true，后面不用再算。 */
+function meet(s: State, p: number, t: TileId): boolean {
+  const P = s.players[p];
+  const npc = s.npcs[t]; if (npc) {
+    if (npc === "beggar" && P.role === "rich") ev(s, "note", { p, text: "乞丐不敢伸手" }); else if (npc === "beggar") { pay(s, p, 100, null, "event"); if (P.out) return true; P.pt += 10; ev(s, "npc", { p, text: "碰到乞丐，给他 100 元，拿到 10 点券" }); }
+    if (npc === "thief") { delete s.npcs[t]; const i = Math.floor(rnd(s) * P.cards.length); if (P.cards.length) ev(s, "npc", { p, text: `碰到扒手，被偷了${CARD[P.cards.splice(i, 1)[0]].name}` }); else { pay(s, p, 200, null, "event"); ev(s, "npc", { p, text: "碰到扒手，被偷了 200 元" }); if (P.out) return true; } }
+    if (npc === "alien") { delete s.npcs[t]; P.pos = spot(s); P.via = "small"; ev(s, "jump", { p, tile: P.pos, text: `被外星人带到${TILES[P.pos].name}` }); s.todo.push({ t: "land" }); return true; }
+  }
+  return false;
+}
+function enter(s: State, t: TileId, left: number) {
+  const p = s.cur, P = s.players[p], from = P.pos, M = mapOf(s); P.pos = t; ev(s, "step", { p, tile: t }); stat(P, "steps"); let rest = left - 1; if (!P.back) P.since++;
+  if (!P.back && M.via[t]) P.via = M.via[t]; if (!P.back && s.cut?.at === from && s.cut.to === t) P.via = "small";
+  if (s.coins[t]) { P.pt += s.coins[t]; stat(P, "ptRoad", s.coins[t]); ev(s, "coin", { p, n: s.coins[t] }); delete s.coins[t]; }
+  if (!s.mode.exact) grab(s, p, t);
   if (s.dest === t) { const D = destPrize(s, p); gain(s, p, D.cash, "dest"); P.pt += D.pt; stat(P, "destHit"); ev(s, "reach", { p, text: `先到目的地，拿 ${D.cash} 元和 ${D.pt} 点券` }); newDest(s); }
   // 碰到别人：坏神仙和炸弹传过去，招财猫和史莱姆抢过来
   const o = s.players.findIndex((Q, i) => i !== p && !Q.out && Q.pos === t);
@@ -473,11 +488,7 @@ function enter(s: State, t: TileId, left: number) {
   }
   if (P.bomb && --P.bomb === 0) { ev(s, "boom", { p, text: "炸弹爆炸，一块地少一层楼" }); const l = owned(s, p).filter((x) => s.props[x].lv > 0); if (l.length) hitLot(s, pick(s, l)); if (sendTo(s, p, "hosp", RULES.days.blast, false, "身上的炸弹炸了")) return; rest = 0; }
   const b = s.blocks[t]; if (b) { delete s.blocks[t]; rest = 0; if (b === "mine") { ev(s, "boom", { p, text: "踩到地雷" }); if (sendTo(s, p, "hosp", RULES.days.hosp, false, "踩到地雷")) return; } else ev(s, "note", { p, text: "被路障拦下" }); }
-  const npc = s.npcs[t]; if (npc) {
-    if (npc === "beggar" && P.role === "rich") ev(s, "note", { p, text: "乞丐不敢伸手" }); else if (npc === "beggar") { pay(s, p, 100, null, "event"); if (P.out) return; P.pt += 10; ev(s, "npc", { p, text: "碰到乞丐，给他 100 元，拿到 10 点券" }); }
-    if (npc === "thief") { delete s.npcs[t]; const i = Math.floor(rnd(s) * P.cards.length); if (P.cards.length) ev(s, "npc", { p, text: `碰到扒手，被偷了${CARD[P.cards.splice(i, 1)[0]].name}` }); else { pay(s, p, 200, null, "event"); ev(s, "npc", { p, text: "碰到扒手，被偷了 200 元" }); if (P.out) return; } }
-    if (npc === "alien") { delete s.npcs[t]; P.pos = spot(s); P.via = "small"; ev(s, "jump", { p, tile: P.pos, text: `被外星人带到${TILES[P.pos].name}` }); s.todo.push({ t: "land" }); return; }
-  }
+  if (!s.mode.exact && meet(s, p, t)) return;
   const q = s.props[t];
   if (q && q.owner !== p && P.truck && s.quota > 0 && !(s.mode.team && teamOf(s, q.owner) === teamOf(s, p)) && hitLot(s, t)) { s.quota--; claim(s, p, q.owner); }
   s.todo.push({ t: "step", left: rest });
@@ -492,7 +503,7 @@ function startMini(s: State, kind: "all" | "duel", who?: number[], o: { grand?: 
   s.todo.push({ t: "pend", pend: { k: "mini", p: -1, game, who: who ?? live, seed: Math.floor(rnd(s) * 1e9), got: {}, bets: {}, all: kind === "all", grand: o.grand, hero: o.hero, stake: o.stake, prize: game === "sealed" ? pick(s, CARDS.filter((c) => c.cost >= 65)).id : undefined } });
 }
 function land(s: State) {
-  const p = s.cur, P = s.players[p]; if (P.out || P.stuck) return; const t = P.pos, T = TILES[t], q = s.props[t]; ev(s, "land", { p, tile: t });
+  const p = s.cur, P = s.players[p]; if (P.out || P.stuck) return; const t = P.pos; if (s.mode.exact) { grab(s, p, t); if (meet(s, p, t)) return; } const T = TILES[t], q = s.props[t]; ev(s, "land", { p, tile: t });
   if (T.price) {
     const cost = buyCost(s, t, p);
     if (q && P.god?.id === "tian" && raiseLot(s, t)) ev(s, "build", { p, tile: t, n: 0, text: `天使把${T.name}加盖到 ${q.lv} 层` });

@@ -114,6 +114,7 @@ function caption(pb: Playback, who: (racer: string) => string) {
   if (s?.kind === "power") return `${who(s.racer)} 发动 ${RACER_BY_ID.get(s.power)?.powerZh ?? "技能"}`;
   if (s?.kind === "start") return "选手亮相";
   if (s?.kind === "count") return "各就各位";
+  if (s?.kind === "stalled") return "本场提前结束";
   if (s?.kind === "finish") return `${racerName(s.racer)} 冲线了`;
   if (pb.hit?.kind === "trip") return `${racerName(pb.hit.racer)} 摔倒了，下回合爬起来`;
   if (pb.hit?.kind === "out") return `${racerName(pb.hit.racer)} 被淘汰`;
