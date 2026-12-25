@@ -27,6 +27,12 @@ describe("神秘导语：地图", () => {
       if (SAMPLES[mode].some(x => x === m)) continue; // 原版的三个起始格不一定挨在一起
       const st = Array.from(m).flatMap((c, i) => c === "s" ? [i] : []); for (const a of st) for (const b of st) if (a !== b) expect(NEAR[a]).toContain(b); } }
   });
+  it("自制合作图的诅咒和宝藏混在一起，不比原版松（玩家反馈：诅咒没有跟宝藏混一起，太简单）", () => {
+    const near = (m: string) => { const g = Array.from(m).flatMap((c, i) => c === "g" ? [i] : []); return g.filter(i => NEAR[i].some(n => m[n] === "c")).length / g.length; };
+    const mean = (l: readonly string[]) => l.reduce((n, m) => n + near(m), 0) / l.length;
+    for (const m of MAPS.easy) expect(near(m), m).toBeGreaterThan(.3); for (const m of MAPS.standard) expect(near(m), m).toBeGreaterThanOrEqual(.5);
+    for (const mode of ["easy", "standard"] as const) expect(mean(MAPS[mode])).toBeGreaterThan(mean(SAMPLES[mode]) - .03);
+  });
   it("合作图照验证路线走，都能拿满宝藏离岛", () => {
     for (const mode of ["easy", "standard"] as const) [...routes[mode], ...routes[`sample_${mode}`]].forEach((path, i) => {
       const s = setup({ mode, map: [...MAPS[mode], ...SAMPLES[mode]][i], words: abc, teams: [0, 0, 0], navs: [1], first: 0 });
