@@ -78,9 +78,10 @@ const LEAVES: Record<string, string[]> = { linden: ["#dbe072", "#8ba737", "#fff3
 const GOLD = ["#fff2b0", "#f7c552", "#fffbe6"];
 /** 演一件事。局面已经换好，这里只补动作和声音。 */
 function perform(S: Rig, e: Ev, v: View, was: { clearing: Map<number, R>; hand: Map<number, R>; score: number }, watching: number) {
-  const deck = S.at(".wl-deck .wl-card"), chip = S.at(`[data-seat="${e.p}"]`), mine = e.p === v.me, card = e.card as number, body = S.root;
+  /** 名牌只当落点，宽度按一张小牌算，不然牌会越飞越大 */
+  const seat = (i: number): R | null => { const r = S.at(`[data-seat="${i}"]`); return r && { ...r, w: 40 }; }, deck = S.at(".wl-deck .wl-card"), chip = seat(e.p), mine = e.p === v.me, card = e.card as number, body = S.root;
   switch (e.t) {
-    case "start": body.querySelectorAll<HTMLElement>(".wl-hand [data-hand]").forEach((n, i) => { S.reveal(n, deck, 560, i * 130); cue("deal", i * 130 * S.k); }); v.players.forEach((_, i) => { if (i !== v.me) for (let j = 0; j < 3; j++) S.fly(deck, S.at(`[data-seat="${i}"]`), { delay: 80 * j + 60 * i, fade: true }); }); break;
+    case "start": body.querySelectorAll<HTMLElement>(".wl-hand [data-hand]").forEach((n, i) => { S.reveal(n, deck, 560, i * 130); cue("deal", i * 130 * S.k); }); v.players.forEach((_, i) => { if (i !== v.me) for (let j = 0; j < 3; j++) S.fly(deck, seat(i), { delay: 80 * j + 60 * i, fade: true }); }); break;
     case "turn": S.bump(S.$(`[data-seat="${e.p}"]`)); cue(mine ? "mine" : "turn"); break;
     case "draw": cue("deal"); if (mine) { const n = S.$(`[data-hand="${card}"]`); if (e.deck) S.reveal(n, deck, 440); else S.from(n, was.clearing.get(card) ?? deck, 330); } else if (e.deck) S.fly(deck, chip, { ms: 330, fade: true }); else S.fly(was.clearing.get(card) ?? null, chip, { ms: 380, fade: true }); break;
     case "place": {
@@ -100,7 +101,7 @@ function perform(S: Rig, e: Ev, v: View, was: { clearing: Map<number, R>; hand: 
     case "den": cue("spark"); S.ring(chip, 1.2); S.word(chip, DENS[e.den as Den].name); break;
     case "bats": { cue("deal"); let i = 0; for (const c of e.cards as number[]) if (mine) S.from(S.$(`[data-hand="${c}"]`), was.clearing.get(c) ?? deck, 440, i++ * 70); else S.fly(was.clearing.get(c) ?? null, chip, { delay: i++ * 70, fade: true }); break; }
     case "panda": cue("deal"); for (let i = 0; i < Math.min(10, e.count as number); i++) S.fly(chip && { ...chip, w: 40 }, deck, { delay: i * 45, spin: 14 }); setTimeout(() => S.bump(S.$(".wl-deck")), 620 * S.k); break;
-    case "troll": cue("bear"); (e.cards as number[]).forEach((c, i) => { const from = was.hand.get(c) ?? S.at(`[data-seat="${(e.p + 1 + i) % v.n}"]`); S.from(S.$(`[data-clear="${c}"]`), from, 560, i * 90); }); break;
+    case "troll": cue("bear"); (e.cards as number[]).forEach((c, i) => { const from = was.hand.get(c) ?? seat((e.p + 1 + i) % v.n); S.from(S.$(`[data-clear="${c}"]`), from, 560, i * 90); }); break;
     case "fir": cue("bonus"); body.querySelectorAll(`[data-owner="${e.p}"] [data-sp="xmasfir"]`).forEach(n => { const r = S.rect(n); S.ring(r); if (r) burst(r.x, r.y - r.h * .2, GOLD, 30); }); break;
     case "turned": { const n = S.$(`[data-owner="${e.p}"] [data-tree="${e.tree}"] .wl-trunk`), r = S.rect(n); S.run(n, [{ transform: "scale(.5)", opacity: .2 }, { transform: "scale(1.08)", offset: .6 }, { transform: "none" }], 480, { keep: true }); if (r) burst(r.x, r.y, LEAVES.beech!, 18); break; } case "winter": cue(e.count === 3 ? "end" : "snow"); break; case "end": break;
   }
