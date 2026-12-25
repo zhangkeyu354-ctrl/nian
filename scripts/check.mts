@@ -37,7 +37,7 @@ function run(j: Job): Promise<boolean> {
 const here = files.filter(f => existsSync(join(ROOT, f)) && /\.(tsx?|mts|json|css)$/.test(f) && !f.startsWith("docs/"));
 // 几份同时跑：看电脑有几个核、还剩多少内存，内存紧就少开（用户电脑常只剩 3GB）
 const lanes = Math.max(1, Math.min(4, cpus().length, Math.floor(freemem() / 1.5e9)));
-const first: Job[] = [{ name: "类型检查", cmd: node, args: [bin("typescript/bin/tsc"), "--noEmit"] }, { name: "网站打包", cmd: node, args: [bin("vite/bin/vite.js"), "build", "--config", "apps/web/vite.config.ts"] }];
+const first: Job[] = [{ name: "类型检查", cmd: node, args: [bin("typescript/bin/tsc"), "--noEmit"] }, { name: "网站打包", cmd: node, args: [bin("vite/bin/vite.js"), "build", "--config", "apps/web/vite.config.ts"] }, { name: "离线版打包", cmd: node, args: [bin("vite/bin/vite.js"), "build", "--config", "apps/web/vite.offline.config.ts"] }];
 const tests: Job[] = level === "shared" ? Array.from({ length: lanes }, (_, i) => vitest(`整套测试 ${i + 1}/${lanes}`, "run", `--shard=${i + 1}/${lanes}`))
   : here.length ? [vitest("相关测试", "related", ...here, ...extraTests({ ...scope, level }), "--run", "--passWithNoTests")] : [];
 let ok = true;
