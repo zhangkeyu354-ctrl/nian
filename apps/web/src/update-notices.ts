@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-25-rt-sell", date: "2026-12-25", game: "大富翁", title: "大富翁：不会再误点把地卖掉了", text: "· 卖地给银行前会先问一句，写明能拿多少钱、会失去几层楼\n· 修好点一下地图就可能碰到「卖给银行」或「抵押」的问题" },
   { id: "2026-12-25-offline", date: "2026-12-25", game: "全站", title: "离线版：坐飞机没有网，也能和电脑玩", text: "· 46 款能加电脑的游戏可以存进手机，断网也能打：卡波、UNO、大富翁、炸弹猫、农场主、森森不息、魔王试炼等\n· 想玩哪款存哪款，也可以一次全存（约 140 MB，用 Wi-Fi）\n· 从「我的」页最下面的「离线版」进去。iPhone 先添加到主屏幕，再从桌面图标打开、下载\n· 锁屏、切走、关掉重开，都能接着上次那桌" },
   { id: "2026-12-25-offline-dev", dev: true, date: "2026-12-25", game: "全站", title: "离线版（Claude，站长要求）", text: "网址 /offline/，单独打包（vite.offline.config.ts），后台脚本只管这个目录，联机网站不受影响。各游戏的房间代码原样搬进网页跑，node 和 socket.io 换成 apps/web/src/offline/shim 里的替身，存档在 localStorage。加游戏改 offline/games.ts，检查跑 npm run verify:offline。说明在 docs/离线版.md。" },
   { id: "2026-12-25-wl-feel", date: "2026-12-25", game: "森森不息", title: "森森不息：更好点，也不会手滑出牌了", text: "· 10 张手牌一眼看全，不用再左右滑着找；树再多也尽量一屏放下\n· 放动物时，点亮着的树哪里都行，不用对准小圆圈\n· 种下之前先看到一个影子，点「种下」才算数；连着点两下不会再把牌打出去\n· 放弃一次能力要点两下。正在看的牌，也不会因为别人走完一步就自己关掉\n· 手边多了「摸一张」按钮，时间快到时会提前说到点会怎样" },
