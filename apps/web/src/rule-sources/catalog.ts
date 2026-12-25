@@ -49,6 +49,12 @@ export const catalog: Catalog = {
     { section: "house", name: "参考目标", kind: "site", note: "商量时点「参考」给出的六个数，是本站按概率算的，不是官方攻略，照着放也不保证过关。", sources: [] },
     { section: "house", name: "自动重发", kind: "site", note: "少数几关光看牌背就知道不可能完成，网上会直接重新发牌。", sources: [] },
   ],
+  bb: [
+    { section: "base", name: "基本规则、装备、角色 · 2–5 人", kind: "official", note: "剪线、提示、引爆盘、18 件装备和 5 种随身装备，照出版社规则书；说不清的地方照官方问答。", sources: [{ title: "Cocktail Games · Bomb Busters 英文规则书", url: "https://www.cocktailgames.com/wp-content/uploads/2023/10/BombBusters_rules_EN.pdf", locator: "全文" }, { title: "Cocktail Games · 官方问答（2026-10-30 版）", url: "https://www.cocktailgames.com/nos-jeux/bomb-busters-faq/", locator: "各关问答" }] },
+    { section: "variant", name: "第 1–66 关", kind: "official", note: "61 关照任务卡一张张核对过，关名是本站起的。第 19、30、42、54、66 关要边听官方录音边玩，没有做。", sources: [{ title: "Cocktail Games · Bomb Busters", url: "https://www.cocktailgames.com/jeu/bomb-busters/", locator: "任务卡" }] },
+    { section: "variant", name: "第 67–71 关", kind: "official", note: "出版社后来免费送的五关。第 72 关是 12 到 30 人的大型活动玩法，没有做；另卖的 Pro 扩展 11 关没有公开卡面，也没有做。", sources: [{ title: "第 67 关", url: "https://www.cocktailgames.com/wp-content/uploads/2023/10/Mission67_cite.pdf" }, { title: "第 68–70 关", url: "https://www.cocktailgames.com/wp-content/uploads/2023/10/Mission686970.pdf" }, { title: "第 71 关", url: "https://www.cocktailgames.com/wp-content/uploads/2023/10/Mission71_stvalentin.pdf" }] },
+    { section: "house", name: "网上改的地方", kind: "site", note: "每一步有时间，到点由电脑代做。发言改成五个表情，不会说漏手里的线。抢着剪的几关，电脑会等真人一会儿。第 25 关说没说数字，由队长自己按。", sources: [] },
+  ],
   wl: [
     { section: "base", name: "基础版 · 2–5 人", kind: "official", note: "开局、拿牌、出牌、付费、能力、奖励、三场雪和算分，照出版社 2026 年 2 月的英文规则书。", sources: [{ title: "Lookout · Forest Shuffle 英文规则书", url: "https://www.lookout-spiele.de/upload/en_forrestshuffle.html_Forest_Shuffle_175_Rules_EN_WEB_260209.pdf", locator: "全文" }] },
     { section: "base", name: "57 种动植物", kind: "official", note: "每一种的费用、住哪一面、张数、能力、奖励和得分，照出版社 2026 年 5 月的牌表。中文说明是本站重写的。", sources: [{ title: "Lookout · Forest Shuffle 牌表", url: "https://www.lookout-spiele.de/upload/en_forrestshuffle.html_Forest_Shuffle_175_Appendix_EN_WEB_260518.pdf", locator: "基础版部分" }] },

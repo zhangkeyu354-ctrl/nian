@@ -62,7 +62,7 @@ export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
  * 「1 人」档：一个人就能开局的游戏——自带单人模式，或开局前能加人机补位（2026-12-19 用户确认）。
  * 不能加人机的游戏（猜词、画画、语音推理等）不放进来。新游戏若支持人机，记得加到这里。
  */
-export const SOLO_GAMES = ["pq", "tt", "wl", "gc", "fv", "lv", "mi", "ab", "aw", "ag", "gh", "rt", "lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const SOLO_GAMES = ["bb", "pq", "tt", "wl", "gc", "fv", "lv", "mi", "ab", "aw", "ag", "gh", "rt", "lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 /**
  * 大厅分类（参考 Board Game Arena 的快捷标签和「机制」筛选，2026-12-16 用户确认）。
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
@@ -73,10 +73,10 @@ export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
   { key: "word", label: "文字猜词", games: ["ld", "we", "uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
   { key: "card", label: "纸牌出牌", games: ["tt", "wl", "fv", "lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
-  { key: "strategy", label: "策略烧脑", games: ["tt", "wl", "lv", "mi", "ag", "gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
+  { key: "strategy", label: "策略烧脑", games: ["bb", "tt", "wl", "lv", "mi", "ag", "gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["fv", "lv", "mi", "ab", "aw", "rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
-  { key: "team", label: "合作组队", games: ["pq", "tt", "ld", "rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
-  { key: "duo", label: "两人也好玩", games: ["pq", "tt", "wl", "ld", "lv", "mi", "ab", "ag", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+  { key: "team", label: "合作组队", games: ["bb", "pq", "tt", "ld", "rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
+  { key: "duo", label: "两人也好玩", games: ["bb", "pq", "tt", "wl", "ld", "lv", "mi", "ab", "ag", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
@@ -113,6 +113,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
+  { id: "bb", added: "2026-12-25", title: "炸弹克星", en: "Bomb Busters", min: 2, max: 5, tag: "合作 · 推理", time: "10–30 分钟", blurb: "大家一起拆弹。自己的线自己看得见，队友的线要靠提示猜，两根一样的才能一起剪，剪到红线就爆炸。66 关，从只有六个数字的训练打起，一路加上红线、装备、约束和小机器人，人不够能加电脑。", art: img("/assets/hall/bb-card.webp"), bg: "#1f6b62", fill: true, online: "/?game=bb", join: (c) => "/?game=bb&room=" + c.toUpperCase() },
   { id: "pq", added: "2026-12-25", title: "动物礼仪师", en: "Petiquette", min: 2, max: 6, tag: "默契 · 找规律", time: "10–15 分钟", blurb: "墙上挂着五张戴帽子的动物肖像，还空着一格。你觉得该挂哪张？没有标准答案，和别人挂得一模一样才得分。也可以大家一起猜一个人的心思。人不够能加电脑。", art: img("/assets/hall/pq-card.webp"), bg: "#234a3d", fill: true, online: "/?game=pq", join: (c) => "/?game=pq&room=" + c.toUpperCase() },
   { id: "tt", added: "2026-12-25", title: "时序谜局", en: "Take Time", min: 2, max: 4, tag: "合作 · 默契", time: "每关 5–10 分钟", blurb: "先一起商量，看了牌就不能再说话。每人把日牌、月牌暗着放到钟面六个时段，让点数一圈只增不减，钟才会打开。四十面钟一关比一关难，加上「幻影」四面，人不够能加电脑。", art: img("/assets/hall/tt-card.webp"), bg: "#1f3350", fill: true, online: "/?game=tt", join: (c) => "/?game=tt&room=" + c.toUpperCase() },
   { id: "wl", added: "2026-12-25", title: "森森不息", en: "Forest Shuffle", min: 2, max: 5, tag: "种树 · 搭配得分", time: "40–60 分钟", blurb: "种下一棵棵树，让鹿、狐狸、猫头鹰、蝴蝶和蘑菇住到树的四面。手牌既是住户也是费用，付对颜色还有奖励。第三场雪落下，这一年就结束，比谁的森林最热闹。能加高山、林缘扩展，人不够能加电脑。", art: img("/assets/hall/wl-card.webp"), bg: "#dfeec8", fill: true, online: "/?game=wl", join: (c) => "/?game=wl&room=" + c.toUpperCase() },

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { chromium, type Page } from "playwright";
 import { botFor } from "../packages/boss-fighters/src/index.ts";
 import { BFRoomStore } from "../apps/server/src/bf-rooms.ts";
-import { deviceKey } from "../apps/server/src/saves.ts";
+import { deviceKey, saveStoreBeside } from "../apps/server/src/saves.ts";
 
 const PORT = 4080 + Math.floor(Math.random() * 100), BASE = `http://127.0.0.1:${PORT}`, OUT = join("output", "saves"), root = mkdtempSync(join(tmpdir(), "saves-web-"));
 mkdirSync(OUT, { recursive: true });
@@ -32,6 +32,9 @@ function played(want: number) {
   return { wins: c.progress + 1, code: room.file.campaignCode!, title: m.title };
 }
 const day1 = played(3); console.log("第一天", day1); check("第一天真的打赢了关卡", day1.wins >= 1);
+
+/** 炸弹克星：上次这两个人拆成过三关 */
+const bbSave = (() => { const c = "BB2024"; saveStoreBeside(join(root, "bb-rooms")).write("bb", "bb:OLD1:1", { mission: 4, cleared: [1, 2, 3], tries: { 1: 1, 2: 2, 3: 1, 4: 1 } }, { title: "接下来：第 4 关", detail: "拆成过 3 关" }, [{ device: deviceKey(ids[0]), name: "阿明" }, { device: deviceKey(ids[1]), name: "小雨" }], c); return c; })();
 
 const env = { ...process.env, PORT: String(PORT), HOST: "127.0.0.1", DBD_DATA_DIR: join(root, "rooms") };
 const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
@@ -73,6 +76,11 @@ try {
   const e = await phone(ids[0]), g = await phone(ids[1], { width: 360, height: 640 }); await sit(g, BASE + "/?game=tt&new=1", "小雨"); const t2 = new URL(g.url()).searchParams.get("room")!; await sit(e, `${BASE}/?game=tt&room=${t2}`, "阿明"); await g.getByTestId("saved-game").waitFor(); await e.getByTestId("saved-game").waitFor();
   await g.getByTestId("saved-games").scrollIntoViewIfNeeded(); await shot(g, "5-时序谜局-房主"); await e.getByTestId("saved-games").scrollIntoViewIfNeeded(); await shot(e, "6-时序谜局-队友"); check("时序谜局没有横向溢出", await fits(g) && await fits(e));
   await g.getByTestId("saved-game-load").click(); await g.getByTestId("saved-games").waitFor({ state: "detached" }); check("时序谜局停在该打的那一关", (await g.getByTestId("tt-pick").innerText()).includes("1-3")); await g.getByTestId("tt-pick").click(); await g.getByTestId("save-note").waitFor(); await shot(g, "7-时序谜局-选关"); check("时序谜局读档后看得到存档码", /^[A-Z0-9]{6}$/.test(await g.getByTestId("save-code").innerText()));
+
+  // 炸弹克星：普通房接着打，打完一局存回同一份
+  const h = await phone(ids[1], { width: 360, height: 640 }); await h.goto(BASE + "/?game=bb"); await h.locator(".bb-form input").first().fill("雨"); await h.getByRole("button", { name: "开一桌" }).click(); await h.getByTestId("saved-game").waitFor(); await h.waitForTimeout(400); await shot(h, "8-炸弹克星-准备页"); check("炸弹克星：360 宽没有横向溢出", await fits(h));
+  await h.getByTestId("saved-game-load").click(); await h.getByTestId("save-note").waitFor(); check("炸弹克星：接着打，关卡和存档码都对", await h.getByTestId("save-code").innerText() === bbSave && (await h.getByTestId("bb-mission").innerText()).includes("第 4 关")); await shot(h, "9-炸弹克星-读档以后");
+  await h.getByTestId("bb-add-bot").click(); await h.getByTestId("bb-start").click(); await h.locator(".bb-brief").waitFor(); check("炸弹克星：接着打能开局", true);
   check("页面没有报错", !errors.length); if (errors.length) console.log(errors);
 } catch (e) { console.error(e); bad.push("中途停下"); } finally { await browser.close(); const gone = new Promise(r => srv.once("exit", r)); srv.kill(); await gone; rmSync(root, { recursive: true, force: true }); }
 console.log(bad.length ? "没通过：" + bad.join("；") : "全部通过"); process.exit(bad.length ? 1 : 0);

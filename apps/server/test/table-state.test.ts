@@ -18,6 +18,7 @@ const END: Record<string, object> = {
   ...Object.fromEntries("ca pkm ek cr uc we".split(" ").map((g) => [g, { phase: "finished" }])),
   tt: { phase: "over" },
   gc: { phase: "over" }, wl: { phase: "over" },
+ bb: { phase: "over" },
   ...Object.fromEntries("avalon quest ll itb".split(" ").map((g) => [g, { file: { state: { phase: "finished" } } }])),
   ...Object.fromEntries("ma cn rr ta xb wt scout ab aw ag gh mi lv ld pq".split(" ").map((g) => [g, { file: { state: { phase: "over" } } }])),
   ...Object.fromEntries("rk ss du tc sp dd ps sk nn hd fl fv nd jx tw dc sc md hw ww kb nm lt wm cb gm sd cz un lc".split(" ").map((g) => [g, { file: { state: { phase: "FINISHED" } } }])),
