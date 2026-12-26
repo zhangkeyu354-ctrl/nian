@@ -530,6 +530,9 @@ function Columns({
   const ch = Math.round((cw * 271) / 144);
   // 每张往下错开多少：最多露出 43%（完整计分表），放不下时压缩，但至少露出 22%
   const step = longest > 1 ? Math.max(ch * 0.22, Math.min(ch * 0.43, (boxH - ch - 26) / (longest - 1))) : 0;
+  // 一列太长、错开得不够露出两排计分数字：也折成几叠（牌会小一点，但数字都看得见）
+  const width = Math.min(window.innerWidth - 16, 604);
+  if (longest > 1 && step < ch * 0.42 && fitColumns(v.columns.map((c) => c.length), width, boxH).fits) return <WideColumns v={v} canTake={canTake} chosen={chosen} onChoose={onChoose} boxH={boxH} boxW={width} />;
   return (
     <div className="tc-columns" style={{ ["--cw" as string]: cw + "px" }}>
       {v.columns.map((col, i) => {

@@ -339,12 +339,12 @@
 
 .tc-table.wide .tc-opps { gap: 8px; padding: 0 0 8px; }
 .tc-table.wide .tc-opp { align-items: flex-start; padding: 6px 8px; min-height: 74px; box-sizing: border-box; }
-.tc-table.wide .tc-opp .tc-coll { flex-wrap: wrap; overflow: visible; gap: 9px 8px; padding: 6px 6px 0 0; }
+.tc-table.wide .tc-opp .tc-coll { flex-wrap: wrap; overflow: visible; gap: 12px 8px; padding: 10px 6px 0 0; }
 .tc-table.wide .tc-opp-head { width: 66px; font-size: 13px; padding-top: 4px; }
 .tc-table.wide .tc-opp-head b { max-width: 66px; }
 .tc-table.wide .tc-opp .tc-card.xs { width: var(--ow); }
 .tc-table.wide .tc-mine { margin: 0; max-height: none; border-radius: 18px 18px 0 0; padding: 8px 12px; }
-.tc-table.wide .tc-mine .tc-coll { gap: 10px; padding-top: 6px; }
+.tc-table.wide .tc-mine .tc-coll { gap: 12px 10px; padding-top: 10px; }
 .tc-table.wide .tc-mine .tc-card.sm { width: var(--mw); }
 .tc-table.wide .tc-group .tc-n { min-width: 22px; height: 20px; font-size: 13px; top: -6px; right: -6px; }
 .tc-table.wide .tc-dock { margin: 0; padding: 8px 12px 12px; border-radius: 0 0 18px 18px; flex-flow: row wrap; align-items: center; column-gap: 16px; }
@@ -379,4 +379,5 @@
 
 /* 张数标放右下，不挡右上角的计分数字 */
 .tc-group:not(.down) .tc-n, .tc-coll.xs .tc-group:not(.down) .tc-n, .tc-table.wide .tc-group:not(.down) .tc-n { top: auto; bottom: 2px; }
-.tc-table.wide .tc-group:not(.down) .tc-n { bottom: -3px; height: 17px; font-size: 12px; }
+/* 电脑右边的牌只露上半张，张数标骑在牌的上沿，不压到计分表 */
+.tc-table.wide .tc-group .tc-n, .tc-table.wide .tc-group:not(.down) .tc-n { top: -11px; bottom: auto; right: -5px; height: 16px; min-width: 20px; font-size: 12px; box-shadow: 0 0 0 1px var(--tc-paper); }

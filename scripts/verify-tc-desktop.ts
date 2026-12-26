@@ -19,6 +19,9 @@ const SIZES: [number, number, number, number][] = [
   [2560, 1300, 24, 16],
   [1024, 700, 13, 7],
   [900, 600, 11, 5],
+  // 手机：对手那排点开看大图，这里只管三列
+  [390, 844, 9, 0],
+  [360, 740, 8, 0],
 ];
 const problems: string[] = [];
 const smallest: Record<string, { col: number; mine: number; opp: number }> = {};
@@ -31,6 +34,8 @@ const view = () => p.evaluate(() => JSON.parse((window as any).render_game_to_te
 async function measure(label: string) {
   await p.waitForFunction(() => !document.querySelector(".tc-fly")); // 飞牌演完再量
   for (const [w, h, minCol, minSide] of SIZES) {
+    // 手机用巨嘴鸟时，底部操作区占掉一大块，三列只是陪衬、还不能选，原来就会压缩，不查
+    if (w < 900 && label.startsWith("用巨嘴鸟")) continue;
     await p.setViewportSize({ width: w, height: h });
     await p.waitForTimeout(350);
     const m = await p.evaluate(() => {
@@ -45,7 +50,10 @@ async function measure(label: string) {
       q(".tc-col, .tc-col-n").forEach((e) => inside(e, board, "三列牌"));
       q(".tc-mine .tc-card").forEach((e) => inside(e, mine, "我的水果"));
       q(".tc-opp").forEach((o) => o.querySelectorAll(".tc-card").forEach((e) => inside(e, o, "对手水果")));
-      q(".tc-stab, .tc-sbar").forEach((e) => { inside(e, e.closest(".tc-card")!, "计分表"); if (e.scrollWidth > e.clientWidth + 1) bad.push("计分数字挤出格子"); });
+      q(".tc-stab, .tc-sbar").forEach((e) => { inside(e, e.closest(".tc-card")!, "计分表"); if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push("计分数字挤出格子"); });
+      const hit = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1.5;
+      q(".tc-group").forEach((g) => { const n = g.querySelector(".tc-n"), t = g.querySelector(".tc-stab, .tc-sbar"); if (n && t && hit(box(n), box(t))) bad.push("张数标盖住计分数字"); });
+      q(".tc-col").forEach((c) => { const cs = [...c.querySelectorAll(".tc-card")]; cs.slice(1).forEach((x, i) => { const t = cs[i].querySelector(".tc-stab, .tc-sbar"); if (t && hit(box(x), box(t))) bad.push("计分数字被下一张牌盖住"); }); });
       const cols = q(".tc-col").map(box);
       cols.slice(1).forEach((c, i) => { if (c.left < cols[i].right) bad.push("两列叠在一起"); });
       const root = document.documentElement;
@@ -56,7 +64,9 @@ async function measure(label: string) {
       return { bad: [...new Set(bad)], col: min(".tc-col .tc-card"), mine: min(".tc-mine .tc-card"), opp: min(".tc-opp .tc-coll .tc-card"), wide: !!q(".tc-table.wide")[0] };
     });
     const at = `${w}×${h} ${label}`;
-    if (!m.wide) problems.push(at + "：没有用电脑版排版");
+    const phone = w < 900;
+    if (phone) m.bad = m.bad.filter((b) => !/水果出框/.test(b)); // 手机上水果多了本来就是滑着看
+    if (m.wide === phone) problems.push(at + "：排版用错了（电脑和手机弄反）");
     m.bad.forEach((b) => problems.push(`${at}：${b}`));
     if (m.col < minCol) problems.push(`${at}：三列的数字只有 ${Math.round(m.col)} 像素`);
     if (Math.min(m.mine, m.opp) < minSide) problems.push(`${at}：水果上的数字只有 ${Math.round(Math.min(m.mine, m.opp))} 像素`);

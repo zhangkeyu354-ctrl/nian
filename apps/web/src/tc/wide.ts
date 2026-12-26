@@ -43,7 +43,7 @@ export function fitColumns(lengths: number[], boxW: number, boxH: number) {
     const cw = Math.floor(Math.min(MAX_COL, (boxW - gaps) / total, h / (RATIO * (1 + WIDE_STEP * (rows - 1)))));
     if (cw > best.cw) best = { cw, rows };
   }
-  return { cw: Math.max(48, best.cw), rows: best.rows };
+  return { cw: Math.max(48, best.cw), rows: best.rows, fits: best.cw >= 48 };
 }
 
 /** 右边：每个对手有几种水果、我有几种 → 对手和我的牌宽，保证大家的牌都不用滚动就能看全 */
@@ -63,9 +63,9 @@ function fitSideAt(ratio: number, opps: number[], mine: number, sideW: number, b
   };
   // 底部操作区最高时（用巨嘴鸟）约 98，一直给它留着，牌就不会忽大忽小
   const room = boxH - 98;
-  const mineH = (w: number) => block(mine, w, sideW - 34, 10, 10) + 62;
+  const mineH = (w: number) => block(mine, w, sideW - 34, 10, 12) + 66;
   for (let opp = 104; opp >= MIN_SIDE; opp -= 1) {
-    const oppH = opps.reduce((a, n) => a + Math.max(74, block(n, opp, sideW - 100, 8, 9, ratio) + 24) + 8, 0);
+    const oppH = opps.reduce((a, n) => a + Math.max(74, block(n, opp, sideW - 100, 8, 12, ratio) + 28) + 8, 0);
     // 对手的定好后，剩下的空间全给我自己的；平时我的至少比对手大两成，实在放不下才让步
     const least = opp > MIN_SIDE + 4 ? Math.round(opp * 1.2) : 20;
     for (let my = 130; my >= least; my--) if (oppH + mineH(my) <= room) return { opp, mine: my, ratio };

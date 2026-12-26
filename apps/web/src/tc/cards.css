@@ -45,7 +45,7 @@ button.tc-card { cursor: pointer; }
 .tc-stab { display: grid; grid-template-columns: repeat(3, 1fr); font-size: 23cqw; background: color-mix(in srgb, currentColor 40%, #fff); gap: 1px; padding: 1px; overflow: hidden; }
 .tc-stab.c2 { grid-template-columns: repeat(2, 1fr); font-size: 30cqw; }
 .tc-stab.two { height: calc(92 / 271 * 100%); grid-template-rows: 1fr 1fr; }
-.tc-stab b { display: grid; place-items: center; min-width: 0; background: #fff; font-weight: 700; letter-spacing: -0.06em; }
+.tc-stab b { display: grid; place-items: center; min-width: 0; min-height: 0; line-height: 0.8; background: #fff; font-weight: 700; letter-spacing: -0.06em; }
 .tc-stab b:nth-child(5):last-child { grid-column: span 2; }
 .tc-sbar { display: flex; align-items: center; justify-content: center; gap: 1cqw; font-size: 27cqw; }
 .tc-sbar b { font-weight: 700; letter-spacing: -0.05em; }
