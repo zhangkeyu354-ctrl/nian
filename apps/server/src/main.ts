@@ -1472,7 +1472,7 @@ if (KEEPS_ROOMS) {
 // 先通过 /site 频道（每个页面都连着，不算进在线人数）推送提示，再退出。
 // 存档留得住时只等 2 秒，越快换好玩家等得越短；留不住时多等一会儿，让大家看清提示。
 let stopping = false;
-process.on("SIGTERM", () => {
+const shutdown = () => {
   if (stopping) return;
   stopping = true;
   io.of("/site").emit("notice", KEEPS_ROOMS
@@ -1490,4 +1490,7 @@ process.on("SIGTERM", () => {
     }
     process.exit(0);
   }, KEEPS_ROOMS ? 2_000 : 15_000);
-});
+};
+process.on("SIGTERM", shutdown);
+// Windows 发不了 SIGTERM（会直接强杀），验收脚本改用进程间消息走同一套停机
+if (process.send) process.on("message", m => { if (m === "SIGTERM") shutdown(); });

@@ -6,52 +6,52 @@ import { KIND_NAMES } from "../../../../packages/tucano/src/index.ts";
 export const BACK = 17;
 
 
-/** 卡牌顶部计分格（原图坐标，144×271）：[左, 上, 分数]。网页自己画清晰的白格和数字，盖在原图模糊的格子上 */
-const SCORE_BOXES: Record<number, [number, number, number][]> = {
-  0: [[42, 32, 1], [66, 32, 2], [90, 32, 3], [42, 71, 5], [66, 70, 8], [90, 70, 13]],
-  3: [[44, 32, 1], [67, 32, 3], [91, 32, 6], [44, 70, 10], [67, 69, 15]],
-  4: [[42, 32, 8], [66, 32, 6], [89, 31, 4], [42, 69, 2], [66, 69, 0], [89, 69, -2]],
-  5: [[30, 31, -2], [54, 31, 0], [78, 32, 9], [101, 31, 16]],
-  6: [[54, 32, -2], [77, 32, -8]],
-  7: [[54, 32, 5], [77, 32, 12]],
-  8: [[31, 32, 4], [54, 32, 8], [78, 32, 12], [101, 32, 0]],
-  9: [[31, 32, 1], [54, 32, 1], [78, 32, 9], [101, 32, 20]],
-  10: [[42, 32, 0], [66, 32, -2], [89, 32, -4]],
-  12: [[42, 31, 3], [65, 31, 6], [89, 31, 9], [42, 69, 12], [66, 69, 15]],
+/**
+ * 卡牌顶部的计分表：集到第 1、2、3… 张时这一组值几分。原图里的格子又小又糊（玩家 2026-12-26 反馈数字看不清），
+ * 网页在同一个位置盖一块白底大字的表，[几列, 分数…, 字色]。
+ */
+export const SCORES: Record<number, { cols: 2 | 3; pts: number[]; ink: string }> = {
+  0: { cols: 3, pts: [1, 2, 3, 5, 8, 13], ink: "#1a222d" },
+  3: { cols: 3, pts: [1, 3, 6, 10, 15], ink: "#4d6126" },
+  4: { cols: 3, pts: [8, 6, 4, 2, 0, -2], ink: "#463c30" },
+  5: { cols: 2, pts: [-2, 0, 9, 16], ink: "#52305f" },
+  6: { cols: 2, pts: [-2, -8], ink: "#1f5a3e" },
+  7: { cols: 2, pts: [5, 12], ink: "#7d2519" },
+  8: { cols: 2, pts: [4, 8, 12, 0], ink: "#8f4a0c" },
+  9: { cols: 2, pts: [1, 1, 9, 20], ink: "#96380f" },
+  10: { cols: 3, pts: [0, -2, -4], ink: "#6e5210" },
+  12: { cols: 3, pts: [3, 6, 9, 12, 15], ink: "#672333" },
 };
-const SCORE_INK: Record<number, string> = {"0": "#1a222d", "3": "#7a8c54", "4": "#463c30", "5": "#52465a", "6": "#2c6b4f", "7": "#662e25", "8": "#cc8a53", "9": "#bc6947", "10": "#917330", "12": "#672333"};
 
-/** 多数水果顶部的「低分 / ◢ 高分 /」条：[低, 高, 底色, 字色] */
-const MAJOR_BAR: Record<number, [number, number, string, string]> = {
-  1: [1, 3, "#e1d9c2", "#4e4a19"],
-  2: [0, 2, "#ffedad", "#8a7020"],
-  11: [-1, 1, "#f3b3a2", "#921c1b"],
+/** 多数水果：[不是最多时每张几分, 独占最多时每张几分, 字色] */
+export const MAJOR_BAR: Record<number, [number, number, string]> = {
+  1: [1, 3, "#4e4a19"],
+  2: [0, 2, "#6e5210"],
+  11: [-1, 1, "#921c1b"],
 };
 
 function ScoreBoxes({ kind }: { kind: number }) {
   const bar = MAJOR_BAR[kind];
   if (bar)
     return (
-      <span className="tc-sbar" style={{ background: bar[2], color: bar[3] }}>
-        <b>{bar[0]}/</b>
-        <i />
+      <span className="tc-sbar" style={{ color: bar[2] }}>
+        <b>{bar[0]}</b>
+        <i>/张</i>
         <svg viewBox="0 0 20 12" aria-hidden="true">
           <path d="M0 12 L20 0 L20 12 Z" fill="currentColor" />
         </svg>
-        <b>{bar[1]}/</b>
-        <i />
+        <b>{bar[1]}</b>
+        <i>/张</i>
       </span>
     );
-  const boxes = SCORE_BOXES[kind];
-  if (!boxes) return null;
+  const sc = SCORES[kind];
+  if (!sc) return null;
   return (
-    <>
-      {boxes.map(([x, y, n], i) => (
-        <span key={i} className="tc-sbox" style={{ left: ((x - 2.5) / 144) * 100 + "%", top: ((y - 0.5) / 271) * 100 + "%", color: SCORE_INK[kind] }}>
-          {n}
-        </span>
+    <span className={`tc-stab c${sc.cols}${sc.pts.length > sc.cols ? " two" : ""}`} style={{ color: sc.ink }}>
+      {sc.pts.map((n, i) => (
+        <b key={i}>{n}</b>
       ))}
-    </>
+    </span>
   );
 }
 

@@ -7,6 +7,7 @@ import { useHapticSetting, useRoomErrorToast, useTurnAlert } from "../feel/index
 import "./tucano.css";
 import { Card, BACK } from "./cards.tsx";
 import { useTCRoom } from "./tc-net.ts";
+import { fitColumns, fitSide, pendingWidth, useWide, WIDE_PAD, WIDE_STACK_GAP, WIDE_STEP } from "./wide.ts";
 import { TC_EMOTES } from "../../../../packages/shared/src/tc-protocol.ts";
 import {
   FRUITS,
@@ -510,21 +511,28 @@ function Columns({
   chosen,
   onChoose,
   boxH,
+  boxW,
 }: {
   v: TCView;
   canTake: boolean;
   chosen: number | null;
   onChoose: (c: number) => void;
   boxH: number;
+  /** 电脑大屏的中间区域宽度；手机和窄窗口不传 */
+  boxW?: number;
 }) {
+  if (boxW !== undefined) return <WideColumns v={v} canTake={canTake} chosen={chosen} onChoose={onChoose} boxH={boxH} boxW={boxW} />;
   const longest = Math.max(1, ...v.columns.map((c) => c.length));
   // 卡宽同时受屏幕宽度和中间区域高度限制：最长一列也要完整放下
   const byW = Math.floor((Math.min(window.innerWidth, 560) - 64) / 3);
   const byH = Math.floor((boxH - 26) / ((271 / 144) * (1 + 0.22 * (longest - 1))));
   const cw = Math.max(40, Math.min(104, byW, byH));
   const ch = Math.round((cw * 271) / 144);
-  // 每张往下错开多少：最多露出 42%（完整计分表），放不下时压缩，但至少露出 22%
-  const step = longest > 1 ? Math.max(ch * 0.22, Math.min(ch * 0.42, (boxH - ch - 26) / (longest - 1))) : 0;
+  // 每张往下错开多少：最多露出 43%（完整计分表），放不下时压缩，但至少露出 22%
+  const step = longest > 1 ? Math.max(ch * 0.22, Math.min(ch * 0.43, (boxH - ch - 26) / (longest - 1))) : 0;
+  // 一列太长、错开得不够露出两排计分数字：也折成几叠（牌会小一点，但数字都看得见）
+  const width = Math.min(window.innerWidth - 16, 604);
+  if (longest > 1 && step < ch * 0.42 && fitColumns(v.columns.map((c) => c.length), width, boxH).fits) return <WideColumns v={v} canTake={canTake} chosen={chosen} onChoose={onChoose} boxH={boxH} boxW={width} />;
   return (
     <div className="tc-columns" style={{ ["--cw" as string]: cw + "px" }}>
       {v.columns.map((col, i) => {
@@ -542,6 +550,46 @@ function Columns({
           >
             {col.map((c, j) => (
               <Card key={c} kind={KIND_OF[c]} className={"col" + (KIND_OF[c] >= FLIP ? " toucan" : "")} data-tc-card={c} style={{ top: j * step, width: cw }} />
+            ))}
+            {!col.length && <span className="tc-col-empty">空</span>}
+            {col.length > 0 && <span className="tc-col-n">{col.length} 张</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 电脑大屏的三列牌：牌按空间放到最大。一列太长时在同一个框里折成两三叠（从上到下、再从左到右），计分表始终完整露出 */
+function WideColumns({ v, canTake, chosen, onChoose, boxH, boxW }: { v: TCView; canTake: boolean; chosen: number | null; onChoose: (c: number) => void; boxH: number; boxW: number }) {
+  const { cw, rows } = fitColumns(v.columns.map((c) => c.length), boxW, boxH);
+  const ch = Math.round((cw * 271) / 144);
+  const step = Math.round(ch * WIDE_STEP);
+  const used = Math.min(rows, Math.max(1, ...v.columns.map((c) => c.length)));
+  return (
+    <div className="tc-columns wide" style={{ ["--cw" as string]: cw + "px" }}>
+      {v.columns.map((col, i) => {
+        const hot = canTake && col.length > 0;
+        const stacks = Math.max(1, Math.ceil(col.length / rows));
+        return (
+          <button
+            key={i}
+            type="button"
+            className={"tc-col" + (hot ? " hot" : "") + (chosen === i ? " chosen" : "") + (col.length ? "" : " empty")}
+            disabled={!hot}
+            onClick={() => onChoose(i)}
+            style={{ width: stacks * cw + (stacks - 1) * WIDE_STACK_GAP + WIDE_PAD * 2, height: ch + step * (used - 1) + WIDE_PAD * 2 }}
+            data-testid={`tc-col-${i}`}
+            aria-label={`${COL_NAMES[i]}：${col.map((c) => KIND_NAMES[KIND_OF[c]]).join("、") || "空"}`}
+          >
+            {col.map((c, j) => (
+              <Card
+                key={c}
+                kind={KIND_OF[c]}
+                className={"col" + (KIND_OF[c] >= FLIP ? " toucan" : "")}
+                data-tc-card={c}
+                style={{ top: WIDE_PAD + (j % rows) * step, left: WIDE_PAD + Math.floor(j / rows) * (cw + WIDE_STACK_GAP), width: cw }}
+              />
             ))}
             {!col.length && <span className="tc-col-empty">空</span>}
             {col.length > 0 && <span className="tc-col-n">{col.length} 张</span>}
@@ -659,11 +707,18 @@ function Table({ room, v, party }: { room: ReturnType<typeof useTCRoom>; v: TCVi
     setAfkTarget(null);
   };
   const boardRef = useRef<HTMLDivElement>(null);
+  const wide = useWide();
   const [boardH, setBoardH] = useState(360);
+  const [boardW, setBoardW] = useState(600);
+  const [sideW, setSideW] = useState(480);
   useEffect(() => {
     const el = boardRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(([e]) => setBoardH(e.contentRect.height));
+    const ro = new ResizeObserver(([e]) => {
+      setBoardH(e.contentRect.height);
+      setBoardW(e.contentRect.width);
+      setSideW(el.parentElement?.querySelector<HTMLElement>(".tc-opps")?.clientWidth ?? 480);
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -759,9 +814,15 @@ function Table({ room, v, party }: { room: ReturnType<typeof useTCRoom>; v: TCVi
   const oppTargetable = toucanMode && effective && tk === GIFT && pick?.kind === "group" && n > 2;
   const mySelectable = toucanMode && effective && tk === GIFT;
   const progress = Math.min(24, v.takes);
+  const kinds = (p: TCView["players"][number]) => groupCount(p.up) + (p.downCount ? 1 : 0);
+  const side = wide ? fitSide(order.map((seat) => kinds(v.players[seat])), kinds(meP), sideW, boardH) : null;
 
   return (
-    <div className="tc-table" data-testid="tc-table">
+    <div
+      className={"tc-table" + (wide ? " wide" : "")}
+      style={side ? { ["--ow" as string]: side.opp + "px", ["--mw" as string]: side.mine + "px", ["--or" as string]: side.ratio, ["--pw" as string]: pendingWidth(v.pending.length, sideW) + "px" } : undefined}
+      data-testid="tc-table"
+    >
       <header className="tc-top">
         <a className="tc-icon" href="/" aria-label="返回大厅">
           ‹
@@ -861,7 +922,7 @@ function Table({ room, v, party }: { room: ReturnType<typeof useTCRoom>; v: TCVi
             {hint}
           </span>
         </div>
-        <Columns v={v} canTake={myTurn && v.phase === "PLAY" && !room.pending} chosen={chosen} onChoose={(c) => (chosen === c ? take(c) : setChosen(c))} boxH={boardH - 40} />
+        <Columns v={v} canTake={myTurn && v.phase === "PLAY" && !room.pending} chosen={chosen} onChoose={(c) => (chosen === c ? take(c) : setChosen(c))} boxH={boardH - 40} boxW={wide ? boardW : undefined} />
       </section>
 
       <section className={"tc-mine" + (myTurn ? " turn" : "") + (groupCount(meP.up) + (meP.downCount ? 1 : 0) > 7 ? " many" : "") + (mySelectable ? " picking" : "")} style={{ ["--seat" as string]: SEAT_COLORS[v.me] }} data-tc-zone={`p${v.me}`}>

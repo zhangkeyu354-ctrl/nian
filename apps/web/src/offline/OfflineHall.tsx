@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { appReady, download, loadFiles, missingOf, sizeOf, type Files } from "./downloads.ts";
+import { appReady, cachedSnapshot, download, loadFiles, missingIn, sizeOf, type Files } from "./downloads.ts";
 import { OFFLINE_GAMES, type OfflineGame } from "./games.ts";
 import { lastTable } from "./saves.ts";
 import "./offline.css";
@@ -20,11 +20,12 @@ export function OfflineHall() {
   const lock = useRef(false);
 
   const check = async (f: Files) => {
-    const next: Record<string, number> = { hall: sizeOf(await missingOf(f.hall)) };
-    for (const g of OFFLINE_GAMES) next[g.id] = sizeOf(await missingOf(f.games[g.id] ?? []));
+    const snap = await cachedSnapshot();
+    const next: Record<string, number> = { hall: sizeOf(missingIn(f.hall, snap)) };
+    for (const g of OFFLINE_GAMES) next[g.id] = sizeOf(missingIn(f.games[g.id] ?? [], snap));
     // 好几款共用同一批音效，合计时只算一次
     const all = new Map([...f.hall, ...Object.values(f.games).flat()].map(x => [x[0], x]));
-    next.all = sizeOf(await missingOf([...all.values()]));
+    next.all = sizeOf(missingIn([...all.values()], snap));
     setLeft(next);
   };
   useEffect(() => {

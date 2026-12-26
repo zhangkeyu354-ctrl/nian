@@ -86,8 +86,9 @@ export function Table({ snap, me, net, go, host, party, busy, swap, onEnd }: { s
     if (e.k === "recycle") { cue("gather"); if (l && a) was.seats.forEach((s, i) => { if (s.top !== null && !s.out) fly(a, { from: pile(i), to: home(i), w: l.w, face: cardAt(i), to0: back, ms: 520 }); }); }
   }), { look, frame, playing, shown, key, settled } = stage;
 
-  /** 按下的是哪个局面。同一个局面只送一次 */
+  /** 按下的是哪个局面。同一个局面只送一次。断线、服务器重启时刚送出的那一下可能丢了，接回来要能重新按 */
   const rung = useRef(-1), flipped = useRef(-1), state = useRef({ look, playing, talk }); state.current = { look, playing, talk };
+  useLayoutEffect(() => { rung.current = flipped.current = -1; }, [net.online, snap.waiting]);
   const screenBoard = () => { const s = shown.current, t = performance.now(); return t >= s.at || s.prev.board === s.board ? { board: s.board, react: t - s.at } : { board: s.prev.board, react: t - s.prev.at }; };
   const ring = () => {
     const s = state.current, seat = me >= 0 ? s.look.seats[me] : null, { board, react } = screenBoard();

@@ -82,6 +82,7 @@
     "perf:kb-tap": "tsx scripts/perf-kb-tap.ts",
     "verify:kb-seats": "tsx scripts/verify-kb-seats.ts",
     "verify:tc-browsers": "tsx scripts/verify-tc-browsers.ts",
+    "verify:tc-desktop": "tsx scripts/verify-tc-desktop.ts",
     "verify:nm-browsers": "tsx scripts/verify-nm-browsers.ts",
     "verify:wm-browsers": "tsx scripts/verify-wm-browsers.ts",
     "verify:wm-settings": "tsx scripts/verify-wm-settings.ts",

@@ -67,6 +67,39 @@ describe("抢铃房间（假钟）", () => {
     for (let i = 0; i < 1400 && !f.state().over; i++) f.wait(1000); expect(f.state().over).toBe(true); const r = halliGalliParty(f.store).result!(f.room.code)!; expect(r.finished).toBe(true); expect([...r.ranking!].sort()).toEqual(f.room.file.players.map((_, i) => i)); expect(f.room.file.tally.some(t => t.got > 0)).toBe(true);
   });
   it("派对再来一局沿用设置", () => { const f = offline(["甲", "乙"], 1, { mode: "party", pace: "slow" }), p = halliGalliParty(f.store), made = p.start([{ name: "甲" }, { name: "乙" }] as never, { addBots: 0, hostIndex: 0, settings: p.replaySettings!(f.room.code) } as never) as { code: string }; expect(f.store.get(made.code)!.file.settings).toMatchObject({ mode: "party", pace: "slow" }); });
+  it("同局面停服降版本重启后，重连仍可立即翻牌与按铃", () => {
+    const f = offline(["甲"], 2, { mode: "classic", pace: "slow", ending: "last", limit: 10 });
+    f.wait(1700);
+    f.state().turn = 0;
+    // 模拟全桌离线后从存档唤醒（进入 1200ms 缓冲窗口），在翻牌尚未落盘前停服并降低版本号
+    f.room.connections.clear(); f.room.tick();
+    const savedBefore = structuredClone(f.room.file);
+    f.room.connections.set(f.ids[0], 1); f.room.tick();
+    const board = f.state().board, turn = f.state().turn;
+    expect(turn).toBe(0);
+    // 玩家在 1200ms 缓冲期内请求翻牌：服务器返回 ok 并安排延迟翻牌，此时尚未落盘
+    expect(f.room.command(f.ids[0], { type: "FLIP", board }, false)).toEqual({});
+    expect(f.state().board).toBe(board);
+    f.room.stop();
+    // 写回停服前同局面存档且版本号降为 1，模拟重启读回旧版本号同局面
+    savedBefore.version = 1;
+    const restored = new HgRooms(f.dir);
+    const r2 = restored.get(f.room.code)!;
+    r2.file = structuredClone(savedBefore);
+    r2.save();
+    const restarted = new HgRooms(f.dir).get(f.room.code)!;
+    expect(restarted.file.version).toBe(1);
+    expect(restarted.file.state!.board).toBe(board);
+    restarted.connections.set(f.ids[0], 1);
+    restarted.tick();
+    expect(restarted.command(f.ids[0], { type: "FLIP", board }, false)).toEqual({});
+    f.wait(1250);
+    expect(restarted.file.state!.board).toBe(board + 1);
+    expect(restarted.file.version).toBe(2);
+    // 重启后同局面也允许重新按铃
+    expect(restarted.command(f.ids[0], { type: "RING", board: restarted.file.state!.board, react: 200, id: "after-restart" }, false)).toEqual({});
+    restarted.stop();
+  });
 });
 it("真实连接：入座、开局、测延迟；暗牌不外传；没轮到翻不了", { timeout: 15_000 }, async () => {
   const http = createServer(), io = new Server(http), store = attachHg(io, folder()); await new Promise<void>(res => http.listen(0, "127.0.0.1", res)); cleanup.push(async () => { await io.close(); }); const port = (http.address() as { port: number }).port;
