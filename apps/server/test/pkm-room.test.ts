@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { Server } from "socket.io";
 import { io as openSocket, type Socket } from "socket.io-client";
 import { afterEach, describe, expect, it } from "vitest";
+import { RETURN_MS } from "../src/empty-table.ts";
 import { attachPkm, PKM_TIMERS } from "../src/pkm-rooms.ts";
 import { pkmParty } from "../src/party-adapters/pkm.ts";
 import { attachParty } from "../src/party.ts";
@@ -65,6 +66,18 @@ async function move(sock: Socket, player: Seat, action: PkmRoomAction) {
 }
 
 describe("宝可梦普通房", () => {
+  it("全桌掉线后先回来的人不会触发代走，这一步至少再留 25 秒；时间本来就够的不变", async () => {
+    const { pkm, clock } = await lab();
+    const { room, seats } = pkm.create(false, ["甲", "乙"]), [a, b] = seats.map(x => x.playerId) as [string, string];
+    room.presence(a, 1); room.presence(b, 1);
+    const act = (i: number, action: PkmRoomAction) => room.act(seats[i]!.token, room.file.version, (room.file.seq[seats[i]!.playerId] ?? 0) + 1, action);
+    act(0, { type: "READY" }); act(1, { type: "READY" }); act(0, { type: "START", firstPlayerId: b });
+    const full = room.file.deadline!;
+    room.presence(a, -1); room.presence(b, -1); clock.now += 10_000; room.presence(a, 1); expect(room.file.deadline).toBe(full);
+    room.presence(a, -1); clock.now += 120_000; expect(room.tick()).toBe(false);
+    room.presence(a, 1); expect(room.tick()).toBe(false); clock.now += RETURN_MS - 1; expect(room.tick()).toBe(false);
+    clock.now += 1; expect(room.tick()).toBe(true);
+  });
   it("真实房号、在线确认、短房拒开局、两位准备、回座、暗抽与私有札记", async () => {
     const { pkm, dial } = await lab();
     const h = await dial(), g = await dial();
