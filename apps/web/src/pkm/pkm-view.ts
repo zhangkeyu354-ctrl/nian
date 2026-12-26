@@ -53,6 +53,15 @@ export function moveText(move: PkmAction, view: PkmGameView) {
 }
 
 /** Presentation only. Never use these helpers to decide rule legality. */
+/** 队伍里一只宝可梦离进化还差什么：差几点折扣；折扣够了就看目标牌在不在牌桌上（或自己的预订里）。 */
+export function evoProgress(card: PkmCard, bonuses: Record<PkmColor, number>, view: PkmGameView): { state: "final" | "short" | "wait" | "ready"; short: number } {
+  const evo = card.evolution;
+  if (!evo) return { state: "final", short: 0 };
+  const short = Math.max(0, evo.amount - bonuses[evo.color]);
+  if (short) return { state: "short", short };
+  const out = [...STAGES.flatMap(stage => view.market[stage]), ...(view.own?.reserved ?? [])].some(c => c?.dex === evo.toDex);
+  return { state: out ? "ready" : "wait", short: 0 };
+}
 export function blindDecks(view: PkmGameView) {
   return (view.legal?.reserves ?? []).flatMap(source => source.kind === "deck" ? [source.stage] : []);
 }

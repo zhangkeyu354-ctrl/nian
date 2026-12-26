@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { FanEntry } from "../../../../packages/splendor-pokemon/src/fan-types.ts";
-import type { PkmBall, PkmCard, PkmColor, PkmGameView, PkmStage, PkmTokens } from "../../../../packages/splendor-pokemon/src/types.ts";
+import type { PkmBall, PkmCard, PkmColor, PkmGameView, PkmPublicPlayer, PkmStage, PkmTokens } from "../../../../packages/splendor-pokemon/src/types.ts";
 import type { PkmRoomSnapshot } from "../../../../packages/shared/src/pkm-protocol.ts";
 import { cardArtSrc, ballSrc } from "./PkmArt.tsx";
-import { BALLS, BALL_NAME, COLORS, STAGE, blindDecks, captureCost, costText, fits, sameBalls, total, zeroBalls } from "./pkm-view.ts";
+import { BALLS, BALL_NAME, COLORS, STAGE, blindDecks, captureCost, costText, evoProgress, fits, sameBalls, total, zeroBalls } from "./pkm-view.ts";
 import type { PkmNet } from "./pkm-net.ts";
 import type { PkmBeat } from "./pkm-capture.ts";
 
@@ -169,7 +169,7 @@ function useTableMotion(view: PkmGameView, mySeat: string | null, motion: boolea
       for (const c of [...marketLeaving, ...capturedReservation]) {
         const from = rects.current.get(c.id);
         const reservedByMe = actor === mySeat && !!view.own?.reserved.some(r => r.id === c.id);
-        const target = reservedByMe && !landscape ? visibleRect(board.querySelector(".pkx-reserved")) ?? cardTarget : cardTarget;
+        const target = reservedByMe && !landscape ? visibleRect(board.querySelector(".pkx-side-res, .pkx-reserved")) ?? cardTarget : cardTarget;
         if (!from || !target) continue;
         const img = document.createElement("img");
         img.src = cardArtSrc(c.id, c.fanArt); img.alt = ""; img.className = "pkx-fly-card";
@@ -214,6 +214,51 @@ function useTableMotion(view: PkmGameView, mySeat: string | null, motion: boolea
   return { root, flyBall };
 }
 
+/** 平板：右栏操作区下面空着一大块，训练家板放那里展开。宽屏右栏是战报，横屏手机右栏太矮，都留在牌区下面。 */
+const SIDE_TEAM = "(min-width:700px) and (max-width:1099px) and (min-height:521px)";
+const sideTeamNow = () => typeof matchMedia !== "undefined" && matchMedia(SIDE_TEAM).matches;
+function watchSideTeam(change: () => void) {
+  if (typeof matchMedia === "undefined") return () => {};
+  const q = matchMedia(SIDE_TEAM);
+  // 旧版 iPad Safari 没有 addEventListener
+  if (!q.addEventListener) { q.addListener(change); return () => q.removeListener(change); }
+  q.addEventListener("change", change);
+  return () => q.removeEventListener("change", change);
+}
+
+/** 展开的训练家板：按折扣颜色分行，每只都摊开，下面写清楚进化成谁、要几点折扣、还差多少。 */
+function SideTeam({ me, view, trainer, inspect, selectedId, eligible, pick }: {
+  me: PkmPublicPlayer; view: PkmGameView; trainer: string; inspect: (c: PkmCard) => void;
+  selectedId?: string; eligible: (id: string) => boolean; pick: (c: PkmCard) => void;
+}) {
+  const reserved = view.own?.reserved ?? [];
+  return <section className="pkx-side" data-pkx-team="" aria-label="我的训练家板">
+    <header><img className="pkx-avatar" src={trainerSrc(trainer)} alt=""/><b>我的训练家板</b><small>{me.captured.length} 只 · 预订 {me.reservedCount}/3</small></header>
+    {!!reserved.length && <div className="pkx-side-row pkx-side-res" aria-label="我的预订">
+      <span className="pkx-side-head"><Ball color="master"/><b>预订</b></span>
+      <div className="pkx-side-cards">{reserved.map(c => <button type="button" key={c.id} className="pkx-side-card" data-pkm-reserved={c.id}
+        data-eligible={eligible(c.id)} aria-pressed={selectedId === c.id} onClick={() => pick(c)} aria-label={"已预订：" + c.name + (eligible(c.id) ? "，可以捕捉" : "")}>
+        <img className="pkx-side-art" src={cardArtSrc(c.id, c.fanArt)} alt=""/><small>{eligible(c.id) ? "可捕捉" : c.name}</small></button>)}</div>
+    </div>}
+    {COLORS.map(c => {
+      const team = me.captured.filter(x => x.bonus.color === c);
+      return <div key={c} className="pkx-side-row" data-color={c} data-empty={!team.length || undefined}>
+        <span className="pkx-side-head" role="img" aria-label={BALL_NAME[c] + "，永久折扣 " + me.bonuses[c]}><Ball color={c}/><b>+{me.bonuses[c]}</b></span>
+        <div className="pkx-side-cards">{team.length ? team.map(x => {
+          const evo = x.evolution, p = evoProgress(x, me.bonuses, view), art = evo ? evoArtId(evo.toDex) : undefined;
+          const note = p.state === "ready" ? "可进化" : p.state === "wait" ? "等出场" : p.state === "short" ? "差" + p.short : "不再进化";
+          return <button type="button" key={x.id} className="pkx-side-card" data-evo={p.state} onClick={() => inspect(x)}
+            aria-label={x.name + (evo ? "，进化成" + evo.toName + "需要" + BALL_NAME[evo.color] + "折扣" + evo.amount + "，" + (p.state === "wait" ? "折扣够了，" + evo.toName + "还没出场" : note) : "，不再进化")}>
+            <img className="pkx-side-art" src={cardArtSrc(x.id, x.fanArt)} alt=""/>
+            {evo && <span className="pkx-side-evo"><i>➜</i>{art ? <img src={cardArtSrc(art)} alt=""/> : <em>{evo.toName.slice(0, 1)}</em>}<b>{evo.amount}</b><Ball color={evo.color}/></span>}
+            <small>{note}</small>
+          </button>;
+        }) : <span className="pkx-side-none">还没有</span>}</div>
+      </div>;
+    })}
+  </section>;
+}
+
 export function PkxTable({ net, room, view, left, selected, select, open, openMore, showPlayer, inspectCard, capture, reserve, take, flash, beat, fan, motion }: {
   net: PkmNet; room: PkmRoomSnapshot; view: PkmGameView; left: number | null; selected: PkmCard | null;
   select: (card: PkmCard | null) => void; open: (kind: TableOverlay) => void; openMore: () => void; showPlayer: (id: string) => void;
@@ -223,6 +268,7 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
 }) {
   const { root, flyBall } = useTableMotion(view, room.mySeat, motion);
   const me = view.players.find(p => p.id === room.mySeat);
+  const sideTeam = useSyncExternalStore(watchSideTeam, sideTeamNow, () => false);
   const turnName = room.players.find(p => p.id === view.turnPlayerId)?.name ?? "同桌";
   const now = view.turnPlayerId === room.mySeat ? view.legal : null;
   const disable = net.busy || !net.online;
@@ -272,11 +318,12 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
     reset(); fixed.addEventListener("change", reset);
     return () => fixed.removeEventListener("change", reset);
   }, []);
-  // On portrait phones the action panel is below the cards: bring it up when there is something to confirm.
+  // On portrait phones the action panel is below the cards, on tablets it may be scrolled away above the trainer board:
+  // bring it into view when there is something to confirm.
   const dockRef = useRef<HTMLDivElement>(null);
   const needDock = isDiscard || tryEvolution || picked > 0 || !!selected;
   useEffect(() => {
-    if (!needDock || !matchMedia("(max-width:699px) and (orientation:portrait)").matches) return;
+    if (!needDock || !sideTeamNow() && !matchMedia("(max-width:699px) and (orientation:portrait)").matches) return;
     dockRef.current?.scrollIntoView({ block: "nearest", behavior: motion ? "smooth" : "auto" });
   }, [needDock, selected?.id, isDiscard, tryEvolution]);
   const myBonusAll = me?.bonuses ?? ({ red: 0, blue: 0, black: 0, pink: 0, yellow: 0 } as Record<PkmColor, number>);
@@ -333,7 +380,7 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
         {(["rare", "legendary"] as const).map(stage => <Tier key={stage} stage={stage} view={view} selected={selected} pick={pickCard} eligible={id => eligibleIds.has(id)} short={shortOf}/>)}
       </div>
       {view.fan && fan && <FanBoard view={view} mySeat={room.mySeat} fan={fan}/>}
-      {me && <section className="pkx-myboard" data-pkx-team="" aria-label="我的训练家板">
+      {me && !sideTeam && <section className="pkx-myboard" data-pkx-team="" aria-label="我的训练家板">
         <header><img className="pkx-avatar pkx-avatar-lg" src={trainerSrc(room.players.find(p => p.id === room.mySeat)?.trainer ?? "ash")} alt=""/><b>我的训练家板</b><small>队伍 {me.captured.length} 只 · 球 {total(me.balls)}/10 · 预订 {me.reservedCount}/3</small></header>
         <div className="pkx-myboard-cols">
           {COLORS.map(c => <button type="button" key={c} className="pkx-mycol" data-color={c} onClick={() => room.mySeat && showPlayer(room.mySeat)}
@@ -377,7 +424,7 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
         <span className="pkx-mine-cell" data-color="master" aria-label={"大师球：手里 " + myHeld.master + " 颗"}><span className="pkx-mine-top"><Ball color="master"/><b data-zero={!myHeld.master || undefined}>×{myHeld.master}</b></span><small>万能</small></span>
         <span className="pkx-mine-total" data-full={total(myHeld) >= 10 || undefined}>{total(myHeld)}/10</span>
       </div>
-      {!!view.own?.reserved.length && <div className="pkx-reserved" aria-label="我的预订">
+      {!sideTeam && !!view.own?.reserved.length && <div className="pkx-reserved" aria-label="我的预订">
         <small>预订</small>
         {view.own.reserved.map(card => <button type="button" key={card.id} className="pkx-res" data-pkm-reserved={card.id}
           aria-pressed={selected?.id === card.id} data-eligible={eligibleIds.has(card.id)} onClick={() => pickCard(card)}>
@@ -408,6 +455,8 @@ export function PkxTable({ net, room, view, left, selected, select, open, openMo
           </div>}
         {net.error && <p className="pkx-err" role="alert">{net.error}</p>}
       </div>
+      {me && sideTeam && <SideTeam me={me} view={view} trainer={room.players.find(p => p.id === room.mySeat)?.trainer ?? "ash"} inspect={inspectCard}
+        selectedId={selected?.id} eligible={id => eligibleIds.has(id)} pick={pickCard}/>}
       <div className="pkx-log" aria-label="最近的行动">
         <h4>最近的行动</h4>
         <ol>{room.notes.length ? [...room.notes].reverse().slice(0, 12).map(n => <li key={n.version}><b>{n.who}</b> {n.text}</li>)

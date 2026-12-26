@@ -1009,3 +1009,43 @@ button.pkx-deck:active { transform:translate(1px,1px); }
 .pkx-need { position:absolute; z-index:3; left:50%; top:-9px; transform:translateX(-50%); padding:0 5px; border-radius:99px;
   background:#e8432f; color:#fff; font:900 10px/15px system-ui,sans-serif; font-style:normal; white-space:nowrap;
   box-shadow:0 0 0 1.5px #fff, 0 2px 4px rgba(0,0,0,.3); pointer-events:none; animation:pkx-drop .25s ease-out; }
+
+/* ===== 平板：训练家板摊开放在右栏操作区下面（2026-12-26 玩家反馈：方便看进化）=====
+   只在 PkxTable 的 SIDE_TEAM 条件下渲染；每只下面写进化成谁、要几点折扣、还差多少。 */
+.pkx-side { padding:8px; border-radius:14px; background:rgba(4,22,58,.6); border:1.5px solid rgba(245,201,63,.4); display:grid; gap:6px; }
+.pkx-side > header { display:flex; align-items:center; gap:7px; }
+.pkx-side > header b { font-size:15px; font-weight:900; color:var(--gold); }
+.pkx-side > header small { margin-left:auto; font-size:12px; color:#b8cdf0; white-space:nowrap; }
+.pkx-side-row { display:grid; grid-template-columns:40px minmax(0,1fr); gap:6px; padding:6px; border-radius:10px; background:rgba(255,255,255,.06); }
+.pkx-side-row[data-empty] { padding-block:2px; }
+.pkx-side-head { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+.pkx-side-row[data-empty] .pkx-side-head { flex-direction:row; }
+.pkx-side-head .pkx-ball { width:26px; height:26px; }
+.pkx-side-row[data-empty] .pkx-ball { width:20px; height:20px; }
+.pkx-side-head b { font-size:15px; font-weight:900; color:var(--gold); }
+.pkx-side-cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px 5px; }
+.pkx-side-none { grid-column:1 / -1; align-self:center; font-size:12px; color:#9fb8e2; }
+.pkx-side-card { position:relative; display:flex; flex-direction:column; align-items:stretch; min-width:0; padding:0; overflow:hidden; border-radius:9px; border:2px solid #fff; background:#fff;
+  color:#10223f; cursor:pointer; transition:transform .12s; }
+.pkx-side-card:active { transform:scale(.95); }
+.pkx-side-art { display:block; width:100%; aspect-ratio:1 / .76; object-fit:cover; object-position:50% 30%; background:#e6f2fd; flex:1 0 auto; }
+.pkx-side-evo { display:flex; align-items:center; justify-content:center; gap:1px; height:22px; background:#eaf2ff; }
+.pkx-side-evo i { font-style:normal; font-size:8px; color:#4a5a74; }
+.pkx-side-evo img:not(.pkx-ball) { width:21px; height:21px; border-radius:5px; object-fit:cover; }
+.pkx-side-evo em { font-style:normal; font-size:11px; font-weight:900; }
+.pkx-side-evo b { font-size:13px; font-weight:900; margin-left:1px; }
+.pkx-side-evo .pkx-ball { width:14px; height:14px; }
+.pkx-side-card small { margin-top:auto; font-size:11px; line-height:17px; font-weight:900; text-align:center; white-space:nowrap; background:#10223f; color:#fff; }
+.pkx-side-card[data-evo="final"] small { background:#dfe7f3; color:#4a5a74; }
+.pkx-side-card[data-evo="wait"] small { background:#2b7a4b; }
+.pkx-side-card[data-evo="ready"] { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold), 0 0 12px rgba(245,201,63,.8); }
+.pkx-side-card[data-evo="ready"] small { background:var(--gold); color:#3a2600; }
+/* 预订的牌：点一下选中，和牌桌上的牌一样捕捉 */
+.pkx-side-res { background:rgba(123,75,181,.28); }
+.pkx-side-res .pkx-side-head b { color:#e2c9ff; font-size:12px; }
+.pkx-side-res small { overflow:hidden; text-overflow:ellipsis; background:#4b2f78; }
+.pkx-side-res .pkx-side-card[data-eligible="true"] { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold), 0 0 12px rgba(245,201,63,.8); }
+.pkx-side-res .pkx-side-card[data-eligible="true"] small { background:var(--gold); color:#3a2600; }
+.pkx-side-card[aria-pressed="true"] { border-color:#fff; box-shadow:0 0 0 3px #ff6a6a; }
+/* 选牌前后操作区高度不变，下面的训练家板就不会跳来跳去 */
+@media (min-width:700px) and (max-width:1099px) and (min-height:1100px) { .pkx-dock { min-height:152px; align-content:start; } }
