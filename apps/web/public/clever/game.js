@@ -21,14 +21,14 @@ const $ = (x) => document.querySelector(x),
   key = "clever.adults.v1";
 const titles = [
   "初代 · 经典",
-  "初代 · 挑战 I",
+  "初代 · 挑战",
   "二代 · 经典",
-  "二代 · 挑战 I",
+  "二代 · 挑战",
   "三代 · 经典",
-  "三代 · 挑战 I",
+  "三代 · 挑战",
   "四代 · 经典",
-  "四代 · 挑战 I",
-  "红狐 · Mixed",
+  "四代 · 挑战",
+  "红狐 · 混合",
 ];
 // 和 scripts/clever-art/art.mjs 里骰子的颜色一致
 const palette = {
@@ -504,6 +504,8 @@ function board(k, z) {
               );
             })
             .join("") +
+          // 红狐黄区三行不一样长，短的一行补空位，列奖励才对得上
+          "<u></u>".repeat(w - row.length) +
           (right.length ? "<em>" + badge(label(right[r]), lineDone(k, a, r)) + "</em>" : "")
         );
       })
@@ -639,7 +641,7 @@ function render(rolling = false, animateMove = false) {
           return `<div class="result${won && s.n > 1 ? " won" : ""}" style="--delay:${order * 100}ms">
         <div class="totalLine"><b>${s.n === 1 ? "单人挑战" : (won ? (winners.length > 1 ? "并列第一 · " : "胜者 · ") : "") + (net ? net.data.players[x.i].name : "玩家 " + (x.i + 1))}</b><strong>${x.total} 分</strong></div>
         <div class="values">${cs.map((k, i) => `<span ${css(k)}>${names[k]}区<b>${x.areas[i]}</b></span>`).join("")}</div>
-        <div class="foxMath">${icon("fox")}<span>${s.people[x.i].fox} 只狐狸 × 最低的${least}区 ${low} 分 = ${x.fox} 分</span></div>
+        <div class="foxMath">${icon("fox")}<span>${s.people[x.i].fox ? `${s.people[x.i].fox} 只狐狸 × 最低的${least}区 ${low} 分 = ${x.fox} 分` : "没有狐狸，不另外加分"}</span></div>
         </div>`;
         })
         .join("")}
@@ -683,7 +685,7 @@ function render(rolling = false, animateMove = false) {
     { length: s.max },
     (_, i) =>
       `<li class="${i + 1 < s.round ? "passed" : i + 1 === s.round ? "here" : ""}">${i + 1 === s.round ? icon("loco") : ""}<b>${i + 1}</b></li>`,
-  ).join("")}</ol><span class="who">${s.n === 1 ? "单人" : "玩家 " + (s.who + 1) + " / " + s.n}</span>
+  ).join("")}</ol><span class="who${s.n === 1 ? " solo" : ""}">${s.n === 1 ? "单人" : "玩家 " + (s.who + 1) + " / " + s.n}</span>
   <div class="stock">${stock}</div><span class="tally" role="img" aria-label="狐狸 ${p.fox} 只">${icon("fox")}${p.fox}</span><strong>${sc.total}<small> 分</small></strong></div>
   <div class="table">
     <aside>
@@ -839,14 +841,18 @@ function preview(m) {
     (m.k === "blue" && m.d >= 0 && s.id >> 1 !== 3
       ? "，蓝白合计 " + m.v
       : "") +
-    '</p><p class="delta"><strong>' +
-    (delta > 0 ? "+" : delta < 0 ? "−" : "") +
-    Math.abs(delta) +
-    "</strong> 分<small>" +
-    before.total +
-    " 变成 " +
-    after.total +
-    "</small></p></div></div>";
+    '</p><p class="delta">' +
+    (delta
+      ? "<strong>" +
+        (delta > 0 ? "+" : "−") +
+        Math.abs(delta) +
+        "</strong> 分<small>" +
+        before.total +
+        " 变成 " +
+        after.total +
+        "</small>"
+      : "这一笔先不加分") +
+    "</p></div></div>";
   if (prizes.length)
     text +=
       '<div class="ride"><span>奖励</span>' +
@@ -855,7 +861,10 @@ function preview(m) {
   const mini = (list) =>
     list
       .map((d) =>
-        die(d).replace("<button ", "<div ").replace("</button>", "</div>"),
+        die(d)
+          .replace("<button ", "<div ")
+          .replace("</button>", "</div>")
+          .replace(/ (toTray|keep) /, " "),
       )
       .join("");
   if (tray.length)

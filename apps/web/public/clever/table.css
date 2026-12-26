@@ -45,6 +45,8 @@ header button, header a, .controls button, dialog button, article button, .board
   white-space: nowrap;
   transition: background-color 0.15s, transform 0.12s;
 }
+/* 漫黑只有一个字重，小字加一圈细描边才压得住底色 */
+header button, header a, .controls button, dialog button, article button, .magnify, .badge.tint, .values span, .die small, .score small, .who, .totalLine { -webkit-text-stroke: 0.35px; }
 button:active { transform: translateY(2px); }
 .controls button.gold, dialog .gold, article .gold {
   color: #fff1d0;
@@ -85,6 +87,7 @@ header .fox {
   align-items: center;
   gap: 22px;
   min-height: 52px;
+  white-space: nowrap;
   padding: 0 20px;
   margin-bottom: 12px;
   flex: none;
@@ -197,14 +200,15 @@ h3 b { font: 400 21px/1 var(--num); }
 .cell b { font-weight: 400; }
 .cell .pen { font: 400 1.32em/1 var(--hand); rotate: -5deg; }
 .cell.done { background: color-mix(in srgb, var(--c) 34%, var(--paper)); }
-.cell.done .ink { opacity: 0.42; }
+.cell.done .ink { opacity: 0.3; }
 .cell.legal { cursor: pointer; z-index: 1; background: #fffaea; }
 .cell svg { position: absolute; pointer-events: none; overflow: visible; fill: none; stroke: var(--ink); stroke-linecap: round; stroke-dasharray: 100; }
 .cell .cross { width: min(76%, 34px); height: min(82%, 34px); stroke-width: 4.6; }
 .cell .ring { left: -3px; top: calc((100% - var(--strip, 0px)) / 2); translate: 0 -50%; width: calc(100% + 6px); height: min(100% - var(--strip, 0px) + 6px, 54px); stroke-width: 2.4; }
 .cell .ring use { vector-effect: non-scaling-stroke; }
 .cell.legal .ring:last-of-type { stroke: var(--red); stroke-width: 3; animation: draw 0.42s ease-out backwards; }
-.cell.target { background: #ffe08a; z-index: 2; }
+.cell.target { background: #ffd23f !important; z-index: 2; }
+body:has(.confirm[open]) .legal:not(.target) .ring:last-of-type { opacity: 0; }
 .cell.stamp .cross, .cell.stamp .ring { animation: draw 0.34s ease-out backwards; }
 .cell.stamp .pen { animation: pop 0.3s; }
 .cell.stamp { animation: ink-in 0.5s; }
@@ -277,14 +281,14 @@ em.foot { align-self: start; min-height: 27px; }
 dialog { width: min(92vw, 430px); max-height: 88svh; overflow: auto; padding: 24px 26px 22px; border: 0; color: var(--ink); background: var(--paper) url(art/paper-v1.webp); background-blend-mode: soft-light; box-shadow: 0 0 0 2.5px var(--ink); border-radius: 5px; }
 dialog[open] { animation: rise 0.2s ease-out; }
 dialog::backdrop { background: #0d1530a8; }
-dialog h2 { margin: 0 0 12px; font: 400 26px/1.15 var(--title); letter-spacing: 0.02em; }
+dialog h2 { margin: 0 0 12px; font: 400 26px/1.15 var(--label); letter-spacing: 0.02em;  -webkit-text-stroke: 0.5px; }
 dialog p { margin: 8px 0; }
 dialog footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 dialog footer button { min-width: 96px; padding-block: 11px; font-size: 19px; }
 dialog > button { display: block; width: 100%; margin: 9px 0; padding-block: 12px; text-align: left; white-space: normal; }
 label { display: block; margin-top: 14px; font-weight: 600; }
 select { display: block; width: 100%; margin: 6px 0; }
-dialog.confirm::backdrop { background: #0d153052; }
+dialog.confirm::backdrop { background: #0d15303d; }
 dialog.confirm h2 { display: none; }
 .proof { display: flex; align-items: center; gap: 18px; }
 .proof .die { width: 82px; flex: none; pointer-events: none; }
@@ -316,7 +320,7 @@ dialog:has(.manual) footer { position: sticky; bottom: -22px; margin: 6px -26px 
 
 /* 终点站 */
 .arrival { flex: none; align-self: center; width: 100%; max-width: 1000px; margin: 8px 0 24px; display: grid; grid-template-columns: 38% 1fr; background: var(--paper); border: 3px solid var(--ink); border-radius: 5px; }
-.finishArt { background: url(art/express-v1.webp) 71% center / auto 100% var(--rail); min-height: 560px; max-height: 100svh; position: sticky; top: 0; display: flex; align-items: flex-end; padding: 0 0 26px 22px; }
+.finishArt { background: url(art/express-v1.webp) 71% center / auto 100% var(--rail); min-height: 560px; max-height: calc(100svh - 70px); position: sticky; top: 0; display: flex; align-items: flex-end; padding: 0 0 26px 22px; }
 .finishArt div { padding: 9px 22px 10px; background: var(--ink); color: #fdeecb; box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 5px #fdeecb; font: 400 30px/1.1 var(--title); letter-spacing: 0.16em; text-indent: 0.16em; }
 .receipt { padding: 26px 34px 24px; min-width: 0; }
 .receipt h1 { margin: 0; font: 400 46px/1.05 var(--title); }
@@ -339,14 +343,14 @@ dialog:has(.manual) footer { position: sticky; bottom: -22px; margin: 6px -26px 
 /* 联机 */
 .network { padding: 8px 12px; text-align: center; font-weight: 600; background: var(--red); color: #fff1d0; }
 .rail { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 6px 12px; background: var(--ink); color: #fdeecb; font-size: 14px; font-weight: 600; }
-.rail:empty { display: none; }
+.network:empty, .rail:empty { display: none; }
 .rail div { display: flex; gap: 14px; overflow: auto; }
 .rail span { white-space: nowrap; opacity: 0.8; }
 .rail .current { opacity: 1; color: #ffc64a; }
 .rail button { padding: 5px 10px; border: 1.5px solid #fdeecb90; border-radius: 3px; background: none; white-space: nowrap; }
 .boarding { width: min(100%, 480px); margin: 5svh auto; padding: 0 28px 24px; text-align: center; background: var(--paper); border: 3px solid var(--ink); border-radius: 5px; }
 .boarding .train { margin: 0 -28px 20px; height: clamp(140px, 28svh, 250px); background: url(art/express-v1.webp) center 33% / cover; border-bottom: 3px solid var(--ink); }
-.boarding h2 { margin: 0; font: 400 26px/1.2 var(--title); }
+.boarding h2 { margin: 0; font: 400 26px/1.2 var(--label);  -webkit-text-stroke: 0.5px; }
 .boarding h1 { margin: 4px 0; font: 400 64px/1 var(--num); letter-spacing: 0.1em; text-indent: 0.1em; color: var(--red); }
 .boarding form { text-align: left; }
 .boarding input, .boarding select { display: block; width: 100%; margin: 6px 0 0; padding: 12px; border: 1.5px solid var(--ink); border-radius: 4px; background: #fffaea; font: 600 17px/1.3 var(--text); }
@@ -397,13 +401,15 @@ dialog:has(.manual) footer { position: sticky; bottom: -22px; margin: 6px -26px 
   .line .here svg { width: 25px; height: 17px; top: 1px; }
   .line b { font-size: 11px; }
   .stock { gap: 7px; }
+  .score:has(.stock b:nth-child(3)) { gap: 6px; }
+  .score:has(.stock b:nth-child(3)) .who.solo { display: none; }
   .stock b, .tally { gap: 3px; font-size: 16px; }
   .stock .badge { width: 20px; height: 20px; font-size: 12px; }
   .tally svg { width: 20px; height: 20px; }
   .score strong { min-width: 0; font-size: 28px; }
   .score small { font-size: 13px; }
   .table { display: flex; flex-direction: column-reverse; gap: 6px; max-height: none; }
-  aside { flex: 0.6 0 auto; }
+  aside { flex: 0.6 0 auto; position: sticky; bottom: 0; z-index: 5; background: var(--sand) url(art/paper-v1.webp); }
   .sheet { flex: 1 0 auto; gap: 5px; }
   section { padding: 4px 6px 6px; }
   h3 { margin-bottom: 3px; }
@@ -460,8 +466,8 @@ dialog:has(.manual) footer { position: sticky; bottom: -22px; margin: 6px -26px 
   .edition3 .rack .tray { width: min(68%, 12svh); }
   .edition3 section.blue { grid-area: 1/2/3/3; }
   .edition3 .cell { font-size: 15px; }
-  .sheet.edition3 .matrix { gap: 2px; --h: clamp(18px, 3svh, 30px); }
-  .sheet.edition3 .hinted { --strip: 12px; --h: clamp(28px, 4.3svh, 40px); }
+  .sheet.edition3 .matrix { gap: 2px; --h: clamp(17px, 2.75svh, 30px); }
+  .sheet.edition3 .hinted { --strip: 12px; --h: clamp(27px, 3.9svh, 40px); }
   .edition3 .hinted small .badge { font-size: 11px; }
   .edition3 .hinted small .badge svg { width: 10px; height: 10px; }
   .edition3 .hinted small .badge.foxy svg { width: 11px; height: 11px; }
@@ -499,6 +505,12 @@ dialog:has(.manual) footer { position: sticky; bottom: -22px; margin: 6px -26px 
   .values b { font-size: 24px; }
   .rail { justify-content: flex-start; gap: 8px; padding: 4px 6px; font-size: 13px; }
   .rail div { gap: 8px; }
+  /* 联机多一条房间栏，盘和骰子都让一点，保证一屏放得下 */
+  body:has(.rail:not(:empty)) main { min-height: calc(100svh - 40px); }
+  body:has(.rail:not(:empty)) .sheet .matrix { --h: clamp(17px, 3.1svh, 34px); }
+  body:has(.rail:not(:empty)) .sheet .hinted { --h: clamp(27px, 4.2svh, 44px); }
+  body:has(.rail:not(:empty)) .die { max-width: 6.2svh; }
+  body:has(.rail:not(:empty)) .tray { width: min(60%, 10svh); }
 }
 @media (max-width: 759px) and (max-height: 720px) {
   header { height: 40px; }
@@ -517,7 +529,7 @@ dialog:has(.manual) footer { position: sticky; bottom: -22px; margin: 6px -26px 
 }
 @media (max-width: 379px) {
   header .fox { display: none; }
-  .line li, .line li:before { width: 19px; }
+  .line li, .line li:before { width: 18px; }
   .score { gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
