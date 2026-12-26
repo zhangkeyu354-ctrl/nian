@@ -78,8 +78,8 @@ def wreath():
     return f
 def specs(c="#2a2b33", dark=None, k=1.0, z=None, square=False):
     def f(kind):
-        x, zz, r = EYE[kind]; r *= 1.28 * k; g = mat(dark, .05, 0, 1) if dark else mat("#eaf6ff", .02, 0, 1, 0, 0, 0, .06)
-        for s in (-1, 1): ring((s * max(x, r * 1.12), -1.24, zz), r, .035, mat(c, .25, 0, .6), (pi / 2, 0, 0), (1, 1, 1)); ball((s * max(x, r * 1.12), -1.235, zz), r, g, (1, .05, 1)); tube([(s * (max(x, r * 1.12) + r), -1.24, zz), (s * 1.03, -1.12, zz + .03), (s * 1.06, -.4, zz + .04)], .03, mat(c, .25, 0, .6))
+        x, zz, r = EYE[kind]; r *= 1.28 * k; g = dark and mat(dark, .05, 0, 1)
+        for s in (-1, 1): ring((s * max(x, r * 1.12), -1.24, zz), r, .035, mat(c, .25, 0, .6), (pi / 2, 0, 0), (1, 1, 1)); ball((s * max(x, r * 1.12), -1.235, zz), r, g, (1, .05, 1)) if g else None; tube([(s * (max(x, r * 1.12) + r), -1.24, zz), (s * 1.03, -1.12, zz + .03), (s * 1.06, -.4, zz + .04)], .03, mat(c, .25, 0, .6))
         q = max(x, r * 1.12) - r; tube([(-q, -1.24, zz + .04), (0, -1.27, zz + .1), (q, -1.24, zz + .04)], .032, mat(c, .25, 0, .6)) if q > .01 else None
     f.kind = True; return f
 def patch():

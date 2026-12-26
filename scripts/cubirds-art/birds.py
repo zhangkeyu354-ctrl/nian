@@ -37,7 +37,7 @@ def eye(x, z, r, kind, open_=.85, gaze=(0, 0), tilt=0, low=0, pupil=.56):
     """眼球、瞳孔、眼皮。open_ 1 睁圆，0 闭上；tilt 正数是凶，负数是委屈；low 是下眼皮抬多高"""
     b = have(); s = 1 if x > 0 else -1; ball((0, 0, 0), r, mat(IRIS[kind], .12, 0, 1)); g = Vector((gaze[0], -1, gaze[1])).normalized()
     if open_ > .08:
-        ball(g * r * .52, r * pupil, mat("#0b0b10", .05, 0, 1), (1.12, 1.12, 1.12)); ball(g * r * .97 + Vector((-r * .2, -.06 * r, r * .24)), r * .15, mat("#ffffff", .2, 0, 0, 0, 0, 1.6)); ball(g * r * 1.02 + Vector((r * .17, -.04 * r, -r * .16)), r * .07, mat("#ffffff", .2, 0, 0, 0, 0, 1.0))
+        ball(g * r * (math.sqrt(1 - .9216 * pupil ** 2) - .577 * pupil), r * pupil, mat("#0b0b10", .05, 0, 1), (1.12, 1.12, 1.12)); ball(g * r * .97 + Vector((-r * .2, -.06 * r, r * .24)), r * .15, mat("#ffffff", .2, 0, 0, 0, 0, 1.6)); ball(g * r * 1.02 + Vector((r * .17, -.04 * r, -r * .16)), r * .07, mat("#ffffff", .2, 0, 0, 0, 0, 1.0))
     def lune(a0, a1, R):
         t = np.linspace(a0, a1, 24)[:, None]; f = np.linspace(.0, pi, 36)[None]; P = np.stack([R * np.cos(f) * np.ones_like(t), -R * np.sin(f) * np.cos(t), R * np.sin(f) * np.sin(t)], -1); o = mesh(*grid(P, False), mat(LID[kind], .5, 0, .15)); q = o.modifiers.new("s", "SOLIDIFY"); q.thickness = r * .09; q.offset = 1; return o
     top = -.62 + open_ * 1.75; put(lune(pi * .75, top, r * 1.05), rot=(0, -s * tilt, 0))

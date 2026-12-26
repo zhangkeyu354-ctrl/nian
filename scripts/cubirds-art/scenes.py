@@ -32,12 +32,12 @@ def cover(px, py, W_, low, high):
     """玩法一眼看懂：两头同一种鸟，把中间的夹得瞪大了眼"""
     studio(px, py, W_, (0, 0, 0), samples=72, tilt=4); H = W_ * py / px; mesh([(-20, 5, -20), (20, 5, -20), (20, 5, 20), (-20, 5, 20)], [(0, 1, 2, 3)], mat("#5bb8ea", .9), False)
     for x, z, k, s in ((-.3, .33, 1.3, 1), (.27, .38, 1.1, 2), (.44, .05, 1.2, 3), (-.46, 0, 1.0, 4)): cloud(x * W_, 4.8, z * H, k, mat("#8dd0f2", .9), s)
-    z1, z2 = -H * .5 + .72, H * .5 - 2.72; rail(z2, 1.6, 1, 40); rail(z1, -1.2, 1.12, 40)
+    z1, z2 = -H * .5 + .72, H * .5 - 2.62; rail(z2, 1.6, 1, 40); rail(z1, -1.2, 1.12, 40)
     for r, row, y, z, gap, k in ((0, high, 1.6, z2, 2.42, 1), (1, low, -1.2, z1, 2.62, 1.12)):
         for j, (kind, i, look) in enumerate(row): sit(kind, i, (j - (len(row) - 1) / 2) * gap, z, k, y, **look)
 P1, P2 = ("parrot", 5, dict(turn=.55, gaze=(.45, 0), tilt=.3)), ("parrot", 0, dict(turn=-.55, gaze=(-.45, 0), tilt=.3, gape=.5))
 O = lambda i, t, g: ("owl", i, dict(turn=t, gaze=(g, 0), open_=(1, 1), wide=1.16, pupil=.42))
-HIGH = [("robin", 1, {}), ("flamingo", 3, dict(turn=.4)), ("magpie", 3, {}), ("toucan", 1, dict(turn=-.5)), ("warbler", 2, dict(turn=-.4))]
+HIGH = [("robin", 1, {}), ("flamingo", 2, dict(turn=.4, open_=(.9, .9))), ("magpie", 3, {}), ("toucan", 1, dict(turn=-.5)), ("warbler", 2, dict(turn=-.4))]
 def draw(n, out):
     clear()
     if n[0] == "k": token(int(n[1]))

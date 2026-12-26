@@ -16,7 +16,7 @@ export const measure = (p: Page) => p.evaluate(() => {
   const box = (q: string) => { const e = app.querySelector(q); return e && seen(e) ? e.getBoundingClientRect() : null; }, cross = (a: DOMRect | null, b: DOMRect | null) => a && b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
   if (!sheet) { const parts = [".fn-top", ".fn-foes", ".fn-strip", ".fn-fence", ".fn-mine", ".fn-hand", ".fn-dock"]; parts.forEach((a, i) => parts.slice(i + 1).forEach(b => { if (cross(box(a), box(b))) bad.push(`${a} 压住 ${b}`); })); }
   // 手牌各堆不能互相压；每张牌至少露出一条边
-  const st = [...app.querySelectorAll(".fn-stack")].map(e => e.getBoundingClientRect()); st.forEach((r, i) => { if (i && r.left < st[i - 1].right - 1) bad.push("两堆手牌压在一起"); });
+  const st = [...app.querySelectorAll(".fn-stack")].map(e => e.getBoundingClientRect()); st.forEach((r, i) => { if (i && r.top < st[i - 1].bottom - 4 && r.left < st[i - 1].right - 1) bad.push("两堆手牌压在一起"); });
   for (const row of app.querySelectorAll(".fn-row")) { const x = [...row.querySelectorAll(":scope > .fn-card")].map(e => e.getBoundingClientRect().left); x.forEach((v, i) => { if (i && v - x[i - 1] < 6) bad.push(`第 ${(row as HTMLElement).dataset.row} 排挤得看不清 ${Math.round(v - x[i - 1])}`); }); }
   return [...new Set(bad)];
 });
