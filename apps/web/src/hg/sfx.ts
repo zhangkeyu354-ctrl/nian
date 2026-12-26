@@ -1,6 +1,6 @@
 import { onVoiceLevels } from "../voice/levels.ts";
 
-/** 音效全部在手机上现算：第一次触摸时先做好铃声和“嗒”，其余趁空做完。按下去就有声，不用下载。 */
+/** 音效全部在手机上现算：进页面后趁空一个个算好，按下去就有声，不用下载，也不会卡住第一下。 */
 type Make = (rate: number) => Float32Array<ArrayBuffer>;
 const TAU = Math.PI * 2;
 function make(seconds: number, rate: number, fn: (t: number, i: number) => number) { const a = new Float32Array(Math.round(seconds * rate)), fade = rate * .004; for (let i = 0; i < a.length; i++) a[i] = fn(i / rate, i) * Math.min(1, (a.length - i) / fade); return a; }
@@ -33,14 +33,18 @@ const read = (key: string) => { try { return localStorage.getItem(key) === "1"; 
 export const remember = (key: string, on: boolean) => { try { if (on) localStorage.setItem(key, "1"); else localStorage.removeItem(key); } catch { /* 无痕模式 */ } };
 export const recall = read;
 let muted = read(KEY), talking = false, ctx: AudioContext | undefined, master: GainNode | undefined, turn = 0;
-const bank = new Map<Clip, AudioBuffer>();
+const RATE = 32000, raw = new Map<Clip, Float32Array<ArrayBuffer>>(), bank = new Map<Clip, AudioBuffer>();
+function sound(c: Clip) { let a = raw.get(c); if (!a) raw.set(c, a = MAKERS[c](RATE)); return a; }
+/** 趁空把声音算好，一次一个 */
+let warming = false;
+export function warmAudio() { if (warming) return; warming = true; const rest = Object.keys(MAKERS) as Clip[], next = () => { const c = rest.shift(); if (!c) return; try { sound(c); } catch { /* 少一种声音不影响玩 */ } setTimeout(next, 30); }; setTimeout(next, 60); }
 export const isMuted = () => muted;
 /** 开着语音聊天时音效放轻，免得盖住说话 */
 const level = () => { if (master) master.gain.value = muted ? 0 : talking ? .5 : 1; };
 onVoiceLevels(l => { talking = Object.keys(l).length > 0; level(); });
 export function setMuted(v: boolean) { muted = v; remember(KEY, v); level(); if (!v) primeAudio(); }
 
-function bake(c: Clip) { if (!ctx || bank.has(c)) return bank.get(c); const data = MAKERS[c](ctx.sampleRate), b = ctx.createBuffer(1, data.length, ctx.sampleRate); b.copyToChannel(data, 0); bank.set(c, b); return b; }
+function bake(c: Clip) { if (!ctx || bank.has(c)) return bank.get(c); const data = sound(c), b = ctx.createBuffer(1, data.length, RATE); b.copyToChannel(data, 0); bank.set(c, b); return b; }
 /** 在手势里解锁手机音频 */
 export function primeAudio() {
   if (muted) return;
@@ -48,7 +52,7 @@ export function primeAudio() {
     if (!ctx) {
       ctx = new AudioContext({ latencyHint: "interactive" }); master = ctx.createGain(); level();
       const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -8; limit.knee.value = 6; limit.ratio.value = 7; limit.attack.value = .002; limit.release.value = .12; master.connect(limit).connect(ctx.destination);
-      bake("bell"); bake("tok"); const rest = (Object.keys(MAKERS) as Clip[]).filter(c => !bank.has(c)); const next = () => { const c = rest.shift(); if (!c) return; try { bake(c); } catch { /* 少一种声音不影响玩 */ } setTimeout(next, 12); }; setTimeout(next, 30);
+      warmAudio();
     }
     if (ctx.state !== "running") void ctx.resume().catch(() => {});
   } catch { /* 不支持 Web Audio 的设备仍可继续游戏 */ }

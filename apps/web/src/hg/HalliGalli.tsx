@@ -11,12 +11,12 @@ import { A, Face, images } from "./Face.tsx";
 import { createRoom, seatKey, useHgRoom, type HgNet } from "./net.ts";
 import { Confirm, Sheet } from "./parts.tsx";
 import { Rules, Strip } from "./Rules.tsx";
-import { buzz, canBuzz, cue, isMuted, primeAudio, recall, remember, setBuzz, setMuted } from "./sfx.ts";
+import { buzz, canBuzz, cue, isMuted, primeAudio, recall, remember, setBuzz, setMuted, warmAudio } from "./sfx.ts";
 import { Table } from "./Table.tsx";
 import { MODE_TEXT, short } from "./words.ts";
 
 function Shell({ code, party, tools, children, stage, root, live, mode }: { code?: string; party?: boolean; mode?: Mode; tools?: ReactNode; children: ReactNode; stage: string; root?: RefObject<HTMLElement | null>; live?: boolean }) {
-  const [leaving, setLeaving] = useState(false), [rules, setRules] = useState(false), own = useRef<HTMLElement>(null), ref = root ?? own;
+  const [leaving, setLeaving] = useState(false), [rules, setRules] = useState(false), own = useRef<HTMLElement>(null), ref = root ?? own; useEffect(warmAudio, []);
   // 微信内置浏览器的 100dvh 会比看得见的高，用实际高度；派对房由外壳给 --app-h。
   useEffect(() => {
     if (party) return; const set = () => { const h = Math.round(window.innerHeight); if (h) ref.current?.style.setProperty("--app-h", h + "px"); };
