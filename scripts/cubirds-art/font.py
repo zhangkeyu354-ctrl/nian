@@ -5,4 +5,4 @@ root = pathlib.Path(__file__).parents[2]; text = set("0123456789 +−/，。、�
 for f in [*(root / "apps/web/src/fn").glob("*.ts*"), *(root / "packages/cubirds/src").glob("*.ts")]: text |= {c for c in f.read_text("utf8") if "\u4e00" <= c <= "\u9fff"}
 def cut(src, out, chars):
     out = root / "apps/web/public/assets/fn" / out; subprocess.run([sys.executable, "-m", "fontTools.subset", src, "--text=" + "".join(sorted(chars)), "--flavor=woff2", f"--output-file={out}"], check=True); print(out.name, len(chars), "字", out.stat().st_size)
-cut(sys.argv[1], "title.woff2", text); cut(sys.argv[2], "num.woff2", set("0123456789-–−+·:/× "))
+cut(sys.argv[1], "title.woff2", text); subprocess.run([sys.executable, "-m", "fontTools.subset", sys.argv[1], "--unicodes=*", "--flavor=woff2", f"--output-file={root / 'apps/web/public/assets/fn/title-all.woff2'}"], check=True); cut(sys.argv[2], "num.woff2", set("0123456789-–−+·:/× "))
