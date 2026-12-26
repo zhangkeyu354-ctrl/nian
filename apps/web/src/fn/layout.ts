@@ -13,7 +13,7 @@ export function piles(hand: readonly number[]): Pile[] { const m = new Map<numbe
 /** 手牌：牌尽量大，堆里露出一条边，堆和堆之间留缝。高度够、堆又多时排两行。 */
 export function spread(ps: readonly Pile[], W: number, H: number, ratio = 88 / 63) {
   const lay = (rows: number) => {
-    const cut = Math.ceil(ps.length / rows), lines = Array.from({ length: rows }, (_, r) => ps.slice(r * cut, (r + 1) * cut)), gap = cut > 6 ? W < 330 ? 2 : 5 : cut > 4 ? 7 : 12; let w = Math.min(((H + 6) / rows - 6) / ratio - 26 / ratio, 150), step = .2;
+    const cut = Math.ceil(ps.length / rows), lines = Array.from({ length: rows }, (_, r) => ps.slice(r * cut, (r + 1) * cut)), gap = cut > 6 ? W < 330 ? 2 : 5 : cut > 4 ? 7 : 12; let w = Math.min(((H + 6) / rows - 6) / ratio - (H > 150 ? 36 : 28) / ratio, 150), step = .2;
     for (; w > 28; w -= 1) { step = w > 64 ? .2 : w > 50 ? .17 : w > 38 ? .13 : .1; if (lines.every(l => l.length * w + l.reduce((a, p) => a + Math.min(p.cards.length, 10) - 1, 0) * w * step + (l.length - 1) * gap <= W)) break; }
     return { w: Math.floor(w), step: w * step, gap, cut };
   };
