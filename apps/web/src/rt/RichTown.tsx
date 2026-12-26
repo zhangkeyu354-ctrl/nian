@@ -51,6 +51,35 @@ function Pick<T extends string|number|boolean>({label,value,options,disabled,cha
  return <div className="rt-pick" role="group" aria-label={label}><span>{label}</span><div>{options.map(([v,t])=><button key={String(v)} type="button" aria-pressed={v===value} disabled={disabled&&v!==value} onClick={()=>{if(!disabled&&v!==value)change(v)}}>{t}</button>)}</div></div>
 }
 
+/** Only the game surface is covered on touch-device portrait screens. The party bar stays usable. */
+function LandscapePrompt({party,openRoom}:{party:boolean;openRoom:()=>void}){
+ return <div className="rt-rotate" data-testid="rt-landscape-prompt" role="region" aria-label="横屏游玩提示">
+  <div className="rt-rotate-card">
+   <svg className="rt-rotate-art" viewBox="0 0 250 145" aria-hidden="true" fill="none" stroke="#26222c" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round">
+    <g transform="rotate(-9 54 75)">
+     <rect x="23" y="17" width="62" height="113" rx="11" fill="#fffcf3"/>
+     <rect x="30" y="29" width="48" height="80" rx="4" fill="#bade9d"/>
+     <path d="M37 92v-8l9-7 8 7v8m2 0V69l8-8 9 8v23" strokeWidth="2.6" fill="#ffca40"/>
+     <path d="M45 22h17m-15 98h13" strokeWidth="3"/>
+    </g>
+    <path d="M96 47c13-18 30-24 49-18" stroke="#e8503a" strokeWidth="6"/>
+    <path d="m136 17 13 15-18 7" stroke="#e8503a" strokeWidth="6"/>
+    <g transform="rotate(5 181 86)">
+     <rect x="113" y="51" width="123" height="72" rx="12" fill="#fffcf3"/>
+     <rect x="129" y="58" width="99" height="58" rx="5" fill="#bade9d"/>
+     <path d="M136 98c13 0 18-26 31-26s17 22 34 22 16-13 23-18" stroke="#fffcf3" strokeWidth="12"/>
+     <path d="M135 100c14-1 19-26 32-26s17 22 34 22 16-13 23-18" strokeWidth="2.5" strokeDasharray="2 5"/>
+     <path d="M151 77v-7l8-7 8 7v8m25 16v-12l9-8 8 8v12" strokeWidth="2.6" fill="#ffca40"/>
+     <path d="M121 78v17" strokeWidth="3"/>
+    </g>
+   </svg>
+   <h2>请横屏游玩</h2>
+   <p>把手机横过来，就能看到完整的小镇棋盘和操作区。</p>
+   {party?<p className="rt-rotate-note">上方的「房间」按钮仍可使用</p>:<div className="rt-rotate-actions"><button type="button" onClick={openRoom}>房间选项</button><a className="rt-btn" href="/">回大厅</a></div>}
+  </div>
+ </div>
+}
+
 export function RichTown(credentials:{code?:string;token?:string}={}){
  const feed=useRef<RichFeed|null>(null),room=useRichRoom(credentials,feed),s=room.snapshot;
  const frame=useRef<HTMLIFrameElement>(null),[board,setBoard]=useState<Board|null>(null),opened=useRef(0);
@@ -95,6 +124,7 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
   <iframe ref={frame} className="rt-board" src="/rich-town.html?v=1" title="大富翁棋盘" allow="autoplay"/>
   <TokenRoomLifecycle socket={room.socketRef.current} game="rt" code={s?.code??""} host={host&&!s?.party} party={s?.party} tokenKey={"rt-seat-"+(s?.code??"")} buttonClass="rt-btn" actionTarget="#rt-room-actions" mySeatId={me?.id??null} players={s?.players} inGame={!!s?.playing}>
   {s?.playing&&!board&&<p className="rt-loading" role="status">正在铺开地图…</p>}
+  {s?.playing&&<LandscapePrompt party={s.party} openRoom={()=>setMenu(true)}/>}
   {s?.playing&&!room.online&&<p className="rt-off" role="status">连接断了，正在重新连…</p>}
   {!s?.playing&&<div className="rt-front">
    <picture className="rt-cover"><img src={WIDE} alt=""/></picture>

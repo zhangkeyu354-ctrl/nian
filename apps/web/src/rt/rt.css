@@ -54,3 +54,21 @@
 .rt-looks img,.rt-looks i{width:40px;height:40px}.rt-looks b{font:400 17px/1.2 var(--hand);white-space:nowrap}.rt-looks small{grid-column:1/-1;font-size:12.5px;white-space:normal}.rt-looks small[data-off]{color:var(--dim)}
 .rt-looks em{position:absolute;right:5px;top:-9px;max-width:80%;padding:1px 6px 2px;border-radius:8px;color:#fff;font-style:normal;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(orientation:portrait) and (max-width:700px){.rt-looks>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* 对局横屏引导只覆盖大富翁自己的游戏区，不在候场或电脑显示。 */
+.rt-rotate{display:none}
+@media (orientation:portrait) and (max-width:700px) and (pointer:coarse), (orientation:portrait) and (max-width:700px) and (hover:none){
+ .rt-app[data-playing] .rt-board{visibility:hidden}
+ .rt-app[data-playing] .rt-rotate{position:absolute;inset:0;z-index:4;display:grid;place-items:center;overflow:auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#dff1d2}
+ .rt-rotate-card{width:min(100%,320px);display:grid;justify-items:center;gap:12px;background:var(--paper);border:3px solid var(--ink);border-radius:21px 15px 23px 17px/16px 22px 15px 22px;box-shadow:0 6px 0 #26222c30;padding:20px 18px 24px;text-align:center}
+ .rt-rotate-art{display:block;width:min(100%,230px);height:auto;max-height:150px}
+ .rt-app .rt-rotate-card h2{font:400 clamp(28px,8vw,34px)/1.2 var(--hand);background:#ffc52e;border:2.6px solid var(--ink);border-radius:var(--wob);padding:6px 15px 9px}
+ .rt-rotate-card p{font-size:15px;line-height:1.6;max-width:245px}
+ .rt-rotate-card .rt-rotate-note{font-size:13px;color:var(--dim)}
+ .rt-rotate-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;margin-top:4px}
+ .rt-rotate-actions>*{min-width:98px}
+ .rt-app[data-playing] .rt-back{z-index:5;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))}
+ .rt-app[data-playing]:has(.rt-back) .rt-rotate{padding-bottom:90px}
+ .rt-app[data-playing] .rt-off{z-index:5;top:max(8px,env(safe-area-inset-top));bottom:auto}
+ @media(max-height:670px){.rt-rotate-card{padding:12px 14px 17px;gap:9px}.rt-rotate-art{max-height:120px}}
+}
