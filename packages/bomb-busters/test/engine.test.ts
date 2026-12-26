@@ -32,6 +32,18 @@ describe("发线", () => {
       for (const x of s.gear) expect(m.ban ?? []).not.toContain(x.id);
     }
   });
+  it.each(MISSIONS.map(m => [m.id, m.name] as const))("%i %s：发出来的装备都有机会解锁（反馈 #4687）", id => {
+    for (let n = 2; n <= 5; n++) for (let g = 0; g < 60; g++) {
+      if (!fits(mission(id), n)) continue;
+      const s = setup(n, { mission: id, captain: 0 }, rng(g * 131 + n)), all = [...s.stands.flatMap(x => x.wires), ...(s.nano?.wires ?? [])], can = (v: number, k: number) => v !== s.danger && all.filter(w => w.c === "b" && w.v === v).length >= k;
+      // 牌堆里剩下的也要查：工具箱夹层会从那里再抽两件
+      for (const x of [...s.gear, ...(s.gear.some(q => q.id === "Y") ? s.pile.map(q => ({ id: q, open: false, used: false, lock: undefined, down: false })) : [])]) { if (x.open || x.down) continue; const [a, b] = x.id.split("-"); expect(x.id === "Y" ? all.filter(w => w.c === "y").length >= 2 : can(+a, b ? 4 : 2), `${n} 人发到 ${x.id}`).toBe(true); if (x.lock) expect(can(x.lock, 2)).toBe(true); }
+      if (mission(id).gear === undefined && id !== 71) expect(s.gear).toHaveLength(n);
+      // 18 关的雷达是单独摆的，不从牌堆拿
+      if (mission(id).gear !== "radar") expect(new Set([...s.gear.map(q => q.id), ...s.pile]).size).toBe(s.gear.length + s.pile.length);
+    }
+  });
+  it("3 关：拿掉 11、12 号装备，对讲机留着", () => { const seen = new Set<string>(); for (let g = 0; g < 200; g++) for (const x of setup(5, { mission: 3, captain: 0 }, rng(g)).gear) seen.add(x.id); expect([...seen].map(Number).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); });
   it("双黄线标记不会重复，红线位置在标出来的里面", () => { const s = setup(4, { mission: 8, captain: 0 }, rng(3)); for (const w of s.stands.flatMap(x => x.wires)) if (w.c !== "b") expect(s.markers[w.c === "r" ? "red" : "yellow"].map(m => m.v)).toContain(w.v); });
 });
 
