@@ -24,7 +24,7 @@ def cut(src, dst, chars):
     subset.save_font(f, web + '/art/' + dst, o)
     print(dst, len(chars), '字，缺', miss)
 
-cut('ZCOOLQingKeHuangYou-Regular.ttf', 'title-v1.woff2', ''.join(sorted(set('聪明绝顶终局结算点站第掷狐狸快车银盘选骰准备再额外行动领取黄蓝绿橙紫粉灰青棕白重收抛光改点任'))))
-cut('LXGWMarkerGothic-Regular.ttf', 'label-v1.woff2', han)
+cut('ZCOOLQingKeHuangYou-Regular.ttf', 'title-v2.woff2', ''.join(sorted(set('聪明绝顶终局结算点站第掷狐狸快车银盘选骰准备再额外行动领取黄蓝绿橙紫粉灰青棕白重收抛光改点任连锁最后一轮轮到你了'))))
+cut('LXGWMarkerGothic-Regular.ttf', 'label-v2.woff2', han)
 cut('BarlowCondensed-Bold.ttf', 'num-v1.woff2', ''.join(map(chr, range(32, 127))) + '×≥≤−±½·–')
 cut('CaveatBrush-Regular.ttf', 'hand-v1.woff2', '0123456789+-')

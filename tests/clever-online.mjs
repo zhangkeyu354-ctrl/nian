@@ -37,7 +37,17 @@ try {
   await a.locator(".legal").first().click();
   if (await a.locator("[data-a^=pick]").count())
     await a.locator("[data-a^=pick]").first().click();
+  // 房主落笔，另一台也要看到骰子重掷的演出
+  await b.evaluate(() => {
+    window.inkSeen = 0;
+    const clear = CanvasRenderingContext2D.prototype.clearRect;
+    CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+      window.inkSeen++;
+      return clear.apply(this, args);
+    };
+  });
   await a.click("dialog [data-a=ok]");
+  await b.waitForFunction(() => window.inkSeen > 5);
   await b.waitForFunction(
     () => JSON.parse(window.render_game_to_text()).state.step === 1,
   );

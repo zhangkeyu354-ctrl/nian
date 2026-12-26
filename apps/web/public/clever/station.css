@@ -1,6 +1,6 @@
 /* 《聪明绝顶》选桌页。字体、纸纹、骰子和 table.css 共用 art/ 里的图。 */
-@font-face { font-family: "Clever Title"; src: url(art/title-v1.woff2) format("woff2"); font-display: swap; }
-@font-face { font-family: "Clever Label"; src: url(art/label-v1.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Clever Title"; src: url(art/title-v2.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Clever Label"; src: url(art/label-v2.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: "Clever Num"; src: url(art/num-v1.woff2) format("woff2"); font-display: swap; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body {

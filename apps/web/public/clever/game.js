@@ -15,6 +15,7 @@ import {
 } from "./engine.js";
 import boards from "./data.js";
 import { icon, ring, cross } from "./ink.js";
+import * as fx from "./fx.js";
 const $ = (x) => document.querySelector(x),
   main = $("main"),
   dlg = $("dialog"),
@@ -84,6 +85,107 @@ function sound(win = false) {
     o.start(t);
     o.stop(t + 0.2);
   }
+}
+fx.useAudio(() => {
+  if (muted || !window.AudioContext) return null;
+  return (audio ??= new AudioContext());
+});
+const calm = () =>
+  fast || matchMedia("(prefers-reduced-motion:reduce)").matches;
+let shown = null, // 画面上现在是哪个局面，演出靠它和新局面对比
+  combo = 0;
+/** 对比前后两个局面，决定演哪些 */
+function stage(prior, claimed, rolling) {
+  if (!prior || prior.id !== s.id || prior.n !== s.n) return;
+  if (rolling && $(".felt")) fx.roll($(".felt"));
+  const w = prior.who,
+    p0 = prior.people[w],
+    p1 = s.people[w];
+  if (prior.round !== s.round || prior.lead !== s.lead || prior.who !== s.who) {
+    combo = 0;
+    if (prior.round !== s.round)
+      fx.depart(s.round === s.max ? "最后一轮" : "第 " + s.round + " 轮");
+    else if (s.n > 1)
+      fx.turn(
+        net
+          ? net.seat === s.who
+            ? "轮到你了"
+            : "轮到 " + net.data.players[s.who].name.replace(/[<&]/g, "")
+          : "轮到玩家 " + (s.who + 1),
+        score(s, p1).total - score(prior, p0).total,
+        p1.fox - p0.fox,
+      );
+    return;
+  }
+  const cells = [];
+  let area = "";
+  for (const k of colors(s.id))
+    p1.grid[k].forEach((row, r) =>
+      row.forEach((v, i) => {
+        if (v === p0.grid[k][r][i]) return;
+        const el = $('main [data-a="cell:' + k + ":" + r + ":" + i + '"]');
+        if (el) cells.push(el);
+        area = k;
+      }),
+    );
+  if (!cells.length) {
+    if (rolling) combo = 0;
+    return;
+  }
+  // 从奖励队列里填的算连锁，自己选骰填的重新数
+  combo = p0.q.length ? combo + 1 : 1;
+  const edges = [...document.querySelectorAll(".sheet em")];
+  const fresh = edges.filter(
+    (el, i) => !claimed[i] && el.querySelector(".claimed"),
+  );
+  const lines = fresh.map((em) => {
+    const e = em.getBoundingClientRect(),
+      foot = em.classList.contains("foot");
+    return [...em.parentElement.querySelectorAll(".cell")].filter((c) => {
+      const b = c.getBoundingClientRect();
+      return foot
+        ? Math.abs(b.left + b.width / 2 - e.left - e.width / 2) < b.width / 2
+        : Math.abs(b.top + b.height / 2 - e.top - e.height / 2) < b.height / 2;
+    });
+  });
+  const sources = [
+    ...cells.flatMap((c) => [...c.querySelectorAll(".badge")]),
+    ...fresh.map((em) => em.querySelector(".badge")),
+  ];
+  const won = [];
+  for (const k of Object.keys(p1.stock))
+    for (let i = p0.stock[k] || 0; i < p1.stock[k]; i++)
+      won.push({ text: names[k], to: $('.stock [data-k="' + k + '"]') });
+  for (let i = p0.fox; i < p1.fox; i++)
+    won.push({ text: "狐狸", to: $(".tally"), fox: true });
+  for (const x of p1.q.slice(Math.max(0, p0.q.length - 1))) {
+    const k = x.split(".")[0];
+    won.push({
+      text: label(k),
+      to: $(".sheet section." + k) || $(".sheet"),
+      area: true,
+      color: palette[k],
+    });
+  }
+  const gains = won.map((g) => {
+    const i = sources.findIndex((el) =>
+      el?.getAttribute("aria-label").startsWith(g.text),
+    );
+    const from = i < 0 ? cells[0] : sources.splice(i, 1)[0];
+    return { ...g, from, html: badge(g.text), color: g.color || "#f7a90f" };
+  });
+  const before = score(prior, p0).total,
+    after = score(s, p1).total;
+  fx.mark({
+    cells,
+    color: palette[area],
+    delta: after - before,
+    before,
+    after,
+    gains,
+    lines,
+    combo,
+  });
 }
 function modal(title, body, accept, fn) {
   dlg.className = title === "确认落笔" ? "confirm" : "";
@@ -330,7 +432,8 @@ function captureDice() {
   );
 }
 function settle(previous, rolling) {
-  if (fast || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  if (calm()) return;
+  let tray, slot;
   if (rolling)
     document.querySelectorAll(".rolling .die .pips").forEach((el, n) => {
       const landed = el.style.getPropertyValue("--v");
@@ -349,7 +452,9 @@ function settle(previous, rolling) {
     if (!a || !b.width) return;
     let x = a.left - b.left,
       y = a.top - b.top;
-    if (Math.abs(x) + Math.abs(y) > 6 && !rolling)
+    if (Math.abs(x) + Math.abs(y) > 6 && !rolling) {
+      tray ||= el.closest(".tray");
+      slot ||= el.closest(".slot");
       el.animate(
         [
           {
@@ -380,7 +485,9 @@ function settle(previous, rolling) {
           fill: "backwards",
         },
       );
+    }
   });
+  fx.arrive(tray, slot);
 }
 /** 这一区是打叉，还是写数字 */
 const crossed = (b) =>
@@ -529,6 +636,11 @@ narrow.addEventListener("change", () => {
 function render(rolling = false, animateMove = false) {
   const greyScroll = $(".dense .matrix")?.scrollLeft || 0;
   const previous = captureDice();
+  const prior = shown;
+  const claimed = [...document.querySelectorAll(".sheet em")].map(
+    (el) => !!el.querySelector(".claimed"),
+  );
+  shown = structuredClone(s);
   let p = player(s),
     q = p.q[0],
     sc = score(s),
@@ -646,6 +758,8 @@ function render(rolling = false, animateMove = false) {
         })
         .join("")}
       <footer><a href="station.html">返回选桌</a>${net ? (net.seat === 0 ? btn("rematch", "再来一局", "gold") : "等待房主再开") : btn("setup", "再来一局", "gold")}</footer></div></article>`;
+    if (animateMove && prior && prior.phase !== "end" && !calm())
+      fx.finale($(".arrival"), s.n === 1);
     return;
   }
   const slots = [0, 1, 2]
@@ -661,7 +775,9 @@ function render(rolling = false, animateMove = false) {
   const stock = Object.entries(p.stock)
     .map(
       ([k, v]) =>
-        "<b>" +
+        '<b data-k="' +
+        k +
+        '">' +
         badge(names[k]) +
         " " +
         (k === "joker" ? p.jokers.join("/") || 0 : v) +
@@ -740,10 +856,13 @@ function render(rolling = false, animateMove = false) {
       $(".score .who").textContent = "轮到你了";
     }
   }
-  if (animateMove) settle(previous, rolling);
+  if (animateMove) {
+    settle(previous, rolling);
+    if (!calm()) stage(prior, claimed, rolling);
+  }
 }
 function commit(msg, rolling = false) {
-  if (rolling && !muted && window.AudioContext) {
+  if (rolling && calm() && !muted && window.AudioContext) {
     audio ??= new AudioContext();
     for (let i = 0; i < 9; i++) {
       let t = audio.currentTime + 0.035 + i * 0.043;
@@ -767,7 +886,7 @@ function commit(msg, rolling = false) {
   } catch {
     notice = "本机无法保存进度";
   }
-  sound(!!player(s).q.length || s.phase === "end");
+  if (calm()) sound(!!player(s).q.length || s.phase === "end");
   render(rolling, true);
   if (innerWidth < 760 && s.phase === "end") scrollTo(0, 0);
 }
@@ -891,59 +1010,6 @@ function preview(m) {
     if (s.phase === "end") return;
     if (s.who !== previousSeat) return;
     if (!fast) {
-      if (
-        (delta || np.q.length || gains.length) &&
-        !matchMedia("(prefers-reduced-motion:reduce)").matches
-      ) {
-        let target = $(".stamp");
-        let rect = target.getBoundingClientRect();
-        // 检票钳打下来的碎纸片，颜色跟着这一区走
-        for (let i = 0; i < 12; i++) {
-          let node = document.createElement("i");
-          node.className = "spark";
-          node.style.left = rect.left + rect.width / 2 + "px";
-          node.style.top = rect.top + rect.height / 2 + "px";
-          node.style.background = i % 3 ? palette[m.k] : "#fdeecb";
-          document.body.append(node);
-          const angle = i * 2.4,
-            far = 24 + (i % 5) * 11;
-          const x = Math.cos(angle) * far,
-            y = Math.sin(angle) * far * 0.6;
-          node.animate(
-            [
-              { transform: "none", opacity: 1 },
-              {
-                transform: `translate(${x}px,${y - 26}px) rotate(${i * 70}deg)`,
-                opacity: 1,
-                offset: 0.4,
-                easing: "ease-in",
-              },
-              {
-                transform: `translate(${x * 1.25}px,${y + 46}px) rotate(${i * 190}deg)`,
-                opacity: 0,
-              },
-            ],
-            { duration: 720 + i * 20, easing: "ease-out" },
-          ).onfinish = () => node.remove();
-        }
-        if (delta) {
-          const tag = document.createElement("i");
-          tag.className = "gain";
-          tag.textContent = (delta > 0 ? "+" : "−") + Math.abs(delta);
-          tag.style.left = rect.left + rect.width / 2 + "px";
-          tag.style.top = rect.top + "px";
-          document.body.append(tag);
-          tag.animate(
-            [
-              { transform: "translate(-50%,0) rotate(-8deg) scale(.5)", opacity: 0 },
-              { transform: "translate(-50%,-70%) rotate(-8deg) scale(1.1)", opacity: 1, offset: 0.2 },
-              { transform: "translate(-50%,-80%) rotate(-8deg)", opacity: 1, offset: 0.75 },
-              { transform: "translate(-50%,-120%) rotate(-8deg)", opacity: 0 },
-            ],
-            { duration: 1150, easing: "ease-out" },
-          ).onfinish = () => tag.remove();
-        }
-      }
       const line = $(".controls [role=status]");
       const previous = line.textContent;
       const change = delta ? (delta > 0 ? "+" : "") + delta + " 分" : "已落笔";
@@ -966,7 +1032,7 @@ function preview(m) {
       setTimeout(() => {
         if (!dlg.open)
           scrollTo({ top: 0, behavior: fast ? "instant" : "smooth" });
-      }, 360);
+      }, calm() ? 360 : 1500);
   });
 }
 function choose(list) {
@@ -1215,7 +1281,7 @@ if (onlineMode) {
             }
           }
           main.classList.remove("waiting");
-          sound(!!player(s).q.length || s.phase === "end");
+          if (calm()) sound(!!player(s).q.length || s.phase === "end");
           render(rolling, true);
         },
         (message) => (main.textContent = message),
@@ -1224,4 +1290,7 @@ if (onlineMode) {
     .catch(() => {
       main.textContent = "无法连接，请刷新页面重试";
     });
-} else render(true);
+} else {
+  render(true);
+  if (!calm()) fx.roll($(".felt") || main);
+}
