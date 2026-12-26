@@ -5,11 +5,23 @@ const MEDIA = "off-media";
 export const loadFiles = async (): Promise<Files> => (await fetch("/offline/files.json")).json();
 export const sizeOf = (files: File[]) => files.reduce((n, f) => n + f[1], 0);
 
-/** 还没存好（或内容已更新）的文件 */
-export async function missingOf(files: File[]): Promise<File[]> {
+export type CachedSnapshot = { have: Map<string, string>; real: Set<string> };
+
+/** 一次性读取已下载清单与 CacheStorage 键集，避免逐款检查时反复扫描数千条缓存 */
+export async function cachedSnapshot(): Promise<CachedSnapshot> {
   const have = new Map((JSON.parse(localStorage.getItem("off:have") ?? "[]")) as [string, string][]);
   const cache = await caches.open(MEDIA), real = new Set((await cache.keys()).map(r => decodeURI(new URL(r.url).pathname)));
-  return files.filter(([p, , h]) => have.get(p) !== h || !real.has(p));
+  return { have, real };
+}
+
+/** 结合已读取的快照判断还没存好（或内容已更新）的文件 */
+export function missingIn(files: File[], snap: CachedSnapshot): File[] {
+  return files.filter(([p, , h]) => snap.have.get(p) !== h || !snap.real.has(p));
+}
+
+/** 还没存好（或内容已更新）的文件 */
+export async function missingOf(files: File[]): Promise<File[]> {
+  return missingIn(files, await cachedSnapshot());
 }
 /** 素材平时由 GitHub 提供；那边打不开（或给的不完整）时改由网站自己给 */
 async function get([path, size]: File): Promise<Response> {
@@ -24,13 +36,13 @@ async function get([path, size]: File): Promise<Response> {
   throw new Error("下载中断了，已经下好的不会丢，再点一次接着下。");
 }
 export async function download(files: File[], onBytes: (done: number) => void) {
-  const todo = [...await missingOf(files)], cache = await caches.open(MEDIA), have = new Map((JSON.parse(localStorage.getItem("off:have") ?? "[]")) as [string, string][]);
+  const snap = await cachedSnapshot(), todo = [...missingIn(files, snap)], cache = await caches.open(MEDIA), have = snap.have;
   let done = sizeOf(files) - sizeOf(todo); onBytes(done);
   const note = () => localStorage.setItem("off:have", JSON.stringify([...have]));
   let failed: unknown = null, n = 0;
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let f = todo.shift(); f && !failed; f = todo.shift()) {
-      try { await cache.put(encodeURI(f[0]), await get(f)); have.set(f[0], f[2]); done += f[1]; onBytes(done); if (++n % 20 === 0) note(); } catch (e) { failed = e; }
+      try { await cache.put(encodeURI(f[0]), await get(f)); have.set(f[0], f[2]); done += f[1]; onBytes(done); if (++n % 50 === 0) note(); } catch (e) { failed = e; }
     }
   }));
   note();

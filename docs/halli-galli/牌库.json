@@ -1,0 +1,333 @@
+{
+ "classic": {
+  "total": 56,
+  "fruits": [
+   "banana",
+   "strawberry",
+   "lime",
+   "plum"
+  ],
+  "copiesByCount": {
+   "1": 5,
+   "2": 3,
+   "3": 3,
+   "4": 2,
+   "5": 1
+  }
+ },
+ "junior": {
+  "total": 56,
+  "colors": 8,
+  "happyPerColor": 6,
+  "sadPerColor": 1
+ },
+ "extreme": {
+  "total": 72,
+  "fruitGroups": [
+   {
+    "fruits": [
+     "banana"
+    ],
+    "copies": 4
+   },
+   {
+    "fruits": [
+     "strawberry"
+    ],
+    "copies": 4
+   },
+   {
+    "fruits": [
+     "lime"
+    ],
+    "copies": 4
+   },
+   {
+    "fruits": [
+     "plum"
+    ],
+    "copies": 4
+   },
+   {
+    "fruits": [
+     "banana",
+     "strawberry"
+    ],
+    "copies": 4
+   },
+   {
+    "fruits": [
+     "banana",
+     "lime"
+    ],
+    "copies": 4
+   },
+   {
+    "fruits": [
+     "banana",
+     "plum"
+    ],
+    "copies": 4
+   },
+   {
+    "fruits": [
+     "strawberry",
+     "lime"
+    ],
+    "copies": 4
+   },
+   {
+    "fruits": [
+     "strawberry",
+     "plum"
+    ],
+    "copies": 4
+   },
+   {
+    "fruits": [
+     "lime",
+     "plum"
+    ],
+    "copies": 4
+   },
+   {
+    "fruits": [
+     "banana",
+     "strawberry",
+     "lime"
+    ],
+    "copies": 6
+   },
+   {
+    "fruits": [
+     "banana",
+     "strawberry",
+     "plum"
+    ],
+    "copies": 6
+   },
+   {
+    "fruits": [
+     "banana",
+     "lime",
+     "plum"
+    ],
+    "copies": 6
+   },
+   {
+    "fruits": [
+     "strawberry",
+     "lime",
+     "plum"
+    ],
+    "copies": 6
+   }
+  ],
+  "animals": {
+   "monkey": 3,
+   "elephant": 3,
+   "pig": 2
+  }
+ },
+ "party": {
+  "total": 56,
+  "groups": [
+   {
+    "fruit": "plum",
+    "color": "purple",
+    "instrument": "singing",
+    "special": true,
+    "copies": 2
+   },
+   {
+    "fruit": "banana",
+    "color": "red",
+    "instrument": "guitar",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "banana",
+    "color": "yellow",
+    "instrument": "guitar",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "banana",
+    "color": "green",
+    "instrument": "guitar",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "banana",
+    "color": "red",
+    "instrument": "saxophone",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "banana",
+    "color": "yellow",
+    "instrument": "saxophone",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "banana",
+    "color": "green",
+    "instrument": "saxophone",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "banana",
+    "color": "red",
+    "instrument": "drums",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "banana",
+    "color": "yellow",
+    "instrument": "drums",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "banana",
+    "color": "green",
+    "instrument": "drums",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "strawberry",
+    "color": "red",
+    "instrument": "guitar",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "strawberry",
+    "color": "yellow",
+    "instrument": "guitar",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "strawberry",
+    "color": "green",
+    "instrument": "guitar",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "strawberry",
+    "color": "red",
+    "instrument": "saxophone",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "strawberry",
+    "color": "yellow",
+    "instrument": "saxophone",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "strawberry",
+    "color": "green",
+    "instrument": "saxophone",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "strawberry",
+    "color": "red",
+    "instrument": "drums",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "strawberry",
+    "color": "yellow",
+    "instrument": "drums",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "strawberry",
+    "color": "green",
+    "instrument": "drums",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "lime",
+    "color": "red",
+    "instrument": "guitar",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "lime",
+    "color": "yellow",
+    "instrument": "guitar",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "lime",
+    "color": "green",
+    "instrument": "guitar",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "lime",
+    "color": "red",
+    "instrument": "saxophone",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "lime",
+    "color": "yellow",
+    "instrument": "saxophone",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "lime",
+    "color": "green",
+    "instrument": "saxophone",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "lime",
+    "color": "red",
+    "instrument": "drums",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "lime",
+    "color": "yellow",
+    "instrument": "drums",
+    "special": false,
+    "copies": 2
+   },
+   {
+    "fruit": "lime",
+    "color": "green",
+    "instrument": "drums",
+    "special": false,
+    "copies": 2
+   }
+  ]
+ }
+}
