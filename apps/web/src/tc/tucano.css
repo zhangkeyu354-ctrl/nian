@@ -352,9 +352,9 @@
 .tc-table.wide .tc-mine.turn:has(+ .tc-dock:empty) { border-color: var(--seat); }
 .tc-table.wide .tc-dock:empty { display: none; }
 .tc-table.wide .tc-dock .tc-err { flex-basis: 100%; }
-.tc-table.wide .tc-pending { border: 0; padding: 0; gap: 10px; }
-.tc-table.wide .tc-pending .tc-card.sm { width: 42px; }
-.tc-table.wide .tc-toucan-bar { flex: 1; min-width: 210px; }
+.tc-table.wide .tc-pending { border: 0; padding: 0; gap: 6px; }
+.tc-table.wide .tc-pending .tc-card.sm { width: var(--pw); }
+.tc-table.wide .tc-toucan-bar { flex: 1; min-width: 180px; }
 .tc-table.wide .tc-toucan-bar > .tc-card { display: none; }
 /* 播报放在右下，不挡左边正要挑的三列牌 */
 .tc-table.wide .tc-show { position: absolute; top: auto; bottom: 92px; left: auto; right: calc(14px + var(--side) / 2); transform: translateX(50%); max-width: min(560px, 42%); padding: 10px 18px; animation-name: tc-show-wide; }

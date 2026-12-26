@@ -11,6 +11,8 @@ export const WIDE_STACK_GAP = 8;
 const COL_GAP = 18;
 /** 卡面原图不大，再放大就糊了 */
 const MAX_COL = 210;
+/** 最小的窗口、水果又最多时，右边的牌缩到这么小为止 */
+const MIN_SIDE = 19;
 
 export function useWide() {
   const [wide, setWide] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.(WIDE_QUERY).matches);
@@ -51,13 +53,14 @@ export function fitSide(opps: number[], mine: number, sideW: number, boxH: numbe
   // 底部操作区最高时（用巨嘴鸟）约 122，一直给它留着，牌就不会忽大忽小
   const room = boxH - 122;
   const mineH = (w: number) => block(mine, w, sideW - 34, 10, 10) + 62;
-  for (let opp = 90; opp > 26; opp -= 1) {
+  for (let opp = 90; opp >= MIN_SIDE; opp -= 1) {
     const oppH = opps.reduce((a, n) => a + Math.max(74, block(n, opp, sideW - 100, 8, 9) + 24) + 8, 0);
-    let my = Math.round(opp * 1.2);
-    if (oppH + mineH(my) > room) continue;
-    // 对手的定好后，剩下的空间全给我自己的
-    while (my < 120 && oppH + mineH(my + 1) <= room) my++;
-    return { opp, mine: my };
+    // 对手的定好后，剩下的空间全给我自己的；平时我的至少比对手大两成，实在放不下才让步
+    const least = opp > MIN_SIDE + 4 ? Math.round(opp * 1.2) : 20;
+    for (let my = 120; my >= least; my--) if (oppH + mineH(my) <= room) return { opp, mine: my };
   }
-  return { opp: 26, mine: 32 };
+  return { opp: MIN_SIDE, mine: 20 };
 }
+
+/** 一次拿到好几只巨嘴鸟时，底部那排缩小，让它和按钮始终排在同一行，不把我的水果顶出去 */
+export const pendingWidth = (n: number, sideW: number) => Math.max(20, Math.min(42, Math.floor((sideW - 26 - 16 - 190) / Math.max(1, n)) - 6));

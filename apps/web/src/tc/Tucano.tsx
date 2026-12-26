@@ -7,7 +7,7 @@ import { useHapticSetting, useRoomErrorToast, useTurnAlert } from "../feel/index
 import "./tucano.css";
 import { Card, BACK } from "./cards.tsx";
 import { useTCRoom } from "./tc-net.ts";
-import { fitColumns, fitSide, useWide, WIDE_PAD, WIDE_STACK_GAP, WIDE_STEP } from "./wide.ts";
+import { fitColumns, fitSide, pendingWidth, useWide, WIDE_PAD, WIDE_STACK_GAP, WIDE_STEP } from "./wide.ts";
 import { TC_EMOTES } from "../../../../packages/shared/src/tc-protocol.ts";
 import {
   FRUITS,
@@ -817,7 +817,7 @@ function Table({ room, v, party }: { room: ReturnType<typeof useTCRoom>; v: TCVi
   return (
     <div
       className={"tc-table" + (wide ? " wide" : "")}
-      style={side ? { ["--ow" as string]: side.opp + "px", ["--mw" as string]: side.mine + "px" } : undefined}
+      style={side ? { ["--ow" as string]: side.opp + "px", ["--mw" as string]: side.mine + "px", ["--pw" as string]: pendingWidth(v.pending.length, sideW) + "px" } : undefined}
       data-testid="tc-table"
     >
       <header className="tc-top">

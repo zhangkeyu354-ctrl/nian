@@ -15,7 +15,7 @@
 启动本机服务器：环境变量 `PORT=3311`、`TC_ALLOW_FIXED_SEED=1`、`DBD_DATA_DIR=D:\claude-tmp\tc-qa-1226\data`，运行 `npm run server`。下面的脚本用环境变量 `BASE=http://localhost:3311`。
 
 ## 依次跑
-1. `npx vitest run packages/tucano apps/server/test/tc-afk.test.ts apps/server/test/tc-party-rematch.test.ts`
+1. `npx vitest run packages/tucano apps/web/test/tc-wide.test.ts apps/server/test/tc-afk.test.ts apps/server/test/tc-party-rematch.test.ts`
 2. `npm run verify:tc-desktop` 跑 **3 遍**，每遍用不同的 `OUT`（`D:\claude-tmp\tc-qa-1226\shots\1` 到 `3`），把输出里「牌最小时的宽度」抄进报告。
 3. `npm run verify:tc-browsers`（手机两人整局，`OUT` 指到 `shots\phone`）。
 4. `npm run verify:offline -- tc`

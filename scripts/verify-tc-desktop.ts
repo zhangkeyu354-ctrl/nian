@@ -17,8 +17,8 @@ const SIZES: [number, number, number, number][] = [
   [1440, 780, 110, 40],
   [1920, 950, 140, 48],
   [2560, 1300, 160, 60],
-  [1024, 700, 75, 30],
-  [900, 600, 62, 26],
+  [1024, 700, 75, 24],
+  [900, 600, 62, 19],
 ];
 const problems: string[] = [];
 const smallest: Record<string, { col: number; mine: number; opp: number }> = {};
