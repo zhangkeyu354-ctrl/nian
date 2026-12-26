@@ -387,42 +387,20 @@ export default function Rose({
           : who(focus) + " · " + phase;
   const target =
     phase === "传金币" || phase === "指定换牌" || (phase === "施法" && m !== 6);
-  const table = v && (
-    <div className="rseats">
-      {v.players.map((p, i) => (
-        <button
-          key={i}
-          disabled={!target || !v.options.includes(i)}
-          onClick={() => select(i)}
-          className={(p.acting ? "acting " : "") + (i === me ? "my" : "")}
-        >
-          <b>
-            {i === v.coin ? "◉ " : ""}
-            {i + 1}{" "}
-            {i === me
-              ? "我"
-              : r?.people[i].bot
-                ? "偶" + (i + 1)
-                : r?.people[i].name}
-          </b>
-          <span>
-            {end
-              ? names[p.role]
-              : !r?.people[i].connected
-                ? "离线"
-                : (p.status ||
-                    (v.targets.includes(i)
-                      ? "指定"
-                      : p.crystal
-                        ? "已用"
-                        : "◇")) +
-                  " 余" +
-                  p.count}
-          </span>
-        </button>
-      ))}
-    </div>
-  );
+  function place(i:number){
+ const top=Math.ceil((n-2)/2), bottom=n-2-top
+ if(i===top||i===n-1)return {left:i===top?'91%':'9%',top:'50%'}
+ const first=i<top
+ const x=first?(i+.5)/top:1-(i-top-.5)/bottom
+ return {left:(6+x*88)+'%',top:first?'12%':'88%'}
+ }
+ const table=v&&<div className="rseats" data-coin={v.coin}>
+ {v.players.map((p,i)=><button key={i} data-holder={i===v.coin} style={place(i)} title={who(i)} disabled={!target||!v.options.includes(i)} onClick={()=>select(i)} className={(p.acting?'acting ':'')+(i===me?'my':'')}>
+ <b>{i+1} {i===me?'我':r?.people[i].name}</b>
+ <span>{!r?.people[i].connected?'离线':<><i className="fan" aria-label={'手牌'+p.count+'张'}>{Array.from({length:p.count},(_,k)=><i key={k}/>)}{!p.count&&'空'}</i>{p.status==='已出'?<img src={art(9)} alt="已出牌"/>:p.status|| (v.targets.includes(i)?'指定':p.crystal?'◆'+p.crystal:'◇')}</>}</span>
+ </button>)}
+ <img className="token" src={art('seal')} alt={'金币在'+who(v.coin)} style={place(v.coin)}/>
+ </div>
   const duration =
     reveal && last?.cards.length
       ? 0.58 + (m === 2 ? 0 : 0.42) + 0.12 * (last.cards.length - 1)
@@ -597,7 +575,7 @@ export default function Rose({
       ) : (
         <section
           className={
-            "rboard " +
+            "rboard "+(turn?"mine ":"") +
             (end ? "finished" : night ? "intro" : reveal ? "reveal" : "")
           }
         >

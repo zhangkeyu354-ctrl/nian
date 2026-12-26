@@ -1,0 +1,42 @@
+import {chromium} from 'playwright'
+import {assertUiShot} from './screenshot-check.ts'
+const b=await chromium.launch()
+const n=Number(process.argv[2]||5),base='http://127.0.0.1:5173/?game=rose'
+try{
+const pages=await Promise.all(Array.from({length:n},()=>b.newPage({viewport:{width:1366,height:820}})))
+let url=base
+const a=pages[0]
+for(const [i,p] of pages.entries()){
+p.setDefaultTimeout(18000)
+await p.goto(url)
+await p.locator('.rform input').first().fill(['深夜漫游的白山茶','海边捡贝壳的人','今天想吃桂花糕'][i]||'长昵称的小伙伴'+i)
+await p.getByText(i?'进入朋友的桌':'开一桌',{exact:false}).click()
+await p.locator('.rlist').waitFor()
+url=a.url()
+}
+await a.getByText('开始 '+n).click()
+await Promise.all(pages.map(p=>p.getByText('记住了',{exact:false}).click()))
+await a.locator('.rh').waitFor()
+for(const [width,height] of [[1366,820],[390,844],[844,390]]){
+await a.setViewportSize({width,height})
+await assertUiShot(a,'docs/rose/rework/'+n+'-'+width+'.png')
+}
+if(process.argv[3]){
+await a.reload();await a.locator('.rh').waitFor()
+await pages[1].context().setOffline(true);await a.waitForTimeout(900);await pages[1].context().setOffline(false)
+await pages[1].locator('.rose [role=alert]').waitFor({state:'hidden'})
+for(let k=0;k<220;k++){
+if(await a.locator('.finished').count())break
+for(const p of pages){
+const el=p.locator('.rshade .primary, .rseats button:enabled, .rh[data-can-play=true] button, .ropts button').first()
+if(await el.isVisible())await el.click({timeout:3000})
+}
+await a.waitForTimeout(140)
+}
+await a.locator('.finished').waitFor()
+await assertUiShot(a,'docs/rose/rework/end'+n+'.png')
+await a.getByText('再来一局').click()
+await Promise.all(pages.map(p=>p.locator('.intro').waitFor()))
+}
+console.log('PASS',n)
+}finally{await b.close()}
