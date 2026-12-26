@@ -36,12 +36,12 @@ function ScoreBoxes({ kind }: { kind: number }) {
     return (
       <span className="tc-sbar" style={{ color: bar[2] }}>
         <b>{bar[0]}</b>
-        <i />
+        <i>/张</i>
         <svg viewBox="0 0 20 12" aria-hidden="true">
           <path d="M0 12 L20 0 L20 12 Z" fill="currentColor" />
         </svg>
         <b>{bar[1]}</b>
-        <i />
+        <i>/张</i>
       </span>
     );
   const sc = SCORES[kind];
