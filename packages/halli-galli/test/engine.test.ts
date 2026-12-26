@@ -84,7 +84,7 @@ describe("结算", () => {
     s.locked = false; s.seats[2].open.push(DECKS.extreme.findIndex(x => x.kind === "animal" && x.animal === "pig")); ring(s, 0); expect(sizes(s)).toEqual([[6, 0], [5, 1], [5, 2]]);
   });
   it("极限：同一轮错两次出局，牌全压到铃下", () => { const s = table("extreme", [[5, [m("banana")]], [5, []], [5, []], [5, []]]); ring(s, 0); s.locked = false; ring(s, 0); expect(s.seats[0].out).toBe(true); expect(s.bell.length).toBe(6); });
-  it("时间到：下一次铃按完就数牌，按错也结束", () => { const s = table("classic", [[5, []], [5, []], [5, []]]); timeUp(s); ring(s, 0); expect(s.over).toBe(true); expect(s.winners).toEqual([1, 2]); });
+  it("时间到：下一次铃按完就数牌，按错也结束", () => { const s = table("classic", [[5, []], [5, []], [5, []]]); timeUp(s); expect(s.locked).toBe(true); s.locked = false; ring(s, 0); expect(s.over).toBe(true); expect(s.winners).toEqual([1, 2]); });
   it("谁都翻不了：收回重翻，三次没人理就数牌", () => {
     const s = table("classic", [[1, []], [1, []], [1, []]]);
     for (let k = 0; k < 3; k++) { while (s.turn >= 0) flip(s, s.turn); recycle(s, seeded(k)); } expect(s.over).toBe(true); expect(s.winners).toEqual([0, 1, 2]);

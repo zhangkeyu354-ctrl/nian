@@ -97,8 +97,8 @@ export function ring(s: State, seat: number, before = false) {
   if (!s.last && s.ending === "last" && (s.mode === "junior" ? left < s.seats.length : left === 2)) { s.last = "rule"; note(s, { k: "last", by: "rule" }); }
   s.turn = nextFrom(s, from); return v.ok;
 }
-/** 时间到：下一次按铃结算完就结束 */
-export function timeUp(s: State) { if (s.over || s.last === "time") return; s.last = "time"; note(s, { k: "last", by: "time" }); }
+/** 时间到：下一次按铃结算完就结束。铃先锁住，好让大家看清这是最后一次 */
+export function timeUp(s: State) { if (s.over || s.last === "time") return; s.last = "time"; s.board++; s.locked = true; s.was = null; note(s, { k: "last", by: "time" }); }
 /** 谁都没有暗牌、又没人按铃：各自洗一洗翻回去。连着三次都没人按，或者时间已经到了，就直接数牌。 */
 export function recycle(s: State, rand: Rand) {
   if (s.over || s.turn >= 0) fail("还有人能翻牌");
@@ -109,7 +109,7 @@ export function recycle(s: State, rand: Rand) {
 /** 发给玩家的样子：暗牌只给张数，不给是什么 */
 export function viewFor(s: State) {
   return {
-    mode: s.mode, ending: s.ending, turn: s.turn, board: s.board, locked: s.locked, last: s.last, over: s.over, winners: s.winners, seq: s.seq, log: s.log, bell: s.seats.map((_, i) => s.bell.filter(b => b.from === i).length),
+    mode: s.mode, ending: s.ending, turn: s.turn, board: s.board, locked: s.locked, last: s.last, over: s.over, winners: s.winners, seq: s.seq, log: s.log.slice(-16), bell: s.seats.map((_, i) => s.bell.filter(b => b.from === i).length),
     seats: s.seats.map((p, i) => ({ deck: p.deck.length, open: p.open.length, top: p.open.at(-1) ?? null, out: p.out, score: score(s, i) })),
   };
 }
