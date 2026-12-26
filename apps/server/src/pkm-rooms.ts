@@ -1,3 +1,4 @@
+import { afterEmpty } from "./empty-table.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -202,10 +203,18 @@ export class PkmRoom {
     this.install(this.stage(update, at));
   }
   presence(id: string, delta: -1 | 1) {
+    if (delta > 0 && !this.connections.size) this.welcomeBack();
     const n = Math.max(0, (this.connections.get(id) ?? 0) + delta);
     if (n) this.connections.set(id, n);
     else this.connections.delete(id);
     this.observeHost();
+  }
+  /** 全桌都掉线后第一个人回来：轮到的人可能还没连上，这一步至少再留 25 秒，先别替他走。电脑的回合不等。 */
+  private welcomeBack(now = this.clock()) {
+    const { deadline, state, players } = this.file;
+    if (deadline === null || players.some(p => p.bot && p.id === state?.turnPlayerId)) return;
+    const until = afterEmpty(deadline, now);
+    if (until !== deadline) this.transaction(d => { d.deadline = until; }, now);
   }
   private observeHost(now = this.clock()) {
     const id = this.file.hostId;
