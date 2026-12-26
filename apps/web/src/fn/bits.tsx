@@ -19,7 +19,7 @@ export function Card({ c, className, style, ...rest }: { c: number; className?: 
 /** 收藏：八种鸟各几只。收到的亮着，满三只的描金边 */
 export function Nest({ kept, seat, onPick, can }: { kept: number[]; seat: number; onPick?: (kind: number) => void; can?: boolean }) {
   const n = tally(kept);
-  return <span className="fn-nest" role="group" aria-label="收藏">{n.map((x, k) => { const body = <><Head k={k}/>{x > 0 && <b key={x}>{x}</b>}</>, p = { "data-spot": `kept-${seat}-${k}`, "data-has": x > 0 || undefined, "data-three": x >= 3 || undefined, "aria-label": `${bird(k)} ${x} 只` }; return onPick ? <button type="button" key={k} {...p} data-can={can && x > 0 || undefined} onClick={() => onPick(k)}>{body}</button> : <span key={k} role="img" {...p}>{body}</span>; })}</span>;
+  return <span className="fn-nest" role="group" aria-label="收藏">{n.map((x, k) => { const body = <><Head k={k}/>{/* 亮着就是有一只，两只起才写数字，免得数字盖住鸟 */}{x > 1 && <b key={x}>{x}</b>}</>, p = { "data-spot": `kept-${seat}-${k}`, "data-has": x > 0 || undefined, "data-three": x >= 3 || undefined, "aria-label": `${bird(k)} ${x} 只` }; return onPick ? <button type="button" key={k} {...p} data-can={can && x > 0 || undefined} onClick={() => onPick(k)}>{body}</button> : <span key={k} role="img" {...p}>{body}</span>; })}</span>;
 }
 /** 离两条赢法各有多远 */
 export const goals = (kept: number[]) => { const n = tally(kept); return { kinds: n.filter(x => x > 0).length, threes: n.filter(x => x >= 3).length }; };
