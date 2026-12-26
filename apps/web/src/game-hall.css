@@ -351,6 +351,21 @@ button.hall-primary.fb-btn:disabled { filter: none; opacity: .45; }
 .hall2-tipbar-cup { font-size: 20px; line-height: 1; }
 .hall2-tipbar-go { color: #c9a46a; font-size: 20px; line-height: 1; }
 .hall2-tipbar:active { transform: scale(0.99); }
+/* 旧网址首页的新网站入口：要一眼看到 */
+.hall2-newsite { display: flex; align-items: center; gap: 14px; margin: 14px 0 0; padding: 16px; border: 2px solid #c9ffdf; border-radius: 18px; background: linear-gradient(135deg, #25b56c, #0f8a55); color: #fff; text-decoration: none; box-shadow: inset 0 1px 0 #ffffff55, 0 5px 0 #07492c, 0 0 28px #2fd98566; transition: transform .14s, box-shadow .14s; }
+.hall2-newsite:active { transform: translateY(4px); box-shadow: inset 0 1px 0 #ffffff55, 0 1px 0 #07492c; }
+.hall2-newsite-text { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.hall2-newsite-text b { font-size: 21px; line-height: 1.25; font-weight: 900; }
+.hall2-newsite-text small { font-size: 13px; line-height: 1.5; color: #f0fff6; }
+.hall2-newsite-go { flex: none; padding: 13px 16px; border-radius: 13px; background: linear-gradient(180deg, #ffe08f, #f5b83d); color: #2b2118; font-size: 17px; font-weight: 900; text-align: center; text-decoration: none; white-space: nowrap; box-shadow: inset 0 1px 0 #fff7dd, 0 3px 0 #8a5f2a; }
+@media (max-width: 500px) { .hall2-newsite { flex-direction: column; align-items: stretch; } }
+.hall2-newsite-ask { margin: auto; width: min(400px, calc(100vw - 32px)); padding: 0; border: 2px solid #c9ffdf; border-radius: 22px; background: linear-gradient(160deg, #17784c, #0c3b28); color: #fff; box-shadow: 0 24px 60px #000a; }
+.hall2-newsite-ask::backdrop { background: #000b; }
+.hall2-newsite-ask > div { display: grid; gap: 12px; padding: 24px 20px 18px; }
+.hall2-newsite-ask h2 { margin: 0; font-size: 25px; line-height: 1.25; text-align: center; }
+.hall2-newsite-ask p { margin: 0; font-size: 16px; line-height: 1.6; color: #e9fff2; }
+.hall2-newsite-ask .hall2-newsite-go { margin-top: 6px; font-size: 19px; }
+.hall2-newsite-ask button { min-height: 44px; border: 0; background: none; color: #cdeedb; font: inherit; font-size: 15px; cursor: pointer; }
 .hall2-tip-link { display: block; margin: 4px auto 14px; padding: 12px 18px; max-width: 280px; border-radius: 14px; background: linear-gradient(180deg, #a07ae8, #8a63db); color: #fff; font-weight: 800; font-size: 16px; text-align: center; text-decoration: none; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 2px 0 #5b3ea3; }
 /* 派对房入口：和派对房同一套按钮质感 */
 .hall2-party-entry{background:linear-gradient(135deg,#34291e,#271f18)!important;border:1px solid #f2b54440!important;box-shadow:inset 0 1px 0 #ffffff14,0 4px 0 #0d0a08,0 12px 24px #0006}

@@ -1,3 +1,4 @@
+import { NewSiteBar } from "./NewSiteBar.tsx";
 import { RuleSources } from "./rule-sources/RuleSources.tsx";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Room } from "./PublicLobby.tsx";
@@ -702,6 +703,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         </button>
         </span>
       </header>
+      <NewSiteBar />
       <section className="hall2-party-entry" aria-label="开房间">
         <a href="/?party=new&choose=1"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-6 9a6 6 0 0 0 12 0M12 18v3m-3 0h6"/></svg>开房间</a>
         <button
