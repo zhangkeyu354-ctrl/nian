@@ -381,6 +381,8 @@ dialog:has(.manual) footer { position: sticky; bottom: -22px; margin: 6px -26px 
 .rail span { white-space: nowrap; opacity: 0.8; }
 .rail .current { opacity: 1; color: #ffc64a; }
 .rail button { padding: 5px 10px; border: 1.5px solid #fdeecb90; border-radius: 3px; background: none; white-space: nowrap; }
+.party a[href="station.html"] { display: none !important; }
+.boarding label { display: block; text-align: left; }
 .boarding { width: min(100%, 480px); margin: 5svh auto; padding: 0 28px 24px; text-align: center; background: var(--paper); border: 3px solid var(--ink); border-radius: 5px; }
 .boarding .train { margin: 0 -28px 20px; height: clamp(140px, 28svh, 250px); background: url(art/express-v1.webp) center 33% / cover; border-bottom: 3px solid var(--ink); }
 .boarding h2 { margin: 0; font: 400 26px/1.2 var(--label);  -webkit-text-stroke: 0.5px; }
@@ -421,6 +423,22 @@ dialog:has(.manual) footer { position: sticky; bottom: -22px; margin: 6px -26px 
   .edition3 .matrix:not(.hinted) { --h: 22px; }
   .edition3 section { padding-block: 4px 6px; }
   .stacked { --h: 25px; }
+}
+/* 笔记本：座次条并进顶栏那一行，省出一行高度 */
+@media (min-width: 1000px) and (max-height: 820px) {
+  .rail { position: absolute; z-index: 2; inset: 9px 0 auto; margin: auto; width: max-content; max-width: 48vw; min-height: 36px; border-radius: 4px; }
+}
+@media (min-width: 760px) and (max-height: 735px) {
+  header { height: 50px; }
+  .score { min-height: 40px; margin-bottom: 7px; }
+  .sheet { gap: 5px; }
+  section { padding: 3px 11px 6px; }
+  .matrix { --h: 25px; }
+  .hinted { --h: 41px; }
+  .edition3 .hinted { --h: 28px; }
+  .edition3 .matrix:not(.hinted) { --h: 19px; }
+  .edition3 section { padding-block: 2px 4px; }
+  .stacked { --h: 22px; }
 }
 @media (min-width: 760px) and (max-width: 1080px) {
   main { padding-inline: 14px; }

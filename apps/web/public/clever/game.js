@@ -49,6 +49,9 @@ const pale = ["yellow", "pink", "silver", "white", "orange"];
 let net = null;
 const query = new URLSearchParams(location.search);
 const onlineMode = ["join", "room", "create"].some((k) => query.has(k));
+// 嵌在房间里玩：返回、邀请、再开一局都归房间管
+const inParty = query.has("party");
+if (inParty) document.body.classList.add("party");
 let s,
   sel,
   options,
@@ -647,7 +650,7 @@ function render(rolling = false, animateMove = false) {
     cs = colors(s.id),
     phase = s.phase;
   options = net && net.seat !== s.who ? [] : moves(s);
-  document.body.className = fast ? "fast" : "";
+  document.body.classList.toggle("fast", !!fast);
   let status = q
     ? "领取 · " + label(q.split(".")[0])
     : {
@@ -757,7 +760,7 @@ function render(rolling = false, animateMove = false) {
         </div>`;
         })
         .join("")}
-      <footer><a href="station.html">返回选桌</a>${net ? (net.seat === 0 ? btn("rematch", "再来一局", "gold") : "等待房主再开") : btn("setup", "再来一局", "gold")}</footer></div></article>`;
+      <footer><a href="station.html">返回选桌</a>${net ? (inParty ? "" : net.seat === net.data.host ? btn("rematch", "再来一局", "gold") : "等待房主再开") : btn("setup", "再来一局", "gold")}</footer></div></article>`;
     if (animateMove && prior && prior.phase !== "end" && !calm())
       fx.finale($(".arrival"), s.n === 1);
     return;

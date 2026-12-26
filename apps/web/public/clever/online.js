@@ -5,6 +5,7 @@ export async function connectRoom(titles, apply, report) {
   let code = (params.get("room") || "").trim().toUpperCase();
   let id = Number(params.get("id") || 0);
   if (!Number.isInteger(id) || !titles[id]) id = 0;
+  const party = params.has("party");
   const creating = params.has("create") && !code;
   const storage = "clever.seat.";
   let name = "",
@@ -79,6 +80,7 @@ export async function connectRoom(titles, apply, report) {
     if (!joined || r.code !== code || (view && r.rev < view.rev)) return;
     const old = view;
     view = r;
+    if (Number.isInteger(r.seat)) seat = r.seat;
     const mine = r.state?.who === seat;
     const rows = r.players
       .map(
@@ -94,14 +96,16 @@ export async function connectRoom(titles, apply, report) {
       )
       .join("");
     bar.innerHTML =
-      '<button id="invite">房号 ' +
-      code +
-      " · 邀请</button><div>" +
+      (party
+        ? ""
+        : '<button id="invite">房号 ' + code + " · 邀请</button>") +
+      "<div>" +
       rows +
       "</div>";
-    bar.querySelector("#invite").onclick = copy;
+    if (!party) bar.querySelector("#invite").onclick = copy;
     main.inert = false;
     tell("");
+    if (!r.state && party) return lounge(r);
     if (!r.state) {
       main.innerHTML =
         '<article class="boarding"><div class="train"></div><h2>' +
@@ -113,12 +117,12 @@ export async function connectRoom(titles, apply, report) {
         " 人</p><h1>" +
         code +
         '</h1><p>把房号或邀请链接发给朋友</p><button id="share">复制链接</button> ' +
-        (seat === 0
+        (seat === r.host
           ? '<button id="launch" class="gold">发车开局</button>'
           : "<p>等房主开局</p>") +
         '<p><a href="station.html">返回选桌</a></p></article>';
       document.querySelector("#share").onclick = copy;
-      if (seat === 0) {
+      if (seat === r.host) {
         const button = document.querySelector("#launch");
         button.disabled =
           r.players.length !== r.n || r.players.some((p) => !p.online);
@@ -138,10 +142,49 @@ export async function connectRoom(titles, apply, report) {
     }
     if (r.state.phase !== "end") {
       const actor = r.players[r.state.who];
-      if (!actor.online) tell("等 " + actor.name + " 重新连接，进度已保留");
+      if (!actor.online) tell(actor.name + " 掉线了，稍后由电脑先代走，回来能接着玩");
       document.title =
         (mine ? "轮到你了" : "等待 " + actor.name) + " · 聪明绝顶";
     }
+  }
+  /** 房间里的候场：房主挑计分盘，人齐开局 */
+  function lounge(r) {
+    const host = seat === r.host;
+    const wait =
+      r.players.length < 2
+        ? "再来一位就能开"
+        : r.players.some((p) => !p.online)
+          ? "等大家进站"
+          : "";
+    main.innerHTML =
+      '<article class="boarding"><div class="train"></div><h2>候车室　' +
+      r.players.length +
+      " / 4 人</h2>" +
+      (host
+        ? '<label>计分盘<select id="board">' +
+          titles
+            .map(
+              (t, i) =>
+                '<option value="' +
+                i +
+                '"' +
+                (i === r.id ? " selected" : "") +
+                ">" +
+                t +
+                "</option>",
+            )
+            .join("") +
+          '</select></label><p><button id="launch" class="gold">' +
+          (wait || "发车开局") +
+          "</button></p>"
+        : "<p>这局玩 " + titles[r.id] + "，等房主开局</p>") +
+      "</article>";
+    if (!host) return;
+    document.querySelector("#board").onchange = (e) =>
+      room.send("board", { id: Number(e.target.value) });
+    const button = document.querySelector("#launch");
+    button.disabled = !!wait;
+    button.onclick = () => room.send("start");
   }
   function entry() {
     main.inert = false;
@@ -213,6 +256,7 @@ export async function connectRoom(titles, apply, report) {
                 localStorage.removeItem("cleverLastRoom");
               token = "";
             }
+            if (party) return stop("座位没接上，请回房间重新进入");
             entry();
             tell(r.error);
             return;
@@ -221,8 +265,10 @@ export async function connectRoom(titles, apply, report) {
           seat = r.seat;
           token = r.token;
           localStorage.setItem(storage + code, token);
-          localStorage.cleverLastRoom = code;
-          history.replaceState(null, "", invite());
+          if (!party) {
+            localStorage.cleverLastRoom = code;
+            history.replaceState(null, "", invite());
+          }
           joined = true;
           pending = false;
           view = null;
@@ -235,6 +281,7 @@ export async function connectRoom(titles, apply, report) {
     name = localStorage.getItem("zl:nickname") || "";
     token = code && localStorage.getItem(storage + code);
     if (token) await open(0);
+    else if (party) stop("座位没接上，请回房间重新进入");
     else entry();
   } catch {
     report("联机需要浏览器允许保存座位，请开启本地存储");
