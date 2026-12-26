@@ -1,19 +1,22 @@
 import { colors, layout, start } from "./engine.js";
 const $ = (s) => document.querySelector(s),
   key = "clever.adults.v1";
+// 和 table.css 的骰色一致
 const ink = {
-  yellow: "#fab21b",
-  blue: "#1746aa",
-  green: "#148165",
-  purple: "#754a93",
-  orange: "#e84117",
-  turquoise: "#14878c",
-  gray: "#778290",
-  pink: "#d63860",
-  brown: "#944629",
-  silver: "#8b98ae",
-  white: "#fff4d8",
+  yellow: "#f7a90f",
+  blue: "#1450b4",
+  green: "#0f7a5c",
+  orange: "#ef5a1c",
+  purple: "#7a4596",
+  pink: "#e8718d",
+  silver: "#b9c4c6",
+  gray: "#7d8794",
+  turquoise: "#15878f",
+  brown: "#9a5526",
+  white: "#fbedcb",
 };
+// 骰子图里各色的位置
+const order = Object.keys(ink);
 const routes = ["初代", "二代", "三代", "四代", "红狐"];
 const names = ["聪明绝顶", "加倍聪明", "聪明三次方", "永保聪明", "红狐混合盘"];
 const notes = [
@@ -36,7 +39,7 @@ try {
     id = saved.id;
     n = saved.n;
     $("#resume").hidden = false;
-    $("#resume").textContent = "继续第 " + saved.round + " 轮 →";
+    $("#resume").textContent = "继续第 " + saved.round + " 轮";
   }
 } catch {}
 const dialog = $("dialog");
@@ -108,26 +111,27 @@ function draw() {
   const g = id >> 1;
   group(
     "#route",
-    routes.map((r, i) => "<b>0" + (i + 1) + "</b>" + r),
+    routes.map((r, i) => "<b>" + (i + 1) + "</b>" + r),
     g,
     (i) => (id = i * 2),
   );
   group(
     "#mode",
-    id === 8 ? ["Mixed"] : ["经典", "挑战 I"],
+    id === 8 ? ["混合"] : ["经典", "挑战"],
     id % 2,
     (i) => (id = g * 2 + i),
   );
   group("#people", ["单人", "2 人", "3 人", "4 人"], n - 1, (i) => (n = i + 1));
   $("#name").textContent = names[g];
   $("#intro").textContent = notes[id];
-  $("#serial").textContent =
-    "FX 0" + (g + 1) + " – " + (id === 8 ? "M" : id % 2 ? "B" : "A");
+  $("#ticket").style.setProperty(
+    "--ink",
+    ["#1450b4", "#0f7a5c", "#7a4596", "#9a5526", "#c93413"][g],
+  );
   $("#duration").textContent =
-    (n === 1 ? "单人挑战" : n + " 人同屏") +
-    "　/　" +
     [0, 6, 6, 5, 4][n] +
-    " 轮　/　约 30 分钟";
+    " 轮，约 30 分钟" +
+    (n > 1 ? "，传着一台设备玩" : "");
   const cs = colors(id);
   const mini = cs
     .map((k, i) => {
@@ -145,7 +149,7 @@ function draw() {
               '<i class="' +
               (v === null ? "blank" : v === "X" ? "cross" : "") +
               '">' +
-              (v === null ? "" : v === "X" ? "×" : v) +
+              (v === null ? "" : v === "X" ? "×" : String(v).replace(/^[黄蓝绿粉]/, "")) +
               "</i>",
           )
           .join("") +
@@ -160,13 +164,13 @@ function draw() {
     [...cs, "white"]
       .map(
         (k, i) =>
-          '<span style="background:' +
-          ink[k] +
-          ";color:" +
-          (["yellow", "white", "silver"].includes(k) ? "#162039" : "#fff4d8") +
-          '">' +
-          String.fromCharCode(9856 + i) +
-          "</span>",
+          '<span style="--col:' +
+          order.indexOf(k) +
+          '"><i style="--v:' +
+          ((i * 2 + 4) % 6) +
+          ";--row:" +
+          (["yellow", "pink", "silver", "white"].includes(k) ? 0 : 1) +
+          '"></i></span>',
       )
       .join("") +
     "</div>";

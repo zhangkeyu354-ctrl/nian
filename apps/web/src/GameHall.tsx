@@ -264,7 +264,7 @@ const coverUrl = (name: string) => {
 };
 /** Codex 统一绘制的大厅封面：/assets/hall/<id>-card.webp（4:3）与 <id>-wide.webp（16:9）。没有时退回原来的图。 */
 function Cover(props: { g: Game; kind: "card" | "wide"; eager?: boolean }) {
-  if (props.g.id === "clever") return <img src="/clever/express.png" alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />;
+  if (props.g.id === "clever") return <img src="/assets/hall/clever-card.webp" alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />;
   if (props.g.id === "crime-scene") return <CrimeSceneCover kind={props.kind} />;
   // 分成两个组件：不能在提前 return 之后再调用 hook（React #300）
   return <ImageCover key={props.g.id} {...props} />;

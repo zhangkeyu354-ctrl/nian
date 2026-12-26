@@ -14,6 +14,7 @@ import {
   edges,
 } from "./engine.js";
 import boards from "./data.js";
+import { icon, ring, cross } from "./ink.js";
 const $ = (x) => document.querySelector(x),
   main = $("main"),
   dlg = $("dialog"),
@@ -29,19 +30,21 @@ const titles = [
   "四代 · 挑战 I",
   "红狐 · Mixed",
 ];
+// 和 scripts/clever-art/art.mjs 里骰子的颜色一致
 const palette = {
-  yellow: "#ffbf31",
-  blue: "#369cfa",
-  green: "#69d36b",
-  orange: "#ff7e30",
-  purple: "#b376f6",
-  silver: "#bcd7ea",
-  gray: "#a5adbd",
-  turquoise: "#38ded3",
-  brown: "#d58c56",
-  pink: "#ff88ba",
-  white: "#fff",
+  yellow: "#f7a90f",
+  blue: "#1450b4",
+  green: "#0f7a5c",
+  orange: "#ef5a1c",
+  purple: "#7a4596",
+  pink: "#e8718d",
+  silver: "#b9c4c6",
+  gray: "#7d8794",
+  turquoise: "#15878f",
+  brown: "#9a5526",
+  white: "#fbedcb",
 };
+const pale = ["yellow", "pink", "silver", "white", "orange"];
 let net = null;
 const query = new URLSearchParams(location.search);
 const onlineMode = ["join", "room", "create"].some((k) => query.has(k));
@@ -58,29 +61,12 @@ try {
   muted = localStorage.cleverMute === "1";
   fast = localStorage.cleverFast === "1";
 } catch {}
-if (!document.querySelector('link[href="print.css"]')) {
-  const theme = document.createElement("link");
-  theme.rel = "stylesheet";
-  theme.href = "./print.css";
-  document.head.append(theme);
-}
 s ??= start(0, 1);
-Object.assign(palette, {
-  yellow: "#ffbb1d",
-  blue: "#154caa",
-  orange: "#fe692e",
-  green: "#007d60",
-  purple: "#83498f",
-  turquoise: "#167477",
-  pink: "#ee859c",
-});
 const css = (k) =>
   'style="--c:' +
   palette[k] +
   ";--fg:" +
-  (["blue", "green", "purple", "turquoise"].includes(k)
-    ? "#fff3d8"
-    : "#172039") +
+  (pale.includes(k) ? "#141d38" : "#fdeecb") +
   '"';
 const btn = (a, t, c = "") =>
   '<button data-a="' + a + '" class="' + c + '">' + t + "</button>";
@@ -100,6 +86,7 @@ function sound(win = false) {
   }
 }
 function modal(title, body, accept, fn) {
+  dlg.className = title === "确认落笔" ? "confirm" : "";
   dlg.innerHTML =
     "<h2>" +
     title +
@@ -277,48 +264,62 @@ function die(d) {
         : "") +
     '" aria-pressed="' +
     (sel === d) +
-    '"><span>' +
-    Array.from(
-      { length: 9 },
-      (_, i) =>
-        '<i class="' +
-        (["", "4", "08", "048", "0268", "02468", "023568"][v].includes(i)
-          ? "pip"
-          : "") +
-        '"></i>',
-    ).join("") +
-    "</span><small>" +
-    names[k] +
+    '"><span class="cube"><i class="pips" style="--v:' +
+    (v - 1) +
+    ";--row:" +
+    (["yellow", "pink", "silver", "white"].includes(k) ? 0 : 1) +
+    '"></i></span><small>' +
+    (transfer === "toTray" ? "进银盘" : transfer === "keep" ? "再掷" : names[k]) +
     "</small></button>"
   );
 }
-function badge(h) {
+function badge(h, claimed = false) {
   if (!h) return "";
   const k = Object.keys(palette).find((k) => h.startsWith(names[k]));
+  const actions = {
+    重掷: icon("reroll"),
+    额外骰: "+1",
+    回收: icon("return"),
+    抛光: "±1",
+    改点: icon("joker"),
+    任选行动: icon("joker"),
+    任选: "?",
+    狐狸: icon("fox"),
+  };
+  // 圆的是行动，方的是颜色格，光数字是分数
+  const points = /^.?\+\d/.test(h);
+  const kind =
+    h === "狐狸" ? "foxy" : points ? "points" : actions[h] ? "action" : "tint";
   const value =
-    {
-      重掷: "↻",
-      额外骰: "+1",
-      回收: "↩",
-      抛光: "±1",
-      改点: "✧",
-      任选行动: "✦",
-      任选: "?",
-      狐狸: "",
-    }[h] ?? h.replace("黄+", "").replace("×", "").replace("1/", "/");
+    actions[h] ??
+    (points
+      ? h.replace(/^.?\+/, "+")
+      : h.replace("×", "").replace("1/", "/"));
   return (
-    '<span aria-label="' +
+    '<span role="img" aria-label="' +
     h +
+    (claimed ? "，已领" : "") +
     '" title="' +
     h +
     '" class="badge ' +
-    (h === "狐狸" ? "coin" : "") +
-    '" style="--ink:' +
-    (palette[k] || "#f6d58c") +
-    '">' +
+    kind +
+    (claimed ? " claimed" : "") +
+    '"' +
+    (kind === "tint" && k ? " " + css(k) : "") +
+    ">" +
     value +
     "</span>"
   );
+}
+/** 这一行或这一列的奖励是否已领到。只管画面，规则以 engine 为准。 */
+function lineDone(k, a, r, i) {
+  const mask = boards[s.id][k].tintedMask;
+  const line = (
+    r >= 0 ? a[r].map((v, j) => [v, r, j]) : a.map((row, j) => [row[i], j, i])
+  ).filter(([v, y, x]) => v !== undefined && (!mask || mask[y][x] === "1"));
+  if (s.id >> 1 === 3 && k === "blue")
+    return line.filter(([v]) => v).length >= 2;
+  return line.every(([v]) => v !== 0);
 }
 function captureDice() {
   return new Map(
@@ -330,6 +331,18 @@ function captureDice() {
 }
 function settle(previous, rolling) {
   if (fast || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  if (rolling)
+    document.querySelectorAll(".rolling .die .pips").forEach((el, n) => {
+      const landed = el.style.getPropertyValue("--v");
+      let left = 5 + (n % 3);
+      const flip = setInterval(() => {
+        if (--left <= 0) clearInterval(flip);
+        el.style.setProperty(
+          "--v",
+          left <= 0 ? landed : Math.floor(Math.random() * 6),
+        );
+      }, 68);
+    });
   document.querySelectorAll(".die").forEach((el, i) => {
     let a = previous.get(el.dataset.a),
       b = el.getBoundingClientRect();
@@ -369,6 +382,17 @@ function settle(previous, rolling) {
       );
   });
 }
+/** 这一区是打叉，还是写数字 */
+const crossed = (b) =>
+  b.cells ||
+  b.grid ||
+  b.tintedMask ||
+  b.regions ||
+  b.rowValues ||
+  b.values ||
+  b.target_values ||
+  b.columns ||
+  b.threshold;
 function board(k, z) {
   let id = s.id,
     p = player(s),
@@ -385,15 +409,27 @@ function board(k, z) {
     (wide ? "wide " : "") +
     (w > 13 ? "dense" : "") +
     (p.q.length && options.some((m) => m.k === k) ? " chain" : "") +
+    " " +
+    k +
     '"><h3><button class="magnify" data-a="zoom:' +
     k +
     '" aria-label="放大' +
     names[k] +
     '区">' +
     names[k] +
-    '区 <span aria-hidden="true">⤢</span></button><b>' +
+    "区" +
+    icon("zoom") +
+    "</button><b>" +
     z +
-    ' 分</b></h3><div class="matrix" style="--n:' +
+    ' 分</b></h3><div class="matrix' +
+    (rows.some((row, r) => row.some((_, i) => hint(id, k, r, i)))
+      ? " hinted"
+      : "") +
+    (b.between || b.bonuses_between_adjacent_slots ? " between" : "") +
+    (b.verticalBetween ? " stacked" : "") +
+    '" style="--r:' +
+    rows.length +
+    ";--n:" +
     (w + Number(!!right.length)) +
     '">' +
     rows
@@ -405,34 +441,28 @@ function board(k, z) {
               let val = a[r][i],
                 circ = id >> 1 === 1 && k === "yellow" && val === 1,
                 mark = val !== 0;
-              let cross =
-                b.cells ||
-                b.grid ||
-                b.tintedMask ||
-                b.regions ||
-                b.rowValues ||
-                b.values ||
-                b.target_values ||
-                b.columns ||
-                b.threshold;
-              let text = circ
-                ? x
-                : mark
-                  ? cross
-                    ? "×"
-                    : k === "orange"
-                      ? val
-                      : Math.abs(val)
-                  : x;
-              if (
-                k === "pink" &&
-                id >> 1 === 2 &&
-                b.forcedFullPlusEndScore?.[i + 1] &&
-                !mark
-              )
-                text = "×1";
-              if (k === "blue" && id >> 1 === 3 && !mark)
-                text = r + 1 + "·" + (i + 1);
+              const seed = r * 5 + i * 7 + k.length;
+              const forced =
+                k === "pink" && id >> 1 === 2 && b.forcedFullPlusEndScore?.[i + 1];
+              let printed = forced ? "×1" : x;
+              let tone = "";
+              if (k === "blue" && id >> 1 === 3)
+                printed = '<i class="bd">' + (r + 1) + "</i><i>" + (i + 1) + "</i>";
+              if (k === "silver") {
+                // 银区每行对应一种骰色：底色说明颜色，格里只留点数
+                tone = Object.keys(palette).find((c) => x.startsWith(names[c]));
+                printed = x.slice(1);
+              }
+              // 划掉的格保留印刷数字，叉盖在上面；要填数的格写手写数字
+              let text;
+              if (mark && !circ && !crossed(b))
+                text = '<b class="pen">' + (k === "orange" ? val : Math.abs(val)) + "</b>";
+              else {
+                text = '<b class="ink">' + printed + "</b>";
+                if (circ || (id >> 1 === 1 && k === "yellow" && val === 2))
+                  text += ring(seed);
+                if (mark && !circ) text += cross(seed);
+              }
               let available = options.some(
                 (m) =>
                   m.k === k &&
@@ -449,12 +479,7 @@ function board(k, z) {
                       ? " tone" + b.rows[r][i]
                       : "";
               let h = hint(id, k, r, i);
-              if (
-                k === "pink" &&
-                id >> 1 === 2 &&
-                b.forcedFullPlusEndScore?.[i + 1]
-              )
-                h = "+" + b.forcedFullPlusEndScore[i + 1];
+              if (forced) h = "+" + forced;
               return (
                 '<button data-a="cell:' +
                 k +
@@ -467,18 +492,28 @@ function board(k, z) {
                 (available ? " legal" : "") +
                 shade +
                 (last === k + r + "-" + i ? " stamp" : "") +
-                '">' +
+                '"' +
+                (tone
+                  ? ' style="--tone:' + palette[tone] + '" aria-label="' + x + '"'
+                  : "") +
+                ">" +
                 text +
+                (available ? ring(seed + 1) : "") +
                 (h ? "<small>" + badge(h) + "</small>" : "") +
                 "</button>"
               );
             })
             .join("") +
-          (right.length ? "<em>" + badge(label(right[r])) + "</em>" : "")
+          (right.length ? "<em>" + badge(label(right[r]), lineDone(k, a, r)) + "</em>" : "")
         );
       })
       .join("") +
-    bottom.map((x) => "<em>" + badge(label(x)) + "</em>").join("") +
+    bottom
+      .map(
+        (x, i) =>
+          '<em class="foot">' + badge(label(x), lineDone(k, a, -1, i)) + "</em>",
+      )
+      .join("") +
     "</div></section>"
   );
 }
@@ -548,7 +583,7 @@ function render(rolling = false, animateMove = false) {
           : "结束行动"
         : phase === "roll"
           ? "结束主掷"
-          : "放弃本次";
+          : "跳过这次";
   if (sel != null && listBlue(sel) && !q) {
     let blue = cs.indexOf("blue");
     notice =
@@ -569,10 +604,10 @@ function render(rolling = false, animateMove = false) {
     );
   }
   let top =
-    '<header><a href="station.html" aria-label="返回选桌">‹</a><i class="fox"></i><strong>聪明绝顶</strong>' +
-    (net ? btn("standings", "比分") : btn("setup", titles[s.id] + " ▾")) +
+    '<header><a href="station.html" aria-label="返回选桌">返回</a><i class="fox"></i><strong>聪明绝顶</strong>' +
+    (net ? btn("standings", "比分") : btn("setup", titles[s.id])) +
     btn("help", "玩法") +
-    btn("settings", "⚙") +
+    btn("settings", "设置") +
     "</header>";
   if (phase === "end") {
     document.querySelectorAll(".spark").forEach((el) => el.remove());
@@ -590,9 +625,8 @@ function render(rolling = false, animateMove = false) {
     main.innerHTML =
       top +
       `<article class="arrival">
-      <div class="finishArt"><div>狐狸快车　/　终点站</div></div>
-      <div class="receipt"><div class="serial">${titles[s.id]}　·　${s.max} 轮<span>FX 0${(s.id >> 1) + 1}</span></div>
-      <h1>终局结算</h1>
+      <div class="finishArt"><div>终点站</div></div>
+      <div class="receipt"><h1>终局结算</h1><p class="serial">${titles[s.id]}，跑完 ${s.max} 轮</p>
       ${s.n === 1 ? '<p class="level">' + level(s.id, ranks[0].total) + "</p>" : ""}
       ${ranks
         .map((x, order) => {
@@ -602,10 +636,10 @@ function render(rolling = false, animateMove = false) {
             .filter((k, i) => x.areas[i] === low)
             .map((k) => names[k])
             .join("、");
-          return `<div class="result" style="--delay:${order * 100}ms">
+          return `<div class="result${won && s.n > 1 ? " won" : ""}" style="--delay:${order * 100}ms">
         <div class="totalLine"><b>${s.n === 1 ? "单人挑战" : (won ? (winners.length > 1 ? "并列第一 · " : "胜者 · ") : "") + (net ? net.data.players[x.i].name : "玩家 " + (x.i + 1))}</b><strong>${x.total} 分</strong></div>
         <div class="values">${cs.map((k, i) => `<span ${css(k)}>${names[k]}区<b>${x.areas[i]}</b></span>`).join("")}</div>
-        <div class="foxMath"><i class="coin"></i> 狐狸 ${s.people[x.i].fox} × ${least}区 ${low} = ${x.fox} 分</div>
+        <div class="foxMath">${icon("fox")}<span>${s.people[x.i].fox} 只狐狸 × 最低的${least}区 ${low} 分 = ${x.fox} 分</span></div>
         </div>`;
         })
         .join("")}
@@ -617,7 +651,7 @@ function render(rolling = false, animateMove = false) {
       let d = s.taken.find((d) => s.slots[d] === i);
       return (
         '<div class="slot">' +
-        (d == null ? ["Ⅰ", "Ⅱ", "Ⅲ"][i] : die(d)) +
+        (d == null ? i + 1 : die(d)) +
         "</div>"
       );
     })
@@ -645,27 +679,26 @@ function render(rolling = false, animateMove = false) {
   main.innerHTML =
     top +
     `
-  <div class="score"><span>第 <b>${s.round}</b> / ${s.max} 轮</span><span>${s.n === 1 ? "单人" : "玩家 " + (s.who + 1) + " / " + s.n}</span>
-  <div class="stock">${stock}</div><span class="tally"><i class="coin"></i> × ${p.fox}</span><strong>${sc.total}<small> 分</small></strong></div>
+  <div class="score"><ol class="line" aria-label="第 ${s.round} 轮，共 ${s.max} 轮">${Array.from(
+    { length: s.max },
+    (_, i) =>
+      `<li class="${i + 1 < s.round ? "passed" : i + 1 === s.round ? "here" : ""}">${i + 1 === s.round ? icon("loco") : ""}<b>${i + 1}</b></li>`,
+  ).join("")}</ol><span class="who">${s.n === 1 ? "单人" : "玩家 " + (s.who + 1) + " / " + s.n}</span>
+  <div class="stock">${stock}</div><span class="tally" role="img" aria-label="狐狸 ${p.fox} 只">${icon("fox")}${p.fox}</span><strong>${sc.total}<small> 分</small></strong></div>
   <div class="table">
     <aside>
     <div class="felt">
       <h4>${status}</h4>
       <div class="dice ${rolling ? "rolling" : ""}">${!s.dice.length ? "<span>轮初奖励 · 尚未掷骰</span>" : s.pool.map(die).join("") || "<span>本掷已结束</span>"}</div>
       <div class="rack"><div class="slots">${slots}</div>
-      <div class="tray"><div class="plate"></div><div class="stored">${s.tray.map(die).join("")}</div>${s.tray.length ? "" : "<b>银盘</b>"}</div></div>
+      <div class="tray"><div class="stored" style="--k:${s.tray.length}">${s.tray.map(die).join("")}</div>${s.tray.length ? "" : "<b>银盘</b>"}</div></div>
     </div>
     <div class="controls"><div role="status">${notice || help}</div>${actions}${primary}</div>
     </aside>
     <div class="sheet edition${s.id >> 1}">${cs.map((k, i) => board(k, sc.areas[i])).join("")}</div>
   </div>`;
   if (s.id >> 1 === 3) {
-    if (narrow.matches) $(".edition3 section").append($(".rack"));
-    else
-      $(".edition3 section").insertAdjacentHTML(
-        "beforeend",
-        '<div class="diagram">首行递增 · 满列得分<br>蓝骰定行　白骰定列</div>',
-      );
+    if (narrow.matches) $(".edition3 section").after($(".rack"));
     $(".dense .matrix").scrollLeft = greyScroll;
     if (sel != null || q) {
       let node = $(".dense .legal");
@@ -682,11 +715,9 @@ function render(rolling = false, animateMove = false) {
     const count = main.querySelectorAll(".toTray").length;
     const kept = main.querySelectorAll(".keep").length;
     $(".felt h4").innerHTML =
-      '<span class="dropKey">↓ 银盘 ' +
-      count +
-      "</span>　<span>↻ 重掷 " +
-      kept +
-      "</span>";
+      (count ? "<span>" + count + " 颗进银盘</span>" : "") +
+        (kept ? "<span>" + kept + " 颗再掷</span>" : "") ||
+      "<span>选完这颗，主掷结束</span>";
   }
   if (q && options.length && q !== "mixed") {
     $(".controls [role=status]").textContent =
@@ -704,7 +735,7 @@ function render(rolling = false, animateMove = false) {
         " 的计分盘</div>" +
         btn("mine", "我的盘");
     } else {
-      $(".score span:nth-child(2)").textContent = "轮到你了";
+      $(".score .who").textContent = "轮到你了";
     }
   }
   if (animateMove) settle(previous, rolling);
@@ -759,7 +790,7 @@ function describe(m) {
             ["yellow", "blue", "gray", "brown", "silver", "turquoise"].includes(
               m.k,
             )
-          ? "标记 " + printed
+          ? "划掉 " + printed
           : "写入 " + m.mark;
   if (m.d < 0 && s.id >> 1 === 0 && m.k === "green") action = "免费划格";
   let price =
@@ -770,15 +801,15 @@ function describe(m) {
       : "";
   return (
     (m.d < 0 ? "奖励" : faceName(m.d)) +
-    " → " +
+    " 填" +
     names[m.k] +
-    "区 " +
+    "区第 " +
     (m.r + 1) +
-    "行" +
+    " 行第 " +
     (m.i + 1) +
-    "列" +
-    (m.k === "pink" && s.id >> 1 === 2 && m.mark < 0 ? " 半值领奖" : "") +
-    " · " +
+    " 格" +
+    (m.k === "pink" && s.id >> 1 === 2 && m.mark < 0 ? "，半值领奖" : "") +
+    "，" +
     action +
     mod +
     price
@@ -796,52 +827,60 @@ function preview(m) {
     .filter((k) => np.earned[k] > (p.earned[k] || 0))
     .map(label);
   if (np.fox > p.fox) gains.push("狐狸");
+  const delta = after.total - before.total;
+  const prizes = gains.concat(np.q.map((x) => label(x.split(".")[0])));
   let text =
-    "<p>" +
+    '<div class="proof">' +
+    (m.d >= 0
+      ? die(m.d).replace("<button ", "<div ").replace("</button>", "</div>")
+      : "") +
+    "<div><p>" +
     describe(m) +
-    "</p><h2>" +
+    (m.k === "blue" && m.d >= 0 && s.id >> 1 !== 3
+      ? "，蓝白合计 " + m.v
+      : "") +
+    '</p><p class="delta"><strong>' +
+    (delta > 0 ? "+" : delta < 0 ? "−" : "") +
+    Math.abs(delta) +
+    "</strong> 分<small>" +
     before.total +
-    " → " +
+    " 变成 " +
     after.total +
-    " 分</h2>";
-  if (m.k === "blue" && m.d >= 0 && s.id >> 1 !== 3)
-    text += "<p>蓝白合计 " + m.v + "</p>";
-  if (m.d >= 0)
-    text =
-      '<div class="proof">' +
-      die(m.d).replace("<button ", "<div ").replace("</button>", "</div>") +
-      "<div>" +
-      text +
-      "</div></div>";
+    "</small></p></div></div>";
+  if (prizes.length)
+    text +=
+      '<div class="ride"><span>奖励</span>' +
+      prizes.map((x) => badge(x) + "<b>" + x + "</b>").join("") +
+      "</div>";
+  const mini = (list) =>
+    list
+      .map((d) =>
+        die(d).replace("<button ", "<div ").replace("</button>", "</div>"),
+      )
+      .join("");
   if (tray.length)
-    text +=
-      "<p>进入银盘　" +
-      tray
-        .map(
-          (d) =>
-            '<span class="chip" ' +
-            css([...colors(s.id), "white"][d]) +
-            ">" +
-            faceName(d) +
-            "</span>",
-        )
-        .join(" ") +
-      "</p>";
+    text += '<div class="ride"><span>进银盘</span>' + mini(tray) + "</div>";
   if (copy.phase === "roll" && copy.dice.length)
-    text += "<p>待掷　" + copy.pool.map(faceName).join("、") + "</p>";
-  if (gains.length || np.q.length)
-    text +=
-      "<p>奖励　" +
-      gains.concat(np.q.map((x) => label(x.split(".")[0]))).join("、") +
-      "</p>";
+    text += '<div class="ride"><span>再掷</span>' + mini(copy.pool) + "</div>";
+  // 盘上先用红笔预画，关掉弹窗就擦掉
+  const target = [...main.querySelectorAll(".cell")].find(
+    (el) => el.dataset.a === "cell:" + m.k + ":" + m.r + ":" + m.i,
+  );
+  target?.classList.add("target");
+  const wipe = () => {
+    if (dlg.open) return; // 上一个弹窗迟到的关闭事件
+    target?.classList.remove("target");
+    dlg.removeEventListener("close", wipe);
+  };
+  dlg.addEventListener("close", wipe);
   modal("确认落笔", text, "落笔", () => {
     if (net) return sendMove(m);
     const previousSeat = s.who;
     s = copy;
     last = m.k + m.r + "-" + m.i;
     commit(gains.length ? "获得 " + gains.join("、") : "");
+    if (s.phase === "end") return;
     if (s.who !== previousSeat) return;
-    let delta = after.total - before.total;
     if (!fast) {
       if (
         (delta || np.q.length || gains.length) &&
@@ -849,30 +888,51 @@ function preview(m) {
       ) {
         let target = $(".stamp");
         let rect = target.getBoundingClientRect();
-        for (let i = 0; i < 14; i++) {
+        // 检票钳打下来的碎纸片，颜色跟着这一区走
+        for (let i = 0; i < 12; i++) {
           let node = document.createElement("i");
           node.className = "spark";
           node.style.left = rect.left + rect.width / 2 + "px";
           node.style.top = rect.top + rect.height / 2 + "px";
+          node.style.background = i % 3 ? palette[m.k] : "#fdeecb";
           document.body.append(node);
-          let angle = i * 2.4,
-            rad = 28 + i * 3;
+          const angle = i * 2.4,
+            far = 24 + (i % 5) * 11;
+          const x = Math.cos(angle) * far,
+            y = Math.sin(angle) * far * 0.6;
           node.animate(
             [
-              { transform: "scale(0)", opacity: 0 },
-              { opacity: 1, offset: 0.18 },
+              { transform: "none", opacity: 1 },
               {
-                transform:
-                  "translate(" +
-                  Math.cos(angle) * rad +
-                  "px," +
-                  (Math.sin(angle) * rad - 20) +
-                  "px) scale(1.5)",
+                transform: `translate(${x}px,${y - 26}px) rotate(${i * 70}deg)`,
+                opacity: 1,
+                offset: 0.4,
+                easing: "ease-in",
+              },
+              {
+                transform: `translate(${x * 1.25}px,${y + 46}px) rotate(${i * 190}deg)`,
                 opacity: 0,
               },
             ],
-            { duration: 580 + i * 23, easing: "ease-out" },
+            { duration: 720 + i * 20, easing: "ease-out" },
           ).onfinish = () => node.remove();
+        }
+        if (delta) {
+          const tag = document.createElement("i");
+          tag.className = "gain";
+          tag.textContent = (delta > 0 ? "+" : "−") + Math.abs(delta);
+          tag.style.left = rect.left + rect.width / 2 + "px";
+          tag.style.top = rect.top + "px";
+          document.body.append(tag);
+          tag.animate(
+            [
+              { transform: "translate(-50%,0) rotate(-8deg) scale(.5)", opacity: 0 },
+              { transform: "translate(-50%,-70%) rotate(-8deg) scale(1.1)", opacity: 1, offset: 0.2 },
+              { transform: "translate(-50%,-80%) rotate(-8deg)", opacity: 1, offset: 0.75 },
+              { transform: "translate(-50%,-120%) rotate(-8deg)", opacity: 0 },
+            ],
+            { duration: 1150, easing: "ease-out" },
+          ).onfinish = () => tag.remove();
         }
       }
       const line = $(".controls [role=status]");

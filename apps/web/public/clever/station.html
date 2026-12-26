@@ -1,57 +1,45 @@
 <!doctype html>
 <html lang="zh-CN">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  /><title>聪明绝顶 · 狐狸快车</title
-  ><link rel="stylesheet" href="station.css" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#f4dfae" />
+  <title>聪明绝顶 · 狐狸快车</title>
+  <link rel="preload" href="art/title-v1.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="station.css" />
   <body>
     <main>
       <div class="poster">
-        <img src="express.png" alt="狐狸列车长探出窗外，三颗骰子沿着弯道飞来" />
-        <div class="legend">
-          <strong>狐狸快车</strong><span>FOX EXPRESS　/　01—05</span>
-        </div>
+        <img src="art/express-v1.webp" alt="狐狸列车长探出窗外，三颗骰子沿着弯道飞来" />
       </div>
       <div class="office">
         <nav>
-          <a href="/">← 再来一局</a><button id="rules">怎么玩　?</button>
+          <a href="/">回大厅</a><button id="rules">怎么玩</button>
         </nav>
-        <div class="title">
-          <div class="sign"><i></i><i></i><i></i><i></i><i></i></div>
-          <h1>聪明绝顶</h1>
-        </div>
-        <div class="sub">
-          GANZ SCHÖN CLEVER <span>✦</span> 掷骰 · 连锁 · 计分
-        </div>
+        <h1>聪明绝顶</h1>
+        <p class="sub">掷骰，划格，一格带出下一格。</p>
         <div id="route" role="group" aria-label="选择版本"></div>
         <section id="ticket">
-          <div class="head">
-            <b id="serial"></b><span>计分乘车券</span>
-            <div class="bar"></div>
-          </div>
           <div class="paper">
-            <div id="mini"></div>
+            <div id="mini" aria-hidden="true"></div>
             <div class="detail">
               <h2 id="name"></h2>
               <p id="intro"></p>
               <div id="mode" role="group" aria-label="计分纸"></div>
             </div>
           </div>
-          <div class="tear"></div>
           <div class="lower">
-            <div id="people" role="group" aria-label="同屏人数"></div>
-            <button id="go">开始游戏 <span>➜</span></button>
+            <div>
+              <div id="people" role="group" aria-label="人数"></div>
+              <span id="duration"></span>
+            </div>
+            <button id="go">开始游戏</button>
           </div>
         </section>
         <nav class="connect">
+          <a id="resume" href="table.html" hidden>继续上局</a>
           <a id="createRoom">联机开房</a><a href="table.html?join">加入房间</a
           ><a id="lastRoom" hidden>回到房间</a>
         </nav>
-        <div class="bottom">
-          <span id="duration"></span
-          ><a id="resume" href="table.html" hidden>继续上局 →</a>
-        </div>
       </div>
     </main>
     <dialog>
