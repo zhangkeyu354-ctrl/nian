@@ -1,0 +1,66 @@
+# Explicit manual approval only. This workflow writes a public request, not a deployment.
+# No Tencent/Render/SSH credentials, no scheduled or CI-triggered execution.
+name: deploy-tencent-manual
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "有人在玩也部署（会短暂断线；只在十分钟内有效）"
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: deploy-tencent-request
+  cancel-in-progress: false
+jobs:
+  request:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify newest main CI and publish exact approved request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::请选择 main 分支运行"; exit 1; }
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$FORCE" = true || "$FORCE" = false ]]
+          MAIN=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          [ "$MAIN" = "$GITHUB_SHA" ] || { echo "::error::main 已有更新，请重新运行"; exit 1; }
+          CI=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&head_sha=$MAIN&per_page=1" |
+            jq -ce --arg sha "$MAIN" '.workflow_runs[0] |
+              select(.head_sha == $sha and .head_branch == "main" and .path == ".github/workflows/ci.yml" and
+                (.event == "push" or .event == "workflow_dispatch") and .status == "completed" and .conclusion == "success") |
+              {id,attempt:.run_attempt}') || { echo "::error::main 最新提交尚未通过 CI；不要部署"; exit 1; }
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$MAIN" ] ||
+            { echo "::error::main 已有更新，请重新运行"; exit 1; }
+          NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          TAG=deploy/tencent-request
+          MSG=$(jq -cn --arg target "$MAIN" --arg now "$NOW" --argjson force "$FORCE" \
+            --argjson ci "$CI" --argjson run "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" \
+            '{schema:1,target:$target,force:$force,requested_at:$now,ci_run_id:$ci.id,ci_run_attempt:$ci.attempt,request_run_id:$run,request_run_attempt:$attempt}')
+          OBJ=$(jq -cn --arg tag "$TAG" --arg msg "$MSG" --arg object "$MAIN" --arg date "$NOW" \
+            '{tag:$tag,message:$msg,object:$object,type:"commit",tagger:{name:"github-actions[bot]",email:"41898282+github-actions[bot]@users.noreply.github.com",date:$date}}' |
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/tags" --input - --jq .sha)
+          [[ "$OBJ" =~ ^[0-9a-f]{40}$ ]]
+          # Only this single dedicated annotated tag is overwritten; NEVER change main.
+          # Do not create/update any general deploy/production branch.
+          if gh api --silent "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG"; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$OBJ" -F force=true --silent
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$OBJ" --silent
+          fi
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$OBJ" ]
+          {
+            echo "## 已提交腾讯云上线请求（不是已部署）"
+            echo "- 目标精确提交：\`$MAIN\`"
+            echo "- 有人也部署：$FORCE"
+            echo "- 请求标记：\`$OBJ\`"
+            echo "- 只有腾讯云侧明确启用的轮询器会在 CI 验证、空闲、安全切换等检查通过后执行；未启用不会上线。"
+            echo "- 普通请求2小时有效，强制请求10分钟有效。若超时或 main 变更，请重新手动运行。"
+          } >> "$GITHUB_STEP_SUMMARY"

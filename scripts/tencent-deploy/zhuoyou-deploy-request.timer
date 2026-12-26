@@ -1,0 +1,9 @@
+[Unit]
+Description=Poll explicitly approved Tencent deployment requests every five minutes
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+AccuracySec=15s
+Unit=zhuoyou-deploy-request.service
+[Install]
+WantedBy=timers.target
