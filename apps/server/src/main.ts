@@ -18,6 +18,8 @@ import { attachHg } from "./hg-rooms.ts";
 import { theGangParty } from "./party-adapters/tg.ts";
 import { cubirdsParty } from "./party-adapters/fn.ts";
 import { halliGalliParty } from "./party-adapters/hg.ts";
+import { partyOwnsRoom } from "./token-room-lifecycle.ts";
+import { cleverParty } from "./party-adapters/clever.ts";
 import { bombBustersParty } from "./party-adapters/bb.ts";
 import { attachGc } from "./gc-rooms.ts";
 import { attachPq } from "./pq-rooms.ts";
@@ -39,6 +41,9 @@ import { attachedRoomReclaim } from "./reclaim.ts";
 import { markAlive, resumeSaves } from "./resume.ts";
 import { runEngineClose } from "./engine-close.ts";
 import { createServer } from "node:http";
+import { AssetCdn } from "./asset-cdn.ts";
+import { assetManifest } from "../../../scripts/asset-fingerprint.mjs";
+import { attachClever } from "./clever.mjs";
 import { attachParty } from "./party.ts";
 import {loadPkmPrivateFan} from "./pkm-fan-private.ts";
 import { attachCascadia } from "./ca-rooms.ts";
@@ -177,7 +182,6 @@ const root = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? "0.0.0.0";
 const diInviteOrigins = HOST === "0.0.0.0" ? diPreviewOrigins(process.env.DI_PREVIEW_LAN_IPS, PORT) : [];
-const PUBLIC_ASSETS = resolve(join(root, "apps/web/public/assets"));
 const WEB = resolve(process.env.DBD_WEB_DIR ?? join(root, "dist/web"));
 // Private art is mounted only by the explicit loopback owner launcher; it never ships with dist/web.
 const DATA = resolve(process.env.DBD_DATA_DIR ?? join(root, "data/rooms"));
@@ -255,7 +259,16 @@ function adminKeyOk(url: URL) {
   return !!key && url.searchParams.get("key") === key;
 }
 const http = createServer((req, res) => {
-  const url = new URL(req.url ?? "/", "http://x");
+  // 写坏的地址（例如 /%）解析时会抛错，没人接住就会让整个服务器退出、所有人断线
+  let url: URL, pathname: string;
+  try {
+    url = new URL(req.url ?? "/", "http://x");
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    res.statusCode = 400;
+    res.end("bad request");
+    return;
+  }
   if (url.pathname === "/api/voice/ice" && req.method === "GET") {
     void serveIce(req, res);
     return;
@@ -312,7 +325,7 @@ const http = createServer((req, res) => {
         // 每款游戏的房间数（全部游戏）
         games: roomStats(),
         traffic: { since: TRAFFIC.since, http: TRAFFIC.http, ws: Object.entries(TRAFFIC.ws).sort((a, b) => b[1][0] - a[1][0]).slice(0, 30) },
-        assetCdn: { ok: ASSET_CDN.ok, local: ASSET_CDN.local.slice(0, 12), remote: ASSET_CDN.remote.slice(0, 12), error: ASSET_CDN.error },
+        assetCdn: { ok: !!assetCdn?.count, files: assetCdn?.count ?? 0, total: assetCdn?.total ?? 0, local: assetCdn?.local.slice(0, 12) ?? "", remote: assetCdn?.remote.slice(0, 12) ?? "", error: assetCdn?.error ?? assetCdnError },
         rooms: store.rooms.size,
         maRooms: maStore.rooms.size,
         cnRooms: cnStore.rooms.size,
@@ -451,7 +464,7 @@ const http = createServer((req, res) => {
     };
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
-      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["az",azStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["fv",fvStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["gh",ghStore],["mi",miStore],["gc",gcStore],["tt",ttStore],["wl",wlStore],["bb",bbStore],["tg",tgStore],["fn",fnStore],["hg",hgStore],["pq",pqStore],["lv",lvStore],["ld",ldStore],["ab",abStore],["aw",awStore],["ag",agStore],["uc",ucStore],["we",weStore],["jx",jxStore],["tw",twStore],["avalon",avalonStore],["quest",questStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["lc",lcStore],["rt",rtStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
+      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["az",azStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["fv",fvStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["gh",ghStore],["mi",miStore],["gc",gcStore],["tt",ttStore],["wl",wlStore],["bb",bbStore],["tg",tgStore],["fn",fnStore],["hg",hgStore],["clever",cleverStore],["pq",pqStore],["lv",lvStore],["ld",ldStore],["ab",abStore],["aw",awStore],["ag",agStore],["uc",ucStore],["we",weStore],["jx",jxStore],["tw",twStore],["avalon",avalonStore],["quest",questStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["lc",lcStore],["rt",rtStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
       ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
       ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
       ["wt", () => !!wtStore?.hasRoom(code)],
@@ -485,7 +498,7 @@ const http = createServer((req, res) => {
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
       ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["hm", hmStore], ["az", azStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore], ["fv", fvStore],
-      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["gh", ghStore], ["mi", miStore], ["gc", gcStore], ["tt", ttStore], ["wl", wlStore], ["bb", bbStore], ["tg", tgStore], ["fn", fnStore], ["hg", hgStore], ["pq", pqStore], ["lv", lvStore], ["ld", ldStore], ["ab", abStore], ["aw", awStore], ["ag", agStore], ["uc", ucStore], ["we", weStore], ["jx", jxStore], ["tw", twStore], ["avalon", avalonStore],["quest",questStore],["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["lc", lcStore], ["rt", rtStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
+      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["gh", ghStore], ["mi", miStore], ["gc", gcStore], ["tt", ttStore], ["wl", wlStore], ["bb", bbStore], ["tg", tgStore], ["fn", fnStore], ["hg", hgStore], ["clever", cleverStore], ["pq", pqStore], ["lv", lvStore], ["ld", ldStore], ["ab", abStore], ["aw", awStore], ["ag", agStore], ["uc", ucStore], ["we", weStore], ["jx", jxStore], ["tw", twStore], ["avalon", avalonStore],["quest",questStore],["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["lc", lcStore], ["rt", rtStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
     const dp = (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(code) ?? (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(up);
@@ -535,7 +548,7 @@ const http = createServer((req, res) => {
     return;
   }
   // 静态文件：只允许读取前端构建目录，原版资料目录不会被提供
-  let file = normalize(join(WEB, decodeURIComponent(url.pathname)));
+  let file = normalize(join(WEB, pathname));
   const missing = !file.startsWith(WEB) || !existsSync(file) || statSync(file).isDirectory();
   // 带扩展名的资源找不到时返回 404，绝不能用页面顶替（旧页面请求已不存在的脚本会变成白屏）
   if (missing && extname(url.pathname)) {
@@ -544,10 +557,10 @@ const http = createServer((req, res) => {
     res.end("not found");
     return;
   }
-  // 图片、音效等素材（含 /assets/ 下直接放的黎明杀机图片；构建产物 js/css 不在 public 里，不会被转发）：GitHub Pages 上的版本和本机完全一致时，转发过去（省 Render 流量）
-  if (!missing && ASSET_CDN.ok && !url.searchParams.has("direct") && (/^\/assets\/[^/]+\/./.test(url.pathname) || /^\/fonts\/[^/]+$/.test(url.pathname) || (/^\/assets\/[^/]+$/.test(url.pathname) && existsSync(join(PUBLIC_ASSETS, decodeURIComponent(url.pathname.slice(8))))))) {
+  // 图片、音效等素材（含 /assets/ 下直接放的黎明杀机图片；构建产物 js/css 不在 public 里，不会被转发）：GitHub Pages 上这个文件和本机一样时，转发过去（省 Render 流量）
+  if (!missing && assetCdn && !url.searchParams.has("direct") && assetCdn.serves(pathname)) {
     res.statusCode = 302;
-    res.setHeader("location", ASSET_CDN.base + url.pathname + url.search);
+    res.setHeader("location", assetCdn.base + url.pathname + url.search);
     // 带内容指纹（?v=）的地址内容永远不变，转向也可以记久一点，回访时少一次往返
     res.setHeader("cache-control", url.searchParams.has("v") ? "public, max-age=86400" : "public, max-age=3600");
     res.end();
@@ -621,45 +634,30 @@ const http = createServer((req, res) => {
   res.end(readFileSync(file));
 });
 
-/**
- * 素材 CDN（GitHub Pages）：.github/workflows/assets-pages.yml 把 apps/web/public/assets 发布到 Pages，
- * 并写 fingerprint.txt。这里算出本机素材的指纹，每 5 分钟比对一次；一致才转发，否则自己提供。
- * ASSET_CDN_BASE=off 可关闭。
- */
-const ASSET_CDN = { base: (process.env.ASSET_CDN_BASE ?? "https://zhangkeyu354-ctrl.github.io/nian").replace(/\/$/, ""), ok: false, local: "", remote: "", error: "" };
-if (ASSET_CDN.base !== "off") {
-  setTimeout(async () => {
-    try {
-      const { assetFingerprint } = await import("../../../scripts/asset-fingerprint.mjs");
-      ASSET_CDN.local = assetFingerprint(resolve(root, "apps/web/public"));
-    } catch (e) {
-      console.warn("素材指纹计算失败，不使用 CDN", e);
-      ASSET_CDN.error = "fingerprint: " + String(e).slice(0, 120);
-      return;
-    }
-    const check = async () => {
+/** 素材 CDN（GitHub Pages）：内容一样的图片、音效、字体转发过去，每 5 分钟比对一次。ASSET_CDN_BASE=off 可关闭。 */
+let assetCdn: AssetCdn | null = null, assetCdnError = "";
+{
+  const base = (process.env.ASSET_CDN_BASE ?? "https://zhangkeyu354-ctrl.github.io/nian").replace(/\/$/, "");
+  if (base !== "off") {
+    setTimeout(async () => {
       try {
-        const r = await fetch(ASSET_CDN.base + "/fingerprint.txt?t=" + Date.now(), { signal: AbortSignal.timeout(10_000) });
-        const remote = r.ok ? (await r.text()).trim() : "";
-        ASSET_CDN.remote = remote || "HTTP " + r.status;
-        ASSET_CDN.error = "";
-        const ok = remote === ASSET_CDN.local;
-        if (ok !== ASSET_CDN.ok) console.log(ok ? "素材 CDN 已启用" : "素材 CDN 版本不一致，暂由本机提供", ASSET_CDN.base);
-        ASSET_CDN.ok = ok;
+        assetCdn = new AssetCdn(base, assetManifest(resolve(root, "apps/web/public")));
       } catch (e) {
-        ASSET_CDN.ok = false;
-        ASSET_CDN.error = "fetch: " + String(e).slice(0, 120);
+        console.warn("素材指纹计算失败，不使用 CDN", e);
+        assetCdnError = "fingerprint: " + String(e).slice(0, 120);
+        return;
       }
-    };
-    await check();
-    setInterval(check, 5 * 60_000).unref();
-  }, 2000).unref();
+      await assetCdn.check();
+      setInterval(() => void assetCdn?.check(), 5 * 60_000).unref();
+    }, 2000).unref();
+  }
 }
 const GZIP_CACHE = new Map<string, { etag: string; body: Buffer }>();
 const BR_CACHE = new Map<string, { etag: string; body: Buffer }>();
 // 2026-11-28：开启 WebSocket 压缩（Render 流量里 WebSocket 占约 70%，快照是重复度很高的 JSON，压缩后通常只剩 1/5～1/10）。
 const io = new Server(http, { cors: { origin: true }, perMessageDeflate: { threshold: 512 }, httpCompression: { threshold: 512 } });
 io.of('/').setMaxListeners(32);
+const cleverStore = attachClever(io, resolve(process.env.CLEVER_DATA_DIR ?? join(DATA, '../clever-rooms')), MAX_ROOMS, ROOM_IDLE_MS, code => partyOwnsRoom(io, "clever", code));
 // 流量统计：每个发出去的实时消息按事件名记字节数（压缩前）
 io.engine.on("connection", (raw: { on: (ev: string, f: (p: { type: string; data?: unknown }) => void) => void }) => {
   raw.on("packetCreate", (p) => {
@@ -715,6 +713,14 @@ io.on("connection", (socket) => {
     if (/(^|:)(join|claim|create|ping|update)$/.test(event)) return;
     const now = Date.now();
     for (const r of socket.rooms) if (r !== socket.id) lastActive.set(r, now);
+  });
+});
+// 聪明绝顶用自己的 /clever 频道，在线人数和操作时间按同样口径记
+io.of("/clever").on("connection", (socket) => {
+  noteDevice(socket);
+  socket.onAny((_event: string, msg?: { op?: unknown }) => {
+    if (!["start", "play", "next", "reroll", "return"].includes(String(msg?.op))) return;
+    for (const r of socket.rooms) if (r !== socket.id) lastActive.set(r, Date.now());
   });
 });
 // Each enabled game installs one connection/disconnect handler. Keep a finite
@@ -1049,6 +1055,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   theGangParty(tgStore),
   cubirdsParty(fnStore),
   halliGalliParty(hgStore),
+  cleverParty(cleverStore),
   lasVegasParty(lvStore),
   landmarksParty(ldStore),
   abracaWhatParty(abStore),
@@ -1342,11 +1349,13 @@ http.listen(PORT, HOST, async () => {
 
 const STARTED_AT = Date.now();
 /** Socket.IO 房间名 → 游戏代号；每个连接自带的私有房间返回 null */
+/** 所有有人连着的牌桌；聪明绝顶用自己的 /clever 频道，要一起数 */
+const tableRooms = () => [...io.sockets.adapter.rooms, ...io.of("/clever").adapter.rooms];
 const gameCodeOf = (name: string) => (io.sockets.sockets.has(name) ? null : gameCodeOfRoom(name));
 function livePlaying() {
   const out: Array<{ game: string; players: number; idleMinutes: number }> = [];
   const now = Date.now();
-  for (const [name, members] of io.sockets.adapter.rooms) {
+  for (const [name, members] of tableRooms()) {
     const code = gameCodeOf(name);
     if (!code) continue;
     // 服务器重启后还没人操作过的房间，从重启时刻算起
@@ -1362,7 +1371,7 @@ function livePlaying() {
 function liveCounts() {
   const now = Date.now();
   const all = new Set<string>(), active = new Set<string>();
-  for (const [name, members] of io.sockets.adapter.rooms) {
+  for (const [name, members] of tableRooms()) {
     if (!gameCodeOf(name)) continue;
     const fresh = now - (lastActive.get(name) ?? STARTED_AT) < 30 * 60_000;
     for (const id of members) { all.add(id); if (fresh) active.add(id); }
@@ -1374,7 +1383,7 @@ function allStores() {
   return {
     dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, az: azStore, sp: spStore, dd: ddStore,
     ps: psStore, sk: skStore, nn: nnStore, hd: hdStore, fl: flStore, fv: fvStore, rr: rrStore, xb: xbStore, dp: dpStore, ll: llStore, ek: ekStore,
-    pkm: pkmStore, scout: scoutStore, rt: rtStore, di: diStore, nd: ndStore, cr: crStore, gh: ghStore, mi: miStore, gc: gcStore, tt: ttStore, wl: wlStore, bb: bbStore, tg: tgStore, fn: fnStore, hg: hgStore, pq: pqStore, lv: lvStore, ld: ldStore, ab: abStore, aw: awStore, ag: agStore, uc: ucStore, we: weStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
+    pkm: pkmStore, scout: scoutStore, rt: rtStore, di: diStore, nd: ndStore, cr: crStore, gh: ghStore, mi: miStore, gc: gcStore, tt: ttStore, wl: wlStore, bb: bbStore, tg: tgStore, fn: fnStore, hg: hgStore, clever: cleverStore, pq: pqStore, lv: lvStore, ld: ldStore, ab: abStore, aw: awStore, ag: agStore, uc: ucStore, we: weStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
     sc: scStore, md: mdStore, hw: hwStore, ww: wwStore, kb: kbStore, nm: nmStore, lt: ltStore, wm: wmStore, cb: cbStore, gm: gmStore,
     ca: caStore, sd: sdStore, cz: czStore, un: unStore, lc: lcStore, ba: baStore, bf: bfStore, ta: taStore, cs: csStore, itb: itbStore, wt: wtStore, party: partyStore,
   };
@@ -1391,7 +1400,7 @@ function roomStats() {
   const size = (s: any): number => (s ? (s.rooms?.size ?? s.size ?? 0) : 0);
   const stores = allStores();
   const withPeople: Record<string, number> = {};
-  for (const [name] of io.sockets.adapter.rooms) {
+  for (const [name] of tableRooms()) {
     const code = gameCodeOf(name);
     if (code) withPeople[code] = (withPeople[code] ?? 0) + 1;
   }
@@ -1420,7 +1429,7 @@ function playCheck(code: string) {
 }
 setInterval(() => {
   const now = Date.now(), tables: TableSeen[] = [], seated = new Set<string>();
-  for (const [name, members] of io.sockets.adapter.rooms) {
+  for (const [name, members] of tableRooms()) {
     if (!gameCodeOf(name)) continue;
     const game = statsGameName(name, (code) => dpStore.rooms.get(code)?.file.mode);
     if (!game) continue;
@@ -1445,7 +1454,7 @@ setInterval(() => stats.saveDisk(), 60_000).unref();
 setInterval(() => {
   const now = Date.now();
   const active: Array<{ game: string; room: string }> = [];
-  for (const [name, members] of io.sockets.adapter.rooms) {
+  for (const [name, members] of tableRooms()) {
     if (io.sockets.sockets.has(name) || members.size < 2) continue;
     const t = lastActive.get(name);
     if (!t || now - t > 2 * 60_000) continue;
