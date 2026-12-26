@@ -49,6 +49,12 @@ export const catalog: Catalog = {
     { section: "house", name: "参考目标", kind: "site", note: "商量时点「参考」给出的六个数，是本站按概率算的，不是官方攻略，照着放也不保证过关。", sources: [] },
     { section: "house", name: "自动重发", kind: "site", note: "少数几关光看牌背就知道不可能完成，网上会直接重新发牌。", sources: [] },
   ],
+  clever: [
+    { section: "base", name: "四代经典盘、四代挑战盘、红狐混合 · 1–4 人", kind: "unverified", note: "选骰、银盘、各区填法、奖励连锁和计分照交接资料里整理的规则做，九张盘都用程序随机打过上千局。还没有拿原版规则书逐条核对，发现不一样请告诉我们。", sources: [] },
+    { section: "house", name: "资料没写清的地方", kind: "site", note: "三代经典蓝区不能连续写 7；四代挑战灰区从左侧入口进；最低区是负分时狐狸也按负分算；总分一样先比最高的一区，再一样就并列。", sources: [] },
+    { section: "house", name: "单人分档", kind: "site", note: "挑战盘借用经典盘的分档作参考，资料里没列的分数会写明。", sources: [] },
+    { section: "house", name: "网上加的地方", kind: "site", note: "落笔前先预演加几分、领什么奖励。联机时有人掉线 45 秒，由电脑先代走，回来能接着玩。插画全部原创。", sources: [] },
+  ],
   fn: [
     { section: "base", name: "标准规则 · 2–5 人", kind: "official", note: "110 张牌的张数、成群门槛、放鸟、补排、摸牌、重新发牌和三种结束方式，照出版社规则书。牌名是本站译的，插画全部重画。", sources: [{ title: "Pandasaurus Games · CuBirds 英文规则书", url: "https://pandasaurusgames.com/products/cubirds", locator: "规则书全文" }, { title: "Catch Up Games · CuBirds 法文原书", url: "https://catchupgames.com/media/cubirds/regles_cubirds.pdf", locator: "全文" }] },
     { section: "variant", name: "高手：开局没有收藏", kind: "official", note: "照俄文版规则书。只改开局，其余和标准一样。", sources: [{ title: "Эврикус · CuBirds 俄文规则书", url: "https://images.firma-gamma.ru/files/instructions-pr/G/9/3/d/0/40037539872/BG-11039_instruction_rus.pdf", locator: "第 12 页" }] },
