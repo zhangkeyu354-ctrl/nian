@@ -18,8 +18,8 @@ export const keeps = (kind: number, n: number) => n >= SPECIES[kind].big ? 2 : n
 
 export type Mode = "standard" | "expert" | "steal" | "robin";
 export const MODES: Record<Mode, { name: string; text: string }> = {
-  standard: { name: "标准", text: "照规则书玩，每人开局先送一只收藏。" },
-  expert: { name: "高手", text: "开局不送收藏，都从零开始。" },
+  standard: { name: "标准", text: "照规则书玩，每人先送一只收藏。" },
+  expert: { name: "高手", text: "不送收藏，人人从零攒起。" },
   steal: { name: "抢收藏", text: "先出完手牌的人，从手牌最多的对手那里拿走一只收藏。" },
   robin: { name: "单人对罗宾", text: "一个人对知更鸟罗宾。它的手牌你全看得见。" },
 };

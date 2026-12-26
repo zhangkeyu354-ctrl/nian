@@ -1,5 +1,5 @@
 import { kindOf } from "../../../../packages/cubirds/src/data.ts";
-import type { Beat, View } from "../../../../packages/cubirds/src/engine.ts";
+import { tally, won, type Beat, type View } from "../../../../packages/cubirds/src/engine.ts";
 import { BEAT } from "../../../../packages/cubirds/src/pace.ts";
 import type { Cue } from "./sfx.ts";
 
@@ -16,6 +16,8 @@ export interface Frame {
 }
 export const lookOf = (v: View): Look => ({ rows: v.rows, hand: v.hand, open: v.open, counts: v.counts, kept: v.kept, deck: v.deck, discard: v.discard });
 
+/** 再收一小群就赢：差一种，或者第二组三只差一只 */
+export const close = (kept: readonly number[]) => { const n = tally(kept); return n.filter(x => x > 0).length >= 6 || n.some(x => x >= 3) && n.some(x => x === 2); };
 /** 把一件事拆成几个画面。me 是自己的座位，旁观是 -1；next 是事情过后服务器给的样子 */
 export function framesOf(b: Beat, a: Look, me: number, next: View, name: (i: number) => string): Frame[] {
   const out: Frame[] = [], put = (f: Omit<Frame, "look">, look: Partial<Look>) => { a = { ...a, ...look }; out.push({ ...("seat" in b ? { who: b.seat } : {}), ...f, look: a }); };
@@ -37,7 +39,7 @@ export function framesOf(b: Beat, a: Look, me: number, next: View, name: (i: num
     case "draw": put({ ms: BEAT.draw, cue: "deal", from: "deck", note: { seat: b.seat, text: "摸了 2 张" }, ...(b.hidden && b.seat === me ? {} : { blind: [{ from: "deck", to: "seat-" + b.seat, n: b.n }] }) }, { ...hand(b.seat, [], b.hidden ?? []), counts: count(b.seat, b.n), deck: next.deck }); break;
     case "flock": {
       put({ ms: BEAT.flock - 520, cue: "flock", bird: b.kind, show: b }, hand(b.seat, [...b.keep, ...b.toss], []));
-      put({ ms: 520, cue: "keep", toFor: { ...Object.fromEntries(b.keep.map(c => [c, `kept-${b.seat}-${b.kind}`])), ...Object.fromEntries(b.toss.map(c => [c, "discard"])) } }, { kept: a.kept.map((k, i) => i === b.seat ? [...k, ...b.keep] : k), discard: a.discard + b.toss.length }); break;
+      const now = [...a.kept[b.seat], ...b.keep]; put({ ms: 520, cue: "keep", ...(!close(a.kept[b.seat]) && close(now) && !won(now) ? { note: { seat: b.seat, text: "再成一群就赢" } } : {}), toFor: { ...Object.fromEntries(b.keep.map(c => [c, `kept-${b.seat}-${b.kind}`])), ...Object.fromEntries(b.toss.map(c => [c, "discard"])) } }, { kept: a.kept.map((k, i) => i === b.seat ? [...k, ...b.keep] : k), discard: a.discard + b.toss.length }); break;
     }
     case "empty": put({ ms: BEAT.empty, cue: "empty", to: "discard", banner: `${name(b.seat)}的手牌出完了，大家重新发牌`, blind: b.lost.flatMap((n, i) => i !== me && n ? [{ from: "seat-" + i, to: "discard", n: Math.min(n, 5) }] : []) }, { hand: a.hand && [], open: a.open && [], counts: a.counts.map(() => 0), discard: a.discard + b.lost.reduce((x, y) => x + y, 0) }); break;
     case "deal": put({ ms: BEAT.deal, cue: "shuffle", from: "deck", ...(b.round > 1 ? {} : { banner: `${name(b.first)}先来` }), blind: next.counts.flatMap((_, i) => i === me ? [] : [{ from: "deck", to: "seat-" + i, n: 4 }]) }, lookOf(next)); break;

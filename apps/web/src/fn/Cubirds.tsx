@@ -69,6 +69,8 @@ function Room({ code, token }: { code: string; token?: string }) {
   useEffect(() => { const mine = getNickname(); if (empty && mine && sitNow(code)) void net.claim(mine).then(err => { if (err) rejectFeedback(err); }); }, [empty]);
   usePreload(!!snap);
   const go = async (a: FnAction) => {
+    // 说话不占位子：话还在路上，牌照样能出
+    if (a.type === "SAY") { const err = await net.act(a); if (err) rejectFeedback(err); return !err; }
     if (lock.current) return false; lock.current = true; setBusy(true);
     try { const err = await net.act(a); if (err) { cue("bad"); rejectFeedback(err); } return !err; } finally { lock.current = false; setBusy(false); }
   };

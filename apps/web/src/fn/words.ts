@@ -3,6 +3,8 @@ import type { Beat } from "../../../../packages/cubirds/src/engine.ts";
 import { bird } from "./bits.tsx";
 
 const list = (cards: number[]) => [...cards.reduce((m, c) => m.set(kindOf(c), (m.get(kindOf(c)) ?? 0) + 1), new Map<number, number>())].map(([k, n]) => `${bird(k)} ${n} 只`).join("、");
+/** 等别人时手边的一句话：刚才最要紧的一件事 */
+export function brief(b: Beat, name: (i: number) => string): string { return b.t === "lay" ? `${name(b.seat)}放了 ${b.cards.length} 只${bird(b.kind)}，${b.took.length ? `带走 ${b.took.length} 只` : "没夹到"}` : story(b, name); }
 export function story(b: Beat, name: (i: number) => string): string {
   switch (b.t) {
     case "deal": return b.round === 1 ? `开局，${name(b.first)}先来` : `第 ${b.round} 轮发牌，${name(b.first)}先来`;
