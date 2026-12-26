@@ -125,7 +125,7 @@ export async function openTable(browser: Browser, base: string, game: string, { 
       await quiet(p.getByRole("button", { name: /准备好了|^准备/ }).first().click({ timeout: 2500 }));
     }
     await wait(1000);
-    const start = host.locator('[data-testid="sk-start"], [data-testid="lc-start"], [data-testid="uc-start"], [data-testid="xb-start"]').or(
+    const start = host.locator('[data-testid="sk-start"], [data-testid="lc-start"], [data-testid="uc-start"], [data-testid="xb-start"], [data-testid="fn-start"]').or(
       host.getByRole("button", { name: /^\W*(开始|开门营业|出发|发牌|起航|开局|发身份|进入游戏|开船|开吃|下地干活|上岛|发出密信)/ })
     ).first();
     return await quiet(start.click({ timeout: 3500 }));

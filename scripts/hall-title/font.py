@@ -4,7 +4,7 @@
   pip install fonttools brotli
   python3 scripts/hall-title/font.py <ZCOOLQingKeHuangYou-Regular.ttf>
 原字体：https://github.com/google/fonts/tree/main/ofl/zcoolqingkehuangyou
-字体换了内容要改文件名（title-v16 → v17），不然手机会继续用缓存里的旧字体。
+字体换了内容要改文件名（title-v17 → v18），不然手机会继续用缓存里的旧字体。
 """
 import json, os, re, sys
 from fontTools import subset
@@ -21,7 +21,7 @@ f = subset.load_font(sys.argv[1], o)
 have = set(f.getBestCmap())
 missing = [c for c in chars if ord(c) not in have]
 s = subset.Subsetter(o); s.populate(text=chars); s.subset(f)
-subset.save_font(f, root + '/apps/web/public/assets/brand/title-v16.woff2', o)
+subset.save_font(f, root + '/apps/web/public/assets/brand/title-v17.woff2', o)
 with open(root + '/scripts/hall-title/chars.json', 'w', encoding='utf8') as out:
     json.dump({'chars': chars, 'missing': ''.join(missing)}, out, ensure_ascii=False, indent=1); out.write('\n')
 print(len(titles), '款', len(chars), '字；原字体没有：', missing)

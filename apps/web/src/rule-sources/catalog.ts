@@ -49,6 +49,14 @@ export const catalog: Catalog = {
     { section: "house", name: "参考目标", kind: "site", note: "商量时点「参考」给出的六个数，是本站按概率算的，不是官方攻略，照着放也不保证过关。", sources: [] },
     { section: "house", name: "自动重发", kind: "site", note: "少数几关光看牌背就知道不可能完成，网上会直接重新发牌。", sources: [] },
   ],
+  fn: [
+    { section: "base", name: "标准规则 · 2–5 人", kind: "official", note: "110 张牌的张数、成群门槛、放鸟、补排、摸牌、重新发牌和三种结束方式，照出版社规则书。牌名是本站译的，插画全部重画。", sources: [{ title: "Pandasaurus Games · CuBirds 英文规则书", url: "https://pandasaurusgames.com/products/cubirds", locator: "规则书全文" }, { title: "Catch Up Games · CuBirds 法文原书", url: "https://catchupgames.com/media/cubirds/regles_cubirds.pdf", locator: "全文" }] },
+    { section: "variant", name: "高手：开局没有收藏", kind: "official", note: "照俄文版规则书。只改开局，其余和标准一样。", sources: [{ title: "Эврикус · CuBirds 俄文规则书", url: "https://images.firma-gamma.ru/files/instructions-pr/G/9/3/d/0/40037539872/BG-11039_instruction_rus.pdf", locator: "第 12 页" }] },
+    { section: "variant", name: "抢收藏", kind: "official", note: "设计师 Stefan Alexander 本人写的变体：先出完手牌的人，从手牌最多的对手那里拿一只收藏。", sources: [{ title: "Board Game Circus · 设计师答复", url: "https://boardgamecircus.com/wp-content/uploads/2019/07/CuBirdsVariante.jpg", locator: "整张图" }] },
+    { section: "variant", name: "单人对罗宾", kind: "official", note: "照荷兰发行商的单人规则。罗宾每回合给每一排各翻一张牌，哪头夹得多放哪头。", sources: [{ title: "Tabletopia · CuBirds 荷兰文规则书", url: "https://c.tabletopia.com/games/cubirds/rules/nl/oth", locator: "单人玩法" }] },
+    { section: "house", name: "规则书没写清的地方", kind: "site", note: "打到一半牌堆和弃牌加起来不够两张，就不能摸牌。该补的那一排先空着，等有弃牌了再补。抢收藏时手牌一样多，由抢的人选。", sources: [] },
+    { section: "house", name: "网上加的地方", kind: "site", note: "每一步有时间，到点由电脑代走。放之前会先告诉你能带走几只。聊天换成几句短话。", sources: [] },
+  ],
   tg: [
     { section: "base", name: "基础规则、挑战牌、专家牌 · 3–6 人", kind: "official", note: "筹码、亮牌、金库、警报、10 张挑战和 10 位专家，照出版社英文规则书。中文牌名是本站译的。", sources: [{ title: "KOSMOS · The Gang 英文规则书", url: "https://cdn.shopify.com/s/files/1/0104/6331/3977/files/683887_TheGang_Manual-Web_051624.pdf?v=1780594213", locator: "全文" }] },
     { section: "base", name: "7–10 人和撤退筹码", kind: "official", note: "0 星筹码、撤退筹码的枚数和放法，照出版社多人扩充的规则书。", sources: [{ title: "KOSMOS · The Gang 7–10 人规则书", url: "https://cdn.shopify.com/s/files/1/0104/6331/3977/files/683891-TheGang710-Manual.pdf?v=1780594137", locator: "全文" }] },
