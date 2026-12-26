@@ -6,6 +6,6 @@ def save(p, out, size=None, q=82):
     im = Image.open(p); im = im.resize(size, Image.LANCZOS) if size else im; im.save(out, "WEBP", quality=q, method=6)
 for p in pathlib.Path(sys.argv[1]).glob("[0-9]*.png"): save(p, fn / f"b{int(p.stem)}.webp", (315, 440), 80)
 for p in pathlib.Path(sys.argv[2]).glob("*.png"):
-    if p.stem in ("card", "wide"): save(p, root / "hall" / f"fn-{p.stem}.webp", (720, 540) if p.stem == "card" else (1120, 630), 86)
+    if p.stem in ("card", "wide"): continue  # 封面用 cover.py
     else: save(p, fn / f"{p.stem}.webp", (315, 440) if p.stem == "back" else None, 80)
 print(sum(f.stat().st_size for f in fn.glob("*")) // 1024, "KB")
