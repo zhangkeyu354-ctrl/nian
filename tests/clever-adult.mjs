@@ -239,3 +239,71 @@ assert.equal(s.people[0].stock.joker, 0);
 assert.equal(s.people[0].stock.polish, 0);
 assert.deepEqual(s.people[0].jokers, []);
 assert.equal(s.dice[4], 2);
+
+// 照第一卷规则书里的例子补的（2026-12-27）
+// 二代：选银 3，刚入盘的蓝 1 划蓝行，白 2 任选行，同点的绿 3 不入盘
+s = start(2, 1);
+s.dice = [3, 5, 1, 3, 6, 2];
+play(
+  s,
+  moves(s).find((m) => m.d === 0 && m.r === 2),
+);
+assert.deepEqual(s.tray, [2, 5]);
+assert.deepEqual(s.people[0].q, ["silver.2", "silver.5"]);
+assert.deepEqual(
+  moves(s).map((m) => [m.r, m.i]),
+  [[1, 0]],
+);
+play(s, moves(s)[0]);
+assert.deepEqual(
+  moves(s).map((m) => [m.r, m.i]),
+  [
+    [0, 1],
+    [1, 1],
+    [2, 1],
+    [3, 1],
+  ],
+);
+// 二代绿区：经典先左，挑战一对里先后任选，但不能越到下一对
+for (const [id, spots] of [
+  [2, [0]],
+  [3, [0, 1]],
+]) {
+  s = start(id, 1);
+  s.dice = [6, 6, 6, 5, 6, 6];
+  assert.deepEqual(
+    moves(s)
+      .filter((m) => m.d === 3)
+      .map((m) => m.i),
+    spots,
+  );
+}
+// 三代青区：已选槽里有黄 3，再选青 3，一共划两格
+s = start(4, 1);
+s.dice = [3, 3, 5, 5, 5, 5];
+play(
+  s,
+  moves(s).find((m) => m.d === 0),
+);
+next(s);
+s.dice[1] = 3;
+play(
+  s,
+  moves(s).find((m) => m.d === 1),
+);
+play(s, moves(s)[0]);
+assert.equal(s.people[0].grid.turquoise.flat().filter(Boolean).length, 2);
+// 三代蓝区规则书例子：左三格，右四格到 11，共 30 分
+s = start(4, 1);
+s.people[0].grid.blue[0] = [0, 0, 0, 7, 5, 6, 7, 8, 9, 10, 11, 0, 0];
+assert.equal(score(s).areas[2], 30);
+// 三代：改点只改自己写的数，入盘仍看原点数
+s = start(4, 1);
+s.dice = [3, 1, 2, 3, 4, 5];
+Object.assign(s.people[0], { stock: { joker: 1 }, jokers: [6] });
+play(
+  s,
+  moves(s).find((m) => m.d === 0 && m.j === 0),
+);
+assert.equal(s.people[0].grid.yellow[0][5], 1);
+assert.deepEqual(s.tray, [1, 2]);
