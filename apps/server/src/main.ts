@@ -14,6 +14,7 @@ import { landmarksParty } from "./party-adapters/ld.ts";
 import { attachBb } from "./bb-rooms.ts";
 import { attachTg } from "./tg-rooms.ts";
 import { attachFn } from "./fn-rooms.ts";
+import { attachRose } from "./rose.ts";
 import { attachHg } from "./hg-rooms.ts";
 import { theGangParty } from "./party-adapters/tg.ts";
 import { cubirdsParty } from "./party-adapters/fn.ts";
@@ -464,6 +465,7 @@ const http = createServer((req, res) => {
     };
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
+      ["rose", c => roseStore.locate(c,token)],
       ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["az",azStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["fv",fvStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["gh",ghStore],["mi",miStore],["gc",gcStore],["tt",ttStore],["wl",wlStore],["bb",bbStore],["tg",tgStore],["fn",fnStore],["hg",hgStore],["clever",cleverStore],["pq",pqStore],["lv",lvStore],["ld",ldStore],["ab",abStore],["aw",awStore],["ag",agStore],["uc",ucStore],["we",weStore],["jx",jxStore],["tw",twStore],["avalon",avalonStore],["quest",questStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["lc",lcStore],["rt",rtStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
       ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
       ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
@@ -496,6 +498,7 @@ const http = createServer((req, res) => {
     const games: string[] = [];
     const has = (m: { has?: (k: string) => boolean } | null | undefined) => !!m?.has && (m.has(code) || m.has(up));
     if (has(store.rooms)) games.push("dbd");
+    if(roseStore.has(up)) games.push("rose");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
       ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["hm", hmStore], ["az", azStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore], ["fv", fvStore],
       ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["gh", ghStore], ["mi", miStore], ["gc", gcStore], ["tt", ttStore], ["wl", wlStore], ["bb", bbStore], ["tg", tgStore], ["fn", fnStore], ["hg", hgStore], ["clever", cleverStore], ["pq", pqStore], ["lv", lvStore], ["ld", ldStore], ["ab", abStore], ["aw", awStore], ["ag", agStore], ["uc", ucStore], ["we", weStore], ["jx", jxStore], ["tw", twStore], ["avalon", avalonStore],["quest",questStore],["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["lc", lcStore], ["rt", rtStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
@@ -826,6 +829,7 @@ const wlStore = attachWl(io, resolve(process.env.WL_DATA_DIR ?? join(DATA, "../w
 const bbStore = attachBb(io, resolve(process.env.BB_DATA_DIR ?? join(DATA, "../bb-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const tgStore = attachTg(io, resolve(process.env.TG_DATA_DIR ?? join(DATA, "../tg-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const fnStore = attachFn(io, resolve(process.env.FN_DATA_DIR ?? join(DATA, "../fn-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
+const roseStore = attachRose(io, join(DATA, "../rose-rooms"), MAX_ROOMS);
 const hgStore = attachHg(io, resolve(process.env.HG_DATA_DIR ?? join(DATA, "../hg-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const gcStore = attachGc(io, resolve(process.env.GC_DATA_DIR ?? join(DATA, "../gc-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const ttStore = attachTt(io, resolve(process.env.TT_DATA_DIR ?? join(DATA, "../tt-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
@@ -1085,6 +1089,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   unoParty(unStore),
   bossFightersParty(bfStore),
   menaceParty(taStore),
+  roseStore.party,
   dyingMessageParty(dmStore.rooms, resolve(process.env.DM_DATA_DIR ?? join(DATA, "../dm-rooms"))),
   blackAParty(baStore.rooms, resolve(process.env.BA_DATA_DIR ?? join(DATA, "../ba-rooms"))),
   crimeSceneParty(csStore),
@@ -1385,13 +1390,14 @@ function allStores() {
     ps: psStore, sk: skStore, nn: nnStore, hd: hdStore, fl: flStore, fv: fvStore, rr: rrStore, xb: xbStore, dp: dpStore, ll: llStore, ek: ekStore,
     pkm: pkmStore, scout: scoutStore, rt: rtStore, di: diStore, nd: ndStore, cr: crStore, gh: ghStore, mi: miStore, gc: gcStore, tt: ttStore, wl: wlStore, bb: bbStore, tg: tgStore, fn: fnStore, hg: hgStore, clever: cleverStore, pq: pqStore, lv: lvStore, ld: ldStore, ab: abStore, aw: awStore, ag: agStore, uc: ucStore, we: weStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
     sc: scStore, md: mdStore, hw: hwStore, ww: wwStore, kb: kbStore, nm: nmStore, lt: ltStore, wm: wmStore, cb: cbStore, gm: gmStore,
-    ca: caStore, sd: sdStore, cz: czStore, un: unStore, lc: lcStore, ba: baStore, bf: bfStore, ta: taStore, cs: csStore, itb: itbStore, wt: wtStore, party: partyStore,
+    ca: caStore, sd: sdStore, cz: czStore, un: unStore, lc: lcStore, ba: baStore, bf: bfStore, ta: taStore, rose: roseStore, cs: csStore, itb: itbStore, wt: wtStore, party: partyStore,
   };
 }
 /** 每款游戏的房间号对照；有的模块直接就是房间表，有的放在 rooms 里 */
 function roomMaps() {
   return Object.fromEntries(Object.entries(allStores()).map(([game, s]) => {
     const store = s as { rooms?: { has(code: string): boolean }; has?(code: string): boolean } | undefined;
+    if (game === "rose") return [game, roseStore];
     return [game, store?.rooms ?? (typeof store?.has === "function" ? store as { has(code: string): boolean } : undefined)];
   }));
 }

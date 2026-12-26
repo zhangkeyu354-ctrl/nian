@@ -17,7 +17,7 @@ import {
 } from "../packages/game-engine/src/index.ts";
 import type { GameState } from "../packages/shared/src/types.ts";
 import { clickUI } from "./hotseat-driver.ts";
-import { assertFullBoardShot, waitForBoardImages } from "./screenshot-check.ts";
+import { assertFullBoardShot, waitForBoardImages, visibleCounts } from "./screenshot-check.ts";
 
 const PORT = 3322;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -92,6 +92,11 @@ try {
         viewport: { width: pr.width, height: pr.height },
         hasTouch: pr.mobile,
         isMobile: pr.mobile,
+      });
+      // Windows 触屏主机即使 hasTouch=false 也可能报告 10 个触点。
+      // 让共享操作驱动按本次桌面配置使用鼠标，移动端仍走真实 tap。
+      if (!pr.mobile) await ctx.addInitScript(() => {
+        Object.defineProperty(navigator, "maxTouchPoints", { value: 0 });
       });
       const page = await ctx.newPage();
       page.on("pageerror", (e) => errors.push(String(e)));
@@ -190,7 +195,14 @@ try {
             animations: "disabled",
           });
           await p.getByLabel("复位地图", { exact: true }).click();
-          await p.waitForTimeout(250);
+          // 重负载下视口过渡可能跨过 250ms。等实测房间与路线都到位，保留原断言。
+          const deadline = Date.now() + 5000;
+          while (Date.now() < deadline) {
+            const seen = await visibleCounts(p);
+            const mine = full.mapId === "macmillan_estate";
+            if (seen.rooms === (mine ? 11 : 10) && seen.routes === (mine ? 22 : 19)) break;
+            await p.waitForTimeout(80);
+          }
           await assertFullBoardShot(
             p,
             `${out}/${seed}_玩家${k + 1}_全图验收.png`,
