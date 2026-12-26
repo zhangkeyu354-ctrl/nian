@@ -6,7 +6,7 @@ import type { Cue } from "./sfx.ts";
 /** 桌上此刻的样子。演出就是从一个样子换到下一个样子，牌自己从旧位置飞到新位置。 */
 export interface Look { rows: number[][]; hand: number[] | null; open: number[] | null; counts: number[]; kept: number[][]; deck: number; discard: number }
 export interface Frame {
-  look: Look; ms: number; cue?: Cue; bird?: number;
+  look: Look; ms: number; cue?: Cue; bird?: number; /** 这是谁在做 */ who?: number;
   /** 新露面的牌从哪里来，看不见了的牌到哪里去：deck、discard、seat-1、kept-0 */
   from?: string; to?: string; toFor?: Record<number, string>;
   /** 被夹住、正要带走的牌 */ grab?: number[];
@@ -18,7 +18,7 @@ export const lookOf = (v: View): Look => ({ rows: v.rows, hand: v.hand, open: v.
 
 /** 把一件事拆成几个画面。me 是自己的座位，旁观是 -1；next 是事情过后服务器给的样子 */
 export function framesOf(b: Beat, a: Look, me: number, next: View, name: (i: number) => string): Frame[] {
-  const out: Frame[] = [], put = (f: Omit<Frame, "look">, look: Partial<Look>) => { a = { ...a, ...look }; out.push({ ...f, look: a }); };
+  const out: Frame[] = [], put = (f: Omit<Frame, "look">, look: Partial<Look>) => { a = { ...a, ...look }; out.push({ ...("seat" in b ? { who: b.seat } : {}), ...f, look: a }); };
   const row = (r: number, cards: number[]) => a.rows.map((x, i) => i === r ? cards : x), count = (i: number, d: number) => a.counts.map((c, j) => j === i ? Math.max(0, c + d) : c);
   /** 某人手牌少了、多了几张 */
   const hand = (i: number, minus: number[], plus: number[]): Partial<Look> => { const swap = (h: number[]) => [...h.filter(c => !minus.includes(c)), ...plus]; return { counts: count(i, plus.length - minus.length), ...(i === me && a.hand ? { hand: swap(a.hand) } : {}), ...(i !== me && a.open && i === 1 ? { open: swap(a.open) } : {}) }; };
