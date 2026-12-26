@@ -1,0 +1,191 @@
+import assert from "node:assert/strict";
+import {
+  start,
+  moves,
+  play,
+  next,
+  score,
+} from "../apps/web/public/clever/engine.js";
+let s = start(0, 1);
+s.dice = [2, 3, 6, 3, 2, 5];
+let m = moves(s).find((x) => x.d === 1);
+assert.equal(m.v, 8);
+play(s, m);
+assert.deepEqual(s.tray, [0, 4]);
+for (let id = 0; id < 9; id++)
+  for (let n = 1; n <= 4; n++) {
+    let g = start(id, n);
+    for (let i = 0; i < 600 && g.phase !== "end"; i++) {
+      let list = moves(g);
+      if (list.length && (g.phase !== "extra" || g.people[g.who].q.length))
+        play(g, list[Math.floor(Math.random() * list.length)]);
+      else next(g);
+      assert.ok(Number.isFinite(score(g).total));
+    }
+    assert.equal(g.phase, "end", id + " " + n);
+  }
+// Hand-off fixtures P01, P06, P09–P12 and scoring boundaries across editions.
+s = start(0, 2);
+s.dice = [4, 4, 6, 1, 3, 2];
+let pair = moves(s).filter((m) => m.d === 0);
+assert.equal(pair.length, 2);
+play(s, pair[0]);
+assert.deepEqual(s.tray, [3, 4, 5]);
+assert.deepEqual(s.pool, [1, 2]);
+s = start(0, 1);
+s.dice = [6, 1, 2, 3, 4, 5];
+play(
+  s,
+  moves(s).find((m) => m.d === 0),
+);
+assert.equal(s.phase, "extra");
+s.people[0].stock.extra = 2;
+play(
+  s,
+  moves(s).find((m) => m.d === 5 && m.k === "yellow"),
+);
+assert.ok(!moves(s).some((m) => m.d === 5));
+s = start(1, 1);
+s.dice = [1, 4, 1, 4, 1, 3];
+assert.equal(moves(s).filter((m) => m.d === 1).length, 2);
+play(
+  s,
+  moves(s).find((m) => m.d === 3),
+);
+assert.equal(score(s).areas[3], -4);
+s = start(0, 1);
+s.people[0].q.push("any");
+s.people[0].grid.yellow[0] = [1, 1, 0, -1];
+play(
+  s,
+  moves(s).find((m) => m.k === "yellow" && m.r === 0),
+);
+assert.deepEqual(s.people[0].q, ["blue.x"]);
+play(s, moves(s)[0]);
+assert.deepEqual(s.people[0].q, []);
+s = start(3, 1);
+assert.equal(score(s).total, 0);
+s.people[0].grid.green[0].splice(0, 2, 2, 12);
+assert.equal(score(s).areas[3], -10);
+s = start(5, 1);
+s.people[0].grid.turquoise.forEach((row) => row.fill(1));
+assert.equal(score(s).areas[1], 157);
+s = start(7, 1);
+s.people[0].grid.pink[0][0] = 1;
+assert.equal(score(s).areas[4], -3);
+s = start(8, 1);
+s.dice = [1, 2, 5, 1, 4, 1];
+s.pool = [2, 4];
+s.tray = [0, 1, 3, 5];
+play(
+  s,
+  moves(s).find((m) => m.d === 4),
+);
+assert.equal(s.people[0].grid.purple[0][0], 9);
+
+// Numerical examples from volume 2, four/06. Compare directly with the game scorer.
+for (const [id, k, rows, want] of [
+  [
+    6,
+    0,
+    [
+      [2, 3, 5],
+      [1, 1, 2, 1, 2],
+      [6, 4, 6, 5],
+    ],
+    49,
+  ],
+  [7, 0, [[], [6, 1], [4, 3]], -4],
+  [
+    6,
+    3,
+    [
+      [4, 2, 5, 4, 5, 5, 4],
+      [6, 6, 5, 3],
+    ],
+    42,
+  ],
+  [7, 3, [[0, 6]], 14],
+  [6, 4, [[1, 2, 3, 3, 4, 1, 5, 6]], 32],
+  [7, 4, [[1]], -3],
+  [
+    4,
+    0,
+    [
+      [1, 1, 1],
+      [1, 1],
+      [1, 1],
+    ],
+    24,
+  ],
+  [5, 0, [[1], [1], [1]], 9],
+  [5, 3, [[0, 0, 1, 1, 0, 1, 1, 0, 1, 1]], 36],
+  [0, 0, [[1], [1], [1]], 10],
+]) {
+  const g = start(id, 1);
+  const a = Object.values(g.people[0].grid)[k];
+  rows.forEach((row, r) => row.forEach((x, i) => (a[r][i] = x)));
+  assert.equal(score(g).areas[k], want, "edition " + id + " color " + k);
+}
+for (const [id, cells, want] of [
+  [
+    6,
+    [
+      [5, 2],
+      [4, 2],
+      [2, 5],
+      [1, 5],
+    ],
+    25,
+  ],
+  [
+    7,
+    [
+      [1, 1],
+      [1, 2],
+      [1, 3],
+    ],
+    12,
+  ],
+  [
+    7,
+    [
+      [1, 1],
+      [1, 2],
+      [1, 3],
+      [2, 1],
+      [3, 1],
+    ],
+    17,
+  ],
+  [
+    7,
+    [
+      [1, 6],
+      [2, 5],
+      [3, 4],
+    ],
+    6,
+  ],
+]) {
+  const g = start(id, 1);
+  for (const [r, c] of cells) g.people[0].grid.blue[r - 1][c - 1] = 1;
+  assert.equal(score(g).areas[1], want);
+}
+
+const opening = start(0, 2);
+for (let i = 0; i < 100 && opening.round !== 4; i++) next(opening);
+assert.equal(opening.round, 4);
+assert.equal(opening.dice.length, 0);
+for (let i = 0; i < 2; i++) {
+  assert.equal(opening.who, i);
+  assert.equal(opening.people[i].q[0], "any");
+  play(
+    opening,
+    moves(opening).find((m) => m.k === "orange"),
+  );
+}
+assert.equal(opening.who, 0);
+assert.equal(opening.phase, "roll");
+next(opening);
+assert.equal(opening.dice.length, 6);

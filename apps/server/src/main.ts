@@ -37,6 +37,7 @@ import { attachedRoomReclaim } from "./reclaim.ts";
 import { markAlive, resumeSaves } from "./resume.ts";
 import { runEngineClose } from "./engine-close.ts";
 import { createServer } from "node:http";
+import { attachClever } from "./clever.mjs";
 import { attachParty } from "./party.ts";
 import {loadPkmPrivateFan} from "./pkm-fan-private.ts";
 import { attachCascadia } from "./ca-rooms.ts";
@@ -658,6 +659,7 @@ const BR_CACHE = new Map<string, { etag: string; body: Buffer }>();
 // 2026-11-28：开启 WebSocket 压缩（Render 流量里 WebSocket 占约 70%，快照是重复度很高的 JSON，压缩后通常只剩 1/5～1/10）。
 const io = new Server(http, { cors: { origin: true }, perMessageDeflate: { threshold: 512 }, httpCompression: { threshold: 512 } });
 io.of('/').setMaxListeners(32);
+attachClever(io, resolve(process.env.CLEVER_DATA_DIR ?? join(DATA, '../clever-rooms')), MAX_ROOMS, ROOM_IDLE_MS);
 // 流量统计：每个发出去的实时消息按事件名记字节数（压缩前）
 io.engine.on("connection", (raw: { on: (ev: string, f: (p: { type: string; data?: unknown }) => void) => void }) => {
   raw.on("packetCreate", (p) => {
