@@ -17,6 +17,13 @@ import { measure } from "./tg-measure.ts";
 const only = process.env.TG_ONLY, PORT = Number(process.env.TG_PORT ?? 7100 + Math.floor(Math.random() * 800)), base = `http://127.0.0.1:${PORT}`, out = process.env.TG_OUT ?? "docs/the-gang/screens"; mkdirSync(out, { recursive: true });
 const data = mkdtempSync(join(tmpdir(), "tg-verify-")), env: Record<string, string> = { ...(process.env as Record<string, string>), PORT: String(PORT), HOST: "127.0.0.1", WT_DISABLE: "1", TG_PACE: process.env.TG_PACE ?? (only === "normal" ? ".45" : ".15") };
 for (const k of ["TG", "DBD", "PARTY"]) env[k + "_DATA_DIR"] = join(data, k.toLowerCase());
+import { LOOKS, room } from "./tg-fixtures.ts";
+const cases = new Map<string, string>();
+if ((!only || only === "modes") && !process.env.TG_MODE && !process.env.TG_PART) {
+  mkdirSync(env.TG_DATA_DIR, { recursive: true });
+  for (const [scene, action] of Object.entries({ 小丑: "小丑", 传牌: "传牌", 提议: "同意专家", 专家挑牌: "专家挑牌", 猜点数: "一起猜", 工具: "亮牌工具" }))
+    cases.set(action, room(env.TG_DATA_DIR, LOOKS[scene](), false));
+}
 const log = openSync(join(data, "server.log"), "w"), server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], { env, stdio: ["ignore", log, log] }); process.on("exit", () => server.kill("SIGKILL"));
 for (let i = 0; i < 100; i++) { try { if ((await fetch(base + "/api/health")).ok) break; } catch { /* 还没起来 */ } await new Promise(r => setTimeout(r, 200)); }
 const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {}), rng = (n: number) => Math.floor(Math.random() * n);
@@ -35,7 +42,7 @@ const plain = async (p: Page, where: string) => { for (const x of await p.evalua
 const clear = async (p: Page) => { for (const q of [".tg-intro", ".tg-finale"]) await p.locator(q).click({ timeout: 400 }).catch(() => {}); };
 const seat = (p: Page) => { const s = latest.get(p)!; return s.players.findIndex(x => x.id === s.mySeat); }, view = (p: Page) => latest.get(p)?.view ?? null;
 const main = (p: Page) => p.getByTestId("tg-main").click({ timeout: 1500 });
-let dragged = false; const seen = new Set<string>(), fights = new Map<string, number>();
+let missed = 0, dragged = false; const seen = new Set<string>(), fights = new Map<string, number>();
 // 能点的手牌会一直轻轻晃，Playwright 等不到它停下，所以 force
 /** 看这部手机现在该做什么，照着点一步 */
 async function step(p: Page): Promise<void> {
@@ -43,7 +50,7 @@ async function step(p: Page): Promise<void> {
   try {
     if (v.step === "chips" && !v.plan && !v.task) {
       const key = `${v.heist}:${v.round}:${me}`, n = fights.get(key) ?? 0, r = read(v, me, rng, 60), m = chipMove(v, me, r.rank, n, () => true) ?? exitMove(v, me, r.rank, 0) ?? (v.waiting.includes(me) && !v.exits.some(c => c.hold === me) && v.exits.some(c => c.hold === null) && v.chips[4].some(c => c.hold === me) && Math.random() < .3 ? { type: "EXIT" as const, id: v.exits.findIndex(c => c.hold === null), from: null } : null); if (!m) return; fights.set(key, n + 1);
-      if (m.type === "TAKE" && !dragged && (!only || only === "normal") && m.from === null) { dragged = true; const a = (await p.getByTestId("tg-chip-" + m.id).boundingBox())!, b = (await p.locator(".tg-mine").boundingBox())!; await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await p.mouse.down(); await p.mouse.move(a.x + 20, a.y + 60, { steps: 4 }); assert(await p.locator(".tg-fly.drag").count(), "拖的时候应该有一枚筹码跟着手指"); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 }); await p.mouse.up(); await p.waitForFunction(() => document.querySelector('[data-testid="tg-mine"] .tg-chip'), null, { timeout: 3000 }); seen.add("拖筹码"); return; }
+      if (m.type === "TAKE" && !dragged && (!only || only === "normal") && m.from === null) { dragged = true; const a = (await p.getByTestId("tg-chip-" + m.id).boundingBox())!, b = (await p.locator(".tg-mine").boundingBox())!; await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await p.mouse.down(); await p.mouse.move(a.x + 20, a.y + 60, { steps: 4 }); if (!await p.locator(".tg-fly.drag").count()) { await p.mouse.up(); dragged = false; const q = [a.x + a.width / 2, a.y + a.height / 2], on = await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 90), q); assert(++missed < 4, `拖了 4 次都没有筹码跟着手指，按下去的地方是 ${on}`); console.log("没拖起来，再拖一次；按下去的地方是", on); return; } await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 }); await p.mouse.up(); await p.waitForFunction(() => document.querySelector('[data-testid="tg-mine"] .tg-chip'), null, { timeout: 3000 }); seen.add("拖筹码"); return; }
       if (m.type !== "TAKE" && m.type !== "EXIT") return; if (m.type === "TAKE" && m.from !== null) seen.add("抢筹码"); if (m.type === "EXIT") seen.add("撤退");
       await p.getByTestId(`tg-${m.type === "TAKE" ? "chip" : "exit"}-${m.id}`).click({ timeout: 1500 }); await main(p); await p.waitForTimeout(60); return;
     }
@@ -78,7 +85,7 @@ async function normal() {
     if (!sheets && v.step === "chips" && v.round === 2) { sheets = true; await clear(a); for (const [n, t] of [["牌型", "11-牌型"], ["记录", "12-记录"], ["说话", "13-说话"]]) { await a.locator(".tg-side-tools").getByRole("button", { name: n }).click(); await a.waitForTimeout(280); await plain(a, t); await shot(a, t); if (n === "说话") await a.locator(".tg-phrases button").first().click(); else await a.keyboard.press("Escape"); } await b.locator(".tg-talk").first().waitFor(); }
     if (!again && v.step === "chips" && v.round === 3) { again = true; await b.reload(); await b.locator(".tg-table").waitFor(); assert.equal(await b.locator(".tg-return").count(), 0, "刷新后还在自己座位"); assert.equal(await b.locator(".tg-hand .tg-card").count(), 2, "刷新后手牌还在"); }
     if (v.step === "show" && v.shown >= 2) { await a.waitForTimeout(500); await check(a, "亮牌"); await shot(a, "14-亮牌"); }
-    if (v.step === "over") { const k = v.result!.win ? "得手" : "失手"; if (!taken.has("16-" + k)) { if (await a.locator(".tg-verdict[data-on]").count()) return; await a.locator(".tg-finale").waitFor({ timeout: 6000 }); await a.waitForTimeout(v.result!.win ? 2600 : 900); await shot(a, "15-演出-" + k); await clear(a); await a.locator(".tg-verdict[data-on]").waitFor(); await a.waitForTimeout(500); await check(a, k); await shot(a, "16-" + k); } }
+    if (v.step === "over") { const k = v.result!.win ? "得手" : "失手"; if (!taken.has("16-" + k)) { if (await a.locator(".tg-verdict[data-on]").count()) return; await a.locator(".tg-finale, .tg-verdict[data-on]").first().waitFor({ timeout: 6000 }); if (!await a.locator(".tg-finale").count()) return; /* 演出刚被点掉，下一场再拍 */ await a.waitForTimeout(v.result!.win ? 2600 : 900); await shot(a, "15-演出-" + k); await clear(a); await a.locator(".tg-verdict[data-on]").waitFor(); await a.waitForTimeout(500); await check(a, k); await shot(a, "16-" + k); } }
   }); await clear(a); await a.locator(".tg-verdict[data-on]").waitFor(); await a.waitForTimeout(400); await check(a, "打完"); await shot(a, "17-打完"); await clear(b); await shot(b, "18-打完-玩家");
   await a.getByRole("button", { name: "再来一局" }).click(); await a.waitForFunction(() => !document.querySelector(".tg-table[data-show]")); await play([a, b], () => view(a)!.round >= 2); await a.getByRole("button", { name: "房间", exact: true }).click(); await a.waitForTimeout(250); await plain(a, "房间"); await shot(a, "19-房间"); results.push("普通房：建房、加入、规则、拖筹码、刷新接回、整局打完、再来一局"); await quit(a, b);
 }
@@ -94,16 +101,40 @@ async function crowd() {
   const sweep = async (tag: string) => { if (did.has(tag)) return; did.add(tag); for (const [w, h] of SIZES) { await a.setViewportSize({ width: w, height: h }); await a.waitForTimeout(260); await clear(a); await check(a, `十人${tag} ${w}×${h}`); await shot(a, `30-十人${tag}-${w}x${h}`); } await a.setViewportSize({ width: 390, height: 844 }); await a.waitForTimeout(200); };
   await play([a], () => did.size >= 4, async v => { if (await a.locator(".tg-intro, .tg-finale").count()) return; if (v.step === "chips" && v.round === 2) await sweep("第二轮"); if (v.step === "chips" && v.round === 4 && v.chips[4].filter(c => c.hold !== null).length > 5) await sweep("红筹码"); if (v.step === "show" && v.shown > 2) await sweep("亮牌"); if (v.step === "over") await sweep("结果"); }); results.push("满座：十个人，拿筹码、红筹码、亮牌、结果各量八种屏幕"); await quit(a);
 }
-type Mode = { n: number; heists: number; level?: string; flow?: string; on?: string[] };
+type Mode = { n: number; heists: number; level?: string; flow?: string; on?: ("jokers" | "vaults" | "tools")[] };
 const MODES: Record<string, Mode> = { 进阶: { n: 5, heists: 5, level: "adv" }, 专业: { n: 4, heists: 5, level: "pro" }, 神偷: { n: 6, heists: 5, level: "master" }, 奥马哈: { n: 6, heists: 2, flow: "omaha" }, 梭哈: { n: 7, heists: 2, flow: "stud" }, 香蕉船: { n: 9, heists: 2, flow: "banana" }, 投票: { n: 5, heists: 2, flow: "vote" }, 荷官一: { n: 5, heists: 3, flow: "dealer1" }, 荷官二: { n: 5, heists: 3, flow: "dealer2" }, 荷官三: { n: 4, heists: 3, flow: "dealer3" }, 小丑金库: { n: 8, heists: 4, on: ["jokers", "vaults"] }, 工具: { n: 5, heists: 4, on: ["tools"] } };
 async function modes() {
   const [part, parts] = (process.env.TG_PART ?? "0/1").split("/").map(Number), list = Object.entries(MODES).filter(([k], i) => process.env.TG_MODE ? k === process.env.TG_MODE : i % parts === part);
-  await Promise.all(list.map(async ([k, m]) => {
+  assert(list.length, "没有匹配的玩法");
+  // 先用固定存档验证罕见操作。其余座位无人操作，版本递增才能证明服务器接受了这次点击。
+  for (const [action, code] of cases) {
+    const p = await phone(action);
+    await p.addInitScript(c => localStorage.setItem("tg-seat-" + c, "seat-token-" + c + "0"), code);
+    await p.goto(base + "/?game=tg&room=" + code);
+    await p.locator(".tg-table").waitFor();
+    const version = latest.get(p)!.version;
+    seen.delete(action);
+    for (let i = 0; i < 5 && !seen.has(action); i++) { await p.waitForTimeout(350); await step(p); }
+    assert(seen.has(action), "没有实际操作：" + action);
+    for (let i = 0; i < 30 && latest.get(p)!.version === version; i++) await p.waitForTimeout(100);
+    assert(latest.get(p)!.version > version, "服务器未确认：" + action);
+    results.push("固定局面：" + action);
+    await p.context().close();
+  }
+  if (process.env.TG_ACTIONS_ONLY) { assert(cases.size); return; }
+  for (const [k, m] of list) {
     const a = await phone(k), hit = new Set<string>(); await open(a, "我"); await bots(a, m.n); if (m.level) await a.getByTestId("tg-level-" + m.level).click(); if (m.flow || m.on) await a.getByTestId("tg-more").click(); if (m.flow) { await a.getByTestId("tg-flow").click(); await a.getByTestId("tg-flow-" + m.flow).click(); await a.locator(".tg-sheet").waitFor({ state: "detached" }); } for (const x of m.on ?? []) { await a.getByTestId("tg-" + x).click(); await a.locator(`[data-testid="tg-${x}"][aria-checked="true"]`).waitFor(); }
     await a.getByTestId("tg-start").click(); await started(a);
+    const opts = view(a)!.opts;
+    assert.equal(opts.level, m.level ?? "basic", k + " 难度不符");
+    assert.equal(opts.flow, m.flow ?? "texas", k + " 牌局不符");
+    for (const key of m.on ?? []) assert(opts[key], k + " 没有启用 " + key);
+    const required = m.flow === "vote" ? "投票" : m.flow?.startsWith("dealer") ? "荷官" : null;
+    if (required) seen.delete(required);
     await play([a], () => { const v = view(a)!; return v.step === "end" || v.heist >= m.heists && v.step === "over"; }, async v => { if (await a.locator(".tg-intro, .tg-finale").count()) return; const t = `${v.step}${v.step === "chips" ? v.round : ""}${v.plan ? "-提议" : v.task ? "-挑牌" : ""}`; if (hit.has(t)) return; hit.add(t); await a.waitForTimeout(500); if (await a.locator(".tg-intro, .tg-finale").count()) { hit.delete(t); return; } await check(a, `${k} ${t}`); await shot(a, `40-${k}-${t}`); }, 240_000);
+    if (required) assert(seen.has(required), k + " 没有实际操作：" + required);
     results.push(`${k}：${m.n} 人打了 ${view(a)!.heist} 场`); await quit(a);
-  }));
+  }
 }
 process.on("SIGTERM", () => { server.kill("SIGKILL"); process.exit(1); });
 let fail: unknown;
