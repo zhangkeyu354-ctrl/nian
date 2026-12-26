@@ -39,6 +39,8 @@ import { attachedRoomReclaim } from "./reclaim.ts";
 import { markAlive, resumeSaves } from "./resume.ts";
 import { runEngineClose } from "./engine-close.ts";
 import { createServer } from "node:http";
+import { AssetCdn } from "./asset-cdn.ts";
+import { assetManifest } from "../../../scripts/asset-fingerprint.mjs";
 import { attachClever } from "./clever.mjs";
 import { attachParty } from "./party.ts";
 import {loadPkmPrivateFan} from "./pkm-fan-private.ts";
@@ -178,7 +180,6 @@ const root = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? "0.0.0.0";
 const diInviteOrigins = HOST === "0.0.0.0" ? diPreviewOrigins(process.env.DI_PREVIEW_LAN_IPS, PORT) : [];
-const PUBLIC_ASSETS = resolve(join(root, "apps/web/public/assets"));
 const WEB = resolve(process.env.DBD_WEB_DIR ?? join(root, "dist/web"));
 // Private art is mounted only by the explicit loopback owner launcher; it never ships with dist/web.
 const DATA = resolve(process.env.DBD_DATA_DIR ?? join(root, "data/rooms"));
@@ -256,7 +257,16 @@ function adminKeyOk(url: URL) {
   return !!key && url.searchParams.get("key") === key;
 }
 const http = createServer((req, res) => {
-  const url = new URL(req.url ?? "/", "http://x");
+  // 写坏的地址（例如 /%）解析时会抛错，没人接住就会让整个服务器退出、所有人断线
+  let url: URL, pathname: string;
+  try {
+    url = new URL(req.url ?? "/", "http://x");
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    res.statusCode = 400;
+    res.end("bad request");
+    return;
+  }
   if (url.pathname === "/api/voice/ice" && req.method === "GET") {
     void serveIce(req, res);
     return;
@@ -313,7 +323,7 @@ const http = createServer((req, res) => {
         // 每款游戏的房间数（全部游戏）
         games: roomStats(),
         traffic: { since: TRAFFIC.since, http: TRAFFIC.http, ws: Object.entries(TRAFFIC.ws).sort((a, b) => b[1][0] - a[1][0]).slice(0, 30) },
-        assetCdn: { ok: ASSET_CDN.ok, local: ASSET_CDN.local.slice(0, 12), remote: ASSET_CDN.remote.slice(0, 12), error: ASSET_CDN.error },
+        assetCdn: { ok: !!assetCdn?.count, files: assetCdn?.count ?? 0, total: assetCdn?.total ?? 0, local: assetCdn?.local.slice(0, 12) ?? "", remote: assetCdn?.remote.slice(0, 12) ?? "", error: assetCdn?.error ?? assetCdnError },
         rooms: store.rooms.size,
         maRooms: maStore.rooms.size,
         cnRooms: cnStore.rooms.size,
@@ -536,7 +546,7 @@ const http = createServer((req, res) => {
     return;
   }
   // 静态文件：只允许读取前端构建目录，原版资料目录不会被提供
-  let file = normalize(join(WEB, decodeURIComponent(url.pathname)));
+  let file = normalize(join(WEB, pathname));
   const missing = !file.startsWith(WEB) || !existsSync(file) || statSync(file).isDirectory();
   // 带扩展名的资源找不到时返回 404，绝不能用页面顶替（旧页面请求已不存在的脚本会变成白屏）
   if (missing && extname(url.pathname)) {
@@ -545,10 +555,10 @@ const http = createServer((req, res) => {
     res.end("not found");
     return;
   }
-  // 图片、音效等素材（含 /assets/ 下直接放的黎明杀机图片；构建产物 js/css 不在 public 里，不会被转发）：GitHub Pages 上的版本和本机完全一致时，转发过去（省 Render 流量）
-  if (!missing && ASSET_CDN.ok && !url.searchParams.has("direct") && (/^\/assets\/[^/]+\/./.test(url.pathname) || /^\/fonts\/[^/]+$/.test(url.pathname) || (/^\/assets\/[^/]+$/.test(url.pathname) && existsSync(join(PUBLIC_ASSETS, decodeURIComponent(url.pathname.slice(8))))))) {
+  // 图片、音效等素材（含 /assets/ 下直接放的黎明杀机图片；构建产物 js/css 不在 public 里，不会被转发）：GitHub Pages 上这个文件和本机一样时，转发过去（省 Render 流量）
+  if (!missing && assetCdn && !url.searchParams.has("direct") && assetCdn.serves(pathname)) {
     res.statusCode = 302;
-    res.setHeader("location", ASSET_CDN.base + url.pathname + url.search);
+    res.setHeader("location", assetCdn.base + url.pathname + url.search);
     // 带内容指纹（?v=）的地址内容永远不变，转向也可以记久一点，回访时少一次往返
     res.setHeader("cache-control", url.searchParams.has("v") ? "public, max-age=86400" : "public, max-age=3600");
     res.end();
@@ -622,39 +632,23 @@ const http = createServer((req, res) => {
   res.end(readFileSync(file));
 });
 
-/**
- * 素材 CDN（GitHub Pages）：.github/workflows/assets-pages.yml 把 apps/web/public/assets 发布到 Pages，
- * 并写 fingerprint.txt。这里算出本机素材的指纹，每 5 分钟比对一次；一致才转发，否则自己提供。
- * ASSET_CDN_BASE=off 可关闭。
- */
-const ASSET_CDN = { base: (process.env.ASSET_CDN_BASE ?? "https://zhangkeyu354-ctrl.github.io/nian").replace(/\/$/, ""), ok: false, local: "", remote: "", error: "" };
-if (ASSET_CDN.base !== "off") {
-  setTimeout(async () => {
-    try {
-      const { assetFingerprint } = await import("../../../scripts/asset-fingerprint.mjs");
-      ASSET_CDN.local = assetFingerprint(resolve(root, "apps/web/public"));
-    } catch (e) {
-      console.warn("素材指纹计算失败，不使用 CDN", e);
-      ASSET_CDN.error = "fingerprint: " + String(e).slice(0, 120);
-      return;
-    }
-    const check = async () => {
+/** 素材 CDN（GitHub Pages）：内容一样的图片、音效、字体转发过去，每 5 分钟比对一次。ASSET_CDN_BASE=off 可关闭。 */
+let assetCdn: AssetCdn | null = null, assetCdnError = "";
+{
+  const base = (process.env.ASSET_CDN_BASE ?? "https://zhangkeyu354-ctrl.github.io/nian").replace(/\/$/, "");
+  if (base !== "off") {
+    setTimeout(async () => {
       try {
-        const r = await fetch(ASSET_CDN.base + "/fingerprint.txt?t=" + Date.now(), { signal: AbortSignal.timeout(10_000) });
-        const remote = r.ok ? (await r.text()).trim() : "";
-        ASSET_CDN.remote = remote || "HTTP " + r.status;
-        ASSET_CDN.error = "";
-        const ok = remote === ASSET_CDN.local;
-        if (ok !== ASSET_CDN.ok) console.log(ok ? "素材 CDN 已启用" : "素材 CDN 版本不一致，暂由本机提供", ASSET_CDN.base);
-        ASSET_CDN.ok = ok;
+        assetCdn = new AssetCdn(base, assetManifest(resolve(root, "apps/web/public")));
       } catch (e) {
-        ASSET_CDN.ok = false;
-        ASSET_CDN.error = "fetch: " + String(e).slice(0, 120);
+        console.warn("素材指纹计算失败，不使用 CDN", e);
+        assetCdnError = "fingerprint: " + String(e).slice(0, 120);
+        return;
       }
-    };
-    await check();
-    setInterval(check, 5 * 60_000).unref();
-  }, 2000).unref();
+      await assetCdn.check();
+      setInterval(() => void assetCdn?.check(), 5 * 60_000).unref();
+    }, 2000).unref();
+  }
 }
 const GZIP_CACHE = new Map<string, { etag: string; body: Buffer }>();
 const BR_CACHE = new Map<string, { etag: string; body: Buffer }>();

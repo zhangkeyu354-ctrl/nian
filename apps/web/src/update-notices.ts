@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-26-faster-images", date: "2026-12-26", game: "全站", title: "打开网站更快了", text: "· 有玩家反映卡。首页的游戏封面压小了，第一次打开要下载的图片少了一截，画面看起来和以前一样\n如果你还是觉得卡，告诉我们是打开网站时慢，还是游戏里每点一下都慢" },
+  { id: "2026-12-26-faster-images-dev", dev: true, date: "2026-12-26", game: "全站", title: "素材逐个转发、封面压小（Claude，玩家反馈卡）", text: "以前比总指纹，主线改一个字体、网站没部署，整套图片就全退回 Render 自己发。现在 Pages 多发一份 manifest.json，服务器在 asset-cdn.ts 里逐个文件比对，内容一样的才转发。状态页「图片加载」会写转发了多少个文件。31 张大厅封面重新压成 WebP 74，全部封面从 3.0 MB 降到 2.3 MB。顺手把服务器解析地址的地方加固了，写坏的地址只回 400。" },
   { id: "2026-12-26-clever", date: "2026-12-26", game: "聪明绝顶", title: "新游戏：聪明绝顶", text: "· 1–4 人掷骰子填格子，一局 30 分钟左右。一个人能挑战高分，也能一台手机轮流玩，或者和朋友联机\n· 选一颗骰子填进同色的区，比它小的都进银盘，留给别人挑\n· 填满一行一列就拿奖励，奖励能马上再填一格，运气好能一路连锁\n· 一共九张计分盘，第一次玩选「初代 · 经典」\n· 落笔前会先告诉你能加几分、拿到什么\n· 普通房和派对房都能玩。嫌动画慢，可以在设置里开快速模式" },
   { id: "2026-12-26-clever-dev", dev: true, date: "2026-12-26", game: "聪明绝顶", title: "聪明绝顶首版（Codex 做规则和联机，Claude 做画面、演出、派对房）", text: "代号 clever。独立页面在 apps/web/public/clever（engine.js 规则，game.js 牌桌，fx.js 演出，online.js 联机），前后端共用 engine.js。房间 apps/server/src/clever.mjs，走 Socket.IO 的 /clever 频道；派对 party-adapters/clever.ts，网页端用内嵌页（src/clever/Clever.tsx）。掉线 45 秒由电脑代走。美术和字体脚本在 scripts/clever-art。原版规则书还没逐条核对。测试 tests/clever-*.mjs。" },
   { id: "2026-12-26-tc-desktop", date: "2026-12-26", game: "巨嘴鸟", title: "巨嘴鸟：计分数字变大，电脑上的牌也放大了", text: "· 有玩家说牌太小、数字看不清。现在每张牌顶上的计分数字换成白底大字，比原来大很多，手机上别人的牌较小，点一下能看大图\n· 电脑端重新排版，三列牌放大很多\n· 一列牌很长时会在同一个框里折成几叠，每张的计分表都露在外面\n· 大家手上的水果移到右边，也一起放大，不用左右滑就能看全" },

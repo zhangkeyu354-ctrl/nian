@@ -1,5 +1,5 @@
 # 把网站的图片、音效等静态素材发布到 GitHub Pages（免费、流量额度大），减轻 Render 免费版每月 5GB 的流量压力。
-# 服务器会比对 fingerprint.txt，只有 Pages 上的素材和网站当前版本完全一致时才转发过去，否则继续自己提供。
+# 服务器会逐个文件比对 manifest.json，Pages 上内容一样的素材才转发过去，不一样的由网站自己提供。
 name: assets-pages
 on:
   push:
@@ -30,6 +30,7 @@ jobs:
           cp -r apps/web/public/assets _site/assets
           cp -r apps/web/public/fonts _site/fonts
           node scripts/asset-fingerprint.mjs apps/web/public > _site/fingerprint.txt
+          node scripts/asset-fingerprint.mjs apps/web/public --manifest > _site/manifest.json
           touch _site/.nojekyll
           echo "fingerprint: $(cat _site/fingerprint.txt)"; du -sh _site
       - uses: actions/configure-pages@v5
