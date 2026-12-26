@@ -264,7 +264,11 @@ const sortStand = (x: Stand) => { const fix = x.wires.filter(w => w.x || w.flip)
 function dealExtras(s: State, x: Mission, rnd: Rnd) {
   const nums = (k = 12) => shuffle(seq(12), rnd).slice(0, k), up = (l: number[]) => l.map(v => ({ v, up: true })), cons = (l: string) => shuffle(l.split("") as ConsId[], rnd), seats = ordered(s, s.captain);
   if (is(x, 9, 16)) s.nums = up(nums(3)); if (x.id === 36) s.nums = up(nums(5)); if (x.id === 62) s.nums = up(nums(s.n).sort((a, b) => a - b)); if (is(x, 26, 47)) s.nums = up(seq(12));
-  if (x.id === 11) s.danger = nums(1)[0]; if (x.id === 12) { const l = nums(); s.gear.forEach(g => { g.lock = l.pop()!; }); }
+  if (x.id === 11) {
+    // 和红线同号的装备永远解锁不了：换一件，工具箱夹层也不会再抽到它
+    s.danger = nums(1)[0]; const dead = String(s.danger); s.pile = s.pile.filter(g => g !== dead); s.gear = s.gear.map(g => g.id === dead ? { ...g, id: s.pile.shift()! } : g);
+  }
+  if (x.id === 12) { const l = nums(); s.gear.forEach(g => { g.lock = l.pop()!; }); }
   if (x.id === 23) s.goal = nums(1)[0]; if (x.id === 39) { const l = nums(); s.goal = l.pop()!; s.draw = l.slice(0, 8); }
   if (is(x, 15, 18, 45, 51)) s.draw = nums(); if (x.id === 15) s.top = s.draw.pop()!;
   if (x.id === 29) { s.draw = nums(); const right = (s.captain + s.n - 1) % s.n; for (const i of seats) s.players[i].cards = s.draw.splice(0, i === right ? 3 : 2).map(v => ({ v, up: true })); }
