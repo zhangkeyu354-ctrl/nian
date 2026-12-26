@@ -11,12 +11,12 @@ import { KIND_OF } from "../packages/tucano/src/index.ts";
 const BASE = process.env.BASE ?? "http://localhost:3311";
 const OUT = process.env.OUT ?? "docs/tucano/screens-desktop";
 mkdirSync(OUT, { recursive: true });
-/** [宽, 高, 三列里计分数字最小字号, 我的和对手的计分数字最小字号] */
+/** [宽, 高, 三列里计分数字最小字号（一列堆到十几张时也要读得出）, 我的和对手的计分数字最小字号] */
 const SIZES: [number, number, number, number][] = [
   [1366, 650, 16, 8],
-  [1440, 780, 20, 10],
-  [1920, 950, 28, 13],
-  [2560, 1300, 28, 16],
+  [1440, 780, 18, 10],
+  [1920, 950, 22, 13],
+  [2560, 1300, 24, 16],
   [1024, 700, 13, 7],
   [900, 600, 11, 5],
 ];

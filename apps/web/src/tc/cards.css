@@ -35,21 +35,23 @@ button.tc-card { cursor: pointer; }
   background: #fff;
   border-radius: 4cqw;
   box-sizing: border-box;
-  font-family: "Nunito", "Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif;
+  /* 各家电脑手机都有、宽度一样的字体；900 字重在 Windows 上会换成宽得多的 Arial Black，数字挤出格子 */
+  font-family: Arial, "Helvetica Neue", Helvetica, Roboto, sans-serif;
+  font-weight: 700;
   line-height: 1;
   pointer-events: none;
 }
 /* 格子之间留细缝，免得 1 和 2 连着看成 12 */
-.tc-stab { display: grid; grid-template-columns: repeat(3, 1fr); font-size: 20cqw; background: color-mix(in srgb, currentColor 40%, #fff); gap: 1px; padding: 1px; overflow: hidden; }
-.tc-stab.c2 { grid-template-columns: repeat(2, 1fr); font-size: 27cqw; }
+.tc-stab { display: grid; grid-template-columns: repeat(3, 1fr); font-size: 23cqw; background: color-mix(in srgb, currentColor 40%, #fff); gap: 1px; padding: 1px; overflow: hidden; }
+.tc-stab.c2 { grid-template-columns: repeat(2, 1fr); font-size: 30cqw; }
 .tc-stab.two { height: calc(92 / 271 * 100%); grid-template-rows: 1fr 1fr; }
-.tc-stab b { display: grid; place-items: center; min-width: 0; background: #fff; font-weight: 900; letter-spacing: -0.06em; }
+.tc-stab b { display: grid; place-items: center; min-width: 0; background: #fff; font-weight: 700; letter-spacing: -0.06em; }
 .tc-stab b:nth-child(5):last-child { grid-column: span 2; }
-.tc-sbar { display: flex; align-items: center; justify-content: center; gap: 2cqw; font-size: 26cqw; }
-.tc-sbar b { font-weight: 900; letter-spacing: -0.05em; }
+.tc-sbar { display: flex; align-items: center; justify-content: center; gap: 1cqw; font-size: 27cqw; }
+.tc-sbar b { font-weight: 700; letter-spacing: -0.05em; }
 /* 小牌上「/张」会糊成一点，像数字 0，只在大牌上写 */
 .tc-sbar i { display: none; }
-@container (min-width: 115px) { .tc-sbar i { display: block; white-space: nowrap; flex: none; font: 800 10cqw/1 system-ui, sans-serif; margin-left: -1.5cqw; align-self: flex-end; margin-bottom: 11cqw; } }
+@container (min-width: 115px) { .tc-sbar i { display: block; white-space: nowrap; flex: none; font: 700 9cqw/1 system-ui, sans-serif; margin-left: -1cqw; align-self: flex-end; margin-bottom: 11cqw; } }
 .tc-sbar svg { width: 13cqw; height: 11cqw; margin: 0 1.5cqw; flex: none; }
 .tc-card.xs { width: 30px; padding: 2px; border-radius: 4px; }
 .tc-card.xs .tc-art { border-radius: 3px; }
