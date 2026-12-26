@@ -25,9 +25,10 @@ html,body{margin:0;background:#13100d}
 .bt-run i{position:absolute;inset:0 auto 0 0;width:44%;border-radius:9px;background:linear-gradient(90deg,transparent,#f6c35a 45%,#ffe9b8);animation:btRun 1.25s cubic-bezier(.5,.1,.4,1) infinite}
 .bt-tip{margin-top:14px;height:18px;font-size:12.5px;letter-spacing:.08em;color:#a5957f;transition:opacity .25s,transform .25s;animation:btUp .7s var(--ez) .56s both}
 .bt-tip.sw{opacity:0;transform:translateY(-4px)}
+.bt-retry{display:none;min-height:44px;padding:7px 19px;border:1px solid #f6c35a;border-radius:10px;background:#f6c35a;color:#261c13;font:inherit;font-weight:600;font-size:15px;line-height:1.4;cursor:pointer;touch-action:manipulation;margin-top:12px}.bt-retry:active{transform:translateY(1px)}#boot.long-wait .bt-retry{display:inline-flex;align-items:center;justify-content:center}#boot.long-wait .bt-tip{height:auto;max-width:min(320px,90vw);text-align:center;line-height:1.55;letter-spacing:0}
 #boot.again .bt-st{animation:btFade .3s ease .28s both}
 #boot.out{pointer-events:none}#boot.out .bt-bg{opacity:0}
-#boot.out :is(.bt-name,.bt-sub,.bt-run,.bt-tip,.bt-sh){animation:none;opacity:0;transition:opacity .16s}
+#boot.out :is(.bt-name,.bt-sub,.bt-run,.bt-tip,.bt-retry,.bt-sh){animation:none;opacity:0;transition:opacity .16s}
 #boot.out:not(.fly) .bt-st{animation:btLeave .34s ease both}
 @keyframes btDeal{from{opacity:.02;transform:translateY(54px) rotateY(100deg) scale(.8)}}
 @keyframes btFade{from{opacity:.02}}
@@ -73,23 +74,56 @@ if(r){new MutationObserver(k).observe(r,{childList:true});k()}
 var K="boot-reload",n=0,retrying=false,ready=false,r=document.getElementById("root");try{n=+sessionStorage.getItem(K)||0}catch(e){}
 function retryUrl(){var u=new URL(location.href);u.searchParams.set("_v",Date.now());return u}
 function resetRetries(){n=0;try{sessionStorage.removeItem(K)}catch(e){}}
+function retryManually(){if(retrying)return;retrying=true;resetRetries();location.replace(retryUrl())}
 function again(){
   if(retrying)return;
   if(n>=2){show();return}
   retrying=true;n++;try{sessionStorage.setItem(K,n)}catch(e){}
   location.replace(retryUrl())
 }
-function show(){
+// 主包在超慢网中可能大于 90 秒。下载还在继续时不能把正常开屏写成失败页。
+var progressAt=Date.now(),progressObserver,progressTick,resourceCount=0;
+function noteDocumentProgress(){progressAt=Date.now()}
+document.addEventListener("readystatechange",noteDocumentProgress);
+function noteResourceProgress(){
+  try{var count=performance.getEntriesByType("resource").length;if(count!==resourceCount){resourceCount=count;progressAt=Date.now()}}catch(e){}
+}
+try{progressObserver=new PerformanceObserver(function(entries){if(entries.getEntries().length)progressAt=Date.now()});progressObserver.observe({type:"resource",buffered:true})}catch(e){progressObserver=null;noteResourceProgress();progressTick=setInterval(noteResourceProgress,10000)}
+function cleanWait(){
+  clearTimeout(longTimer);clearTimeout(watchdog);clearInterval(progressTick);
+  if(progressObserver)progressObserver.disconnect();
+  document.removeEventListener("readystatechange",noteDocumentProgress)
+}
+function show(message){
   if(ready||!r||r.firstChild)return;
-  r.innerHTML='<div id="boot-failure" style="font:16px sans-serif;color:#eee;background:#111c1e;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center">页面没有加载成功<button style="font-size:16px;padding:12px 24px;border-radius:10px;border:0;background:#efb53c">重新加载</button></div>';
-  r.querySelector("#boot-failure button").addEventListener("click",function(){resetRetries();location.replace(retryUrl())})
+  cleanWait();
+  r.innerHTML='<div id="boot-failure" style="font:16px sans-serif;color:#eee;background:#111c1e;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center">'+(message||"页面没有加载成功")+'<button style="font-size:16px;padding:12px 24px;border-radius:10px;border:0;background:#efb53c">重新加载</button></div>';
+  r.querySelector("#boot-failure button").addEventListener("click",retryManually)
+}
+function longWait(){
+  if(ready||!r||r.firstChild)return;
+  var boot=document.getElementById("boot"),tip=document.getElementById("bt-tip");
+  if(!boot||!tip)return;
+  tip.textContent="加载时间较长，可继续等待或重新加载";tip.classList.remove("sw");
+  boot.classList.add("long-wait");boot.setAttribute("aria-label","加载时间较长");
+  if(!boot.querySelector(".bt-retry")){
+    var button=document.createElement("button");button.type="button";button.className="bt-retry";button.textContent="重新加载";
+    button.addEventListener("click",retryManually);tip.parentNode.appendChild(button)
+  }
+}
+function finalWatchdog(){
+  if(ready||!r||r.firstChild)return;
+  // 180 秒只是最早终止观察点：若仍在下载且近期有资源完成，继续等。
+  // 浏览器不能直接读未完成模块下载字节数，无完成事件时按超时处理，但后续成功挂载仍可恢复。
+  var complete=document.readyState==="complete",grace=complete?15000:90000,age=Date.now()-progressAt;
+  if(age<grace){longWait();watchdog=setTimeout(finalWatchdog,grace-age+1000);return}
+  show(complete?"页面没有加载成功":"加载超时，可能是网络较慢")
 }
 window.addEventListener("vite:preloadError",function(e){e.preventDefault();again()});
 window.addEventListener("error",function(e){var t=e.target;if(t&&(t.tagName==="SCRIPT"||t.tagName==="LINK"))again()},true);
-// 慢网仍显示原开屏和加载动效，只有真正加载超时才显示失败；一旦应用挂载，不再启动超时页。
-var watchdog=setTimeout(show,90000);
+var longTimer=setTimeout(longWait,90000),watchdog=setTimeout(finalWatchdog,180000);
 if(r){
-  var mounted=function(){if(r.firstElementChild&&r.firstElementChild.id!=="boot-failure"){ready=true;clearTimeout(watchdog);observer.disconnect();setTimeout(resetRetries,5000)}};
+  var mounted=function(){if(r.firstElementChild&&r.firstElementChild.id!=="boot-failure"){ready=true;cleanWait();observer.disconnect();setTimeout(resetRetries,5000)}};
   var observer=new MutationObserver(mounted);observer.observe(r,{childList:true});mounted()
 }
 })()</script><script type="module" src="/src/main.tsx"></script></body></html>
