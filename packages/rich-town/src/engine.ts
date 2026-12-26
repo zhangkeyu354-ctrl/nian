@@ -14,7 +14,7 @@ export const RULES = {
   /** 路障、地雷、飞弹前后各够得到几格（专精的角色翻倍）；牛仔用掉路障有几成机会拿回来 */ reach: 10, lasso: 0.5,
   metro: 200, task: 1, poolTake: { rate: 0.2, max: 1000 }, black: { rate: 0.5, fake: 0.25 }, friendLoan: { max: 2000, rounds: 5, rates: [0.1, 0.2] },
   /** 大奖赛：每月底一次，奖金由银行出，不动乐透的奖金池 */ grand: { every: 10, cash: 600, split: [0.45, 0.33, 0.22] }, mayorEvery: 6, bountyLead: 300, bountyCard: 500, goal: 1000, award: 200, guess: 300, last: { cash: 800, pt: 30 }, endRent: 1.2, endRounds: 5,
-  duelPt: 20, duelCash: 500, target: 27000, knockMax: 65, /** 破产局后段每轮的生活费，一轮比一轮多，保证打得完 */ living: { from: 20, step: 100 }, fund: { in: 500, out: 900, back: 250 },
+  duelPt: 20, duelCash: 500, target: 27000, knockMax: 65, fund: { in: 500, out: 900, back: 250 }, /** 还贷卡拿走几成存款 */ skim: 0.25,
 };
 /** 标准局轮数，按人数。 */
 export const ROUNDS: Record<number, number> = { 2: 50, 3: 45, 4: 40, 5: 35, 6: 32, 7: 28, 8: 25 };
@@ -25,7 +25,7 @@ export interface Mode { /** 局长：短、标准、长 */ len?: "short" | "norm
 export interface Regret { text: string; cash?: number; tile?: TileId }
 export interface Player {
   cash: number; dep: number; loan: number; pt: number; pos: TileId; cards: CardId[]; stocks: number[]; /** 手里每家股票一共花了多少钱买的，算买入价用；送的按当时股价算。老存档没有 */ paid?: number[];
-  god: { id: GodId; left: number } | null; pet: { id: PetId; n: number } | null; bomb: number; /** 车：0 走路，2 机车，3 汽车，也就是最多掷几颗 */ car: number; truck: number; /** 乌龟卡还剩几回合 */ turtle: number; stuck: number; where: "hosp" | "jail" | "trip" | "hotel" | null; /** 为什么停在那里，跳过回合时告诉大家 */ why?: string; back: boolean; stay: boolean; sleep: boolean;
+  god: { id: GodId; left: number } | null; pet: { id: PetId; n: number } | null; bomb: number; /** 车：0 走路，2 机车，3 汽车，也就是最多掷几颗 */ car: number; truck: number; /** 乌龟卡还剩几回合 */ turtle: number; stuck: number; where: "hosp" | "jail" | "trip" | "hotel" | null; /** 为什么停在那里，跳过回合时告诉大家 */ why?: string; back: boolean; stay: boolean; /** 梦游还剩几回合。害人的人在自己回合里中招（反弹、复仇）记 3，下回合才开始；老存档是 true，算 1 */ sleep: number | boolean; /** 身上的炸弹是谁放的，复仇卡用 */ bombBy?: number;
   trap: boolean; coupon: boolean; via: "big" | "mid" | "small"; since: number; lotto: number[]; broke: number; out: number; task: { id: string; base: number; left: number } | null; goal: string; role: RoleId | null; last: boolean; regret: Regret | null; stat: Record<string, number>;
 }
 export interface Prop { owner: number; lv: number; type?: BigType | "chain"; /** 抵押中：还要几元赎回、还剩几轮 */ mort?: { due: number; left: number }; guest?: { p: number; left: number }; /** 这块地收过、还没被间谍拿走的租金 */ fee?: number }
@@ -51,7 +51,7 @@ export interface State {
   n: number; map: number; mode: Mode; rounds: number; round: number; /** 从出手顺序的第几个开始，每轮都一样 */ first: number; /** 12-24 以前开的局每轮往后轮一个，没有这一项的照旧打完 */ fixed?: boolean; /** 出手顺序，没有就按座位 */ order?: number[]; idx: number; cur: number; seed: number; over: boolean;
   players: Player[]; props: Record<TileId, Prop>; blocks: Record<TileId, "block" | "mine">; gods: Record<TileId, GodId>; pets: Record<TileId, PetId>; npcs: Record<TileId, NpcId>; coins: Record<TileId, number>; chests: TileId[]; /** 礼物箱，里面是一张道具 */ gifts: TileId[]; /** 在外面走的恶人：替谁干活、在哪、走了几步 */ crooks: { id: CrookId; by: number; pos: TileId; n: number }[]; dest: TileId;
   /** 封掉的路：在 at 不能走 to */ closed: { at: TileId; to: TileId; left: number } | null; /** 临时近道 */ cut: { at: TileId; to: TileId; left: number } | null;
-  allies: { a: number; b: number; left: number }[]; debts: Debt[]; bounty: { on: number; by: number; n: number }[]; streak: { p: number; n: number }; mayor: number; cheap: number;
+  allies: { a: number; b: number; left: number }[]; /** 地雷是谁放的，复仇卡用；老存档没有 */ laid?: Record<TileId, number>; debts: Debt[]; bounty: { on: number; by: number; n: number }[]; streak: { p: number; n: number }; mayor: number; cheap: number;
   price: number[]; hist: number[][]; /** 各公司攒着等分红的钱 */ profit: number[]; /** 土地公上次出现在第几轮，一个月最多来一次 */ tu: number; raise: Record<number, number>; seal: Record<number, number>; city: { mul: number; left: number }; sale: number;
   /** 每人用哪个人物，编号对应 LOOKS；老存档没有，就是第几个人用第几个 */ looks?: number[];
   pool: number; got: number; offered: boolean; asked: boolean; quota: number; steps: number; lastDice: number[]; todo: Task[]; pend: Pend | null; ev: Ev[]; minis: number; /** 这一局玩过的小游戏，没轮完一遍不重复 */ played: MiniId[]; awards: { p: number; name: string; text: string }[]; goals: number[];
@@ -78,6 +78,8 @@ export const teamOf = (s: State, p: number) => (s.mode.team ? s.mode.teams?.[p] 
 export const seatAt = (s: State, k: number) => s.order?.[k % s.n] ?? k % s.n;
 /** 这一轮谁先走。 */
 const lead = (s: State) => s.first + (s.fixed ? 0 : s.round);
+/** 正在梦游。 */
+export const asleep = (P: Player) => +P.sleep > 0 && +P.sleep < 3;
 export const allied = (s: State, a: number, b: number) => teamOf(s, a) === teamOf(s, b) || s.allies.some((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
 export const lotValue = (s: State, t: TileId) => { const q = s.props[t]; return TILES[t].price * (1 + (q?.type === "chain" ? 1 : q?.lv ?? 0) * RULES.upCost); };
 /** 扣掉抵押欠款后的净值。 */
@@ -101,7 +103,7 @@ const fuBuy = (P: Player) => (P.god?.id === "fu" ? 0.5 : P.god?.id === "fu2" ? 0
 export const buyCost = (s: State, t: TileId, p: number) => round10(TILES[t].price * fuBuy(s.players[p]) * (s.players[p].coupon ? 0.7 : 1));
 export const chains = (s: State, p: number) => owned(s, p).filter((t) => s.props[t].type === "chain" && !s.props[t].mort).length;
 export const chainRent = (n: number) => RULES.chain[Math.min(n, RULES.chain.length - 1)];
-/** 最后几轮租金加两成；破产局后段租金一直往上涨，不然打不完。 */
+/** 最后几轮租金加两成；破产局后段租金一直往上涨，逼着分胜负。 */
 export const timeMul = (s: State) => (s.mode.knock ? 1 + 0.05 * Math.max(0, s.round - 16) : s.round >= s.rounds - RULES.endRounds ? RULES.endRent : 1);
 const rentCap = (s: State) => RULES.rentCap * (s.mode.knock ? timeMul(s) : 1);
 /** 在这块地停下要付多少（没算神仙和道具）。同一条街上房主的地加在一起收，连锁店按全图间数收。 */
@@ -314,7 +316,7 @@ export function create(n: number, seed: number, opt: { rounds?: number; map?: nu
     n, map: M.id, mode, rounds: mode.len === "short" && !opt.rounds ? SHORT : rounds, round: 0, /* 随机定谁先走：先走后走本来就有差别，写死第一个人不公平 */ first: opt.first ?? ((Math.imul(seed ^ (seed >>> 16), 0x45d9f3b) >>> 8) % n), fixed: true, idx: 0, cur: 0, seed, over: false, props: {}, blocks: {}, gods: {}, pets: {}, npcs: {}, coins: {}, chests: [], gifts: [], crooks: [], dest: M.start, closed: null, cut: null,
     allies: [], debts: [], bounty: [], streak: { p: -1, n: 0 }, mayor: -1, cheap: 0, price: Array(5).fill(RULES.stock.start), hist: [Array(5).fill(RULES.stock.start)], profit: Array(5).fill(0), tu: -99,
     raise: {}, seal: {}, city: { mul: 1, left: 0 }, sale: 0, pool: RULES.lotto.seed, got: 0, offered: false, asked: false, quota: 0, steps: 0, lastDice: [], todo: [], pend: null, ev: [], minis: 0, played: [], awards: [], goals: [],
-    players: Array.from({ length: n }, () => ({ cash: mode.cash ?? RULES.cash, dep: 0, loan: 0, pt: RULES.pt, pos: M.start, cards: [], stocks: [0, 0, 0, 0, 0], paid: [0, 0, 0, 0, 0], god: null, pet: null, bomb: 0, car: 0, truck: 0, turtle: 0, stuck: 0, where: null, back: false, stay: false, sleep: false, trap: false, coupon: false, via: "big" as const, since: 0, lotto: [], broke: 0, out: 0, task: null, goal: "", role: null, last: false, regret: null, stat: {} })),
+    players: Array.from({ length: n }, () => ({ cash: mode.cash ?? RULES.cash, dep: 0, loan: 0, pt: RULES.pt, pos: M.start, cards: [], stocks: [0, 0, 0, 0, 0], paid: [0, 0, 0, 0, 0], god: null, pet: null, bomb: 0, car: 0, truck: 0, turtle: 0, stuck: 0, where: null, back: false, stay: false, sleep: 0, trap: false, coupon: false, via: "big" as const, since: 0, lotto: [], broke: 0, out: 0, task: null, goal: "", role: null, last: false, regret: null, stat: {} })),
   };
   if (teams) s.order = [0, 1].flatMap((k) => Array.from({ length: h }, (_, t) => teams.flatMap((x, p) => (x === t ? [p] : []))[k]));
   const goals = some(s, GOALS, n), want = opt.looks ?? [], left = some(s, LOOKS.map((_, i) => i), LOOKS.length).filter((i) => !want.includes(i)); if (new Set(want.filter((x) => x !== undefined)).size !== want.filter((x) => x !== undefined).length) throw Error("人物重复了");
@@ -349,7 +351,7 @@ function turn(s: State) {
   ev(s, "turn", { p, round: s.round });
   if (P.pet?.id === "cat") gain(s, p, 100, "pet"); if (P.pet?.id === "slime") P.pet.n = Math.min(1200, P.pet.n + 80);
   if (P.stuck > 0) { P.stuck--; stat(P, "skipped"); ev(s, "skip", { p, text: `跳过这回合：${P.why ? P.why + "，" : ""}${P.where === "jail" ? "在坐牢" : P.where === "trip" ? "在外面旅游" : P.where === "hotel" ? "在酒店住着" : "在住院"}，${P.stuck ? `还要跳过 ${P.stuck} 回合` : "下回合就能走"}` }); return; }
-  P.where = null; if (P.sleep) { ev(s, "skip", { p, text: "中了梦游卡，这回合自己乱走，不能操作" }); roll(s, p, 1 + Math.floor(rnd(s) * maxDice(P))); return; }
+  P.where = null; if (asleep(P)) { ev(s, "skip", { p, text: "中了梦游卡，这回合自己乱走，不能操作" }); roll(s, p, 1 + Math.floor(rnd(s) * maxDice(P))); return; }
   s.pend = { k: "act", p };
 }
 function roll(s: State, p: number, k: number) {
@@ -358,7 +360,7 @@ function roll(s: State, p: number, k: number) {
   if (P.turtle) { P.turtle--; n = 1; s.lastDice = [1]; ev(s, "note", { p, text: `乌龟卡生效，只走 1 步${P.turtle ? `，还有 ${P.turtle} 回合` : ""}` }); } else { s.lastDice = Array.from({ length: k }, () => 1 + Math.floor(rnd(s) * 6)); n = s.lastDice.reduce((a, b) => a + b, 0); }
   s.steps = n; ev(s, "roll", { p, dice: s.lastDice, n, text: P.back ? "倒着走" : undefined }); s.todo.push({ t: "step", left: n });
 }
-function hold(s: State, p: number) { const P = s.players[p]; if (P.god && --P.god.left <= 0) { const g = GOD[P.god.id]; P.god = null; if (g.turn && Object.keys(s.gods).length < 4) { s.gods[spot(s)] = g.turn; ev(s, "note", { p, text: `${g.name}走了，变成${GOD[g.turn].name}落在路上` }); } else ev(s, "note", { p, text: `${g.name}走了` }); } if (P.truck > 0) P.truck--; P.back = P.sleep = false; if (P.task) { checkTask(s, p); if (P.task && --P.task.left <= 0) { P.task = null; ev(s, "note", { p, text: "任务超时了" }); } } }
+function hold(s: State, p: number) { const P = s.players[p]; if (P.god && --P.god.left <= 0) { const g = GOD[P.god.id]; P.god = null; if (g.turn && Object.keys(s.gods).length < 4) { s.gods[spot(s)] = g.turn; ev(s, "note", { p, text: `${g.name}走了，变成${GOD[g.turn].name}落在路上` }); } else ev(s, "note", { p, text: `${g.name}走了` }); } if (P.truck > 0) P.truck--; P.back = false; P.sleep = Math.max(0, +P.sleep - 1); if (P.task) { checkTask(s, p); if (P.task && --P.task.left <= 0) { P.task = null; ev(s, "note", { p, text: "任务超时了" }); } } }
 function checkTask(s: State, p: number) { const P = s.players[p], k = P.task; if (!k) return; const T = TASKS.find((x) => x.id === k.id)!; if ((P.stat[T.key] ?? 0) - k.base < T.n) return; P.task = null; gain(s, p, T.cash, "task"); P.pt += T.pt; stat(P, "tasks"); ev(s, "task", { p, text: `完成任务“${T.text}”，拿 ${T.cash} 元${T.pt ? `和 ${T.pt} 点券` : ""}` }); }
 function endTurn(s: State) {
   if (!s.players[s.cur].out) hold(s, s.cur); for (const c of s.crooks.filter((c) => c.by === s.cur)) prowl(s, c); s.idx++;
@@ -373,7 +375,6 @@ function endTurn(s: State) {
   for (const [t, q] of Object.entries(s.props)) { if (q.guest && --q.guest.left <= 0) delete q.guest; if (q.mort && --q.mort.left <= 0) { ev(s, "note", { p: q.owner, text: `没赎回${TILES[t].name}，归银行了` }); delete s.props[t]; } }
   for (const d of [...s.debts]) if (--d.left <= 0 || last) { if (!s.debts.includes(d)) continue; s.debts.splice(s.debts.indexOf(d), 1); const a = pay(s, d.from, d.due, d.to, "debt"); ev(s, "note", { p: d.from, text: `还给 P${d.to} ${a} 元` }); }
   wander(s); if (s.round % 2) spawnGod(s); if (s.round % 3 === 1) spawnPet(s); if (s.round % 3 === 0) spawnNpc(s); if (s.round % 3 === 2) scatter(s, 2); if (!s.gifts.length) s.gifts.push(spot(s)); if (no % RULES.month === 0 && !last && !s.chests.length) { s.chests.push(spot(s)); ev(s, "note", { text: `新的宝箱出现在${TILES[s.chests[0]].name}，里面有 ${RULES.chest} 点券` }); } s.pool += 100;
-  if (s.mode.knock && no >= RULES.living.from) { const n = RULES.living.step * (no - RULES.living.from + 1); for (const p of ranks(s).reverse()) if (alive(s).length > 1) pay(s, p, n, "pool", "living"); ev(s, "note", { text: `每人交生活费 ${n} 元` }); if (alive(s).length <= 1) { finish(s); return; } }
   const top = ranks(s)[0]; if (s.streak.p === top) s.streak.n++; else s.streak = { p: top, n: 1 };
   if (s.streak.n === 4 && !last && !s.mode.team && alive(s).length > 2) { s.streak.n = 0; s.bounty.push({ on: top, by: -1, n: RULES.bountyLead }); ev(s, "note", { p: top, text: `一直领先，被悬赏 ${RULES.bountyLead} 元：先用道具坑到他或收到他的租就能领` }); }
   if (no % RULES.month === 5) { drawLotto(s); dividend(s); } else if (last) dividend(s);
@@ -386,7 +387,7 @@ function endTurn(s: State) {
   }
   if (!last && !s.soon && showAt(no + 1) && no + 1 < s.rounds) foretell(s, no + 1);
   s.round++; s.got = 0;
-  if (last || (s.mode.goal && standing(s, ranks(s)[0]) >= targetOf(s.mode))) { finish(s); return; } mark(s); ev(s, "round", { n: s.round + 1, text: `第 ${s.round + 1} 轮${s.round === s.rounds - RULES.endRounds ? "，最后 ${RULES.endRounds} 轮：租金加两成，目的地奖励翻倍" : ""}` }); report(s);
+  if (last || (s.mode.goal && standing(s, ranks(s)[0]) >= targetOf(s.mode))) { finish(s); return; } mark(s); ev(s, "round", { n: s.round + 1, text: `第 ${s.round + 1} 轮${s.round === s.rounds - RULES.endRounds ? `，最后 ${RULES.endRounds} 轮：${s.mode.knock ? "打完还没分出胜负，就比总资产" : "租金加两成"}，目的地奖励翻倍` : ""}` }); report(s);
 }
 /** 恶人在主人回合结束时走一颗骰子的步数。碰人、过银行、捡东西是路过就算；勒索和拿钱要停下才算。 */
 function prowl(s: State, c: State["crooks"][number]) {
@@ -450,7 +451,7 @@ function drawLotto(s: State) {
 }
 function step(s: State, left: number) {
   const p = s.cur, P = s.players[p]; if (P.out) return; if (left <= 0) { s.todo.push({ t: "land" }); return; }
-  const nx = nextOf(s, P.pos, P.back); if (nx.length > 1) { if (P.sleep) { enter(s, pick(s, nx), left); return; } s.pend = { k: "fork", p, options: nx, left }; return; }
+  const nx = nextOf(s, P.pos, P.back); if (nx.length > 1) { if (asleep(P)) { enter(s, pick(s, nx), left); return; } s.pend = { k: "fork", p, options: nx, left }; return; }
   enter(s, nx[0], left);
 }
 /** 拿走这一格的宝箱、礼物箱，遇上神仙和随从。 */
@@ -482,19 +483,19 @@ function enter(s: State, t: TileId, left: number) {
   if (o >= 0) {
     const O = s.players[o], friend = s.mode.team && teamOf(s, o) === teamOf(s, p);
     if (P.god && !GOD[P.god.id].good && !immune(O, P.god.id)) { const g = P.god; P.god = null; setGod(s, o, g.id, g.left, false); }
-    if (P.bomb) { O.bomb = P.bomb; P.bomb = 0; ev(s, "bomb", { p: o, text: `炸弹传到手里，还剩 ${O.bomb} 步` }); }
+    if (P.bomb) { O.bomb = P.bomb; O.bombBy = P.bombBy; P.bomb = 0; ev(s, "bomb", { p: o, text: `炸弹传到手里，还剩 ${O.bomb} 步` }); }
     const lift = friend ? 0 : (P.pet?.id === "rat" ? 10 : 0); if (lift) { const a = Math.min(lift, O.pt); O.pt -= a; P.pt += a; if (a) ev(s, "note", { p, text: `从 P${o} 身上顺走 ${a} 点券` }); }
     if (!friend && (O.pet?.id === "cat" || O.pet?.id === "slime")) { const g = O.pet; O.pet = null; P.pet = g; ev(s, "pet", { p, pet: g.id, text: `把 P${o} 的${PET[g.id].name}拐走了` }); }
   }
-  if (P.bomb && --P.bomb === 0) { ev(s, "boom", { p, text: "炸弹爆炸，一块地少一层楼" }); const l = owned(s, p).filter((x) => s.props[x].lv > 0); if (l.length) hitLot(s, pick(s, l)); if (sendTo(s, p, "hosp", RULES.days.blast, false, "身上的炸弹炸了")) return; rest = 0; }
-  const b = s.blocks[t]; if (b) { delete s.blocks[t]; rest = 0; if (b === "mine") { ev(s, "boom", { p, text: "踩到地雷" }); if (sendTo(s, p, "hosp", RULES.days.hosp, false, "踩到地雷")) return; } else ev(s, "note", { p, text: "被路障拦下" }); }
+  if (P.bomb && --P.bomb === 0) { const by = P.bombBy ?? -1; ev(s, "boom", { p, text: "炸弹爆炸，一块地少一层楼" }); const l = owned(s, p).filter((x) => s.props[x].lv > 0); if (l.length) hitLot(s, pick(s, l)); if (sendTo(s, p, "hosp", RULES.days.blast, false, "身上的炸弹炸了")) { avenge(s, p, by, () => sendTo(s, by, "hosp", RULES.days.blast, false, "被复仇卡拉下水")); return; } rest = 0; }
+  const b = s.blocks[t]; if (b) { delete s.blocks[t]; rest = 0; if (b === "mine") { ev(s, "boom", { p, text: "踩到地雷" }); if (sendTo(s, p, "hosp", RULES.days.hosp, false, "踩到地雷")) { const by = s.laid?.[t] ?? -1; avenge(s, p, by, () => sendTo(s, by, "hosp", RULES.days.hosp, false, "被复仇卡拉下水")); return; } } else ev(s, "note", { p, text: "被路障拦下" }); }
   if (!s.mode.exact && meet(s, p, t)) return;
   const q = s.props[t];
   if (q && q.owner !== p && P.truck && s.quota > 0 && !(s.mode.team && teamOf(s, q.owner) === teamOf(s, p)) && hitLot(s, t)) { s.quota--; claim(s, p, q.owner); }
   s.todo.push({ t: "step", left: rest });
   if (t === M.start) { if (P.back || P.since < M.minLap) { P.since = 0; P.via = "big"; ev(s, "note", { p, text: "没绕够一圈，这次没有工资" }); } else s.todo.push({ t: "pend", pend: { k: "bank", p, wage: wage(s, p) } }); }
   if (t === M.hosp || t === M.jail) { const w = alive(s).filter((i) => i !== p && s.players[i].stuck > 0 && s.players[i].pos === t && s.players[i].where !== "trip" && s.players[i].where !== "hotel"), l = P.pt >= RULES.crook.cost ? CROOKS.filter((c) => M[c.home] === t && !s.crooks.some((x) => x.id === c.id)).map((c) => c.id) : []; if ((w.length && P.pt >= RULES.bail) || l.length) s.todo.push({ t: "pend", pend: { k: "free", p, who: w, crooks: l } }); }
-  if (TILES[t].kind === "task" && !P.task && !P.sleep) s.todo.push({ t: "pend", pend: { k: "task", p, ids: some(s, TASKS, 3).map((x) => x.id) } });
+  if (TILES[t].kind === "task" && !P.task && !asleep(P)) s.todo.push({ t: "pend", pend: { k: "task", p, ids: some(s, TASKS, 3).map((x) => x.id) } });
   if (TILES[t].kind === "shop") s.todo.push({ t: "pend", pend: { k: "shop", p, offer: offer(s, p) } });
 }
 function offer(s: State, p: number, n = 5, black = false) { const m = (s.sale ? 0.7 : 1) * (s.players[p].role === "vip" ? 0.85 : 1) * (black ? RULES.black.rate : 1); return some(s, black ? BLACK : SALE, n).map((c) => ({ id: c.id, cost: Math.round(c.cost * m) })); }
@@ -508,8 +509,8 @@ function land(s: State) {
     const cost = buyCost(s, t, p);
     if (q && P.god?.id === "tian" && raiseLot(s, t)) ev(s, "build", { p, tile: t, n: 0, text: `天使把${T.name}加盖到 ${q.lv} 层` });
     if (P.god?.id === "mo") hitLot(s, t);
-    if (!q) { if (!cursed(P) && !P.sleep && P.cash >= cost) s.pend = { k: "buy", p, tile: t, price: cost }; return; }
-    if (q.owner === p) { if (!P.sleep && canBuild(s, p, t) && P.cash >= upCost(s, t, p)) s.pend = { k: "build", p, tile: t }; return; }
+    if (!q) { if (!cursed(P) && !asleep(P) && P.cash >= cost) s.pend = { k: "buy", p, tile: t, price: cost }; return; }
+    if (q.owner === p) { if (!asleep(P) && canBuild(s, p, t) && P.cash >= upCost(s, t, p)) s.pend = { k: "build", p, tile: t }; return; }
     if (P.god?.id === "tu" && !q.mort && !allied(s, p, q.owner)) { const o = q.owner; give(s, t, p); ev(s, "buy", { p, from: o, tile: t, text: `土地公帮忙，把 P${o} 的${T.name}占了` }); return; }
     askRent(s, t); return;
   }
@@ -517,7 +518,7 @@ function land(s: State) {
   switch (T.kind) {
     case "all": case "duel":
       if (s.got) { P.pt += RULES.miniCapPt; ev(s, "note", { p, text: `这一轮已经比过了，领 ${RULES.miniCapPt} 点券` }); return; }
-      if (T.kind === "all") startMini(s, "all"); else if (P.sleep) startMini(s, "duel", [p, pick(s, live.filter((i) => i !== p))]); else s.pend = { k: "duel", p }; return;
+      if (T.kind === "all") startMini(s, "all"); else if (asleep(P)) startMini(s, "duel", [p, pick(s, live.filter((i) => i !== p))]); else s.pend = { k: "duel", p }; return;
     case "fate": { const i = Math.floor(rnd(s) * FATES.length); ev(s, "fate", { p, text: FATES[i].text }); fx(s, p, FATES[i].fx, true); return; }
     case "news": news(s, p); return;
     case "chance": s.pend = { k: "chance", p, idx: Math.floor(rnd(s) * CHANCES.length) }; return;
@@ -545,24 +546,25 @@ function visit(s: State, p: number, c: number) {
     if (P.out) return; if (days) { P.stuck = days; P.where = "trip"; P.why = `停在${name}`; return; }
   }
   /* 停在公司，能打听到这一轮的生意 */ plan(s); (market(s).heard ??= [[], [], [], [], []])[c].push(p);
-  if (P.sleep) return; /* 停在公司门口，涨停也能买，原版就是这样 */ if (P.cash >= s.price[c] && freeShares(s, c)) s.todo.push({ t: "pend", pend: { k: "firm", p, co: c } });
+  if (asleep(P)) return; /* 停在公司门口，涨停也能买，原版就是这样 */ if (P.cash >= s.price[c] && freeShares(s, c)) s.todo.push({ t: "pend", pend: { k: "firm", p, co: c } });
   if (kind === "site" && boss >= 0 && siteLots(s, p).length) s.todo.push({ t: "pend", pend: { k: "site", p, fee: !mine } });
 }
 /** 客人付给公司的钱，轮末会带着股价涨。 */
 function earn(s: State, c: number, n: number) { s.profit[c] += n; market(s).biz[c] += n; return n; }
 /** 分红：公司赚的钱按股份分给股东；亏了股东按股份赔，没卖出去的股份归银行赔。 */
 function dividend(s: State) {
-  const got: Record<number, number> = {}, lost: Record<number, number> = {}, bad: string[] = [];
+  const lost: Record<number, number> = {}, paid: string[] = [], bad: string[] = [];
   s.profit.forEach((n, c) => {
-    const all = s.players.reduce((a, P) => a + P.stocks[c], 0); if (!n || !all) { if (n < 0) s.profit[c] = 0; return; } if (n < 0) bad.push(COMPANIES[c]);
-    s.players.forEach((P, i) => { const k = P.stocks[c]; if (!k) return; if (n > 0) { const a = Math.round((n * k) / all); gain(s, i, a, "dividend"); got[i] = (got[i] ?? 0) + a; } else lost[i] = (lost[i] ?? 0) + Math.round((-n * k) / RULES.stock.float); }); s.profit[c] = 0;
+    const all = s.players.reduce((a, P) => a + P.stocks[c], 0); if (!n || !all) { if (n < 0) s.profit[c] = 0; return; } const l: string[] = [];
+    s.players.forEach((P, i) => { const k = P.stocks[c]; if (!k) return; const a = Math.round((Math.abs(n) * k) / (n > 0 ? all : RULES.stock.float)); if (!a) return; if (n > 0) gain(s, i, a, "dividend"); else lost[i] = (lost[i] ?? 0) + a; l.push(`P${i} ${n > 0 ? "拿" : "赔"} ${a} 元`); }); s.profit[c] = 0;
+    if (l.length) (n > 0 ? paid : bad).push(`${COMPANIES[c]}：${l.join("，")}`);
   });
-  const g = Object.entries(got); if (g.length) ev(s, "note", { text: `公司分红：${g.map(([p, n]) => `P${p} 拿 ${n} 元`).join("，")}` });
-  const l = Object.entries(lost).filter(([, n]) => n); if (l.length) { ev(s, "note", { text: `${bad.join("、")}亏了钱，股东一起赔：${l.map(([p, n]) => `P${p} 赔 ${n} 元`).join("，")}` }); for (const [p, n] of l) pay(s, +p, n, null, "loss"); }
+  if (paid.length) ev(s, "note", { text: `月中分红，${paid.join("；")}` });
+  if (bad.length) { ev(s, "note", { text: `公司亏了钱，股东按股份赔，${bad.join("；")}` }); for (const [p, n] of Object.entries(lost)) pay(s, +p, n, null, "loss"); }
 }
 /** 租金该付给谁：有房东体验卡就付给用卡的人。 */
 const landlord = (s: State, t: TileId) => s.props[t].guest?.p ?? s.props[t].owner;
-export function rentFor(s: State, p: number, t: TileId) { const g = s.players[p].god?.id, to = landlord(s, t); if (to === p || allied(s, to, p) || (s.players[to].stuck > 0 && s.players[to].where !== "hotel")) return 0; let a = rentOf(s, t, s.steps || 4) * god1(g); if (s.players[to].role === "rent") a *= 1.2; if (s.players[p].role === "old") a *= 0.8; if (g === "qiong") a *= 1.5; if (g === "qiong2") a *= 2; if (s.players[to].trap) a *= 1.5; return Math.min(rentCap(s), round10(a)); }
+export function rentFor(s: State, p: number, t: TileId) { const g = s.players[p].god?.id, to = landlord(s, t); if (to === p || allied(s, to, p) || asleep(s.players[to]) || (s.players[to].stuck > 0 && s.players[to].where !== "hotel")) return 0; let a = rentOf(s, t, s.steps || 4) * god1(g); if (s.players[to].role === "rent") a *= 1.2; if (s.players[p].role === "old") a *= 0.8; if (g === "qiong") a *= 1.5; if (g === "qiong2") a *= 2; if (s.players[to].trap) a *= 1.5; return Math.min(rentCap(s), round10(a)); }
 function askRent(s: State, t: TileId) {
   const p = s.cur, P = s.players[p]; let a = rentFor(s, p, t), nights = 0; if (a && s.props[t].type === "hotel") { nights = 1 + Math.floor(rnd(s) * RULES.hotel.nights); a = Math.min(rentCap(s), a * nights); } if (a && s.props[t].type === "mall") { const k = 1 + Math.floor(rnd(s) * 3); a = Math.min(rentCap(s), a * k); ev(s, "note", { p, text: `在商场转盘转到 ${k} 倍` }); } if (!a) { ev(s, "note", { p, text: "这里现在不用付租" }); return; }
   if (P.pet?.id === "ghost" && rnd(s) < 0.2) { ev(s, "note", { p, text: `小幽灵让房东看不见你，省下 ${a} 元` }); return; }
@@ -823,8 +825,8 @@ function bjEnd(s: State, p: number) { const d = s.pend as Extract<Pend, { k: "bj
 export const blast = (t: TileId) => [...new Set([t, ...TILES[t].next, ...TILES[t].prev])];
 /** 对着人来的道具可以被挡、弹、转；返回受害人，没有就是 -1。 */
 function victimOf(s: State, p: number, id: CardId, x: Action) { const C = CARD[id]; if (!C.hostile) return -1; const v = ["player", "anyone", "warp"].includes(C.target) ? x.to : C.target === "foe" || C.target === "land" || C.target === "here" ? s.props[x.tile].owner : -1; return v === p ? -1 : v; }
-/** 挡得住但弹不回去的道具：换位、均富、换地换屋、传送、拍卖、体验、送神。 */
-const BOUNCE = new Set<CardId>(["turtle", "bomb", "rob", "tax", "frame", "turn", "stay", "sleep", "wreck", "monster"]);
+/** 挡得住但弹不回去的道具：换位、均富、均贫、换地换屋、传送、拍卖、体验、送神。 */
+const BOUNCE = new Set<CardId>(["skim", "toss", "turtle", "bomb", "rob", "tax", "frame", "turn", "stay", "sleep", "wreck", "monster"]);
 const tallest = (s: State, p: number) => owned(s, p).filter((t) => s.props[t].lv > 0 || s.props[t].type === "chain").sort((a, b) => lotValue(s, b) - lotValue(s, a))[0];
 /** 能替死的人：不是出手的人，也不是自己。 */
 export const scapegoats = (s: State, d: Extract<Pend, { k: "react" }>) => alive(s).filter((i) => i !== d.by && i !== d.p);
@@ -845,6 +847,7 @@ function useCard(s: State, p: number, x: Action): string | null {
     }
   }
   if (C.target === "player") { const e = barred(s, p, id, x.to); if (e) return e; }
+  if (id === "skim" && O.dep < 4) return "他没有存款"; if (id === "toss" && O.stuck) return "他正停着，送不走";
   if (id === "ally" && allied(s, p, x.to)) return "已经是盟友了"; if (id === "copy" && !O.cards.some((c) => c !== "copy")) return "他没有能复制的道具"; if (id === "bounty" && s.bounty.some((b) => b.on === x.to)) return "他身上已经有赏金";
   P.cards.splice(i, 1); stat(P, "cards"); const v = victimOf(s, p, id, x), secret = !!C.anon && v >= 0 && alive(s).length > 2;
   ev(s, "use", { ...(secret ? {} : { p }), card: id, to: x.to, tile: x.tile, street: x.street, co: x.co, text: secret ? `有人匿名使用${C.name}` : `使用${C.name}` });
@@ -852,32 +855,39 @@ function useCard(s: State, p: number, x: Action): string | null {
   const V = s.players[v]; stat(V, "hit"); if (V.pet?.id === "dog") { V.pet = null; ev(s, "shield", { p: v, text: "守护犬挡下来，然后跑掉了" }); return null; }
   const options = V.stuck > 0 ? [] : (["shield", ...(BOUNCE.has(id) ? ["mirror", ...(alive(s).length > 2 ? ["blame"] : [])] : [])] as CardId[]).filter((c) => V.cards.includes(c));
   if (options.length) { s.todo.push({ t: "pend", pend: s.pend! }); s.pend = { k: "react", p: v, by: p, card: id, x: { ...x }, options }; return null; }
-  hit(s, p, v, id, x); if (secret) accuse(s, v, p, id); return null;
+  if (!hit(s, p, v, id, x) && secret) accuse(s, v, p, id); return null;
 }
 /** 匿名道具打中以后，被害人猜一次是谁。 */
 function accuse(s: State, v: number, by: number, card: CardId) { if (s.players[v].out) return; if (s.pend) s.todo.push({ t: "pend", pend: s.pend }); s.pend = { k: "guess", p: v, by, card }; }
-function hit(s: State, p: number, v: number, id: CardId, x: Action) { claim(s, p, v); strike(s, p, id, x); }
+function hit(s: State, p: number, v: number, id: CardId, x: Action, bounced = false) { claim(s, p, v); return strike(s, p, id, x, bounced); }
 function react(s: State, by: number, x: Action, d: Extract<Pend, { k: "react" }>): string | null {
   const c = x.use as CardId | undefined, secret = !!CARD[d.card].anon && alive(s).length > 2; if (c && !d.options.includes(c)) return "没有这张道具"; if (c === "blame" && !scapegoats(s, d).includes(x.to)) return "选一个替你挨的人";
   s.pend = null; if (c) swapKeep(s.players[by], c);
   const aim = (to: number): Action | null => { if (CARD[d.card].target !== "foe") return { ...d.x, to }; const tile = tallest(s, to); return tile ? { ...d.x, tile } : null; };
-  if (!c) { hit(s, d.by, by, d.card, d.x); if (secret) accuse(s, by, d.by, d.card); }
+  if (!c) { if (!hit(s, d.by, by, d.card, d.x) && secret) accuse(s, by, d.by, d.card); }
   else if (c === "shield") ev(s, "shield", { p: by, text: "护身符挡下来了" });
-  else if (c === "mirror") { ev(s, "shield", { p: by, text: `反弹镜，${CARD[d.card].name}弹了回去` }); const y = aim(d.by); if (y) hit(s, by, d.by, d.card, y); }
+  else if (c === "mirror") { ev(s, "shield", { p: by, text: `反弹镜，${CARD[d.card].name}弹了回去` }); const y = aim(d.by); if (y) hit(s, by, d.by, d.card, y, true); }
   else { ev(s, "shield", { p: by, text: `嫁祸给 P${x.to}` }); const y = aim(x.to); if (y) hit(s, by, x.to, d.card, y); }
   run(s); return null;
 }
-/** 道具真正生效。走到这里都已经检查过能用。 */
-function strike(s: State, p: number, id: CardId, x: Action) {
+/** 让一个人梦游 2 回合。正在自己回合里的人，从下回合开始算。 */
+function doze(s: State, p: number) { s.players[p].sleep = p === s.cur ? 3 : 2; }
+/** 复仇卡：v 被 by 害了，手里有就自动用掉，让 by 受同样的罚。用掉了返回真。罚的时候不再触发别人的复仇卡，免得没完没了。 */
+function avenge(s: State, v: number, by: number, f: () => void): boolean {
+  const A = s.players[by]; if (!A || by === v || A.out || A.stuck > 0 || (s.mode.team && teamOf(s, by) === teamOf(s, v)) || !swapKeep(s.players[v], "revenge")) return false;
+  ev(s, "shield", { p: v, text: `的复仇卡生效，P${by} 一起受罚` }); f(); return true;
+}
+/** 道具真正生效。返回真：匿名的人已经被复仇卡揭穿，不用再猜。走到这里都已经检查过能用。 */
+function strike(s: State, p: number, id: CardId, x: Action, bounced = false): boolean {
   const P = s.players[p], O = s.players[x.to], q = s.props[x.tile], m = s.props[x.mine];
   switch (id) {
     case "remote": s.steps = x.n; s.lastDice = [x.n]; P.turtle = Math.max(0, P.turtle - 1); P.stay = false; ev(s, "roll", { p, dice: [x.n], n: x.n }); s.todo.push({ t: "step", left: x.n }); s.pend = null; break;
-    case "moto": P.car = 2; break; case "car": P.car = 3; break; case "truck": P.truck = 3; break; case "turtle": O.turtle = 3; break; case "sleep": O.sleep = true; break; case "turn": O.back = !O.back; break;
+    case "moto": P.car = 2; break; case "car": P.car = 3; break; case "truck": P.truck = 3; break; case "turtle": O.turtle = 3; break; case "sleep": doze(s, x.to); avenge(s, x.to, bounced ? -1 : p, () => doze(s, p)); break; case "turn": O.back = !O.back; break;
     case "stay": if (x.to === p) { s.steps = 0; s.lastDice = []; s.todo.push({ t: "land" }); s.pend = null; } else O.stay = true; break;
     case "swap": { const a = P.pos, v = P.via, n = P.since; P.pos = O.pos; P.via = O.via; P.since = O.since; O.pos = a; O.via = v; O.since = n; ev(s, "jump", { p, tile: P.pos, text: `和 P${x.to} 换了位置` }); break; }
     case "warp": O.pos = x.tile; O.where = null; O.stuck = 0; O.via = "small"; ev(s, "jump", { p: x.to, tile: x.tile, text: `被传送到${TILES[x.tile].name}` }); break;
-    case "block": case "mine": s.blocks[x.tile] = id; if (id === "block" && P.role === "cowboy" && rnd(s) < RULES.lasso) { P.cards.push("block"); ev(s, "note", { p, text: "把路障又套了回来，还能再放一次" }); } break; case "bomb": O.bomb = RULES.bombSteps; break;
-    case "missile": { const l = blast(x.tile).filter((t) => t !== mapOf(s).start); for (const t of l) { hitLot(s, t); delete s.blocks[t]; delete s.npcs[t]; } for (const i of alive(s)) if (i !== p && l.includes(s.players[i].pos)) { claim(s, p, i); stat(s.players[i], "hit"); sendTo(s, i, "hosp", RULES.days.blast, false, "被导弹炸到"); } break; }
+    case "block": case "mine": s.blocks[x.tile] = id; (s.laid ??= {})[x.tile] = p; if (id === "block" && P.role === "cowboy" && rnd(s) < RULES.lasso) { P.cards.push("block"); ev(s, "note", { p, text: "把路障又套了回来，还能再放一次" }); } break; case "bomb": O.bomb = RULES.bombSteps; O.bombBy = p; break;
+    case "missile": { const l = blast(x.tile).filter((t) => t !== mapOf(s).start); for (const t of l) { hitLot(s, t); delete s.blocks[t]; delete s.npcs[t]; } for (const i of alive(s)) if (i !== p && l.includes(s.players[i].pos)) { claim(s, p, i); stat(s.players[i], "hit"); if (sendTo(s, i, "hosp", RULES.days.blast, false, "被导弹炸到")) avenge(s, i, p, () => sendTo(s, p, "hosp", RULES.days.blast, false, "被复仇卡拉下水")); } break; }
     case "doll": { const l = sweepable(s, p), got = l.flatMap((t) => [s.blocks[t] ? (s.blocks[t] === "mine" ? "地雷" : "路障") : "", s.gods[t] ? GOD[s.gods[t]].name : "", s.npcs[t] ? NPC[s.npcs[t]].name : ""]).filter(Boolean); if (P.bomb) got.push("身上的炸弹"); for (const t of l) { delete s.blocks[t]; delete s.npcs[t]; delete s.gods[t]; } P.bomb = 0; ev(s, "note", { p, text: got.length ? `清走了${got.join("、")}` : "前方 10 格没有要清的东西" }); if (P.role === "tinker") addCard(s, p); break; }
     case "build": raiseLot(s, x.tile, x.type); break; case "wreck": hitLot(s, x.tile); break; case "monster": hitLot(s, x.tile, 2); break;
     case "angel": STREETS[x.street].tiles.forEach((t) => raiseLot(s, t)); break; case "devil": STREETS[x.street].tiles.forEach((t) => hitLot(s, t)); break;
@@ -888,12 +898,16 @@ function strike(s: State, p: number, id: CardId, x: Action) {
     case "copy": addCard(s, p, pick(s, O.cards.filter((c) => c !== "copy"))); break;
     case "tax": { const a = pay(s, x.to, round10(O.cash * 0.2), p, "tax"); ev(s, "note", { p: x.to, text: `被查税，交给 P${p} ${a} 元` }); break; }
     case "even": { const l = alive(s), sum = l.reduce((a, i) => a + s.players[i].cash, 0), a = Math.floor(sum / l.length); for (const i of l) coin(s, i, a - s.players[i].cash, "even"); coin(s, p, sum - a * l.length, "even"); ev(s, "note", { text: `所有人平分现金，每人 ${a} 元` }); break; }
-    case "frame": sendTo(s, x.to, "jail", RULES.days.frame, false, "中了陷害卡"); break; case "ally": s.allies.push({ a: p, b: x.to, left: 8 }); break; case "bounty": coin(s, p, -RULES.bountyCard, "bounty", x.to); s.bounty.push({ on: x.to, by: p, n: RULES.bountyCard }); break;
+    case "frame": return sendTo(s, x.to, "jail", RULES.days.frame, false, "中了陷害卡") && avenge(s, x.to, bounced ? -1 : p, () => sendTo(s, p, "jail", RULES.days.frame, false, "被复仇卡拉下水")); case "ally": s.allies.push({ a: p, b: x.to, left: 4 }); break; case "bounty": coin(s, p, -RULES.bountyCard, "bounty", x.to); s.bounty.push({ on: x.to, by: p, n: RULES.bountyCard }); break;
+    case "halve": { const sum = P.cash + O.cash, a = Math.floor(sum / 2), was = O.cash; coin(s, x.to, a - was, "even", p); coin(s, p, sum - a - P.cash, "even", x.to); ev(s, "note", { p: x.to, text: `和 P${p} 平分现金，${a < was ? "少" : "多"}了 ${Math.abs(a - was)} 元` }); break; }
+    case "skim": { const a = Math.floor(O.dep * RULES.skim); O.dep -= a; gain(s, p, a, "skim", x.to); ev(s, "note", { p: x.to, text: a ? `的存款被拿走 ${a} 元，归 P${p}` : "没有存款，什么也没拿到" }); break; }
+    case "toss": { if (O.stuck) { ev(s, "note", { p: x.to, text: "正停着，送不走" }); break; } const t = pick(s, mapOf(s).tiles.filter((t) => t !== mapOf(s).start && t !== O.pos)); O.pos = t; O.where = null; O.via = "small"; O.stay = true; ev(s, "jump", { p: x.to, tile: t, text: `被送到${TILES[t].name}，下回合在这里停一次` }); break; }
     case "undo": { const r = P.regret!; P.regret = null; if (r.cash) gain(s, p, r.cash, "undo"); if (r.tile) raiseLot(s, r.tile); ev(s, "note", { p, text: r.text }); break; }
     case "trap": P.trap = true; break; case "coupon": P.coupon = true; break; case "gift": alive(s).forEach((i) => gain(s, i, i === p ? 600 : 300, "event")); break;
-    case "send": if (P.bomb) { O.bomb = P.bomb; P.bomb = 0; } else if (P.god) { const g = P.god; P.god = null; setGod(s, x.to, g.id, g.left, false); } break;
+    case "send": if (P.bomb) { O.bomb = P.bomb; O.bombBy = P.bombBy; P.bomb = 0; } else if (P.god) { const g = P.god; P.god = null; setGod(s, x.to, g.id, g.left, false); } break;
     case "invite": { const t = nearGod(s, p)!, g = s.gods[t]; delete s.gods[t]; setGod(s, p, g); break; } case "red": fix(s, x.co, 1); break; case "black": fix(s, x.co, -1); break;
   }
+  return false;
 }
 /** 比选择的小游戏：把大家的选择换成分数。 */
 export function mindScores(game: MiniId, choice: Record<number, number>): Record<number, number> {

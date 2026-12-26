@@ -7,7 +7,7 @@ import {getNickname,setNickname,NICKNAME_MAX} from "../nickname.ts";
 import {useRichRoom,type RichFeed} from "./net.ts";
 import "./rt.css";
 
-const END:Record<RichSettings["end"],[string,string]>={round:["比总资产","打满轮数，总资产最多的赢"],goal:["抢先达标",""],knock:["破产出局","没钱付账就出局，剩最后一个赢"]};
+const END:Record<RichSettings["end"],[string,string]>={round:["比总资产","打满轮数，总资产最多的赢"],goal:["抢先达标",""],knock:["破产出局","没钱付账就出局，剩最后一个赢；打满 65 轮就比总资产"]};
 const yuan=(n:number)=>n.toLocaleString("en-US");
 const winBy=(g:RichSettings)=>g.end==="goal"?`${g.team?"两人合计":"谁的"}总资产先到 ${yuan(targetOf({cash:g.cash,team:g.team}))} 元${g.team?"就赢":"谁赢"}`:END[g.end][1];
 const rounds=(g:RichSettings,n:number,len=g.len)=>len==="short"?SHORT:len==="long"?Math.round((ROUNDS[n]??ROUNDS[4])*1.5):ROUNDS[n]??ROUNDS[4];
