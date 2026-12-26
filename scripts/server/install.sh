@@ -166,10 +166,80 @@ exit 1
 EOF
 chmod 755 /usr/local/bin/zhuoyou-update
 
+# 自动更新：GitHub 上的 live 分支指到哪版，这台服务器就换到哪版。没有 live 分支时什么都不做
+cat > /usr/local/bin/zhuoyou-auto <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+WANT=\$(git ls-remote $REPO refs/heads/live | cut -f1)
+[ -n "\$WANT" ] || exit 0
+NOW=\$(sed -n 's/^RENDER_GIT_COMMIT=//p' $APP/current/.release-env 2>/dev/null || true)
+[ "\$WANT" != "\$NOW" ] || exit 0
+# 同一版失败过两次就不再试，免得一直占着处理器
+FAILED=$DATA/auto-failed
+touch "\$FAILED"
+[ "\$(grep -cx "\$WANT" "\$FAILED" || true)" -lt 2 ] || exit 0
+echo "开始更新到 \$WANT"
+/usr/local/bin/zhuoyou-update live || { echo "\$WANT" >> "\$FAILED"; exit 1; }
+rm -f "\$FAILED"
+EOF
+cat > /etc/systemd/system/zhuoyou-auto.service <<EOF
+[Unit]
+Description=zhuoyou auto update
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/zhuoyou-auto
+Nice=15
+IOSchedulingClass=idle
+EOF
+cat > /etc/systemd/system/zhuoyou-auto.timer <<EOF
+[Unit]
+Description=zhuoyou auto update every 3 minutes
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=3min
+[Install]
+WantedBy=timers.target
+EOF
+
+# 每天凌晨 5 点（日本时间）备份房间和统计，留最近 7 份
+cat > /usr/local/bin/zhuoyou-backup <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+mkdir -p $DATA/backup
+OUT=$DATA/backup/rooms-\$(date +%Y%m%d-%H%M%S).tar.gz
+# 有人在玩时文件会变，tar 返回 1 不算失败
+tar -czf "\$OUT.part" -C $DATA rooms || [ \$? = 1 ]
+gzip -t "\$OUT.part"
+mv "\$OUT.part" "\$OUT"
+ls -1 $DATA/backup/rooms-*.tar.gz | sort -r | tail -n +8 | xargs -r rm -f
+EOF
+cat > /etc/systemd/system/zhuoyou-backup.service <<EOF
+[Unit]
+Description=zhuoyou backup
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/zhuoyou-backup
+Nice=15
+IOSchedulingClass=idle
+EOF
+cat > /etc/systemd/system/zhuoyou-backup.timer <<EOF
+[Unit]
+Description=zhuoyou daily backup
+[Timer]
+OnCalendar=*-*-* 20:00:00 UTC
+Persistent=true
+[Install]
+WantedBy=timers.target
+EOF
+chmod 755 /usr/local/bin/zhuoyou-auto /usr/local/bin/zhuoyou-backup
+
 systemctl daemon-reload
 systemctl enable --quiet zhuoyou zhuoyou-web
 zhuoyou-update "${BRANCH:-main}"
 systemctl restart zhuoyou-web
+systemctl enable --quiet --now zhuoyou-auto.timer zhuoyou-backup.timer
 
 say "等 https 证书（第一次要十几秒）"
 for _ in $(seq 40); do
