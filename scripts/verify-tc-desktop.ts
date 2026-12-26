@@ -13,12 +13,12 @@ const OUT = process.env.OUT ?? "docs/tucano/screens-desktop";
 mkdirSync(OUT, { recursive: true });
 /** [宽, 高, 三列里计分数字最小字号, 我的和对手的计分数字最小字号] */
 const SIZES: [number, number, number, number][] = [
-  [1366, 650, 18, 8],
-  [1440, 780, 22, 10],
-  [1920, 950, 30, 13],
-  [2560, 1300, 34, 16],
-  [1024, 700, 15, 7],
-  [900, 600, 12, 5],
+  [1366, 650, 16, 8],
+  [1440, 780, 20, 10],
+  [1920, 950, 28, 13],
+  [2560, 1300, 28, 16],
+  [1024, 700, 13, 7],
+  [900, 600, 11, 5],
 ];
 const problems: string[] = [];
 const smallest: Record<string, { col: number; mine: number; opp: number }> = {};

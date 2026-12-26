@@ -6,6 +6,7 @@ export const WIDE_QUERY = "(min-width: 900px) and (min-height: 561px)";
 const RATIO = 271 / 144;
 /** 右边的牌只露上面六成多（计分表和果子的脸），省下的高度用来放大。和 tucano.css 里的 aspect-ratio 一致 */
 export const SIDE_RATIO = 1.2;
+export const TIGHT_RATIO = 0.95;
 /** 叠着的牌每张露出多少：两排计分数字到 42% 为止，留一点边 */
 export const WIDE_STEP = 0.43;
 export const WIDE_PAD = 8;
@@ -47,21 +48,29 @@ export function fitColumns(lengths: number[], boxW: number, boxH: number) {
 
 /** 右边：每个对手有几种水果、我有几种 → 对手和我的牌宽，保证大家的牌都不用滚动就能看全 */
 export function fitSide(opps: number[], mine: number, sideW: number, boxH: number) {
-  const block = (n: number, w: number, inner: number, gapX: number, gapY: number) => {
+  const roomy = fitSideAt(SIDE_RATIO, opps, mine, sideW, boxH);
+  if (roomy.opp >= 64) return roomy;
+  // 大家的水果很多、窗口又小：对手的牌只露计分表和一条果色，换数字更大
+  const tight = fitSideAt(TIGHT_RATIO, opps, mine, sideW, boxH);
+  return tight.opp > roomy.opp ? tight : roomy;
+}
+
+function fitSideAt(ratio: number, opps: number[], mine: number, sideW: number, boxH: number) {
+  const block = (n: number, w: number, inner: number, gapX: number, gapY: number, r = SIDE_RATIO) => {
     const per = Math.max(1, Math.floor((inner + gapX) / (w + gapX)));
     const rows = Math.max(1, Math.ceil(n / per));
-    return rows * w * SIDE_RATIO + (rows - 1) * gapY;
+    return rows * w * r + (rows - 1) * gapY;
   };
   // 底部操作区最高时（用巨嘴鸟）约 98，一直给它留着，牌就不会忽大忽小
   const room = boxH - 98;
   const mineH = (w: number) => block(mine, w, sideW - 34, 10, 10) + 62;
   for (let opp = 104; opp >= MIN_SIDE; opp -= 1) {
-    const oppH = opps.reduce((a, n) => a + Math.max(74, block(n, opp, sideW - 100, 8, 9) + 24) + 8, 0);
+    const oppH = opps.reduce((a, n) => a + Math.max(74, block(n, opp, sideW - 100, 8, 9, ratio) + 24) + 8, 0);
     // 对手的定好后，剩下的空间全给我自己的；平时我的至少比对手大两成，实在放不下才让步
     const least = opp > MIN_SIDE + 4 ? Math.round(opp * 1.2) : 20;
-    for (let my = 130; my >= least; my--) if (oppH + mineH(my) <= room) return { opp, mine: my };
+    for (let my = 130; my >= least; my--) if (oppH + mineH(my) <= room) return { opp, mine: my, ratio };
   }
-  return { opp: MIN_SIDE, mine: 20 };
+  return { opp: MIN_SIDE, mine: 20, ratio };
 }
 
 /** 一次拿到好几只巨嘴鸟时，底部那排缩小，让它和按钮始终排在同一行，不把我的水果顶出去 */

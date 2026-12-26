@@ -817,7 +817,7 @@ function Table({ room, v, party }: { room: ReturnType<typeof useTCRoom>; v: TCVi
   return (
     <div
       className={"tc-table" + (wide ? " wide" : "")}
-      style={side ? { ["--ow" as string]: side.opp + "px", ["--mw" as string]: side.mine + "px", ["--pw" as string]: pendingWidth(v.pending.length, sideW) + "px" } : undefined}
+      style={side ? { ["--ow" as string]: side.opp + "px", ["--mw" as string]: side.mine + "px", ["--or" as string]: side.ratio, ["--pw" as string]: pendingWidth(v.pending.length, sideW) + "px" } : undefined}
       data-testid="tc-table"
     >
       <header className="tc-top">

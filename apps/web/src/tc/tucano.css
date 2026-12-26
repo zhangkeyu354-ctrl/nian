@@ -318,7 +318,7 @@
 .tc-table.wide {
   box-sizing: border-box;
   max-width: 1720px;
-  --side: clamp(400px, 44%, 740px);
+  --side: clamp(414px, 50%, 820px);
   padding: 8px 14px 14px;
   column-gap: 14px;
   grid-template-columns: minmax(0, 1fr) var(--side);
@@ -374,6 +374,7 @@
 .tc-table.wide .tc-line .tc-card.xs { width: 34px; }
 .tc-group .tc-n { pointer-events: none; }
 .tc-table.wide :is(.tc-opp .tc-coll, .tc-mine .tc-coll, .tc-pending) .tc-card { aspect-ratio: 1 / 1.2; overflow: hidden; border-radius: 8px; padding-bottom: 0; }
+.tc-table.wide .tc-opp .tc-coll .tc-card { aspect-ratio: 1 / var(--or, 1.2); }
 .tc-table.wide :is(.tc-opp .tc-coll, .tc-mine .tc-coll, .tc-pending) .tc-art { height: auto; aspect-ratio: 144 / 271; }
 
 /* 张数标放右下，不挡右上角的计分数字 */

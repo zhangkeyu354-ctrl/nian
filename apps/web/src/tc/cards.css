@@ -49,8 +49,8 @@ button.tc-card { cursor: pointer; }
 .tc-sbar b { font-weight: 900; letter-spacing: -0.05em; }
 /* 小牌上「/张」会糊成一点，像数字 0，只在大牌上写 */
 .tc-sbar i { display: none; }
-@container (min-width: 90px) { .tc-sbar i { display: block; font: 800 10cqw/1 system-ui, sans-serif; margin-left: -1.5cqw; align-self: flex-end; margin-bottom: 11cqw; } }
-.tc-sbar svg { width: 13cqw; height: 11cqw; margin: 0 2.5cqw; }
+@container (min-width: 115px) { .tc-sbar i { display: block; white-space: nowrap; flex: none; font: 800 10cqw/1 system-ui, sans-serif; margin-left: -1.5cqw; align-self: flex-end; margin-bottom: 11cqw; } }
+.tc-sbar svg { width: 13cqw; height: 11cqw; margin: 0 1.5cqw; flex: none; }
 .tc-card.xs { width: 30px; padding: 2px; border-radius: 4px; }
 .tc-card.xs .tc-art { border-radius: 3px; }
 .tc-card.sm { width: 52px; }
