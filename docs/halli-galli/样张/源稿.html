@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>德国心脏病 牌桌样张</title><meta name="claude:search" content="德国心脏病（Halli Galli）抢铃纸牌游戏的可玩样张。和电脑对手轮流翻水果牌，同一种水果正好 5 个就按黄铜铃，抢走全桌的牌。蓝绿木台面，三维水果。">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#2f6f6c;font-family:"PingFang SC","Noto Sans SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;color:#33231a;user-select:none;-webkit-user-select:none;touch-action:none}
+#t{position:fixed;inset:0;overflow:hidden;background:url(table-p.webp) center/cover}
+#t.wide{background-image:url(table-w.webp)}
+#t.wrong{animation:shake .34s}
+@keyframes shake{20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-4px)}}
+header{position:absolute;left:0;right:0;top:0;height:44px;padding:0 12px;display:flex;align-items:center;gap:8px;color:#fff8e6;font-weight:700;font-size:15px;text-shadow:0 1px 2px #0c2f2e}
+header b{flex:1}header button{height:32px;padding:0 12px;border:0;border-radius:16px;background:#fff8e6;color:#33524f;font:700 14px/1 inherit;font-family:inherit}
+.seat{position:absolute;width:var(--w)}
+.lab{height:24px;display:flex;align-items:center;gap:5px;font-weight:700;font-size:14px;color:#fff8e6;padding:0 2px;text-shadow:0 1px 2px #0c2f2e;white-space:nowrap}
+.lab span{overflow:hidden;text-overflow:ellipsis;flex:1}.lab i{font-style:normal;font-size:15px;display:flex;align-items:center;gap:4px}
+.lab i::before{content:"";width:12px;height:16px;border-radius:2.5px;background:#d8492f;border:1.5px solid #fff3d9;box-shadow:1.5px 1.5px 0 #8f2b1a}
+.pile{position:relative;width:var(--w);height:var(--h);border-radius:calc(var(--w)*.085);background:#12383733;box-shadow:inset 0 0 0 2px #fff8e633}
+.seat.on .pile{box-shadow:0 0 0 4px #ffd257}
+.seat.on .lab{color:#ffe08a}
+.seat.out{opacity:.45}
+.card{position:absolute;inset:0;border-radius:calc(var(--w)*.085);transform-style:preserve-3d;will-change:transform}
+.f,.b{position:absolute;inset:0;border-radius:inherit;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.f{background:#fdf9ef;box-shadow:0 0 0 1px #d9cdb2,0 3px 0 #d8ccb3,0 7px 12px #0b2a2966}
+.b{transform:rotateY(180deg);background:#d8492f;border:calc(var(--w)*.05) solid #fdf3dc;box-shadow:0 0 0 1px #d9cdb2,0 4px 9px #0b2a2966;display:grid;place-items:center}
+.b::after{content:"";width:56%;aspect-ratio:1;border-radius:50%;border:calc(var(--w)*.03) solid #f7c65a;background:radial-gradient(circle,#f7c65a 32%,#0000 34%)}
+.f img{position:absolute;transform:translate(-50%,-50%) rotate(var(--r));filter:drop-shadow(0 2px 1.5px #6b553066)}
+.num{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;background:#33231a;color:#ffe08a;font-weight:800;font-size:17px;display:grid;place-items:center;border:2px solid #ffe08a;z-index:5}
+.dim .f img:not(.hit){opacity:.22}
+#bell{position:absolute;border:0;background:none;padding:0;border-radius:50%;touch-action:none}
+#bell img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#bell::before{content:"";position:absolute;left:11%;right:11%;bottom:5%;height:46%;border-radius:50%;background:#0a2a29aa;filter:blur(9px);transform:translate(5%,10%)}
+#bell.lock{filter:saturate(.75) brightness(.88)}
+#deck{position:absolute;border:0;background:none;padding:0;touch-action:none;color:#fff8e6;font-family:inherit}
+#deck .s{position:absolute;left:0;right:0;top:0;height:var(--h)}
+#deck .b{transform:none;--w:var(--dw);border-radius:8px}
+#deck p{position:absolute;left:-14px;right:-14px;bottom:-26px;font-weight:800;font-size:15px;text-shadow:0 1px 2px #0c2f2e;text-align:center;white-space:nowrap}
+#deck.go .s{animation:hop .62s infinite alternate ease-in-out}#deck.go .b:last-child{box-shadow:0 0 0 4px #ffd257,0 8px 14px #0b2a2988}
+@keyframes hop{to{transform:translateY(-7px)}}
+#say{position:absolute;text-align:center;font-weight:800;font-size:17px;color:#fff8e6;text-shadow:0 1px 3px #0c2f2e;pointer-events:none;line-height:1.35}
+#say small{display:block;font-size:14px;font-weight:600}
+.ring{position:absolute;border-radius:50%;border:4px solid #ffe9a8;pointer-events:none}
+#big{position:absolute;left:50%;transform:translate(-50%,-50%);background:#fdf9ef;border-radius:18px;padding:12px 20px;text-align:center;font-weight:800;font-size:21px;box-shadow:0 5px 0 #d8ccb3,0 14px 26px #0b2a2999;opacity:0;pointer-events:none;white-space:nowrap;z-index:20}
+#big small{display:block;font-size:14px;font-weight:600;color:#6d5a49;margin-top:3px}#big.bad{background:#d8492f;color:#fff8e6;box-shadow:0 5px 0 #96301d,0 14px 26px #0b2a2999}#big.bad small{color:#ffe5d4}
+#end{position:absolute;inset:0;background:#143d3ce8;display:none;place-content:center;gap:10px;color:#fff8e6;z-index:30;padding:24px}
+#end h1{text-align:center;font-size:28px}#end li{list-style:none;display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;background:#fdf9ef;color:#33231a;border-radius:14px;padding:12px 16px;margin-top:8px;width:min(340px,86vw);font-weight:700}
+#end li small{display:block;font-weight:500;color:#6d5a49}#end li b{font-size:22px}#end button{margin-top:12px;height:50px;border:0;border-radius:25px;background:#ffd257;font:800 18px inherit;font-family:inherit;color:#33231a}
+.desk .lab{font-size:18px}.desk .lab i{font-size:20px}.desk header{font-size:18px}.desk #deck p{font-size:18px;bottom:-32px}.desk #big{font-size:24px}.desk #big small{font-size:16px}
+</style><link rel=stylesheet href=早市.css></head><body>
+<div id="t"><header><b id="mode">经典 · 正好 5 个就抢铃</b><button id="cnt"></button><button id="snd">声音开</button></header>
+<div id="say"></div><button id="deck" aria-label="翻我的牌"><div class="s"></div><p></p></button>
+<button id="bell" aria-label="按铃"><img src="bell-body.webp"><img src="bell-button.webp" class="k"></button><div id="big"></div>
+<div id="end"></div></div>
+<script>
+const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search),T=$("#t"),bell=$("#bell"),deckEl=$("#deck"),say=$("#say"),big=$("#big");
+const F=["banana","strawberry","lime","plum"],ZH={banana:"香蕉",strawberry:"草莓",lime:"青柠",plum:"李子"};
+const PIP={1:[[50,50,80]],2:[[32,28,58],[68,72,58]],3:[[28,22,49],[50,50,49],[72,78,49]],4:[[27,27,49],[73,27,49],[27,73,49],[73,73,49]],5:[[25,22,44],[75,22,44],[50,50,44],[25,78,44],[75,78,44]]};
+let N=+Q.get("n")||4,P=[],turn=0,locked=true,state=0,shownAt=0,timers=[],mute=false,over=false,L={},seq=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),rnd=(a,b)=>a+Math.random()*(b-a);
+const later=(f,ms)=>{const g=seq;timers.push(setTimeout(()=>g===seq&&f(),ms))},clear=()=>{timers.forEach(clearTimeout);timers=[]};
+/* 声音：全部现场合成 */
+let AC;const ac=()=>{if(!AC)AC=new(window.AudioContext||webkitAudioContext)();if(AC.state!=="running")AC.resume();return AC};
+function tone(f,d,v,type="sine",when=0,to){if(mute)return;const c=ac(),o=c.createOscillator(),g=c.createGain(),t=c.currentTime+when;o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(c.destination);o.start(t);o.stop(t+d)}
+function noise(d,v,f){if(mute)return;const c=ac(),b=c.createBuffer(1,c.sampleRate*d,c.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**2;const s=c.createBufferSource(),q=c.createBiquadFilter(),g=c.createGain();q.type="bandpass";q.frequency.value=f;g.gain.value=v;s.buffer=b;s.connect(q).connect(g).connect(c.destination);s.start()}
+const ding=()=>{noise(.03,.5,3200);[[2217,1.5,.2],[4640,1,.1],[6120,.7,.06],[2231,1.6,.14]].forEach(x=>tone(x[0],x[1],x[2]))};
+/* 排版：把几种摆法都算一遍，选牌最大的 */
+function layout(){
+  const W=T.clientWidth,H=T.clientHeight,wide=W>H*1.1,desk=wide&&H>560;T.classList.toggle("wide",wide);
+  const grids={2:[["o","m"]],3:[["12","m"]],4:[["12","m3"],["2","13","m"]],5:[["23","14","m"],["234","m"]],6:[["23","14","m5"],["234","1m5"]]};
+  const flat={2:["m1"],3:["m12"],4:["12","m3"],5:["123","m4"],6:["234","1m5"]};
+  const lab=24,gap=12;let best={w:0};
+  if(desk){
+    const top=52,bh=Math.min(210,H*.24),w=Math.min(280,(H-top-24-bh-2*lab-24)/2/1.2,(W-420)/4.4),h=w*1.2,cx=W/2,cy=top+(H-top)/2+2,dx=Math.max(w*1.35,bh*.5+w*.5+40),dy=(bh+h+lab)/2+4;
+    const slots={2:[[0,1],[0,-1]],3:[[0,1],[-1,-.8],[1,-.8]],4:[[0,1],[-1,0],[0,-1],[1,0]],5:[[0,1],[-1.05,.35],[-.62,-1],[.62,-1],[1.05,.35]],6:[[0,1],[-1.05,.62],[-1.05,-.62],[0,-1],[1.05,-.62],[1.05,.62]]}[N];
+    best={w,h,pos:slots.map(([x,y])=>[cx+x*dx-w/2,cy+y*dy-(h+lab)/2])};L={...best,bell:[cx-bh/2,cy-bh/2,bh],deck:[Math.min(W-w*.55-26,cx+dx*1.05+w/2+(N<4?-w*.6:44)),H-w*.66-62,w*.55],say:[0,0,0]}
+  }else{
+    const bz=wide?0:Math.max(150,Math.min(200,H*.235)),sz=wide?Math.min(W*.27,230):0,X0=12,Y0=46,AW=W-24-sz,AH=H-Y0-bz-(wide?8:0);
+    for(const g of wide?[flat[N]]:grids[N].map(g=>g.map(r=>r.replace("o","1")))){
+      const cols=Math.max(...g.map(r=>r.length)),rows=g.length,w=Math.min((AW-gap*(cols-1))/cols,((AH-6*rows)/rows-lab)/1.2,210);
+      if(w>best.w+.5){const h=w*1.2,pos=[];const RH=h+lab+6,oy=Y0+(AH-RH*rows)/2;g.forEach((r,j)=>[...r].forEach((c,i)=>{const rw=r.length*w+(r.length-1)*gap;pos[c==="m"?0:+c]=[X0+(AW-rw)/2+i*(w+gap),oy+j*RH]}));best={w,h,pos}}
+    }
+    const b=wide?Math.min(190,sz-20,H*.5):bz-22;
+    L=wide?{...best,bell:[W-sz/2-b/2-12,H-b-14,b],deck:[W-sz/2-37-12,62,62],say:[W-sz-12,48,0]}:{...best,bell:[W/2-b/2,H-b-8,b],deck:[Math.max(16,(W/2-b/2)/2-32),H-bz+34,62],say:[W/2+b/2,H-bz+40,W/2-b/2-6]}
+  }
+  const s=(el,x,y,w,h)=>{el.style.left=x+"px";el.style.top=y+"px";if(w!=null)el.style.width=w+"px";if(h!=null)el.style.height=h+"px"};
+  T.style.setProperty("--w",L.w+"px");T.style.setProperty("--h",L.h+"px");
+  P.forEach((p,i)=>s(p.el,L.pos[i][0],L.pos[i][1]));s(bell,L.bell[0],L.bell[1],L.bell[2],L.bell[2]);
+  deckEl.style.setProperty("--dw",L.deck[2]+"px");deckEl.style.setProperty("--h",L.deck[2]*1.2+"px");s(deckEl,L.deck[0],L.deck[1],L.deck[2],L.deck[2]*1.2);s(say,L.say[0],L.say[1],L.say[2]);
+  big.style.left=desk?Math.min(W-130,L.deck[0]+L.deck[2]/2)+"px":"50%";T.classList.toggle("desk",desk);big.style.top=(desk?H*.42:wide?H/2:L.bell[1]-34)+"px";
+}
+const faceHTML=c=>PIP[c[1]].map(([x,y,z],i)=>`<img src="${c[0]}.webp" style="left:${x}%;top:${y}%;width:${z}%;--r:${((i*37+c[1]*13)%17)-8}deg">`).join("");
+function mk(c){const d=document.createElement("div");d.className="card";d.innerHTML=`<div class="f">${faceHTML(c)}</div><div class="b"></div>`;d.c=c;return d}
+function paint(){
+  P.forEach((p,i)=>{p.el.classList.toggle("on",i===turn&&!locked&&!p.out);p.el.classList.toggle("out",p.out);p.el.querySelector("i").textContent=p.out?"出局":p.d.length});
+  const my=P[0].d.length;deckEl.querySelector(".s").innerHTML=my?Array.from({length:Math.min(4,Math.ceil(my/4))},(_,k)=>`<div class="b" style="top:${-k*3}px"></div>`).join(""):"";
+  const go=turn===0&&!locked&&my>0;deckEl.classList.toggle("go",go);deckEl.querySelector("p").textContent=my?(go?(T.classList.contains("desk")?"点牌或按 F 翻":"点这里翻牌"):my+" 张"):"没牌了，还能抢";bell.classList.toggle("lock",locked);
+  say.innerHTML=over||L.say[2]===0?"":locked?"":turn===0?"轮到你翻":`${P[turn].name}<small>正在翻牌</small>`;
+}
+const tops=()=>P.map(p=>p.o.at(-1)).filter(Boolean),five=()=>F.find(f=>tops().reduce((a,c)=>a+(c[0]===f?c[1]:0),0)===5);
+const alive=()=>P.filter(p=>!p.out);
+function next(from){for(let k=0;k<N;k++){const i=(from+k)%N;if(!P[i].out&&P[i].d.length)return i}return -1}
+function start(n){
+  N=n;seq++;clear();over=false;$("#end").style.display="none";document.querySelectorAll(".seat,.fly,.num").forEach(e=>e.remove());$("#cnt").textContent=N+" 人";
+  const D=[];F.forEach(f=>[5,3,3,2,1].forEach((k,i)=>{for(;k--;)D.push([f,i+1])}));for(let i=D.length;i--;){const j=Math.random()*(i+1)|0;[D[i],D[j]]=[D[j],D[i]]}
+  P=["你","小月","阿哲","糯米","大树","可乐"].slice(0,N).map((name,i)=>{const el=document.createElement("div");el.className="seat";el.innerHTML=`<div class="lab"><span>${name}</span><i></i></div><div class="pile"></div>`;T.insertBefore(el,deckEl);return{name,el,d:D.filter((_,k)=>k%N===i),o:[],out:false,got:0,bad:0,best:0}});
+  turn=0;locked=false;layout();paint();if(Q.get("demo"))demo();else arm();
+}
+/* 轮到谁翻：电脑自己翻，人不翻 3 秒后自动翻 */
+function arm(){
+  if(over)return;const t=next(turn);
+  if(t<0){later(()=>{P.forEach(p=>{p.d=p.o.sort(()=>Math.random()-.5);p.o=[];p.el.querySelector(".pile").innerHTML=""});note("牌都翻完了，各自收回再翻","没有人能按铃",false);paint();later(arm,900)},4000);return}
+  turn=t;paint();later(()=>flip(t),t===0?3000:rnd(620,900));
+}
+function flip(i){
+  if(locked||over||i!==turn||!P[i].d.length)return;clear();const p=P[i],c=p.d.shift();p.o.push(c);const el=mk(c),pile=p.el.querySelector(".pile");pile.append(el);while(pile.children.length>3)pile.firstChild.remove();
+  noise(.07,.35,1900);const my=++state;
+  el.animate([{transform:"translateY(-26%) rotateX(24deg) rotateY(180deg) scale(.9)"},{transform:"translateY(-9%) rotateX(9deg) rotateY(84deg) scale(1.06)",offset:.45},{transform:`rotateY(0) rotate(${rnd(-1.6,1.6)}deg)`}],{duration:230,easing:"cubic-bezier(.3,.7,.3,1)",fill:"forwards"});
+  shownAt=performance.now()+105;turn=(i+1)%N;const nx=next(turn);if(nx>=0)turn=nx;paint();
+  const hit=five();P.forEach((q,k)=>{if(!k||q.out)return;const r=hit?(Math.random()<.93?rnd(620,1250):0):(Math.random()<.018?rnd(520,900):0);if(r)later(()=>state===my&&ring(k),r+105)});
+  later(()=>arm2(),700);
+}
+function arm2(){const t=next(turn);if(t<0)return arm();turn=t;later(()=>flip(t),t===0?3000:rnd(250,700))}
+function press(){ding();navigator.vibrate?.(18);bell.querySelector(".k").animate([{transform:"translateY(0)"},{transform:"translateY(3.6%)",offset:.25},{transform:"translateY(0)"}],{duration:170});bell.animate([{transform:"scale(1)"},{transform:"scale(1.035,.955)",offset:.25},{transform:"scale(1)"}],{duration:200,easing:"ease-out"});
+  for(const d of[0,90]){const r=document.createElement("div");r.className="ring fly";const[b0,b1,b2]=L.bell;Object.assign(r.style,{left:b0+b2*.1+"px",top:b1+b2*.05+"px",width:b2*.8+"px",height:b2*.8+"px"});T.insertBefore(r,bell);r.animate([{transform:"scale(.8)",opacity:.9},{transform:"scale(1.9)",opacity:0}],{duration:460,delay:d,fill:"both",easing:"ease-out"}).onfinish=()=>r.remove()}}
+function note(a,b,bad,ms=1300){big.className=bad?"bad":"";big.innerHTML=a+(b?`<small>${b}</small>`:"");big.getAnimations().forEach(x=>x.cancel());big.animate([{opacity:0,transform:"translate(-50%,-50%) scale(.7)"},{opacity:1,transform:"translate(-50%,-50%) scale(1.05)",offset:.1},{opacity:1,transform:"translate(-50%,-50%) scale(1)",offset:.16},{opacity:1,transform:"translate(-50%,-50%) scale(1)",offset:.86},{opacity:0,transform:"translate(-50%,-50%) scale(.96)"}],{duration:ms})}
+function fly(from,to,back,delay,dur=420){const e=mk(["lime",1]);e.classList.add("fly");e.style.cssText=`left:0;top:0;right:auto;bottom:auto;width:${L.w}px;height:${L.h}px;z-index:12`;if(back instanceof Array)e.querySelector(".f").innerHTML=faceHTML(back);T.append(e);const y0=back===true?180:0,m=[(from[0]+to[0])/2,Math.min(from[1],to[1])-40];
+  e.animate([{transform:`translate(${from[0]}px,${from[1]}px) rotateY(${y0}deg) scale(${y0?.42:1})`},{transform:`translate(${m[0]}px,${m[1]}px) rotateY(${y0||90}deg) scale(${y0?.5:.86})`,offset:.5},{transform:`translate(${to[0]}px,${to[1]}px) rotateY(180deg) scale(.42)`}],{duration:dur,delay,fill:"both",easing:"cubic-bezier(.45,.05,.3,1)"}).onfinish=()=>e.remove()}
+const at=i=>[L.pos[i][0],L.pos[i][1]+24],home=i=>i?at(i):[L.deck[0]+L.deck[2]/2-L.w/2,L.deck[1]+L.deck[2]*.6-L.h/2];
+async function ring(i){
+  if(locked||over||P[i].out)return;const g=seq,r=Math.max(0,performance.now()-shownAt);clear();locked=true;press();paint();
+  const f=five(),p=P[i],last=alive().length===2&&N>2;
+  if(f){
+    p.got++;p.best=p.best?Math.min(p.best,r):r;T.classList.add("dim");let k=0;
+    P.forEach(q=>{const c=q.o.at(-1);if(!c||c[0]!==f)return;const pile=q.el.querySelector(".pile"),card=pile.lastChild;card.querySelectorAll(".f img").forEach((im,j)=>{im.classList.add("hit");const n=++k,[x,y]=PIP[c[1]][j];setTimeout(()=>{if(g!==seq)return;const b=document.createElement("div");b.className="num";b.textContent=n;b.style.left=x+"%";b.style.top=y+"%";pile.append(b);b.animate([{transform:"translate(-50%,-50%) scale(0)"},{transform:"translate(-50%,-50%) scale(1.25)",offset:.6},{transform:"translate(-50%,-50%) scale(1)"}],{duration:150});tone(660*2**(n/6),.12,.09,"triangle")},n*85)})});
+    note(`${p.name}抢到了！`,`${ZH[f]}正好 5 个 · ${(r/1000).toFixed(2)} 秒`,false,1500);
+    await sleep(820);if(g!==seq)return;document.querySelectorAll(".num").forEach(e=>e.remove());T.classList.remove("dim");
+    let d=0;const all=[];P.forEach((q,j)=>{if(q.o.length){fly(at(j),home(i),q.o.at(-1),d);d+=55}all.push(...q.o);q.o=[];q.el.querySelector(".pile").innerHTML=""});noise(.3,.25,900);
+    await sleep(430+d);if(g!==seq)return;p.d.push(...all);tone(523,.25,.12,"triangle");tone(784,.35,.1,"triangle",.07);turn=i;
+    p.el.querySelector("i").animate([{transform:"scale(1)"},{transform:"scale(1.6)"},{transform:"scale(1)"}],{duration:320});
+    if(last)return finish();
+  }else{
+    p.bad++;T.classList.add("wrong");tone(190,.32,.3,"sawtooth",.05,90);const s=F.map(x=>[x,tops().reduce((a,c)=>a+(c[0]===x?c[1]:0),0)]).filter(x=>x[1]).map(x=>ZH[x[0]]+" "+x[1]).join("，");
+    if(last){note(`${p.name}按错了`,`桌上的牌全归${alive().find(q=>q!==p).name}`,true,1500);const o=P.indexOf(alive().find(q=>q!==p));await sleep(600);P.forEach((q,j)=>{if(q.o.length)fly(at(j),home(o),q.o.at(-1),0);P[o].d.push(...q.o);q.o=[];q.el.querySelector(".pile").innerHTML=""});await sleep(700);return g===seq&&finish()}
+    const pay=[];for(let k=1;k<N;k++){const j=(i+k)%N;if(!P[j].out&&p.d.length)pay.push([j,p.d.shift()])}
+    note(`${p.name}按错了`,(s||"桌上还没有牌")+(pay.length?`，赔 ${pay.length} 张`:""),true,1300);await sleep(480);if(g!==seq)return;T.classList.remove("wrong");
+    pay.forEach(([j,c],k)=>{fly(home(i),home(j),true,k*80,360);P[j].d.push(c)});if(!pay.length)p.out=true;await sleep(560);if(g!==seq)return
+  }
+  P.forEach(q=>{if(!q.out&&!q.d.length&&!q.o.length)q.out=true});
+  if(alive().length<2)return finish();
+  if(alive().length===2&&N>2&&!last){note("只剩两个人","最后一次铃，按对的人拿走全桌",false,1700);await sleep(1500);if(g!==seq)return}
+  locked=false;state++;arm();
+}
+function finish(){over=true;locked=true;paint();const R=[...P].sort((a,b)=>b.d.length-a.d.length),e=$("#end");e.innerHTML=`<h1>${R[0].name}赢了！</h1><ul style="padding:0">${R.map((p,i)=>`<li><b>${i+1}</b><span>${p.name}<small>抢到 ${p.got} 次，按错 ${p.bad} 次${p.best?`，最快 ${(p.best/1000).toFixed(2)} 秒`:""}</small></span><b>${p.d.length}</b></li>`).join("")}</ul><button>再来一局</button>`;e.style.display="grid";e.querySelector("button").onclick=()=>start(N)}
+bell.addEventListener("pointerdown",e=>{e.preventDefault();ac();ring(0)});deckEl.addEventListener("pointerdown",e=>{e.preventDefault();ac();if(turn===0)flip(0)});
+addEventListener("keydown",e=>{if(e.repeat)return;if(e.code==="Space"){e.preventDefault();ring(0)}if(e.code==="KeyF"||e.code==="Enter")turn===0&&flip(0)});
+$("#cnt").onclick=()=>start(N===6?2:N+1);$("#snd").onclick=e=>{mute=!mute;e.target.textContent=mute?"声音关":"声音开"};addEventListener("resize",()=>{layout();paint()});
+/* 截图用：摆好固定局面 */
+function demo(){const S=[["banana",3],["strawberry",4],["banana",2],["plum",5],["lime",2],["strawberry",2]];P.forEach((p,i)=>{p.o=[S[i]];p.d.length=[9,6,11,3,8,7][i];const c=mk(S[i]);c.style.transform=`rotate(${(i%3-1)*1.3}deg)`;p.el.querySelector(".pile").append(c)});paint();shownAt=performance.now()-430;if(Q.get("demo")==="ring")setTimeout(()=>ring(0),300);if(Q.get("demo")==="bad"){P[2].o=[["lime",3]];P[3].o=[["plum",4]];P[3].el.querySelector(".pile").replaceChildren(mk(["plum",4]));P[2].el.querySelector(".pile").innerHTML="";P[2].el.querySelector(".pile").append(mk(["lime",3]));setTimeout(()=>ring(0),300)}if(Q.get("demo")==="end"){P.forEach((p,i)=>{p.got=5-i;p.bad=i%2;p.best=430+i*90});finish()}}
+window.HG={get P(){return P},get L(){return L},get over(){return over},start,ring,flip,get turn(){return turn}};
+start(N);
+</script></body></html>

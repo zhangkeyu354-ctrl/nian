@@ -25,13 +25,20 @@ writeFileSync(join(data, "stats.json"), JSON.stringify({ today: dayAfter(today, 
 
 async function up(): Promise<ChildProcess> {
   const p = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], {
-    cwd: root, stdio: ["ignore", "ignore", "inherit"],
+    cwd: root, stdio: ["ignore", "ignore", "inherit", "ipc"],
     env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DBD_DATA_DIR: join(data, "rooms"), STATUS_KEY: "k", ASSET_CDN_BASE: "off", FEEDBACK_GITHUB_TOKEN: "", FEEDBACK_GITHUB_REPO: "" },
   });
   for (let i = 0; i < 200; i++) { if (await fetch(base + "/api/health?lite=1").then((r) => r.ok, () => false)) return p; await wait(200); }
   throw Error("服务器没起来");
 }
-const down = (p: ChildProcess) => new Promise<void>((r) => { if (p.exitCode !== null) return r(); p.once("exit", () => r()); p.kill("SIGTERM"); });
+const down = (p: ChildProcess) => new Promise<void>((r) => {
+  if (p.exitCode !== null) return r();
+  const fallback = setTimeout(() => { if (p.exitCode === null) p.kill("SIGTERM"); }, 10_000);
+  p.once("exit", () => { clearTimeout(fallback); r(); });
+  // Windows 上 child.kill("SIGTERM") 是直接强杀，不触发 SIGTERM 处理函数；经 IPC 触发同一套停机流程
+  if (process.platform === "win32" && p.connected) p.send("SIGTERM");
+  else p.kill("SIGTERM");
+});
 const health = () => fetch(base + "/api/health?key=k").then((r) => r.json());
 const now = async () => ((await fetch(base + "/api/stats?key=k").then((r) => r.json())).days as Array<Record<string, any>>).find((d) => d.day === today) ?? {};
 async function until(what: string, ok: () => Promise<boolean>) {
