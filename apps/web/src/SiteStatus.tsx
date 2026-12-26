@@ -129,7 +129,7 @@ export function SiteStatus() {
             <h2>其他</h2>
             <p>线上版本：{h.version}</p>
             <p>语音中转：{h.voiceRelay === "ok" ? "正常" : h.voiceRelay === "missing" ? "没有设置（Render 环境变量 CF_TURN_KEY_ID、CF_TURN_API_TOKEN），不同网络的玩家可能互相听不到" : h.voiceRelay?.startsWith("failed") ? `不可用（${h.voiceRelay.slice(8)}），不同网络的玩家可能互相听不到` : "还没检查"}</p>
-            <p>图片加载：{h.assetCdn?.ok ? "GitHub Pages（省流量）" : "网站自己提供"}</p>
+            <p>图片加载：{h.assetCdn?.ok ? `GitHub Pages（省流量），${h.assetCdn.files}/${h.assetCdn.total} 个文件` : "网站自己提供"}</p>
           </section>
           <section className="status-card">
             <h2>最近的改动（当前线上版本）</h2>
