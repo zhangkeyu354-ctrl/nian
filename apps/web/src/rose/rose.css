@@ -1593,3 +1593,41 @@
 .rose header:has(.rush) {
   justify-content: space-between;
 }
+.finalRound b {
+  display: block;
+  margin-bottom: 4px;
+}
+@media (min-width: 961px) and (min-height: 601px) {
+  .rboard:not(.intro, .reveal, .finished) article:before {
+    display: block;
+    inset: -55px 0;
+    mask-image: none;
+    opacity: 0.22;
+    background: url("/assets/rose/wings.svg") center/contain no-repeat;
+  }
+  .rboard:not(.intro, .reveal, .finished) article h2 {
+    font-size: clamp(24px, 2.55vw, 40px);
+  }
+  .rboard:not(.intro, .reveal, .finished) article p {
+    font-size: 20px;
+  }
+  .rboard .trail i {
+    width: 36px;
+    line-height: 38px;
+    background: #942e39;
+  }
+  .rboard .rbacks img {
+    max-width: 75px;
+  }
+  .rboard .token {
+    transform: translate(-50%, 25%);
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .finished .finalRound span {
+    font-size: 14px;
+  }
+  .finished .finalRound b {
+    line-height: 1.1;
+  }
+}

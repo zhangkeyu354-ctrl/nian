@@ -480,6 +480,8 @@ export default function Rose({
       ? 0.58 + (m === 2 ? 0 : 0.42) + 0.12 * (last.cards.length - 1)
       : 0;
 
+  const mutedScene = useRef(false);
+  const [running, run] = useState(false);
   const [scene, stage] = useState("");
   const rose = last?.cards.some((c) => c.card === 0);
   const strike = rose && last?.cards.some((c) => blood(c.card));
@@ -489,6 +491,8 @@ export default function Rose({
     v.given >= boards[n - 5][0] &&
     v.given - last.given < boards[n - 5][0];
   useEffect(() => {
+    mutedScene.current = false;
+    run(false);
     fast(false);
     stage("");
     if (!end && !reveal) return;
@@ -499,10 +503,12 @@ export default function Rose({
           ...(achieved ? ["献祭达标"] : []),
         ];
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    run(true);
     const timers = events.flatMap((event, j) => {
       const at = duration * 1000 + j * 990;
       return [
         setTimeout(() => {
+          if (mutedScene.current) return;
           stage(event);
           sound(
             event === "终幕"
@@ -517,6 +523,9 @@ export default function Rose({
         setTimeout(() => stage(""), at + 960),
       ];
     });
+    timers.push(
+      setTimeout(() => run(false), duration * 1000 + events.length * 990),
+    );
     return () => timers.forEach(clearTimeout);
   }, [phase, round]);
   const options = v && (
@@ -596,10 +605,11 @@ export default function Rose({
       )}
       <header>
         {" "}
-        {(reveal || end) && !skip && (
+        {running && !skip && (
           <button
             className="rush"
             onClick={() => {
+              mutedScene.current = true;
               fast(true);
               stage("");
               document
