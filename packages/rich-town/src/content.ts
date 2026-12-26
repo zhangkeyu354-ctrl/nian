@@ -1,7 +1,7 @@
 // 道具、神仙、命运、新闻、机遇、魔法屋、公司、小游戏的名称和数值。所有金额都压在开局 10000 元的两成以内。
 export type CardId = "remote" | "moto" | "car" | "turtle" | "swap" | "block" | "mine" | "bomb" | "free" | "buy" | "build" | "wreck" | "monster" | "trade" | "raise" | "seal"
   | "rob" | "tax" | "even" | "frame" | "shield" | "send" | "invite" | "red" | "black"
-  | "turn" | "stay" | "angel" | "devil" | "missile" | "doll" | "warp" | "blame" | "mirror" | "ally" | "remodel" | "pardon" | "hammer" | "bounty" | "sleep" | "house" | "copy" | "undo" | "trap" | "guest" | "gift" | "coupon" | "truck";
+  | "turn" | "stay" | "angel" | "devil" | "missile" | "doll" | "warp" | "blame" | "mirror" | "ally" | "remodel" | "pardon" | "hammer" | "bounty" | "sleep" | "house" | "copy" | "undo" | "trap" | "guest" | "gift" | "coupon" | "truck" | "revenge" | "halve" | "skim" | "toss";
 export type Target = "none" | "player" | "steps" | "own" | "foe" | "near" | "street" | "company" | "land" | "anyone" | "warp" | /** 自己现在站着的这块地 */ "here";
 export interface CardDef { id: CardId; name: string; cost: number; target: Target; text: string; hostile?: boolean; /** 匿名：不公布是谁用的，被害人可以猜 */ anon?: boolean; /** 留在手里，到时候会自动用或弹出来问 */ keep?: boolean; /** 不卖，只有自己的研究所能造 */ lab?: boolean }
 export const CARDS: CardDef[] = [
@@ -31,7 +31,7 @@ export const CARDS: CardDef[] = [
   { id: "red", name: "红卡", cost: 50, target: "company", text: "一家公司连着三轮涨停，这期间谁也买不进" },
   { id: "black", name: "黑卡", cost: 50, target: "company", text: "一家公司连着三轮跌停，这期间谁也卖不掉" },
   { id: "turn", name: "转向卡", cost: 20, target: "anyone", hostile: true, text: "自己或对手下一次倒着走" },
-  { id: "stay", name: "停留卡", cost: 20, target: "anyone", hostile: true, text: "自己马上在原地再停一次；对手则是下回合不能动，在原地再停一次" },
+  { id: "stay", name: "停留卡", cost: 20, target: "anyone", hostile: true, text: "任选一人，多远都行。选对手：他下回合不能走，在原地再停一次，停在别人地上要再付一次租。选自己：马上在原地再停一次，不用掷骰子" },
   { id: "angel", name: "天使卡", cost: 160, target: "street", text: "一条街上每块地都加盖一层，别人的也会加" },
   { id: "devil", name: "恶魔卡", cost: 80, target: "street", text: "一条街上每块地都少一层，自己的也会少" },
   { id: "missile", name: "飞弹", cost: 100, target: "near", text: "炸前后 10 格以内的一格和它两边各一格：楼少一层，人送医院停 2 回合" },
@@ -39,12 +39,12 @@ export const CARDS: CardDef[] = [
   { id: "warp", name: "传送机", cost: 70, lab: true, target: "warp", hostile: true, text: "把自己或对手送到指定的格子，不触发那一格" },
   { id: "blame", name: "嫁祸卡", cost: 40, target: "none", keep: true, text: "别人对你用道具时，转给另一个人承受" },
   { id: "mirror", name: "反弹镜", cost: 55, target: "none", keep: true, text: "别人对你用道具时，弹回他自己身上" },
-  { id: "ally", name: "同盟卡", cost: 40, target: "player", text: "和一名对手结盟 7 轮，互相不收租" },
+  { id: "ally", name: "同盟卡", cost: 40, target: "player", text: "和一名对手结盟 3 轮，互相不收租" },
   { id: "remodel", name: "改建卡", cost: 15, target: "here", hostile: true, text: "用在脚下这块地。自己的楼改成连锁店，连锁店改回一层楼，大建筑换一种；别人的商场和酒店改成不收钱的公园" },
   { id: "pardon", name: "免罪卡", cost: 25, target: "none", keep: true, text: "要被送进医院或监狱时，自动抵消一次" },
   { id: "hammer", name: "拍卖卡", cost: 20, target: "here", hostile: true, text: "站在别人有楼的地上时使用，把这块地拍卖掉，钱归你；没人买就变成无主的地" },
   { id: "bounty", name: "悬赏令", cost: 25, target: "player", text: "自己出 500 元悬赏一名对手。别人先用道具坑到他，或收到他的租，就拿走赏金" },
-  { id: "sleep", name: "梦游卡", cost: 60, target: "player", hostile: true, text: "对手下回合自动乱走，不能买地和加盖" },
+  { id: "sleep", name: "梦游卡", cost: 60, target: "player", hostile: true, text: "对手接下来 2 回合自动乱走，不能买地和加盖，也收不了租" },
   { id: "house", name: "换屋卡", cost: 20, target: "land", hostile: true, text: "自己一块地和别人一块地的楼互换，地不换，层数最多差 2" },
   { id: "copy", name: "复制卡", cost: 30, target: "player", text: "随机复制一名对手手里的一张道具" },
   { id: "undo", name: "后悔药", cost: 45, target: "none", text: "取消自己最近一件坏事：罚款、付租、被查税最多退 1200 元，或补回被拆的一层楼" },
@@ -53,6 +53,10 @@ export const CARDS: CardDef[] = [
   { id: "gift", name: "全民发钱", cost: 30, target: "none", text: "每人拿 300 元，你拿 600 元" },
   { id: "coupon", name: "折扣卡", cost: 35, target: "none", text: "下一次买地或加盖打七折" },
   { id: "truck", name: "工程车", cost: 85, lab: true, target: "none", text: "3 回合内，路过别人的地就拆一层，每回合最多拆 2 块" },
+  { id: "revenge", name: "复仇卡", cost: 20, target: "none", keep: true, text: "对手用道具害你坐牢、住院或梦游时自动生效，让他一起受同样的罚" },
+  { id: "halve", name: "均贫卡", cost: 200, target: "player", hostile: true, text: "和一名对手把两人的现金加在一起平分" },
+  { id: "skim", name: "还贷卡", cost: 40, target: "player", hostile: true, text: "拿走一名对手四分之一的银行存款" },
+  { id: "toss", name: "传送卡", cost: 30, target: "player", hostile: true, text: "把一名对手随机送到地图上一格，他下回合不能走，在那里停一次" },
 ];
 export const CARD = Object.fromEntries(CARDS.map((c) => [c.id, c])) as Record<CardId, CardDef>;
 
