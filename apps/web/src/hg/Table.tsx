@@ -22,7 +22,7 @@ function useSize<T extends HTMLElement>() {
 type Now = { look: Look; frame: Frame | null; key: number };
 /** 把服务器发来的一件件事排队演出来。翻牌不排队，马上翻。shown 是屏幕上真正露着的局面，按铃时照它报。 */
 function useStage(v: View, before: (f: Frame, l: Look) => void) {
-  const [now, setNow] = useState<Now>({ look: lookOf(v), frame: null, key: 0 }), [playing, setPlaying] = useState(false);
+  const [now, setNow] = useState<Now>({ look: lookOf(v), frame: null, key: 0 }), [playing, setPlaying] = useState(false), /** 演到哪件事为止已经全部放完 */ [settled, setSettled] = useState(v.seq);
   const tail = useRef({ look: now.look, before: null as Look | null, seq: v.seq }), screen = useRef(now.look), queue = useRef<Frame[]>([]), timer = useRef(0), latest = useRef(v), n = useRef(0), first = useRef(true), shown = useRef({ board: v.board, at: performance.now(), prev: { board: v.board, at: performance.now() } });
   latest.current = v;
   const show = (f: Frame | null, look: Look) => {
@@ -30,7 +30,7 @@ function useStage(v: View, before: (f: Frame, l: Look) => void) {
     if (f?.beat?.k === "flip") { const { board, at } = shown.current; shown.current = { board: f.beat.board, at: performance.now() + (calm() ? 0 : REVEAL_MS), prev: { board, at } }; }
     screen.current = look; setNow({ look, frame: f, key: ++n.current });
   };
-  const settle = (f: Frame | null = null) => { clearTimeout(timer.current); timer.current = 0; queue.current = []; const v = latest.current, look = lookOf(v); look.seats = look.seats.map((s, i) => { const o = screen.current.seats[i]; return o && o.top === s.top && o.deck === s.deck && o.out === s.out && o.open === s.open ? o : { ...s, under: o?.top === s.top ? o.under : null }; }); tail.current = { look, before: tail.current.before, seq: v.seq }; if (shown.current.board !== v.board) shown.current = { board: v.board, at: performance.now(), prev: { board: v.board, at: performance.now() } }; show(f, look); setPlaying(false); };
+  const settle = (f: Frame | null = null) => { clearTimeout(timer.current); timer.current = 0; queue.current = []; const v = latest.current, look = lookOf(v); look.seats = look.seats.map((s, i) => { const o = screen.current.seats[i]; return o && o.top === s.top && o.deck === s.deck && o.out === s.out && o.open === s.open ? o : { ...s, under: o?.top === s.top ? o.under : null }; }); tail.current = { look, before: tail.current.before, seq: v.seq }; if (shown.current.board !== v.board) shown.current = { board: v.board, at: performance.now(), prev: { board: v.board, at: performance.now() } }; show(f, look); setPlaying(false); setSettled(v.seq); };
   // 先定好下一步再演，哪怕这一步出错也会往下走
   const step = () => { let f = queue.current.shift(); while (f) { if (f.ms > 0) { timer.current = window.setTimeout(step, f.ms); show(f, f.look); return; } show(f, f.look); f = queue.current.shift(); } settle(n.current && screen.current.seats.some(s => s.fresh) ? { look: screen.current, beat: null, part: "move", ms: 0 } : null); };
   useLayoutEffect(() => {
@@ -42,7 +42,7 @@ function useStage(v: View, before: (f: Frame, l: Look) => void) {
     tail.current = { look: beats.at(-1)!.k === "deal" ? lookOf(v) : s.frames.at(-1)!.look, before: s.before, seq: v.seq }; queue.current.push(...s.frames); if (!timer.current) { setPlaying(queue.current.some(f => f.ms > 0)); step(); }
   }, [v]);
   useEffect(() => { const back = () => { if (!document.hidden && timer.current) settle(); }; document.addEventListener("visibilitychange", back); return () => { document.removeEventListener("visibilitychange", back); clearTimeout(timer.current); timer.current = 0; }; }, []);
-  return { ...now, playing, shown };
+  return { ...now, playing, shown, settled };
 }
 const place = (b: Box): CSSProperties => ({ left: b.x, top: b.y, width: b.w, height: b.h });
 
@@ -56,7 +56,7 @@ const Seat = memo(function Seat({ mode, look, name, me, on, off, auto, x, y, lit
   </li>;
 });
 
-export function Table({ snap, me, net, go, host, party, busy, swap }: { snap: HgSnapshot; me: number; net: HgNet; go: (a: HgAction) => Promise<boolean>; host: boolean; party: boolean; busy: boolean; swap: boolean }) {
+export function Table({ snap, me, net, go, host, party, busy, swap, onEnd }: { snap: HgSnapshot; me: number; net: HgNet; go: (a: HgAction) => Promise<boolean>; host: boolean; party: boolean; busy: boolean; swap: boolean; /** 演完了，换上结算 */ onEnd: () => void }) {
   const v = snap.view!, mode = v.mode, n = v.seats.length, self = Math.max(0, me), slot = (i: number) => (i - self + n) % n;
   const [root, size] = useSize<HTMLElement>(), air = useRef<HTMLDivElement>(null), bell = useRef<BellHandle>(null), deckEl = useRef<HTMLButtonElement>(null), [talk, setTalk] = useState(false);
   const L = useMemo(() => size.W && size.H ? layout(size.W, size.H, n, swap) : null, [size.W, size.H, n, swap]), geo = useRef<Layout | null>(L); geo.current = L;
@@ -84,7 +84,7 @@ export function Table({ snap, me, net, go, host, party, busy, swap }: { snap: Hg
     }
     if (e.k === "out") cue("out"); if (e.k === "last") cue("last");
     if (e.k === "recycle") { cue("gather"); if (l && a) was.seats.forEach((s, i) => { if (s.top !== null && !s.out) fly(a, { from: pile(i), to: home(i), w: l.w, face: cardAt(i), to0: back, ms: 520 }); }); }
-  }), { look, frame, playing, shown, key } = stage;
+  }), { look, frame, playing, shown, key, settled } = stage;
 
   /** 按下的是哪个局面。同一个局面只送一次 */
   const rung = useRef(-1), flipped = useRef(-1), state = useRef({ look, playing, talk }); state.current = { look, playing, talk };
@@ -108,7 +108,9 @@ export function Table({ snap, me, net, go, host, party, busy, swap }: { snap: Hg
   useEffect(() => { const c = snap.chat.at(-1); if (!c || c.id <= heard.current) return; heard.current = c.id; if (!document.hidden) { setSays(c); cue("say"); } }, [snap.chat]);
   useEffect(() => { if (!says) return; const t = setTimeout(() => setSays(null), 2600); return () => clearTimeout(t); }, [says]);
 
-  if (v.over && !playing && !frame?.beat) return <Finale snap={snap} me={me} host={host} party={party} busy={busy} go={go}/>;
+  // 要等最后一次铃演完。只看 playing 不够：新消息刚到、还没开始演的那一刻它也是 false，牌桌会被提前拆掉
+  const ended = v.over && !playing && !frame?.beat && settled === v.seq; useLayoutEffect(() => { if (ended) onEnd(); }, [ended]);
+  if (ended) return <Finale snap={snap} me={me} host={host} party={party} busy={busy} go={go}/>;
 
   const beat = frame?.beat, telling = playing && frame?.part === "tell" ? beat : null, verdict = telling?.k === "hit" ? telling.verdict : null, lit = verdict?.seats ?? [], five = verdict?.why.code === "five" ? verdict.why.fruit : null;
   let sum = 0; const counts = new Map<number, number>(); if (five) for (let k = 0; k < n; k++) { const i = (self + k) % n, id = look.seats[i].top, c = id === null ? null : DECKS[mode][id]; if (c?.kind === "count" && c.fruit === five) { counts.set(i, sum); sum += c.n; } }

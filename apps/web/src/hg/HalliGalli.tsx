@@ -86,12 +86,13 @@ function Room({ code, token }: { code: string; token?: string }) {
     if (lock.current) return false; lock.current = true; setBusy(true);
     try { const err = await net.act(a); if (err) { rejectFeedback(err); } return !err; } finally { lock.current = false; setBusy(false); }
   };
-  const over = !!s?.over;
+  // 最后一次铃的演出还没放完，桌子先留着，不提前换成傍晚
+  const [ended, setEnded] = useState(0), over = !!s?.over && ended === snap!.match;
   return <TokenRoomLifecycle socket={net.socket} game="hg" code={code} host={!party && host} party={party} tokenKey={seatKey(code)} buttonClass="hg-btn" actionTarget="#hg-room-actions" mySeatId={snap?.mySeat ?? null} players={snap?.players} inGame={!!s}>
-    <Shell code={code} party={party} root={root} stage={!s ? "lobby" : over ? "over" : "play"} live={!!s && !over} mode={snap?.settings.mode} tools={snap ? <button type="button" className="hg-tool" onClick={() => { cue("tap"); setMenu(true); }}>菜单</button> : null}>
+    <Shell code={code} party={party} root={root} stage={!s ? "lobby" : over ? "over" : "play"} live={!!s && !s.over} mode={snap?.settings.mode} tools={snap ? <button type="button" className="hg-tool" onClick={() => { cue("tap"); setMenu(true); }}>菜单</button> : null}>
       {snap && !net.online && <p className="hg-offline" role="status">网络断了，正在重连<button type="button" onClick={() => void net.retry()}>重试</button></p>}
       {net.error && <p className="hg-error" role="alert">{net.error}{!snap && <a href="/?game=hg">去开新的一桌</a>}</p>}
-      {!snap ? !net.error && <p className="hg-loading" role="status">正在找座位…</p> : !s ? <Lobby snap={snap} me={me} host={host} party={party} net={net} go={go} busy={busy || !net.online}/> : <Table key={code + snap.match} snap={snap} me={me} net={net} go={go} busy={busy || !net.online} host={host} party={party} swap={swap}/>}
+      {!snap ? !net.error && <p className="hg-loading" role="status">正在找座位…</p> : !s ? <Lobby snap={snap} me={me} host={host} party={party} net={net} go={go} busy={busy || !net.online}/> : <Table key={code + snap.match} snap={snap} me={me} net={net} go={go} busy={busy || !net.online} host={host} party={party} swap={swap} onEnd={() => setEnded(snap.match)}/>}
       {s && me < 0 && !party && <form className="hg-return" onSubmit={e => { e.preventDefault(); if (back.trim()) void net.claim(back.trim()).then(err => { if (err) rejectFeedback(err); }); }}><span>你在旁观</span><input value={back} maxLength={NICKNAME_MAX} aria-label="接回座位的昵称" onChange={e => setBack(e.target.value)}/><button className="hg-btn" disabled={!back.trim()}>接回座位</button></form>}
       {menu && snap && <Sheet title="菜单" close={() => setMenu(false)}><Switch label="音效" text="铃声、翻牌声" on={!mute} set={v => { setMuted(!v); setMute(!v); if (v) { primeAudio(); setTimeout(() => cue("tap"), 60); } }}/><Switch label="震动" text="按铃时手机轻轻震一下，部分手机没有" on={!still} set={v => { setBuzz(v); setStill(!v); if (v) buzz(18); }}/><Switch label="左右对调" text="牌堆换到铃的右边，适合左手按铃" on={swap} set={v => { remember("hg-swap", v); setSwap(v); }}/>
         {!party && <p><b>房号 {code}</b><br/>{snap.players.map(p => short(p.name) + (p.host ? "（房主）" : "") + (p.online ? "" : "，离线")).join("、")}</p>}<p className="hg-tip">掉线时到点会替你翻牌，满 45 秒由电脑代打，回来就能接着玩</p></Sheet>}
