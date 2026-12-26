@@ -11,8 +11,8 @@ const OVER = /^(over|finished|ended|result|game_over|won|lost)$/i;
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj | null => (v && typeof v === "object" ? (v as Obj) : null);
 
-/** 打完了也不改 phase 的游戏：黎明杀机看分出 winner，大富翁看 over */
-const SPECIAL: Record<string, (game: Obj) => boolean> = { dbd: (g) => !!g.winner, rt: (g) => !!g.over };
+/** 打完时写法不一样的游戏：黎明杀机看分出 winner，大富翁看 over，聪明绝顶的 phase 是 end */
+const SPECIAL: Record<string, (game: Obj) => boolean> = { dbd: (g) => !!g.winner, rt: (g) => !!g.over, clever: (g) => g.phase === "end" };
 
 /** code：游戏代号，和房间名前缀一致 */
 export function tableState(code: string, room: unknown): TableState {

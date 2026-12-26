@@ -16,6 +16,8 @@ import { attachTg } from "./tg-rooms.ts";
 import { attachFn } from "./fn-rooms.ts";
 import { theGangParty } from "./party-adapters/tg.ts";
 import { cubirdsParty } from "./party-adapters/fn.ts";
+import { partyOwnsRoom } from "./token-room-lifecycle.ts";
+import { cleverParty } from "./party-adapters/clever.ts";
 import { bombBustersParty } from "./party-adapters/bb.ts";
 import { attachGc } from "./gc-rooms.ts";
 import { attachPq } from "./pq-rooms.ts";
@@ -37,6 +39,7 @@ import { attachedRoomReclaim } from "./reclaim.ts";
 import { markAlive, resumeSaves } from "./resume.ts";
 import { runEngineClose } from "./engine-close.ts";
 import { createServer } from "node:http";
+import { attachClever } from "./clever.mjs";
 import { attachParty } from "./party.ts";
 import {loadPkmPrivateFan} from "./pkm-fan-private.ts";
 import { attachCascadia } from "./ca-rooms.ts";
@@ -449,7 +452,7 @@ const http = createServer((req, res) => {
     };
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
-      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["az",azStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["fv",fvStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["gh",ghStore],["mi",miStore],["gc",gcStore],["tt",ttStore],["wl",wlStore],["bb",bbStore],["tg",tgStore],["fn",fnStore],["pq",pqStore],["lv",lvStore],["ld",ldStore],["ab",abStore],["aw",awStore],["ag",agStore],["uc",ucStore],["we",weStore],["jx",jxStore],["tw",twStore],["avalon",avalonStore],["quest",questStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["lc",lcStore],["rt",rtStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
+      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["az",azStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["fv",fvStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["gh",ghStore],["mi",miStore],["gc",gcStore],["tt",ttStore],["wl",wlStore],["bb",bbStore],["tg",tgStore],["fn",fnStore],["clever",cleverStore],["pq",pqStore],["lv",lvStore],["ld",ldStore],["ab",abStore],["aw",awStore],["ag",agStore],["uc",ucStore],["we",weStore],["jx",jxStore],["tw",twStore],["avalon",avalonStore],["quest",questStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["lc",lcStore],["rt",rtStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
       ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
       ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
       ["wt", () => !!wtStore?.hasRoom(code)],
@@ -483,7 +486,7 @@ const http = createServer((req, res) => {
     if (has(store.rooms)) games.push("dbd");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
       ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["hm", hmStore], ["az", azStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore], ["fv", fvStore],
-      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["gh", ghStore], ["mi", miStore], ["gc", gcStore], ["tt", ttStore], ["wl", wlStore], ["bb", bbStore], ["tg", tgStore], ["fn", fnStore], ["pq", pqStore], ["lv", lvStore], ["ld", ldStore], ["ab", abStore], ["aw", awStore], ["ag", agStore], ["uc", ucStore], ["we", weStore], ["jx", jxStore], ["tw", twStore], ["avalon", avalonStore],["quest",questStore],["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["lc", lcStore], ["rt", rtStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
+      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["gh", ghStore], ["mi", miStore], ["gc", gcStore], ["tt", ttStore], ["wl", wlStore], ["bb", bbStore], ["tg", tgStore], ["fn", fnStore], ["clever", cleverStore], ["pq", pqStore], ["lv", lvStore], ["ld", ldStore], ["ab", abStore], ["aw", awStore], ["ag", agStore], ["uc", ucStore], ["we", weStore], ["jx", jxStore], ["tw", twStore], ["avalon", avalonStore],["quest",questStore],["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["lc", lcStore], ["rt", rtStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
     const dp = (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(code) ?? (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(up);
@@ -658,6 +661,7 @@ const BR_CACHE = new Map<string, { etag: string; body: Buffer }>();
 // 2026-11-28：开启 WebSocket 压缩（Render 流量里 WebSocket 占约 70%，快照是重复度很高的 JSON，压缩后通常只剩 1/5～1/10）。
 const io = new Server(http, { cors: { origin: true }, perMessageDeflate: { threshold: 512 }, httpCompression: { threshold: 512 } });
 io.of('/').setMaxListeners(32);
+const cleverStore = attachClever(io, resolve(process.env.CLEVER_DATA_DIR ?? join(DATA, '../clever-rooms')), MAX_ROOMS, ROOM_IDLE_MS, code => partyOwnsRoom(io, "clever", code));
 // 流量统计：每个发出去的实时消息按事件名记字节数（压缩前）
 io.engine.on("connection", (raw: { on: (ev: string, f: (p: { type: string; data?: unknown }) => void) => void }) => {
   raw.on("packetCreate", (p) => {
@@ -713,6 +717,14 @@ io.on("connection", (socket) => {
     if (/(^|:)(join|claim|create|ping|update)$/.test(event)) return;
     const now = Date.now();
     for (const r of socket.rooms) if (r !== socket.id) lastActive.set(r, now);
+  });
+});
+// 聪明绝顶用自己的 /clever 频道，在线人数和操作时间按同样口径记
+io.of("/clever").on("connection", (socket) => {
+  noteDevice(socket);
+  socket.onAny((_event: string, msg?: { op?: unknown }) => {
+    if (!["start", "play", "next", "reroll", "return"].includes(String(msg?.op))) return;
+    for (const r of socket.rooms) if (r !== socket.id) lastActive.set(r, Date.now());
   });
 });
 // Each enabled game installs one connection/disconnect handler. Keep a finite
@@ -1045,6 +1057,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   bombBustersParty(bbStore),
   theGangParty(tgStore),
   cubirdsParty(fnStore),
+  cleverParty(cleverStore),
   lasVegasParty(lvStore),
   landmarksParty(ldStore),
   abracaWhatParty(abStore),
@@ -1338,11 +1351,13 @@ http.listen(PORT, HOST, async () => {
 
 const STARTED_AT = Date.now();
 /** Socket.IO 房间名 → 游戏代号；每个连接自带的私有房间返回 null */
+/** 所有有人连着的牌桌；聪明绝顶用自己的 /clever 频道，要一起数 */
+const tableRooms = () => [...io.sockets.adapter.rooms, ...io.of("/clever").adapter.rooms];
 const gameCodeOf = (name: string) => (io.sockets.sockets.has(name) ? null : gameCodeOfRoom(name));
 function livePlaying() {
   const out: Array<{ game: string; players: number; idleMinutes: number }> = [];
   const now = Date.now();
-  for (const [name, members] of io.sockets.adapter.rooms) {
+  for (const [name, members] of tableRooms()) {
     const code = gameCodeOf(name);
     if (!code) continue;
     // 服务器重启后还没人操作过的房间，从重启时刻算起
@@ -1358,7 +1373,7 @@ function livePlaying() {
 function liveCounts() {
   const now = Date.now();
   const all = new Set<string>(), active = new Set<string>();
-  for (const [name, members] of io.sockets.adapter.rooms) {
+  for (const [name, members] of tableRooms()) {
     if (!gameCodeOf(name)) continue;
     const fresh = now - (lastActive.get(name) ?? STARTED_AT) < 30 * 60_000;
     for (const id of members) { all.add(id); if (fresh) active.add(id); }
@@ -1370,7 +1385,7 @@ function allStores() {
   return {
     dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, az: azStore, sp: spStore, dd: ddStore,
     ps: psStore, sk: skStore, nn: nnStore, hd: hdStore, fl: flStore, fv: fvStore, rr: rrStore, xb: xbStore, dp: dpStore, ll: llStore, ek: ekStore,
-    pkm: pkmStore, scout: scoutStore, rt: rtStore, di: diStore, nd: ndStore, cr: crStore, gh: ghStore, mi: miStore, gc: gcStore, tt: ttStore, wl: wlStore, bb: bbStore, tg: tgStore, fn: fnStore, pq: pqStore, lv: lvStore, ld: ldStore, ab: abStore, aw: awStore, ag: agStore, uc: ucStore, we: weStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
+    pkm: pkmStore, scout: scoutStore, rt: rtStore, di: diStore, nd: ndStore, cr: crStore, gh: ghStore, mi: miStore, gc: gcStore, tt: ttStore, wl: wlStore, bb: bbStore, tg: tgStore, fn: fnStore, clever: cleverStore, pq: pqStore, lv: lvStore, ld: ldStore, ab: abStore, aw: awStore, ag: agStore, uc: ucStore, we: weStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
     sc: scStore, md: mdStore, hw: hwStore, ww: wwStore, kb: kbStore, nm: nmStore, lt: ltStore, wm: wmStore, cb: cbStore, gm: gmStore,
     ca: caStore, sd: sdStore, cz: czStore, un: unStore, lc: lcStore, ba: baStore, bf: bfStore, ta: taStore, cs: csStore, itb: itbStore, wt: wtStore, party: partyStore,
   };
@@ -1387,7 +1402,7 @@ function roomStats() {
   const size = (s: any): number => (s ? (s.rooms?.size ?? s.size ?? 0) : 0);
   const stores = allStores();
   const withPeople: Record<string, number> = {};
-  for (const [name] of io.sockets.adapter.rooms) {
+  for (const [name] of tableRooms()) {
     const code = gameCodeOf(name);
     if (code) withPeople[code] = (withPeople[code] ?? 0) + 1;
   }
@@ -1416,7 +1431,7 @@ function playCheck(code: string) {
 }
 setInterval(() => {
   const now = Date.now(), tables: TableSeen[] = [], seated = new Set<string>();
-  for (const [name, members] of io.sockets.adapter.rooms) {
+  for (const [name, members] of tableRooms()) {
     if (!gameCodeOf(name)) continue;
     const game = statsGameName(name, (code) => dpStore.rooms.get(code)?.file.mode);
     if (!game) continue;
@@ -1441,7 +1456,7 @@ setInterval(() => stats.saveDisk(), 60_000).unref();
 setInterval(() => {
   const now = Date.now();
   const active: Array<{ game: string; room: string }> = [];
-  for (const [name, members] of io.sockets.adapter.rooms) {
+  for (const [name, members] of tableRooms()) {
     if (io.sockets.sockets.has(name) || members.size < 2) continue;
     const t = lastActive.get(name);
     if (!t || now - t > 2 * 60_000) continue;
