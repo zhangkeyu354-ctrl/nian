@@ -25,7 +25,7 @@ export function layout(W: number, H: number, n: number, swap = false): Layout {
   if (desk) {
     const bh = Math.min(210, H * .24), w = Math.min(280, (H - 24 - bh - 2 * lab - 24) / 2 / RATIO, (W - 420) / 4.4), h = w * RATIO, cx = W / 2, cy = H / 2 - 2, dx = Math.max(w * 1.35, bh * .5 + w * .5 + 40), dy = (bh + h + lab) / 2 + 4, dw = Math.min(w * .55, 130), reach = cx + dx * (n < 3 ? 0 : n === 3 || n === 4 ? .5 : 1.05) + w / 2, full = cx + dx * (n < 3 ? 0 : n < 5 ? 1 : 1.05) + w / 2;
     const deck = flip({ x: Math.min(W - dw - 40, reach + 50), y: H - dw * RATIO - 58, w: dw, h: dw * RATIO });
-    return { kind: "desk", w, h, lab, seats: RING[n].map(([x, y]) => ({ x: cx + x * dx - w / 2, y: cy + y * dy - (h + lab) / 2 })), bell: { x: cx - bh / 2, y: cy - bh / 2, w: bh, h: bh }, deck, say: flip({ x: 20, y: H - 106, w: 190, h: 90 }), note: { x: swap ? (W - full) / 2 : (W + full) / 2, y: H * .42, w: Math.min(380, W - full - 24) } };
+    return { kind: "desk", w, h, lab, seats: RING[n].map(([x, y]) => ({ x: cx + x * dx - w / 2, y: cy + y * dy - (h + lab) / 2 })), bell: { x: cx - bh / 2, y: cy - bh / 2, w: bh, h: bh }, deck, say: flip({ x: 20, y: H - 136, w: 190, h: 126 }), note: { x: swap ? (W - full) / 2 : (W + full) / 2, y: H * .42, w: Math.min(380, W - full - 24) } };
   }
   if (wide) {
     const side = Math.min(W * .29, 240), b = Math.min(190, side - 24, H * .52), g = rows(WIDE[n], { x: swap ? side : 10, y: 2, w: W - side - 10, h: H - 6 }, lab, 210), dw = Math.min(58, H * .17);
