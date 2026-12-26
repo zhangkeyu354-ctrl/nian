@@ -1253,3 +1253,22 @@
 .rseats button[data-holder=true] span:after{content:"";background:url('/assets/rose/seal.svg') center/contain no-repeat;width:17px;height:17px}
 .rose .rseats button span{gap:3px}
 }
+.rboard{background:#191723}
+.rboard article:before{display:none}
+.rboard article h2{text-wrap:balance;font-size:clamp(22px,2.1vw,32px)}
+.trail{display:flex;justify-content:center;gap:5px;margin:12px auto}
+.trail i{background:#682b38;font:700 17px/30px Georgia;width:28px;clip-path:polygon(50% 0,100% 38%,75% 100%,25% 100%,0 38%)}
+.rboard.mine article>small{background:#ffd18c;color:#241621;padding:4px 14px;display:inline-block;font-weight:bold}
+.rboard .rgem{background:#b62537}
+.rboard .rseats:before{background-size:160px}
+@media(orientation:portrait) and (min-height:740px){
+.rboard:not(.intro,.reveal) .rseats{grid-template-columns:repeat(12,minmax(0,1fr));gap:5px}
+.rose .rboard:not(.intro,.reveal) .rseats button{grid-column:span 4;display:flex;flex-direction:column;gap:2px;font-size:16px;padding:4px}
+.rose .rboard:not(.intro,.reveal) .rseats button b{max-width:100%}
+.rose .rboard:not(.intro,.reveal) .rseats[data-size="10"] button:nth-child(n+7){grid-column:span 3}
+.rose .rboard:not(.intro,.reveal) .rseats[data-size="10"] button:nth-child(7),.rose .rboard:not(.intro,.reveal) .rseats[data-size="10"] button:nth-child(8){grid-column:span 3}
+.rose .rboard:not(.intro,.reveal) .rseats[data-size="5"] button:nth-child(n+4){grid-column:span 6}
+}
+@media(orientation:portrait) and (max-height:820px),(max-height:600px){.trail{display:none}}
+@media(min-width:961px){.rboard.intro article p{font-size:15px;margin:4px}.rboard.intro .rportrait{width:10vh}.rboard article .rcoin{display:none}}
+

@@ -3,13 +3,15 @@ import { io, type Socket } from "socket.io-client";
 import {
   names,
   effects,
-  magic,
+
   boards,
   blood,
   seatsText,
   type View,
 } from "../../../../packages/rose/game.ts";
 import "./rose.css";
+const magic=['','点一位有牌的其他玩家，让他必须出牌','这轮不洗牌，大家都能看见谁出了什么','右手边的人轮到时随机出一张','左手边的人轮到时随机出一张','选另外两人。先行动的人出牌，后一个也要出；先过就都过','自己先出，或等其他人都行动完再出','把备用幽魂送给另一人，空手也能收','左右两人有牌就必须出','暗刃会看到白蔷薇和司教的座号，但分不清谁是谁','大家出完后，可让一位出过牌且手里还有牌的人换一张','偷看另一人的一张随机手牌，看完还回去','点一位有牌的其他玩家，让他必须出牌']
+const tips=['避开有刀的那一轮，安全打出自己。','你夜里睁眼，打出的司教算花苞。','你夜里闭眼，信者牌算花苞。','你夜里睁眼，巨刃要和白蔷薇同轮出。','你的幽魂换成了第二把刀，每轮仍只能出一张。','你夜里闭眼，9 号水晶能给你线索。']
 type Room = {
   host: number;
   assistant: number;
@@ -328,6 +330,7 @@ export default function Rose({
       <p>
         {own.used ? "已用" : "私密"}水晶 {own.crystal}　{magic[own.crystal]}
       </p>
+      <p>{tips[own.role]}{blood(own.role)?'刺中白蔷薇，或让死亡达标。':'护住白蔷薇，献祭够数就赢。'}</p>
       {own.peek && <p>{own.peek}</p>}
     </>
   );
@@ -384,7 +387,7 @@ export default function Rose({
                     : m === 5
                       ? "选择第" + (v.targets.length + 1) + "人"
                       : "指定一人"
-          : who(focus) + " · " + phase;
+          : who(focus);
   const target =
     phase === "传金币" || phase === "指定换牌" || (phase === "施法" && m !== 6);
   function place(i:number){
@@ -394,7 +397,7 @@ export default function Rose({
  const x=first?(i+.5)/top:1-(i-top-.5)/bottom
  return {left:(6+x*88)+'%',top:first?'12%':'88%'}
  }
- const table=v&&<div className="rseats" data-coin={v.coin}>
+ const table=v&&<div className="rseats" data-size={n} data-coin={v.coin}>
  {v.players.map((p,i)=><button key={i} data-holder={i===v.coin} style={place(i)} title={who(i)} disabled={!target||!v.options.includes(i)} onClick={()=>select(i)} className={(p.acting?'acting ':'')+(i===me?'my':'')}>
  <b>{i+1} {i===me?'我':r?.people[i].name}</b>
  <span>{!r?.people[i].connected?'离线':<><i className="fan" aria-label={'手牌'+p.count+'张'}>{Array.from({length:p.count},(_,k)=><i key={k}/>)}{!p.count&&'空'}</i>{p.status==='已出'?<img src={art(9)} alt="已出牌"/>:p.status|| (v.targets.includes(i)?'指定':p.crystal?'◆'+p.crystal:'◇')}</>}</span>
@@ -608,7 +611,7 @@ export default function Rose({
                 ? "请保持安静"
                 : end
                   ? "终 幕"
-                  : "第 " + round + " / " + n + " 轮　·　" + phase}
+                  : "第 " + round + " / " + n + " 轮　·　" + (turn&&!reveal?"轮到你了":phase)}
             </small>
             {night || end ? (
               <img
@@ -653,11 +656,12 @@ export default function Rose({
             ) : (
               <p>
                 {phase === "传金币"
-                  ? "只能交给还没用过水晶的其他人"
+                  ? "把金币交给还没用过水晶的其他人"
                   : v.coin + 1 + " 号发动 · " + magic[m]}
               </p>
             )}
-            {target && turn && <p className="rtip">点亮起的座位选择目标</p>}
+            {!night&&!end&&!reveal&&<div className="trail" aria-label="水晶使用顺序">{v.players.map((_,i)=><i key={i}>{v.history[i]?.crystal??(i===v.history.length&&m&&phase!=='传金币'?m:'·')}</i>)}</div>}
+            {target && turn && <p className="rtip">点金色座位，再确认人选</p>}
             {r.assistant === me && offline >= 0 && (
               <button onClick={() => show("代走")}>
                 {offline + 1}号离线 · 电脑代走
