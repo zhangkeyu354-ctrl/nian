@@ -16,3 +16,15 @@
 - Socket.IO 的 /clever 命名空间使用同一规则引擎。服务器验证座位、轮次版本、动作库存及合法落点。房间文件包含座位凭证，保存在 CLEVER_DATA_DIR 或网站房间目录旁的 clever-rooms，不得放到公开静态目录。全员离线后按网站房间闲置时间到期清理。跨部署恢复依赖持久化磁盘。
 - 单人挑战盘对照经典盘评级。二代 320 分、三四代 179 和 450 分标示原表未列。按最低分计算狐狸，保留负值。三代基础蓝区按严格不连续 7 处理，四代挑战灰区按左侧入口处理。
 - 验收命令为 npm run typecheck、npm run build、node tests/clever-adult.mjs、node tests/clever-room.mjs。启动 npm run server 后把 HALL_URL 设为实际地址，依次运行 tests/clever-online.mjs、clever-browser.mjs、clever-feedback.mjs、clever-station.mjs、clever-layout.mjs。大厅筛选测试位于 apps/web/test/hall-filter.test.ts。合并前仍需全站 npm run check 与上线确认。
+
+## 画面第二轮（2026-12-26，Claude）
+
+站长反馈“还不够精致、有一点 AI 味”，只重做画面，规则、数据、联机协议没动。
+
+- 样式只剩两份：`table.css`（牌桌、结算、联机候车室）和 `station.css`（选桌）。原来叠在一起的 `print.css` 已并掉，旧的水晶骰子、绒布图和 `express.png` 原图移到 `art-originals/clever/`。
+- 图和字在 `apps/web/public/clever/art/`，由 `scripts/clever-art/art.mjs`（骰子、点数、银盘、车窗、底图、纸纹）和 `font.py`（四种开源字体的子集）生成。改了界面文字要重跑 `font.py`，换图换字要改文件名里的版本号。
+- 小图标、手划的圈和叉是 `ink.js` 里的矢量。骰色在 `art.mjs`、`game.js`、`station.js` 各有一份，要一起改。
+- 约定：圆形是行动，方形是颜色格奖励，光数字是分数；已领的变淡；红圈是能填的格，手写数字是玩家写的。
+- 顺带修正：三代青骰以前显示成紫色；红狐黄区三行长短不一，列奖励以前错位。
+- 尺寸：390×844 九盘一屏放得下；360×640 的四代要上下滑，骰子和按钮固定在底部。灰区在手机上仍要左右滑。
+- 上线前还差：派对房接入层、`allStores()` 登记、`table-state` 的整局状态登记（`party-coverage` 测试现在会因此失败），以及 `added` 日期和公告。

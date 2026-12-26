@@ -19,6 +19,6 @@
 
 ## 产品与代码
 成人四代经典与挑战 I 加红狐 Mixed 共九盘。单人、同屏和 2–4 人私人联机。儿童版排除。联机按座位依次结算被动选择，使用独立六位房号，尚未验证公网跨设备及生产环境重启持久性。没有公开发布。
-- apps/web/public/clever 下 station.* 为选桌，table.html、game.js、table.css、print.css 为游戏，engine.js 与 data.js 为共享规则和盘面，online.js 为联机前端。
+- apps/web/public/clever 下 station.* 为选桌，table.html、game.js、ink.js、table.css 为游戏，art/ 为图和字，engine.js 与 data.js 为共享规则和盘面，online.js 为联机前端。
 - apps/server/src/clever.mjs 为房间服务，入口 main.ts。大厅入口 apps/web/src/GameHall.tsx。不要共享含座位令牌的房间存档。
 - 保留狐狸快车原创铁路套色版画、车票、五站选盘和圈划反馈。用户看重独创性，反感通用 AI 风格，不要模仿参考酒吧或回退水晶金边。重点检查选骰预告、确认、连锁、放大、结算。手机与电脑都要看实际画面。
