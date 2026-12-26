@@ -50,8 +50,9 @@ export const catalog: Catalog = {
     { section: "house", name: "自动重发", kind: "site", note: "少数几关光看牌背就知道不可能完成，网上会直接重新发牌。", sources: [] },
   ],
   clever: [
-    { section: "base", name: "四代经典盘、四代挑战盘、红狐混合 · 1–4 人", kind: "unverified", note: "选骰、银盘、各区填法、奖励连锁和计分照交接资料里整理的规则做，九张盘都用程序随机打过上千局。还没有拿原版规则书逐条核对，发现不一样请告诉我们。", sources: [] },
-    { section: "house", name: "资料没写清的地方", kind: "site", note: "三代经典蓝区不能连续写 7；四代挑战灰区从左侧入口进；最低区是负分时狐狸也按负分算；总分一样先比最高的一区，再一样就并列。", sources: [] },
+    { section: "base", name: "初代经典、四代经典、四代挑战、红狐混合 · 1–4 人", kind: "official", note: "2026-12-26 拿出版社的德文规则书和印刷盘面逐条、逐格对过。选骰、银盘、各区填法、奖励和计分都照原版。", sources: [{ title: "Schmidt Spiele · Ganz schön clever Deluxe 德文规则书", url: "https://www.schmidtspiele.de/files/Retail/72dpi_PNG/49443_Ganz%20sch%C3%B6n%20clever_Deluxe_DE.pdf", locator: "第 2–10 页（初代经典），第 11–16 页（红狐混合）" }, { title: "Schmidt Spiele · Clever 4Ever 德文规则书", url: "https://www.schmidtspiele.de/files/Produkte/4/49203%20-%20Kniffel%C2%AE/49424_Clever_4ever_DE.pdf", locator: "全文" }, { title: "Schmidt Spiele · Clever 4Ever Challenge I 德法文规则", url: "https://www.schmidtspiele.de/files/Retail/72dpi_PNG/49441_Clever_4ever_Challenge_I_DE-FR.pdf", locator: "全文，盘面另对照官网商品图" }] },
+    { section: "base", name: "初代挑战、二代经典和挑战、三代经典和挑战 · 1–4 人", kind: "unverified", note: "照交接资料里整理的规则做，九张盘都用程序随机打过上千局。这五张还没有拿原版规则书逐条核对，发现不一样请告诉我们。", sources: [] },
+    { section: "house", name: "资料没写清的地方", kind: "site", note: "三代经典蓝区不能连续写 7；四代挑战灰区从左侧入口进；四代挑战用 3 个抛光换的额外骰，和普通额外骰一样在选完骰以后用；最低区是负分时狐狸也按负分算；总分一样先比最高的一区，再一样就并列。", sources: [] },
     { section: "house", name: "单人分档", kind: "site", note: "挑战盘借用经典盘的分档作参考，资料里没列的分数会写明。", sources: [] },
     { section: "house", name: "网上加的地方", kind: "site", note: "落笔前先预演加几分、领什么奖励。联机时有人掉线 45 秒，由电脑先代走，回来能接着玩。插画全部原创。", sources: [] },
   ],

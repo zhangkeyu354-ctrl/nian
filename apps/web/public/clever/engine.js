@@ -22,6 +22,7 @@ export const names = {
 };
 const range = (n) => Array.from({ length: n }, (_, i) => i),
   all = range(6),
+  faces = [1, 2, 3, 4, 5, 6],
   sum = (a) => a.reduce((t, x) => t + (x || 0), 0),
   count = (a) => a.filter(Boolean).length,
   tri = (n) => (n * (n + 1)) / 2;
@@ -648,19 +649,23 @@ export function moves(s) {
   function scan(pool) {
     for (let d of pool) {
       die(d);
+      // 改点和抛光可以叠用：先用改点换成新点数，再从新点数抛光
+      const bases = [[-1, s.dice[d]]];
       p.jokers.forEach((x, j) => {
-        for (let v of x === "?" ? [1, 2, 3, 4, 5, 6] : [x]) die(d, j, v);
+        for (let v of x === "?" ? faces : [x]) {
+          die(d, j, v);
+          bases.push([j, v]);
+        }
       });
       if (p.stock.polish) {
         let other = d === 5 ? cs.indexOf("blue") : 5;
-        for (let x of s.tray.includes(d) ? [1, 2, 3, 4, 5, 6] : [s.dice[d]])
-          for (let y of s.tray.includes(other)
-            ? [1, 2, 3, 4, 5, 6]
-            : [s.dice[other]]) {
-            let cost = Math.abs(x - s.dice[d]) + Math.abs(y - s.dice[other]);
-            if (cost && cost <= p.stock.polish)
-              die(d, -1, x, cost, y === s.dice[other] ? 0 : y);
-          }
+        for (let [j, from] of bases)
+          for (let x of s.tray.includes(d) ? faces : [from])
+            for (let y of s.tray.includes(other) ? faces : [s.dice[other]]) {
+              let cost = Math.abs(x - from) + Math.abs(y - s.dice[other]);
+              if (cost && cost <= p.stock.polish)
+                die(d, j, x, cost, y === s.dice[other] ? 0 : y);
+            }
       }
     }
   }
@@ -674,10 +679,20 @@ export function moves(s) {
     (p.stock.extra || (id === 7 && p.stock.polish >= 3))
   )
     scan(all.filter((d) => !p.used.includes(d)));
-  return result.filter(
-    (m) =>
-      phase !== "extra" || q || p.stock.extra || m.cost + 3 <= p.stock.polish,
-  );
+  // 同一颗骰、同一格、同一种改点，只留抛光用得最少的
+  const least = new Map(),
+    way = (m) => [m.d, m.k, m.r, m.i, m.mark, m.j].join();
+  for (const m of result)
+    least.set(way(m), Math.min(m.cost, least.get(way(m)) ?? 9));
+  result = result.filter((m) => m.cost === least.get(way(m)));
+  if (q || phase !== "extra") return result;
+  const swaps =
+    id === 7
+      ? result
+          .filter((m) => m.cost + 3 <= p.stock.polish)
+          .map((m) => ({ ...m, swap: true }))
+      : [];
+  return (p.stock.extra ? result : []).concat(swaps);
 }
 function afterPick(s, d) {
   s.step++;
@@ -718,8 +733,8 @@ export function play(s, m) {
     if (s.phase === "active") afterPick(s, d);
     else if (s.phase === "passive") s.phase = "extra";
     else {
-      if (p.stock.extra) p.stock.extra--;
-      else p.stock.polish -= 3;
+      if (m.swap) p.stock.polish -= 3;
+      else p.stock.extra--;
       p.used.push(d);
     }
   }

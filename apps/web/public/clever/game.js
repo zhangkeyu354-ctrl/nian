@@ -313,8 +313,8 @@ function guide() {
     "↩ 回收只在下一掷前，能把银盘一颗拿回一起投。",
     "✧ 改点使用已解锁的数字或问号，仅改变自己的本次记录，入盘仍按原始点数。",
     "±1 抛光只调整银盘骰，可叠加，不循环。蓝白搭档在盘中也可调。" +
-      (challenge ? "额外骰用完后，可消耗 3 个抛光立即使用额外骰。" : ""),
-    "任选行动可解锁回收、抛光或改点。回收要在掷前，抛光调盘中骰，改点按 1、6、任选依次解锁。",
+      (challenge ? "选额外骰时，也可以改用 3 个抛光来换。" : ""),
+    "任选行动可解锁回收、抛光或改点。回收要在掷前，抛光调盘中骰，改点按 1、6、任选依次解锁，可以和抛光叠着用。",
   ][s.id >> 1];
   return (
     '<div class="manual"><p>选一颗骰子，点圈出的格子，确认后落笔。点区域名可放大。白骰能代替任意颜色。</p>' +
@@ -896,11 +896,8 @@ function commit(msg, rolling = false) {
 function describe(m) {
   let p = player(s),
     mod =
-      m.j >= 0
-        ? " · 改点 " + p.jokers[m.j]
-        : m.cost
-          ? " · 抛光 ×" + m.cost
-          : "";
+      (m.j >= 0 ? " · 改点 " + p.jokers[m.j] : "") +
+      (m.cost ? " · 抛光 ×" + m.cost : "");
   let printed = layout(s.id, m.k)[m.r][m.i];
   let action = m.cells
     ? "整片 " + m.cells.length + " 格"
@@ -919,9 +916,9 @@ function describe(m) {
   if (m.d < 0 && s.id >> 1 === 0 && m.k === "green") action = "免费划格";
   let price =
     !p.q.length && s.phase === "extra"
-      ? p.stock.extra
-        ? " · 额外骰 −1"
-        : " · 抛光 −3"
+      ? m.swap
+        ? " · 另用 3 个抛光换额外骰"
+        : " · 额外骰 −1"
       : "";
   return (
     (m.d < 0 ? "奖励" : faceName(m.d)) +

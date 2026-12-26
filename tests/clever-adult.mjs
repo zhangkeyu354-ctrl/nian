@@ -189,3 +189,53 @@ assert.equal(opening.who, 0);
 assert.equal(opening.phase, "roll");
 next(opening);
 assert.equal(opening.dice.length, 6);
+
+// 对照原版规则书补的三条（2026-12-26）
+// 四代挑战灰区右下角印的是黑问号，任选颜色
+s = start(7, 1);
+s.people[0].grid.gray[2][17] = 1;
+s.people[0].q.push("gray");
+play(
+  s,
+  moves(s).find((m) => m.k === "gray" && m.r === 3 && m.i === 18),
+);
+assert.deepEqual(s.people[0].q, ["any"]);
+// 四代挑战：手里有额外骰时，也能选用 3 个抛光来换
+s = start(7, 1);
+s.phase = "extra";
+s.dice = [3, 3, 3, 3, 3, 3];
+Object.assign(s.people[0].stock, { extra: 1, polish: 3 });
+let swaps = moves(s);
+assert.ok(swaps.some((m) => m.swap) && swaps.some((m) => !m.swap));
+play(
+  s,
+  swaps.find((m) => m.swap),
+);
+assert.equal(s.people[0].stock.extra, 1);
+assert.equal(s.people[0].stock.polish, 0);
+s = start(6, 1);
+s.phase = "extra";
+s.dice = [3, 3, 3, 3, 3, 3];
+s.people[0].stock.polish = 9;
+assert.equal(moves(s).length, 0);
+// 红狐混合：先把盘中骰改成 6，再抛光减一，等于 5
+s = start(8, 1);
+s.phase = "passive";
+s.dice = [1, 1, 1, 1, 2, 1];
+s.tray = [0, 1, 4];
+s.taken = [2, 3, 5];
+s.pool = [];
+Object.assign(s.people[0], {
+  stock: { joker: 1, polish: 1 },
+  earned: { joker: 2, polish: 1 },
+  jokers: [6],
+});
+let mixed = moves(s).find(
+  (m) => m.d === 4 && m.k === "purple" && m.j === 0 && m.cost === 1,
+);
+assert.equal(mixed.mark, 5 + 1 + 1);
+play(s, mixed);
+assert.equal(s.people[0].stock.joker, 0);
+assert.equal(s.people[0].stock.polish, 0);
+assert.deepEqual(s.people[0].jokers, []);
+assert.equal(s.dice[4], 2);

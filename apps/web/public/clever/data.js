@@ -839,7 +839,7 @@ export default [
         "4,1": "polish",
         "4,7": "extra",
         "4,13": "polish",
-        "4,19": "gray?",
+        "4,19": "any?",
       },
       regions: [
         {
