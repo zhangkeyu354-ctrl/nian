@@ -51,7 +51,7 @@ try{if(sessionStorage.getItem("boot-seen"))b.classList.add("again");sessionStora
 var g=JSON.parse(sessionStorage.getItem("boot-game")||"null"),q=new URLSearchParams(location.search),id=q.get("game")||q.get("view")||"";sessionStorage.removeItem("boot-game");
 if(g&&Date.now()-g.at<15000&&g.cover&&location.search.length>1&&(!g.id||g.id===id)){g.id=id;keep=function(){g.at=Date.now();try{sessionStorage.setItem("boot-game",JSON.stringify(g))}catch(e){}};keep();var im=new Image();im.alt="";im.onerror=function(){b.classList.remove("game");$(".bt-name").textContent="再来一局"};im.src=g.cover;$(".bt-game").appendChild(im);$(".bt-name").textContent=g.title;b.classList.add("game");tips=["正在进入"];tip.textContent=tips[0]}}catch(e){}
 function say(s){tip.classList.add("sw");setTimeout(function(){tip.textContent=s;tip.classList.remove("sw")},250)}
-var a=setInterval(function(){if(Date.now()-t0>9000){clearInterval(a);say("网络有点慢，再等一下")}else if(ti<tips.length-1)say(tips[++ti])},2400);
+var a=setInterval(function(){if(Date.now()-t0>9000){clearInterval(a);say("网络较慢，仍在加载")}else if(ti<tips.length-1)say(tips[++ti])},2400);
 function finish(){
   if(done)return;done=true;clearInterval(a);keep();
   var spent=Date.now()-t0,quick=spent<250||(b.classList.contains("again")&&spent<420);
@@ -69,4 +69,27 @@ function finish(){
 window.__bootDone=finish;
 var r=document.getElementById("root");function k(){if(r&&r.firstElementChild)requestAnimationFrame(finish)}
 if(r){new MutationObserver(k).observe(r,{childList:true});k()}
-setTimeout(finish,15000)})()</script><script>(function(){var K="boot-reload",n=0;try{n=+sessionStorage.getItem(K)||0}catch(e){}function again(){if(n>=2){show();return}try{sessionStorage.setItem(K,n+1)}catch(e){}var u=new URL(location.href);u.searchParams.set("_v",Date.now());location.replace(u)}function show(){var r=document.getElementById("root");if(r&&!r.firstChild)r.innerHTML='<div style="font:16px sans-serif;color:#eee;background:#111c1e;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center">页面没有加载成功<button style="font-size:16px;padding:12px 24px;border-radius:10px;border:0;background:#efb53c" onclick="location.href=location.pathname+\'?_v=\'+Date.now()+location.search.replace(/^\\?/,\'&\')">重新加载</button></div>'}window.addEventListener("vite:preloadError",function(e){e.preventDefault();again()});window.addEventListener("error",function(e){var t=e.target;if(t&&(t.tagName==="SCRIPT"||t.tagName==="LINK"))again()},true);setTimeout(function(){var r=document.getElementById("root");if(r&&!r.firstChild)show()},12000);window.addEventListener("load",function(){setTimeout(function(){try{sessionStorage.removeItem(K)}catch(e){}},5000)})})()</script><script type="module" src="/src/main.tsx"></script></body></html>
+})()</script><script>(function(){
+var K="boot-reload",n=0,retrying=false,ready=false,r=document.getElementById("root");try{n=+sessionStorage.getItem(K)||0}catch(e){}
+function retryUrl(){var u=new URL(location.href);u.searchParams.set("_v",Date.now());return u}
+function resetRetries(){n=0;try{sessionStorage.removeItem(K)}catch(e){}}
+function again(){
+  if(retrying)return;
+  if(n>=2){show();return}
+  retrying=true;n++;try{sessionStorage.setItem(K,n)}catch(e){}
+  location.replace(retryUrl())
+}
+function show(){
+  if(ready||!r||r.firstChild)return;
+  r.innerHTML='<div id="boot-failure" style="font:16px sans-serif;color:#eee;background:#111c1e;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center">页面没有加载成功<button style="font-size:16px;padding:12px 24px;border-radius:10px;border:0;background:#efb53c">重新加载</button></div>';
+  r.querySelector("#boot-failure button").addEventListener("click",function(){resetRetries();location.replace(retryUrl())})
+}
+window.addEventListener("vite:preloadError",function(e){e.preventDefault();again()});
+window.addEventListener("error",function(e){var t=e.target;if(t&&(t.tagName==="SCRIPT"||t.tagName==="LINK"))again()},true);
+// 慢网仍显示原开屏和加载动效，只有真正加载超时才显示失败；一旦应用挂载，不再启动超时页。
+var watchdog=setTimeout(show,90000);
+if(r){
+  var mounted=function(){if(r.firstElementChild&&r.firstElementChild.id!=="boot-failure"){ready=true;clearTimeout(watchdog);observer.disconnect();setTimeout(resetRetries,5000)}};
+  var observer=new MutationObserver(mounted);observer.observe(r,{childList:true});mounted()
+}
+})()</script><script type="module" src="/src/main.tsx"></script></body></html>
