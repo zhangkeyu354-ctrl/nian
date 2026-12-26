@@ -1,17 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { fitColumns, fitSide, pendingWidth, WIDE_PAD, WIDE_STACK_GAP, WIDE_STEP } from "../src/tc/wide.ts";
+import { FRUITS } from "../../../packages/tucano/src/index.ts";
+import { fitColumns, fitSide, pendingWidth, SIDE_RATIO, WIDE_PAD, WIDE_STACK_GAP, WIDE_STEP } from "../src/tc/wide.ts";
 
 const R = 271 / 144;
 const rowsH = (n: number, w: number, inner: number, gx: number, gy: number) => {
   const rows = Math.max(1, Math.ceil(n / Math.floor((inner + gx) / (w + gx))));
-  return rows * w * R + (rows - 1) * gy;
+  return rows * w * SIDE_RATIO + (rows - 1) * gy;
 };
+
+describe("牌面分数和规则一致", () => {
+  // 牌上的数字是网页自己写的，不能和真正计分的表对不上
+  it("每种水果", async () => {
+    const { SCORES, MAJOR_BAR } = await import("../src/tc/cards.tsx");
+    FRUITS.forEach((f, k) => {
+      if (f.kind === "major") expect(MAJOR_BAR[k].slice(0, 2)).toEqual([f.low, f.high]);
+      else expect(SCORES[k].pts).toEqual(f.points!.slice(1));
+    });
+  });
+});
 
 describe("巨嘴鸟电脑排版", () => {
   // 最小的电脑窗口 900×600：右边 400 宽、牌桌高 528（Antigravity 2026-12-26 查到「我的水果出框」）
   it.each([[[9, 9, 9], 9], [[11, 8, 8], 11], [[13, 6, 5], 12], [[1, 1, 1], 14]])("最小窗口：对手 %j 种、我 %i 种，右边放得下", (opps, mine) => {
     const s = fitSide(opps, mine, 400, 528);
-    const total = opps.reduce((a, n) => a + Math.max(74, rowsH(n, s.opp, 300, 8, 9) + 24) + 8, 0) + rowsH(mine, s.mine, 366, 10, 10) + 62 + 122;
+    const total = opps.reduce((a, n) => a + Math.max(74, rowsH(n, s.opp, 300, 8, 9) + 24) + 8, 0) + rowsH(mine, s.mine, 366, 10, 10) + 62 + 98;
     expect(total).toBeLessThanOrEqual(528);
   });
   it.each([1, 2, 3, 4, 5, 6, 7])("一次用 %i 只巨嘴鸟，和按钮排在同一行", (n) => {

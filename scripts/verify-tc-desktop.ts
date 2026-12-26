@@ -11,14 +11,14 @@ import { KIND_OF } from "../packages/tucano/src/index.ts";
 const BASE = process.env.BASE ?? "http://localhost:3311";
 const OUT = process.env.OUT ?? "docs/tucano/screens-desktop";
 mkdirSync(OUT, { recursive: true });
-/** [宽, 高, 三列的牌最少多宽, 我的和对手的牌最少多宽] */
+/** [宽, 高, 三列里计分数字最小字号, 我的和对手的计分数字最小字号] */
 const SIZES: [number, number, number, number][] = [
-  [1366, 650, 95, 32],
-  [1440, 780, 110, 40],
-  [1920, 950, 140, 48],
-  [2560, 1300, 160, 60],
-  [1024, 700, 75, 24],
-  [900, 600, 62, 19],
+  [1366, 650, 18, 8],
+  [1440, 780, 22, 10],
+  [1920, 950, 30, 13],
+  [2560, 1300, 34, 16],
+  [1024, 700, 15, 7],
+  [900, 600, 12, 5],
 ];
 const problems: string[] = [];
 const smallest: Record<string, { col: number; mine: number; opp: number }> = {};
@@ -29,6 +29,7 @@ p.on("pageerror", (e) => problems.push("网页报错：" + e.message));
 const view = () => p.evaluate(() => JSON.parse((window as any).render_game_to_text() ?? "null")?.view ?? null);
 
 async function measure(label: string) {
+  await p.waitForFunction(() => !document.querySelector(".tc-fly")); // 飞牌演完再量
   for (const [w, h, minCol, minSide] of SIZES) {
     await p.setViewportSize({ width: w, height: h });
     await p.waitForTimeout(350);
@@ -44,20 +45,21 @@ async function measure(label: string) {
       q(".tc-col, .tc-col-n").forEach((e) => inside(e, board, "三列牌"));
       q(".tc-mine .tc-card").forEach((e) => inside(e, mine, "我的水果"));
       q(".tc-opp").forEach((o) => o.querySelectorAll(".tc-card").forEach((e) => inside(e, o, "对手水果")));
+      q(".tc-stab, .tc-sbar").forEach((e) => { inside(e, e.closest(".tc-card")!, "计分表"); if (e.scrollWidth > e.clientWidth + 1) bad.push("计分数字挤出格子"); });
       const cols = q(".tc-col").map(box);
       cols.slice(1).forEach((c, i) => { if (c.left < cols[i].right) bad.push("两列叠在一起"); });
       const root = document.documentElement;
       // 牌桌下面本来就接着「离开房间」那一条，所以只查牌桌自己有没有超出一屏
-      if (root.scrollWidth > innerWidth) bad.push("页面能左右滚动");
+      if (root.scrollWidth > innerWidth) bad.push("页面能左右滚动：" + q("body *").filter((e) => box(e).right > innerWidth + 1).slice(0, 4).map((e) => e.tagName + "." + e.getAttribute("class")).join("、"));
       if (box(q(".tc-table")[0]).bottom > innerHeight + 1) bad.push("牌桌超出一屏");
-      const min = (s: string) => Math.min(999, ...q(s).map((e) => box(e).width));
+      const min = (s: string) => Math.min(999, ...q(s + " :is(.tc-stab, .tc-sbar)").map((e) => parseFloat(getComputedStyle(e).fontSize)));
       return { bad: [...new Set(bad)], col: min(".tc-col .tc-card"), mine: min(".tc-mine .tc-card"), opp: min(".tc-opp .tc-coll .tc-card"), wide: !!q(".tc-table.wide")[0] };
     });
     const at = `${w}×${h} ${label}`;
     if (!m.wide) problems.push(at + "：没有用电脑版排版");
     m.bad.forEach((b) => problems.push(`${at}：${b}`));
-    if (m.col < minCol) problems.push(`${at}：三列的牌只有 ${Math.round(m.col)} 宽`);
-    if (Math.min(m.mine, m.opp) < minSide) problems.push(`${at}：水果牌只有 ${Math.round(Math.min(m.mine, m.opp))} 宽`);
+    if (m.col < minCol) problems.push(`${at}：三列的数字只有 ${Math.round(m.col)} 像素`);
+    if (Math.min(m.mine, m.opp) < minSide) problems.push(`${at}：水果上的数字只有 ${Math.round(Math.min(m.mine, m.opp))} 像素`);
     const k = `${w}×${h}`, s = (smallest[k] ??= { col: 999, mine: 999, opp: 999 });
     s.col = Math.min(s.col, Math.round(m.col)); s.mine = Math.min(s.mine, Math.round(m.mine)); s.opp = Math.min(s.opp, Math.round(m.opp));
     if (/第 (1|4|6) 次|巨嘴鸟/.test(label)) await p.screenshot({ path: `${OUT}/${w}x${h}-${label.replace(/\s/g, "")}.png` });
@@ -115,7 +117,7 @@ else {
   if (await p.locator(".tc-table.wide").count()) problems.push("手机竖屏误用了电脑排版");
   await p.screenshot({ path: `${OUT}/手机.png` });
 }
-console.log("整局里牌最小时的宽度：", JSON.stringify(smallest), "最长的一列：", longest);
+console.log("整局里计分数字最小时的字号：", JSON.stringify(smallest), "最长的一列：", longest);
 console.log(problems.length ? "✗ 有问题：\n" + [...new Set(problems)].join("\n") : "✓ 全部通过");
 await browser.close();
 process.exit(problems.length ? 1 : 0);

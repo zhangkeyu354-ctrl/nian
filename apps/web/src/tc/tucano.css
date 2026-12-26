@@ -372,3 +372,10 @@
 .tc-table.wide .tc-line { font-size: 14px; }
 .tc-table.wide .tc-line > b { font-size: 16px; }
 .tc-table.wide .tc-line .tc-card.xs { width: 34px; }
+.tc-group .tc-n { pointer-events: none; }
+.tc-table.wide :is(.tc-opp .tc-coll, .tc-mine .tc-coll, .tc-pending) .tc-card { aspect-ratio: 1 / 1.2; overflow: hidden; border-radius: 8px; padding-bottom: 0; }
+.tc-table.wide :is(.tc-opp .tc-coll, .tc-mine .tc-coll, .tc-pending) .tc-art { height: auto; aspect-ratio: 144 / 271; }
+
+/* 张数标放右下，不挡右上角的计分数字 */
+.tc-group:not(.down) .tc-n, .tc-coll.xs .tc-group:not(.down) .tc-n, .tc-table.wide .tc-group:not(.down) .tc-n { top: auto; bottom: 2px; }
+.tc-table.wide .tc-group:not(.down) .tc-n { bottom: -3px; height: 17px; font-size: 12px; }

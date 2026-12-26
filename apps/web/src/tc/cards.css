@@ -25,25 +25,31 @@ button.tc-card { cursor: pointer; }
   position: relative;
   container-type: inline-size;
 }
-/* 网页自己画的计分格：白底圆角 + 清晰数字，正好盖住原图里模糊的格子 */
-.tc-sbox {
+/* 网页自己画的计分表：白底大字，盖住原图里又小又糊的格子 */
+.tc-stab, .tc-sbar {
   position: absolute;
-  width: calc(19 / 144 * 100%);
-  height: calc(26.5 / 271 * 100%);
+  left: calc(12 / 144 * 100%);
+  top: calc(20 / 271 * 100%);
+  width: calc(120 / 144 * 100%);
+  height: calc(52 / 271 * 100%);
   background: #fff;
-  border-radius: 0.6cqw;
-  display: grid;
-  place-items: center;
-  font-family: "Nunito", "Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif;
-  font-weight: 800;
-  font-size: 10.4cqw;
-  letter-spacing: -0.07em;
-  line-height: 1;
-  padding-bottom: 0.6cqw;
+  border-radius: 4cqw;
   box-sizing: border-box;
+  font-family: "Nunito", "Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif;
+  line-height: 1;
   pointer-events: none;
-  font-variant-numeric: tabular-nums;
 }
+/* 格子之间留细缝，免得 1 和 2 连着看成 12 */
+.tc-stab { display: grid; grid-template-columns: repeat(3, 1fr); font-size: 20cqw; background: color-mix(in srgb, currentColor 40%, #fff); gap: 1px; padding: 1px; overflow: hidden; }
+.tc-stab.c2 { grid-template-columns: repeat(2, 1fr); font-size: 27cqw; }
+.tc-stab.two { height: calc(92 / 271 * 100%); grid-template-rows: 1fr 1fr; }
+.tc-stab b { display: grid; place-items: center; min-width: 0; background: #fff; font-weight: 900; letter-spacing: -0.06em; }
+.tc-stab b:nth-child(5):last-child { grid-column: span 2; }
+.tc-sbar { display: flex; align-items: center; justify-content: center; gap: 2cqw; font-size: 26cqw; }
+.tc-sbar b { font-weight: 900; letter-spacing: -0.05em; }
+/* 数字后面的小白牌：每张 */
+.tc-sbar i { width: 7cqw; height: 12cqw; border: 1.6cqw solid currentColor; border-radius: 1cqw; box-sizing: border-box;  }
+.tc-sbar svg { width: 13cqw; height: 11cqw; margin: 0 1cqw; }
 .tc-card.xs { width: 30px; padding: 2px; border-radius: 4px; }
 .tc-card.xs .tc-art { border-radius: 3px; }
 .tc-card.sm { width: 52px; }
@@ -59,25 +65,3 @@ button.tc-card { cursor: pointer; }
 .tc-cover-word { position: absolute; bottom: 8%; left: 0; right: 0; text-align: center; font-family: "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; font-weight: 900; color: #fff; font-size: clamp(18px, 9cqw, 44px); letter-spacing: 1px; text-shadow: 0 3px 0 #3a9a82; container-type: inline-size; }
 .tc-cover { container-type: inline-size; }
 .tc-cover-word { font-size: clamp(18px, 13cqw, 46px); }
-
-
-.tc-sbar {
-  position: absolute;
-  left: calc(23.5 / 144 * 100%);
-  top: calc(30.5 / 271 * 100%);
-  width: calc(95 / 144 * 100%);
-  height: calc(26 / 271 * 100%);
-  border-radius: 2.4cqw;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 4cqw 0 5cqw;
-  box-sizing: border-box;
-  font-family: "Nunito", "Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif;
-  font-size: 10cqw;
-  line-height: 1;
-  pointer-events: none;
-}
-.tc-sbar b { font-weight: 800; letter-spacing: -0.04em; }
-.tc-sbar i { width: 6cqw; height: 12cqw; background: #fff; border-radius: 0.6cqw; margin-left: -1.5cqw; }
-.tc-sbar svg { width: 17cqw; height: 13cqw; margin: 0 1cqw; }
