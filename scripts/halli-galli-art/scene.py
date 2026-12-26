@@ -38,7 +38,7 @@ def crate(cx,cy,rot,seed,kinds):
         for sy in (-1,1): box((sx*2.05,sy*1.55,.75),(.25,.25,1.6),W2,.03)
     for i in range(20):
         k=kinds[i%len(kinds)]; g0=set(bpy.data.objects); FR[k]()
-        coop.group(g0,((i%5-2)*.82+rnd.uniform(-.1,.1),(i//5-1.5)*.8+rnd.uniform(-.1,.1),1.0+rnd.uniform(0,.35)),(rnd.uniform(-.3,.3),rnd.uniform(-.3,.3),rnd.uniform(0,6.28)),.66)
+        coop.group(g0,((i%5-2)*.74+rnd.uniform(-.08,.08),(i//5-1.5)*.66+rnd.uniform(-.08,.08),1.0+rnd.uniform(0,.35)),(rnd.uniform(-.3,.3),rnd.uniform(-.3,.3),rnd.uniform(0,6.28)),.66)
     coop.group(before,(cx,cy,0),(0,0,rot),1)
 def table(kind):
     clear(); px,py,W=(780,1690,9) if kind=="p" else (1920,1080,24)
@@ -53,4 +53,52 @@ def table(kind):
         for i in range(60): leaf((bx+rnd.gauss(0,1.5)-3.0,by+rnd.gauss(0,1.5)+3.2,5.2+rnd.uniform(-.6,.6)),rnd.uniform(.7,1.2),.26,lm,(rnd.uniform(-.7,.7),rnd.uniform(-.7,.7),rnd.uniform(0,6.28)))
     if kind=="w": crate(-W/2+1.2,H/2-1.0,.32,1,["strawberry","banana"]); crate(W/2-1.0,H/2-1.1,-.3,2,["lime","plum"]); crate(-W/2+.6,-H/2+.9,-.25,5,["plum","lime"]); crate(W/2-.7,-H/2+.9,.28,7,["banana","strawberry"])
     render(f"{OUT}/table-{kind}.png",px,py)
-for a in sys.argv[1:]: do_bell(a) if a in("body","button") else table(a)
+def glove(P,rot):
+    """拍下来的手：和会演奏的水果一样的白手套，露一截红袖子"""
+    b=set(bpy.data.objects); g=clay("#fffaf0","#efe2c6",.5,.12,4,.1); r=clay("#d8402c","#b52d1f",.5)
+    ball((0,0,0),.62,g,(1,.95,.36)); 
+    for k,(x,l) in enumerate(((-.42,.82),(-.14,1.0),(.15,.96),(.42,.74))): tube([(x*.9,.3,.02),(x*1.12,.3+l*.55,.06),(x*1.22,.3+l,-.06)],[.2,.185,.165],g,14); ball((x*1.22,.3+l,-.06),.165,g,(1,1.1,1))
+    ball((-1.02,.32,-.08),.16,g)
+    tube([(-.42,-.2,.0),(-.82,.0,-.02),(-1.02,.32,-.08)],[.22,.19,.16],g,14)
+    for x in (-.2,.0,.2): tube([(x,-.18,.23),(x*1.05,.12,.24)],.025,clay("#e3d3b2"))
+    tube([(0,-.52,0),(0,-.74,0)],[.44,.46],g,12); tube([(0,-.72,0),(0,-1.8,.02),(0,-7,.1)],[.5,.62,.8],r,14); ring((0,-.76,0),.47,.09,clay("#ffd257"),(pi/2,0,0))
+    coop.group(b,P,rot,1.18)
+def cover(px,py,wide):
+    clear(); W=9.8 if wide else 7.2; t=38
+    studio(px,py,W,at=(0,0,1.5 if wide else 2.1),tilt=t,samples=56,world="#d8ecf0",amb=.75); nolights()
+    d=bpy.data.lights.new("s","SUN"); d.energy=3.2; d.angle=.05; d.color=lin("#ffeccb"); o=link(bpy.data.objects.new("s",d)); o.rotation_euler=(math.radians(34),math.radians(-32),0); arealight(5,-6,5,5,420,"#dfeaff",(0,0,1))
+    box((0,0,-.6),(60,60,.2),mat("#16292b",.9),0)
+    for i in range(30): box(((i-15)*1.5,0,-.2),(1.465,40,.4),plank_mat(i),.035)
+    bx=2.1 if wide else .35; b=set(bpy.data.objects); bell(""); coop.group(b,(bx,-.55,0),(0,0,0),1.12)
+    glove((bx+.42,-.02,2.62),(math.radians(-24),math.radians(-14),math.radians(128)))
+    def fly(n,P,rot,s): q=set(bpy.data.objects); FR[n](); coop.group(q,P,rot,s)
+    up=math.radians(90-t)
+    if wide: S=(("banana",(-4.0,-.9,.8),-.35,.72),("strawberry",(-1.5,-2.3,.8),-.4,.8),("lime",(4.3,-1.7,1.3),.5,.76),("plum",(-.35,1.7,3.6),-.3,.66),("lime",(-3.1,1.9,3.5),-.5,.6),("strawberry",(-4.4,2.6,3.2),.5,.5))
+    else: S=(("banana",(-2.3,.2,1.7),-.3,.82),("strawberry",(-2.0,-2.1,1.0),-.4,.76),("lime",(2.75,-2.2,1.3),.5,.74),("plum",(2.85,.6,1.6),-.3,.62))
+    for n,P,r,s in S: fly(n,P,(up*.8,0,r),s)
+    if wide: crate(-3.6,7.2,.12,1,["strawberry","banana"]); crate(1.4,7.6,-.1,2,["lime","plum"])
+    render(f"{OUT}/cover-{'wide' if wide else 'card'}.png",px,py)
+def end(kind):
+    """傍晚：太阳低了，灯串亮了，四周压暗，中间留给名次"""
+    clear(); px,py,W=(780,1690,9) if kind=="p" else (1920,1080,24)
+    H=W*py/px; topcam(px,py,W,40,False,world="#5b6fa8",amb=.38); nolights()
+    d=bpy.data.lights.new("s","SUN"); d.energy=1.0; d.angle=.08; d.color=lin("#ff9a55"); o=link(bpy.data.objects.new("s",d)); o.rotation_euler=(math.radians(-30),math.radians(-58),0)
+    box((0,0,-.6),(W*2,H*2,.2),mat("#16292b",.9),0); pw=1.5; n=int(W/pw)+3
+    for i in range(n): box(((i-n/2+.5)*pw,0,-.2),(pw-.035,H*1.2,.4),plank_mat(i),.035)
+    glow=mat("#ffc765",.4,emit=9); cap=mat("#2a2320",.5)
+    def string(y,sag,k,z):
+        P=[(-W*.56+W*1.12*i/k,y-sag*math.sin(pi*i/k),z) for i in range(k+1)]; tube(P,.035,cap)
+        for i,(x,q,_) in enumerate(P[1:-1]):
+            ball((x,q-.32,z),.19,glow,(1,1.2,1)); tube([(x,q,z),(x,q-.2,z)],.08,cap)
+            l=bpy.data.lights.new("b","POINT"); l.energy=70 if kind=="p" else 120; l.color=lin("#ffb554"); l.shadow_soft_size=.25; u=link(bpy.data.objects.new("b",l)); u.location=(x,q-.5,z-.2)
+    string(H/2-.6,1.0,5 if kind=="p" else 11,2.2); string(H/2-2.6 if kind=="p" else H/2-2.0,1.3,4 if kind=="p" else 9,2.0)
+    if kind=="w": crate(-W/2+1.2,-H/2+1.4,-.25,5,["plum","lime"]); crate(W/2-1.2,-H/2+1.4,.28,7,["banana","strawberry"])
+    else: crate(-W/2+.6,-H/2+.6,-.25,5,["plum","lime"]); crate(W/2-.6,-H/2+.5,.28,7,["banana","strawberry"])
+    render(f"{OUT}/end-{kind}.png",px,py)
+K=int(os.environ.get('HG_DRAFT',1))  # 先看小样时设 4
+for a in sys.argv[1:]:
+    if a in("body","button"): do_bell(a)
+    elif a=="card": cover(1200//K,900//K,False)
+    elif a=="wide": cover(1680//K,945//K,True)
+    elif a in("endp","endw"): end(a[-1])
+    else: table(a)

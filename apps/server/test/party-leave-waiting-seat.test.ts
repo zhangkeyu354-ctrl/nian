@@ -17,8 +17,10 @@ import { attachBb } from "../src/bb-rooms.ts";
 import { bombBustersParty } from "../src/party-adapters/bb.ts";
 import { attachTg } from "../src/tg-rooms.ts";
 import { attachFn } from "../src/fn-rooms.ts";
+import { attachHg } from "../src/hg-rooms.ts";
 import { theGangParty } from "../src/party-adapters/tg.ts";
 import { cubirdsParty } from "../src/party-adapters/fn.ts";
+import { halliGalliParty } from "../src/party-adapters/hg.ts";
 import { attachGc } from "../src/gc-rooms.ts";
 import { attachPq } from "../src/pq-rooms.ts";
 import { petiquetteParty } from "../src/party-adapters/pq.ts";
@@ -53,7 +55,7 @@ import { doodleDashParty } from "../src/party-adapters/dd.ts";
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { vi.useRealTimers(); for (const fn of cleanups.splice(0)) await fn(); });
-const games = ["ab", "aw", "ag", "cr", "gh", "mi", "tt", "gc", "wl", "bb", "tg", "fn", "pq", "lv", "ld", "scout", "ll", "cz", "gm", "fl", "fv", "ww", "dd"] as const;
+const games = ["ab", "aw", "ag", "cr", "gh", "mi", "tt", "gc", "wl", "bb", "tg", "fn", "hg", "pq", "lv", "ld", "scout", "ll", "cz", "gm", "fl", "fv", "ww", "dd"] as const;
 type Game = (typeof games)[number];
 const emit = (s: Socket, event: string, data: object) => s.timeout(3000).emitWithAck(event, data);
 
@@ -100,6 +102,7 @@ async function table(game: Game) {
       case "bb": return bombBustersParty(attachBb(io, child, opts));
       case "tg": return theGangParty(attachTg(io, child, opts));
       case "fn": return cubirdsParty(attachFn(io, child, opts));
+      case "hg": return halliGalliParty(attachHg(io, child, opts));
       case "gc": return goodCopParty(attachGc(io, child, opts));
       case "lv": return lasVegasParty(attachLv(io, child, opts));
       case "ll": return attachLoveLetter(io, child, opts).adapter;
@@ -137,7 +140,7 @@ async function table(game: Game) {
     const view = async () => (await emit(socket, game + ":join", auth)).snapshot;
     const act = async (type: string) => {
       const s = await view();
-      const route = { ab: "act", aw: "act", ag: "act", cr: "act", gh: "act", mi: "act", tt: "act", gc: "act", wl: "act", bb: "act", tg: "act", fn: "act", pq: "act", lv: "act", ld: "act", ll: "act", scout: "action", cz: "lobby", gm: "lobby", fl: "action", fv: "action", ww: "action", dd: "action" };
+      const route = { ab: "act", aw: "act", ag: "act", cr: "act", gh: "act", mi: "act", tt: "act", gc: "act", wl: "act", bb: "act", tg: "act", fn: "act", hg: "act", pq: "act", lv: "act", ld: "act", ll: "act", scout: "action", cz: "lobby", gm: "lobby", fl: "action", fv: "action", ww: "action", dd: "action" };
       const scout = game === "scout" ? { epoch: s.gameEpoch, round: 0 } : {};
       return emit(socket, game + ":" + route[game], { ...auth, version: s.version, seq: s.nextSeq, ...scout, action: game === "ag" ? { t: type } : { type } });
     };

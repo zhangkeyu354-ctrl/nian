@@ -10,8 +10,8 @@ export type Frame = { board: number; sentAt: number; valid: boolean };
 export type Press = { seat: number; board: number; arrived: number; react: number; rtt: number };
 /** 牌面露出后这么久之内，铃仍然可以算在上一个局面上 */
 export const GRACE_MS = 60;
-/** 手机报的反应时间最多比服务器估的快这么多：翻牌露脸的时间，加一点余量 */
-export const TRUST_MS = 120;
+/** 手机报的反应时间最多比服务器估的快这么多：翻牌露脸 105 毫秒，加 55 毫秒给网络抖动和画面延迟。乱报也就占这 55 毫秒便宜 */
+export const TRUST_MS = REVEAL_MS + 55;
 /** 抢铃窗口从收到第一个铃起最多开多久 */
 export const WINDOW_MS = 300;
 const SLACK_MS = 45;

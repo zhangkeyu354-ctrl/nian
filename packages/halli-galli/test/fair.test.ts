@@ -13,9 +13,9 @@ describe("抢铃公平", () => {
     const a = adjudicate(press(0, 500, 40), now)!, b = adjudicate(press(1, 450, 260), now)!, online = new Map([[0, 40], [1, 260]]);
     expect(race(a, [], online).deadline).toBeGreaterThan(b.arrived); expect(race(a, [b], online).winner.seat).toBe(1); expect(race(a, [], new Map([[0, 40]])).deadline).toBe(a.arrived);
   });
-  it("乱报反应时间最多占 120 毫秒便宜", () => {
+  it("乱报反应时间最多占 55 毫秒便宜", () => {
     for (const react of [0, -1, NaN, Infinity]) expect(adjudicate(press(0, 500, 40, { react, arrived: 1645 }), now)!.fair).toBe(605);
-    expect(adjudicate(press(0, 500, 40, { react: 1, arrived: 1645 }), now)!.fair).toBe(485);
+    expect(adjudicate(press(0, 500, 40, { react: 1, arrived: 1645 }), now)!.fair).toBe(445);
   });
   it.each([-100, -50, 0, 40, 59, 70, 100])("铃在新牌露脸前后 %i 毫秒按下", at => {
     // at 小于 0 时屏幕上还是旧牌，手机报的是旧编号

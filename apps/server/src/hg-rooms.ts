@@ -17,8 +17,8 @@ export const HG_OFFLINE_MS = 45_000;
 export const HG_GATHER_MS = 8_000;
 const MAX = 6, PING_MS = 3000;
 const DEFAULT: Settings = { mode: "classic", flip: "hand", pace: "normal", ending: "last", limit: 10, level: "normal" };
-/** 验收脚本要固定电脑的快慢、把限时调短时用，正式环境不设。 */
-const LIMIT_MS = Number(process.env.HG_LIMIT_MS) || 0;
+/** 验收脚本用，正式环境不设：把时间上限改短；让电脑只翻牌不按铃。 */
+const LIMIT_MS = Number(process.env.HG_LIMIT_MS) || 0, QUIET_BOTS = process.env.HG_QUIET_BOTS === "1";
 
 type Seat = { id: string; name: string; token: string; bot?: true };
 type HgFile = { schema: 1; code: string; createdAt: number; updatedAt: number; version: number; hostId: string | null; players: Seat[]; state: State | null; settings: Settings; match: number; chat: HgSnapshot["chat"]; said: number; tally: Tally[]; race: HgSnapshot["race"]; /** 时间上限还剩多少毫秒 */ left: number | null };
@@ -150,7 +150,7 @@ export class HgRoom {
     }
     const at = this.wish ? free : Math.max(free, this.due.at);
     this.next = setTimeout(this.guard(() => this.step(x => x.turn < 0 ? recycle(x, randomInt) : flip(x, x.turn))), Math.max(0, at - now));
-    if (!s.locked) {
+    if (!s.locked && !QUIET_BOTS) {
       const tops = s.seats.map(p => p.open.length ? DECKS[s.mode][p.open.at(-1)!] : null);
       s.seats.forEach((p, i) => {
         if (p.out || this.bots.has(i) || !this.plays(i)) return; const wait = reaction(s.mode, tops, level, () => randomInt(1e6) / 1e6);

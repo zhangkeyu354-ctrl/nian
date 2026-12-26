@@ -5,11 +5,11 @@ import { judge, type Verdict } from "./judge.ts";
 export type Seat = { deck: number[]; open: number[]; out: boolean; /** 极限：这一轮按错几次 */ wrong: number };
 export type Event =
   | { k: "deal" }
-  | { k: "flip"; seat: number; card: number }
+  | { k: "flip"; seat: number; card: number; /** 翻出来以后的局面编号 */ board: number }
   /** from：从哪几个座位收了明牌；bell：另外从铃下面收了几张 */
-  | { k: "hit"; seat: number; verdict: Verdict; from: number[]; bell: number }
+  | { k: "hit"; seat: number; verdict: Verdict; from: number[]; bell: number; /** 是在最后这张翻开之前按到的 */ before?: true }
   /** pay：依次赔给谁；bell：压到铃下面几张；to：最后一次铃按错，桌上的牌归谁 */
-  | { k: "miss"; seat: number; verdict: Verdict; pay: number[]; bell: number; to: number | null }
+  | { k: "miss"; seat: number; verdict: Verdict; pay: number[]; bell: number; to: number | null; before?: true }
   | { k: "out"; seat: number }
   | { k: "last"; by: "rule" | "time" }
   | { k: "recycle" }
@@ -63,7 +63,7 @@ export function flip(s: State, seat: number) {
   if (s.over) fail("这一局已经结束"); if (seat !== s.turn) fail("还没轮到你翻牌");
   s.was = s.locked ? null : verdict(s);
   const p = s.seats[seat], card = p.deck.shift()!; p.open.push(card);
-  s.board++; s.locked = false; s.turn = nextFrom(s, seat + 1); note(s, { k: "flip", seat, card });
+  s.board++; s.locked = false; s.turn = nextFrom(s, seat + 1); note(s, { k: "flip", seat, card, board: s.board });
 }
 function finish(s: State) {
   s.over = true; s.locked = true; s.turn = -1; const top = Math.max(...s.seats.map((_, i) => score(s, i)));
@@ -75,21 +75,21 @@ function finish(s: State) {
  */
 export function ring(s: State, seat: number, before = false) {
   if (s.over) fail("这一局已经结束"); const p = s.seats[seat]; if (!p || p.out) fail("你已经出局了"); if (s.locked) fail("等下一张牌翻开再按");
-  const v = before ? s.was ?? fail("那一刻已经过去了") : verdict(s), was = alive(s), finale = s.last; let from = seat, ended = false; s.idle = 0;
+  const v = before ? s.was ?? fail("那一刻已经过去了") : verdict(s), was = alive(s), finale = s.last, early = before ? { before: true as const } : {}; let from = seat, ended = false; s.idle = 0;
   if (v.ok) {
     const mine = s.bell.some(b => b.from === seat), take = s.seats.flatMap((q, i) => (q.open.length && (!mine || i === seat) ? [i] : [])), under = s.bell.length;
     for (const i of take) p.deck.push(...s.seats[i].open.splice(0)); p.deck.push(...s.bell.splice(0).map(b => b.card));
-    for (const q of s.seats) q.wrong = 0; note(s, { k: "hit", seat, verdict: v, from: take, bell: under }); ended = !!finale;
+    for (const q of s.seats) q.wrong = 0; note(s, { k: "hit", seat, verdict: v, from: take, bell: under, ...(before ? { before: true as const } : {}) }); ended = !!finale;
   } else if (finale && was.length === 2 && (s.mode !== "junior" || finale === "time")) {
     const to = was.find(i => i !== seat)!; for (const q of s.seats) s.seats[to].deck.push(...q.open.splice(0));
-    note(s, { k: "miss", seat, verdict: v, pay: [], bell: 0, to }); ended = true;
+    note(s, { k: "miss", seat, verdict: v, pay: [], bell: 0, to, ...early }); ended = true;
   } else if (s.mode === "extreme") {
     p.wrong++; const cards = p.open.splice(0); if (p.wrong > 1) { cards.push(...p.deck.splice(0)); p.out = true; }
-    s.bell.push(...cards.map(card => ({ card, from: seat }))); note(s, { k: "miss", seat, verdict: v, pay: [], bell: cards.length, to: null }); from = seat + 1; ended = finale === "time";
+    s.bell.push(...cards.map(card => ({ card, from: seat }))); note(s, { k: "miss", seat, verdict: v, pay: [], bell: cards.length, to: null, ...early }); from = seat + 1; ended = finale === "time";
   } else {
     const n = s.seats.length, pay: number[] = []; if (!p.deck.length) p.out = true;
     for (let k = 1; k < n && p.deck.length; k++) { const i = (seat + k) % n; if (!s.seats[i].out) { s.seats[i].deck.push(p.deck.shift()!); pay.push(i); } }
-    note(s, { k: "miss", seat, verdict: v, pay, bell: 0, to: null }); from = s.turn < 0 ? seat + 1 : s.turn; ended = finale === "time";
+    note(s, { k: "miss", seat, verdict: v, pay, bell: 0, to: null, ...early }); from = s.turn < 0 ? seat + 1 : s.turn; ended = finale === "time";
   }
   s.board++; s.locked = true; s.was = null;
   for (const i of was) { const q = s.seats[i]; if (!q.out && !q.deck.length && !q.open.length) q.out = true; if (q.out) note(s, { k: "out", seat: i }); }

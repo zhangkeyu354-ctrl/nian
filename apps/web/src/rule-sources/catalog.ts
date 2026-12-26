@@ -49,6 +49,14 @@ export const catalog: Catalog = {
     { section: "house", name: "参考目标", kind: "site", note: "商量时点「参考」给出的六个数，是本站按概率算的，不是官方攻略，照着放也不保证过关。", sources: [] },
     { section: "house", name: "自动重发", kind: "site", note: "少数几关光看牌背就知道不可能完成，网上会直接重新发牌。", sources: [] },
   ],
+  hg: [
+    { section: "base", name: "经典 · 2–6 人", kind: "official", note: "56 张水果牌，正好 5 个按铃，按错每人赔一张，剩两人时最后一次铃，照 AMIGO 德文规则书 3.1 版。每种数量各几张，规则书没写，另按评测文章核对。", sources: [{ title: "AMIGO · Halli Galli 德文规则书", url: "https://blog.amigo-spiele.de/content/ap/rule/01700-DE-AmigoRule.pdf", locator: "全文" }, { title: "Brettspiele-Report · Halli Galli", url: "https://www.brettspiele-report.de/halli-galli/", locator: "牌的张数" }] },
+    { section: "variant", name: "小丑 · 2–4 人", kind: "official", note: "8 种颜色，每色 6 张笑脸 1 张哭脸，两张同色笑脸按铃，照 AMIGO 英文规则书 3.0 版。", sources: [{ title: "AMIGO · Halli Galli Junior 英文规则书", url: "https://blog.amigo-spiele.de/content/ap/rule/07790-GB-AmigoRule.pdf", locator: "全文" }] },
+    { section: "variant", name: "极限 · 2–6 人", kind: "official", note: "三种能按的情况、动物讨厌的水果、牌压到铃下面，照 AMIGO 德文规则书 2.0 版。64 张水果牌每种几张，是按玩家拍的实物数出来的，不是官方表格。", sources: [{ title: "AMIGO · Halli Galli Extreme 德文规则书", url: "https://blog.amigo-spiele.de/content/ap/rule/05700-DE-AmigoRule.pdf", locator: "全文" }, { title: "玩家实物照片", url: "https://ecomap.tistory.com/88", locator: "全部牌面" }] },
+    { section: "variant", name: "音乐派对 · 2–4 人", kind: "official", note: "两张牌有两样相同就按，唱歌的李子也按，照 AMIGO 德文规则书 1.0 版。每种各两张是从开箱视频数的。", sources: [{ title: "AMIGO · Halli Galli Party 德文规则书", url: "https://www.mikes-gaming.net/anleitungen/amigo/Halli_Galli_Party_Anleitung.pdf", locator: "全文" }, { title: "开箱视频", url: "https://www.youtube.com/watch?v=MvgyKlWR7hg", locator: "牌面展示" }] },
+    { section: "house", name: "规则书没写清的地方", kind: "site", note: "牌不够赔时从左边第一位起一人一张，赔完为止。按完铃要等下一张翻开才能再按。同一时刻几个人都按错，只罚最先的。谁都没牌翻又没人按，等 5 秒各自收回重翻，连着三次就数牌。两个人玩固定打到一个人拿光。", sources: [] },
+    { section: "house", name: "网上加的地方", kind: "site", note: "比的是看见新牌到按下去用了多久，不看谁的信号先到。没按的话几秒后替你翻牌，也可以选自动翻。可以设时间上限，到点后下一次按铃结束。", sources: [] },
+  ],
   fn: [
     { section: "base", name: "标准规则 · 2–5 人", kind: "official", note: "110 张牌的张数、成群门槛、放鸟、补排、摸牌、重新发牌和三种结束方式，照出版社规则书。牌名是本站译的，插画全部重画。", sources: [{ title: "Pandasaurus Games · CuBirds 英文规则书", url: "https://pandasaurusgames.com/products/cubirds", locator: "规则书全文" }, { title: "Catch Up Games · CuBirds 法文原书", url: "https://catchupgames.com/media/cubirds/regles_cubirds.pdf", locator: "全文" }] },
     { section: "variant", name: "高手：开局没有收藏", kind: "official", note: "照俄文版规则书。只改开局，其余和标准一样。", sources: [{ title: "Эврикус · CuBirds 俄文规则书", url: "https://images.firma-gamma.ru/files/instructions-pr/G/9/3/d/0/40037539872/BG-11039_instruction_rus.pdf", locator: "第 12 页" }] },
