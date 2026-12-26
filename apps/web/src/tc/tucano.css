@@ -313,3 +313,62 @@
 .tc-kicked-card h2 { margin: 0 0 10px; font-size: 22px; }
 .tc-kicked-note { margin: 0 0 18px; font-size: 14px; color: #57534e; line-height: 1.5; }
 .tc-kicked-card a.tc-btn { display: inline-block; text-decoration: none; }
+
+/* ---------- 电脑大屏：左边三列牌，右边大家的水果。牌宽由 wide.ts 按空间算 ---------- */
+.tc-table.wide {
+  box-sizing: border-box;
+  max-width: 1720px;
+  --side: clamp(400px, 44%, 740px);
+  padding: 8px 14px 14px;
+  column-gap: 14px;
+  grid-template-columns: minmax(0, 1fr) var(--side);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "top top" "vote vote" "board opps" "board mine" "board dock";
+}
+.tc-table.wide .tc-afk-vote { grid-area: vote; margin: 0 0 8px; }
+.tc-table.wide .tc-top { padding: 4px 0 10px; }
+.tc-table.wide .tc-board { padding: 0; }
+.tc-table.wide .tc-hint { font-size: 20px; }
+.tc-table.wide .tc-deck { font-size: 18px; }
+.tc-table.wide .tc-deck .tc-card { width: 15px; }
+.tc-table.wide .tc-columns { width: 100%; gap: 18px; }
+.tc-table.wide .tc-col { background: rgba(18, 57, 47, 0.13); border-radius: 16px; flex: none; }
+.tc-table.wide .tc-col.chosen { transform: none; }
+.tc-table.wide .tc-col.empty { background: none; }
+.tc-table.wide .tc-col-n { font-size: 16px; bottom: -28px; }
+
+.tc-table.wide .tc-opps { gap: 8px; padding: 0 0 8px; }
+.tc-table.wide .tc-opp { align-items: flex-start; padding: 6px 8px; min-height: 74px; box-sizing: border-box; }
+.tc-table.wide .tc-opp .tc-coll { flex-wrap: wrap; overflow: visible; gap: 9px 8px; padding: 6px 6px 0 0; }
+.tc-table.wide .tc-opp-head { width: 66px; font-size: 13px; padding-top: 4px; }
+.tc-table.wide .tc-opp-head b { max-width: 66px; }
+.tc-table.wide .tc-opp .tc-card.xs { width: var(--ow); }
+.tc-table.wide .tc-mine { margin: 0; max-height: none; border-radius: 18px 18px 0 0; padding: 8px 12px; }
+.tc-table.wide .tc-mine .tc-coll { gap: 10px; padding-top: 6px; }
+.tc-table.wide .tc-mine .tc-card.sm { width: var(--mw); }
+.tc-table.wide .tc-group .tc-n { min-width: 22px; height: 20px; font-size: 13px; top: -6px; right: -6px; }
+.tc-table.wide .tc-dock { margin: 0; padding: 8px 12px 12px; border-radius: 0 0 18px 18px; flex-flow: row wrap; align-items: center; column-gap: 16px; }
+.tc-table.wide .tc-mine:has(+ .tc-dock:empty) { border-radius: 18px; border-bottom: 2px solid transparent; }
+.tc-table.wide .tc-mine.turn:has(+ .tc-dock:empty) { border-color: var(--seat); }
+.tc-table.wide .tc-dock:empty { display: none; }
+.tc-table.wide .tc-dock .tc-err { flex-basis: 100%; }
+.tc-table.wide .tc-pending { border: 0; padding: 0; gap: 10px; }
+.tc-table.wide .tc-pending .tc-card.sm { width: 42px; }
+.tc-table.wide .tc-toucan-bar { flex: 1; min-width: 210px; }
+.tc-table.wide .tc-toucan-bar > .tc-card { display: none; }
+/* 播报放在右下，不挡左边正要挑的三列牌 */
+.tc-table.wide .tc-show { position: absolute; top: auto; bottom: 92px; left: auto; right: calc(14px + var(--side) / 2); transform: translateX(50%); max-width: min(560px, 42%); padding: 10px 18px; animation-name: tc-show-wide; }
+@keyframes tc-show-wide { from { transform: translate(50%, 16px) scale(0.9); opacity: 0; } }
+.tc-table.wide .tc-show-title { font-size: 19px; }
+.tc-table.wide .tc-show-cards .tc-card.sm { width: 58px; }
+.tc-table.wide .tc-sheet-bg { align-items: center; }
+.tc-table.wide .tc-sheet { width: min(760px, 100%); border-radius: 22px; }
+.tc-table.wide .tc-sheet .tc-coll { gap: 14px 12px; padding-top: 8px; }
+.tc-table.wide .tc-sheet .tc-card.sm { width: 96px; }
+.tc-table.wide .tc-joker { width: min(640px, 100%); }
+.tc-table.wide .tc-joker-grid { grid-template-columns: repeat(3, 1fr); }
+.tc-table.wide .tc-joker-opt .tc-card.xs { width: 48px; }
+.tc-table.wide .tc-res { width: min(680px, 100%); }
+.tc-table.wide .tc-line { font-size: 14px; }
+.tc-table.wide .tc-line > b { font-size: 16px; }
+.tc-table.wide .tc-line .tc-card.xs { width: 34px; }

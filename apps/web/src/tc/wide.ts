@@ -1,0 +1,63 @@
+/** 电脑大屏的排版计算：左边三列牌，右边大家的水果，按剩余空间把牌放到最大 */
+import { useEffect, useState } from "react";
+
+/** 和 tucano.css 里 .tc-table.wide 的使用条件一致（矮窗口走横屏手机那套） */
+export const WIDE_QUERY = "(min-width: 900px) and (min-height: 561px)";
+const RATIO = 271 / 144;
+/** 叠着的牌每张露出多少：两排计分格到 36% 为止，留一点边 */
+export const WIDE_STEP = 0.4;
+export const WIDE_PAD = 8;
+export const WIDE_STACK_GAP = 8;
+const COL_GAP = 18;
+/** 卡面原图不大，再放大就糊了 */
+const MAX_COL = 210;
+
+export function useWide() {
+  const [wide, setWide] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.(WIDE_QUERY).matches);
+  useEffect(() => {
+    const m = window.matchMedia?.(WIDE_QUERY);
+    if (!m) return;
+    const on = () => setWide(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
+/** 三列各有几张 → 牌宽、每叠最多几张。一叠最多几张逐个试，取牌最大的；一样大时少折叠 */
+export function fitColumns(lengths: number[], boxW: number, boxH: number) {
+  const longest = Math.max(1, ...lengths);
+  // 上面留 4，下面留给「几张」和选中时的上移
+  const h = boxH - 4 - 30 - WIDE_PAD * 2;
+  let best = { cw: 0, rows: longest };
+  for (let rows = longest; rows >= 1; rows--) {
+    const stacks = lengths.map((n) => Math.max(1, Math.ceil(n / rows)));
+    const total = stacks.reduce((a, b) => a + b, 0);
+    const gaps = stacks.reduce((a, b) => a + (b - 1) * WIDE_STACK_GAP + WIDE_PAD * 2, 0) + COL_GAP * (lengths.length - 1) + 12;
+    const cw = Math.floor(Math.min(MAX_COL, (boxW - gaps) / total, h / (RATIO * (1 + WIDE_STEP * (rows - 1)))));
+    if (cw > best.cw) best = { cw, rows };
+  }
+  return { cw: Math.max(48, best.cw), rows: best.rows };
+}
+
+/** 右边：每个对手有几种水果、我有几种 → 对手和我的牌宽，保证大家的牌都不用滚动就能看全 */
+export function fitSide(opps: number[], mine: number, sideW: number, boxH: number) {
+  const block = (n: number, w: number, inner: number, gapX: number, gapY: number) => {
+    const per = Math.max(1, Math.floor((inner + gapX) / (w + gapX)));
+    const rows = Math.max(1, Math.ceil(n / per));
+    return rows * w * RATIO + (rows - 1) * gapY;
+  };
+  // 底部操作区最高时（用巨嘴鸟）约 122，一直给它留着，牌就不会忽大忽小
+  const room = boxH - 122;
+  const mineH = (w: number) => block(mine, w, sideW - 34, 10, 10) + 62;
+  for (let opp = 90; opp > 26; opp -= 1) {
+    const oppH = opps.reduce((a, n) => a + Math.max(74, block(n, opp, sideW - 100, 8, 9) + 24) + 8, 0);
+    let my = Math.round(opp * 1.2);
+    if (oppH + mineH(my) > room) continue;
+    // 对手的定好后，剩下的空间全给我自己的
+    while (my < 120 && oppH + mineH(my + 1) <= room) my++;
+    return { opp, mine: my };
+  }
+  return { opp: 26, mine: 32 };
+}
