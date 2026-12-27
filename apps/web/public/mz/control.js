@@ -97,10 +97,22 @@ function card(c){
  const up=!!c.file
  let el=nodes.get(c.id)
  if(!el){
- el=document.createElement('div');el.className='card';$('#cards').append(el);nodes.set(c.id,el)
+ el=document.createElement('div');el.className='card'+(up?'':' down');el.innerHTML='<div class="in"><div class="fc"></div><div class="fc bk"></div></div>'
+ $('#cards').append(el);nodes.set(c.id,el)
  }
- const any=c.direction==='any',arrow=A.arrow[c.color==='black'?'b':'w']
- el.innerHTML='<div class="in"><div class="fc">'+(up?art('cards/'+c.file+'.webp'):'')+'</div><div class="fc bk" data-set="'+(c.edition||'base')+'">'+(up?'':any?[0,90,180,270].map(a=>'<img alt="" style="position:absolute;width:54px;height:54px;transform:rotate('+a+'deg) translateX(30px)" src="'+arrow+'">').join(''):art(arrow))+'</div></div>'
+ // 只改变了的那一面。翻开时背面的箭头留着，翻到一半才不会先变成空白
+ const face=up?c.file:[c.edition,c.color,c.direction].join()
+ if(el.dataset.face!==face){
+ el.dataset.face=face
+ const [front,back]=el.firstChild.children
+ if(up)front.innerHTML=art('cards/'+c.file+'.webp')
+ else{
+ const arrow=A.arrow[c.color==='black'?'b':'w']
+ back.dataset.set=c.edition
+ back.innerHTML=c.direction==='any'?[0,90,180,270].map(a=>'<img alt="" style="position:absolute;width:54px;height:54px;transform:rotate('+a+'deg) translateX(30px)" src="'+arrow+'">').join(''):art(arrow)
+ }
+ }
+ const any=c.direction==='any'
  return {...c,up,el,dir:any?0:c.direction==='left'?1:-1}
 }
 function table(v){
@@ -113,6 +125,7 @@ function table(v){
  for(const [id,e] of nodes)if(!active.has(id)){e.remove();nodes.delete(id)}
  const reorder=rows=>NAMES.map((_,i)=>rows[seat(i)].map(card))
  G={match:snap.match,round:v.round,count:v.shop,hold:reorder(v.hands),pen:reorder(v.pen),shop:v.top?[card(v.top)]:[],from:local(v.from),to:local(v.to),fly:card(v.fly),mode:v.phase==='bind'?'write':v.phase,say:v.claim}
+ $('#say').textContent=v.phase==='named'?'它叫'+v.claim:['reveal','judge','appeal','vote'].includes(v.phase)?(v.fly.name?'这是'+v.fly.name:v.named?'它叫'+v.named:'看这张图'):''
  draw()
  if(old?.fly?.up&&G.fly&&!G.fly.up&&!matchMedia('(prefers-reduced-motion:reduce)').matches)G.fly.el.animate?.([{opacity:.4,scale:'.15 1'},{opacity:1,scale:'1 1'}],{duration:310})
  if(!old&&v.phase==='memo'&&!matchMedia('(prefers-reduced-motion:reduce)').matches)G.hold.flat().forEach((c,i)=>c.el.animate?.([{transform:'translate('+L.shop[0]+'px,'+L.shop[1]+'px) scale(.35)'},{transform:c.el.style.transform}],{duration:260,delay:i*90,fill:'backwards'}))
@@ -120,10 +133,9 @@ function table(v){
  $('#tag').className=$('#say').className=''
  if(v.claim&&v.to>=0)tag()
  if(['reveal','judge','appeal','vote'].includes(v.phase)){
- $('#say').textContent=v.fly.name?'这是'+v.fly.name:v.named?'它叫'+v.named:'看这张图'
  $('#say').className='on'
  }
- if(v.phase==='named'){$('#say').textContent='它叫'+v.claim;$('#say').className='on'}
+ if(v.phase==='named')$('#say').className='on'
 }
 const who=seats=>seats.length>3?'其他人':seats.map(i=>nm(local(i))).join('、')
 function controls(v,host){
@@ -151,7 +163,7 @@ function controls(v,host){
  case 'end':{
  const order=v.total.map((_,i)=>i).sort((i,j)=>v.total[i]-v.total[j])
  const winners=order.filter(i=>v.total[i]===v.total[order[0]])
- $('#end').innerHTML='<div class="w">'+art(A.crown[winners[0]])+'</div><h1>'+(winners.length>3?nm(local(winners[0]))+'等 '+winners.length+' 人':winners.map(i=>nm(local(i))).join('、'))+'戴上了真帽子</h1><p>留下的牌最少</p><ol>'+order.map((i,j)=>'<li style="--i:'+j+'"><div class="h">'+art(winners.includes(i)?A.crown[i]:A.hats[i])+'</div><span>'+nm(local(i))+'</span>'+v.total[i]+' 张</li>').join('')+'</ol><div class="row">'+(!party&&host?btn('START','再来一局')+btn('LOBBY','回房间'):party?'从派对房再开一局':'等房主决定下一局')+'</div>'
+ $('#end').innerHTML='<div class="w">'+art(A.crown[winners[0]])+'</div><h1>'+(winners.length>3?nm(local(winners[0]))+'等 '+winners.length+' 人':winners.map(i=>nm(local(i))).join('、'))+'戴上了真帽子</h1><p>留下的牌最少</p><ol class="'+(N>5?'many':'')+'">'+order.map((i,j)=>'<li style="--i:'+j+'"><div class="h">'+art(winners.includes(i)?A.crown[i]:A.hats[i])+'</div><span>'+nm(local(i))+'</span>'+v.total[i]+' 张</li>').join('')+'</ol><div class="row">'+(!party&&host?btn('START','再来一局')+btn('LOBBY','回房间'):party?'从派对房再开一局':'等房主决定下一局')+'</div>'
  $('#end').className='on';$('#end').onclick=()=>$('#end').getAnimations({subtree:true}).forEach(a=>a.finish())
  break
  }}

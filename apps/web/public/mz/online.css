@@ -36,3 +36,8 @@ summary{line-height:44px}
 #end .row{position:sticky;bottom:-22px;padding:10px 0 22px;margin-bottom:-22px;background:var(--back);flex-shrink:0}
 #menu article a{color:inherit}
 @media(max-height:500px){#say{font-size:25px;padding:3px 13px 5px}}
+.plain{min-width:44px}
+.seat.live .hat{transform:translate(-50%,-54%) scale(1.1)}
+#end ol.many{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+@media(max-height:700px) and (max-width:450px){#say{font-size:21px;padding:3px 12px 5px}#end .w{width:min(34vw,120px)}}
+@media(max-height:500px){#end .w{width:76px}#end ol{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}#end li{min-height:46px}#end p{margin-bottom:6px}#end{padding-top:10px}}

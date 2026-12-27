@@ -142,7 +142,7 @@ let N=5,HOLD=1,NAMES=[],G;const       $ = (s) => document.querySelector(s),
         return [
           x +
             mir(s) *
-              ((s ? 50 : 78) * (L.wide && !short ? (s ? 2.12 : 1.57) : 1) +
+              ((s ? (L.wide || W < 380 ? 50 : 54) : 78) * (L.wide && !short ? (s ? 2.12 : 1.57) : 1) +
                 i *
                   (s
                     ? L.wide && !short
@@ -250,8 +250,12 @@ let N=5,HOLD=1,NAMES=[],G;const       $ = (s) => document.querySelector(s),
       t.style.left = L.c[0] + "px";
       t.style.top = L.tagy + "px";
       const y = $("#say");
-      y.style.left = L.c[0] + "px";
-      y.style.top = L.c[1] - 90 * L.ck - 28 + "px";
+      // 揭晓的字：横屏放右边操作区上面；竖屏正上方坐着人时压住牌的白边，不盖那个人的名字和牌
+      const side = L.wide && L.H < 520,
+        crowded = N % 2 == 0 && (big || (!L.wide && L.H < 700));
+      y.style.fontSize = L.W < 380 && HOLD > 1 ? Math.max(14, Math.min(21, Math.floor((N > 4 ? 84 : 110) / (Array.from(y.textContent).length || 1)))) + "px" : "";
+      y.style.left = (side ? L.W - 152 : L.c[0]) + "px";
+      y.style.top = (side ? L.H - 126 : L.c[1] - 90 * L.ck + (crowded ? (big ? -1 : 18) : big ? -36 : L.W < 380 && HOLD > 1 ? -18 : -28)) + "px";
       const p = $("#p");
       p.style.cssText = "";
       for (const k in L.p) p.style[k] = L.p[k] + "px";
