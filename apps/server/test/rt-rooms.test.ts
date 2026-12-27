@@ -109,3 +109,12 @@ describe("大富翁联机房间", () => {
     go(0, { type: "START" }); const s = t.room.file.state!; expect(s.looks!.slice(0, 2)).toEqual([2, 5]); expect(new Set(s.looks).size).toBe(4); expect(s.players.every((P) => P.cash === 20000)).toBe(true); expect(s.mode.exact).toBe(true); no(0, { type: "LOOK", look: 1 }, "已经开始");
   });
 });
+
+it("抢先达标的金额同步到客人和对局，不能低于或等于开局资产", () => {
+  const { room, P, views } = table(2, 0, { end: "goal", cash: 10000, target: 34567 });
+  expect(room.snap(P[1]!.token).settings.target).toBe(34567);
+  expect(views[1]!.mode.target).toBe(34567);
+  for (const target of [10000, -1, 10001.5, "30000", Number.MAX_SAFE_INTEGER + 1])
+    expect(() => table(2, 0, { end: "goal", cash: 10000, target })).toThrow(/达标金额/);
+  expect(() => table(4, 0, { end: "goal", team: true, cash: 10000, target: 20000 })).toThrow(/达标金额/);
+});
