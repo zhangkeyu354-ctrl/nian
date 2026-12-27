@@ -35,3 +35,4 @@ summary{line-height:44px}
 #end h1{text-wrap:balance}
 #end .row{position:sticky;bottom:-22px;padding:10px 0 22px;margin-bottom:-22px;background:var(--back);flex-shrink:0}
 #menu article a{color:inherit}
+@media(max-height:500px){#say{font-size:25px;padding:3px 13px 5px}}
