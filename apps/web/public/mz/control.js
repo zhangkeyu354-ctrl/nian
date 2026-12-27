@@ -6,12 +6,17 @@ const seat=i=>(i+Math.max(me,0))%N
 const local=i=>i<0?-1:(i+N-Math.max(me,0))%N
 const btn=(type,label,more='',look='')=>`<button class="btn ${look}" data-action="${type}" ${more}>${label}</button>`
 const say=(x,sticky=false)=>{clearTimeout(errTimer);$('#msg').textContent=x;if(!sticky)errTimer=setTimeout(()=>$('#msg').textContent='',3400)}
+// 候场时上一下还没回音又点了别的（改完玩法马上发牌），排在后面接着做，不能悄悄丢掉；同一个按钮连点只算一次
+let doing='',queued=null
 async function go(a){
- if(locked)return
- locked=true
- try{const error=await send(a);if(error)say(error)}
- catch{say('没有收到回音，请重试')}
- finally{locked=false}
+ if(locked){if(!snap?.view&&(a.type!==doing||a.type==='SETTINGS'))queued=a.type==='SETTINGS'&&queued?.type==='SETTINGS'?{...a,settings:{...queued.settings,...a.settings}}:a;return}
+ locked=true;doing=a.type
+ let error
+ try{error=await send(a);if(error)say(error)}
+ catch{say('没有收到回音，请重试');error=true}
+ finally{locked=false;doing=''}
+ const next=queued;queued=null
+ if(next&&!error)go(next)
 }
 $('#bs').onclick=()=>window.openMenu?.()
 document.addEventListener('click',async e=>{

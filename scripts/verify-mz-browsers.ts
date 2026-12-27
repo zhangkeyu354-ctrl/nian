@@ -38,7 +38,7 @@ for(const p of [a,b]){
 await frame(a).locator('.guests>div').nth(1).waitFor()
 await frame(a).locator('summary').click()
 await frame(a).locator('select[name=edition]').selectOption(edition)
-await a.waitForTimeout(350)
+// 改完玩法马上发牌，中间不等：网慢时这一下曾被悄悄丢掉
 await button(a,'START').click()
 await button(a,'READY').waitFor({timeout:60000})
 await b.reload();await button(b,'READY').waitFor({timeout:60000})
