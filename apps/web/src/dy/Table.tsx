@@ -97,7 +97,7 @@ export function Table({ snap, me, go, busy, host, party }: { snap: DySnapshot; m
   const up = (e: Ptr) => { const s = start.current; if (!s || s.id !== e.pointerId) return; start.current = null; if (!s.on) return; swallow.current = true; setTimeout(() => { swallow.current = false; }, 60); setDrag(null); if (e.type === "pointercancel") return; const at = under(e.clientX, e.clientY - 20); if (at === "l" || at === "r") play({ type: "KEEP", side: at }); else if (at !== null) deckDo(at)?.go(); };
 
   /* ── 该说的话 ── */
-  const shine = frame?.shine ?? (!playing && step === "round" && v.last?.seat != null ? { seat: v.last.seat, proofs: v.last.proofs } : null), lit = new Set(shine?.proofs[0]?.at), on = playing ? frame?.who ?? v.active : step === "round" ? -1 : v.active, who = name(v.active), a = (k: number) => nameOf(k);
+  const shine = frame?.shine ?? ((!playing && step === "round" || frame?.cue === "win") && v.last?.seat != null ? { seat: v.last.seat, proofs: v.last.proofs } : null), lit = new Set(shine?.proofs[0]?.at), on = playing ? frame?.who ?? v.active : step === "round" ? -1 : v.active, who = name(v.active), a = (k: number) => nameOf(k);
   const target = sel !== null ? a(kindOf(sel)) : "";
   const say = ((): [string, string?] => {
     if (playing) return [frame?.note ? `${name(frame.note.seat)}${/^两只/.test(frame.note.text) ? "的" : ""}${frame.note.text}` : on === me ? "你的回合" : `${name(on)}的回合`];
