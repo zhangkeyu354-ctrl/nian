@@ -260,6 +260,8 @@ export function attachRose(io: Server, dir: string, max: number) {
     rooms,
     party,
     has: (code: string) => !!load(code),
+    // 没人在线时房间只在硬盘上，状态检查也要读得到
+    get: (code: string) => load(code),
     locate(code: string, token?: string | null) {
       const r = load(code);
       return !!r && (!token || r.players.some((p) => p.token === token));
