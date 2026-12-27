@@ -21,7 +21,7 @@ export const ROUNDS: Record<number, number> = { 2: 50, 3: 45, 4: 40, 5: 35, 6: 3
 /** 短局轮数 */
 export const SHORT = 16;
 
-export interface Mode { /** 局长：短、标准、长 */ len?: "short" | "normal" | "long"; /** 两人一队（人数要是 4、6、8） */ team?: boolean; /** 每人在哪队，没给就是坐对面的两个人一队 */ teams?: number[]; /** 先到目标资产就赢 */ goal?: boolean; target?: number | null; /** 破产出局，打到剩一个 */ knock?: boolean; /** 角色技能 */ roles?: boolean; /** 开局每人多少钱，没给就是 RULES.cash */ cash?: number; /** 神仙、随从、怪人、宝箱、礼物箱要正好停在那格才算；没有就是路过也算 */ exact?: boolean }
+export interface Mode { /** 局长：短、标准、长 */ len?: "short" | "normal" | "long"; /** 两人一队（人数要是 4、6、8） */ team?: boolean; /** 每人在哪队，没给就是坐对面的两个人一队 */ teams?: number[]; /** 先到目标资产就赢 */ goal?: boolean; garage?: boolean; target?: number | null; /** 破产出局，打到剩一个 */ knock?: boolean; /** 角色技能 */ roles?: boolean; /** 开局每人多少钱，没给就是 RULES.cash */ cash?: number; /** 神仙、随从、怪人、宝箱、礼物箱要正好停在那格才算；没有就是路过也算 */ exact?: boolean }
 export interface Regret { text: string; cash?: number; tile?: TileId }
 export interface Player {
   cash: number; dep: number; loan: number; pt: number; pos: TileId; cards: CardId[]; stocks: number[]; /** 手里每家股票一共花了多少钱买的，算买入价用；送的按当时股价算。老存档没有 */ paid?: number[];
@@ -47,6 +47,7 @@ export type Pend =
 type Task = { t: "turn" } | { t: "step"; left: number } | { t: "land" } | { t: "end" } | { t: "pend"; pend: Pend };
 export interface Ev { k: string; p?: number; text?: string; [x: string]: unknown }
 export interface State {
+  vehicleBought?: boolean;
   /** 股市：上一轮的收盘价、红黑卡还剩几轮（正是涨，负是跌）、这一轮客人付了多少、上一位老板、这一轮因为换老板跳过没有、股价为什么变。以前开的局没有，用到时补上 */ mkt?: { base: number[]; trend: number[]; biz: number[]; boss: number[]; jump: boolean[]; why: string[]; /** 这一轮各公司名下的街净盖了几层 */ work?: number[]; /** 这一轮大家净买了几股 */ flow?: number[]; /** 每家这一轮的生意会赚多少，轮末才公布；联机时没资格知道的是 null */ next?: (number | null)[]; /** 这一轮停在公司、打听到消息的人 */ heard?: number[][] }; /** 预告过的公共事件：第几轮结束时来、落在哪条街或哪块地 */ soon?: { id: NewsId; at: number; street?: number; tile?: TileId } | null; /** 这一局来过的公共事件 */ told?: NewsId[]; /** 双十一还剩几轮 */ eleven?: number;
   n: number; map: number; mode: Mode; rounds: number; round: number; /** 从出手顺序的第几个开始，每轮都一样 */ first: number; /** 12-24 以前开的局每轮往后轮一个，没有这一项的照旧打完 */ fixed?: boolean; /** 出手顺序，没有就按座位 */ order?: number[]; idx: number; cur: number; seed: number; over: boolean;
   players: Player[]; props: Record<TileId, Prop>; blocks: Record<TileId, "block" | "mine">; gods: Record<TileId, GodId>; pets: Record<TileId, PetId>; npcs: Record<TileId, NpcId>; coins: Record<TileId, number>; chests: TileId[]; /** 礼物箱，里面是一张道具 */ gifts: TileId[]; /** 在外面走的恶人：替谁干活、在哪、走了几步 */ crooks: { id: CrookId; by: number; pos: TileId; n: number }[]; dest: TileId;
@@ -150,6 +151,24 @@ export function inReach(s: State, p: number, id: CardId): TileId[] {
 export const sweepable = (s: State, p: number) => ahead(s.players[p].pos, 10, s).filter((t) => s.blocks[t] || s.npcs[t] || s.gods[t]);
 /** 从某格往前（back 是往后）走 1 到 max 步能到的格子，每条路都算。 */
 export function ahead(from: TileId, max: number, s?: State, back = false): TileId[] { const out = new Set<TileId>(); let f = [from]; for (let i = 0; i < max; i++) { f = [...new Set(f.flatMap((t) => (s ? nextOf(s, t, back) : TILES[t].next)))]; f.forEach((t) => out.add(t)); } return [...out]; }
+// 随身店比地图店贵。单程车只改变本次骰子的候选点数，不改变玩家原有车辆。
+export const VEHICLES = [
+  { id: "bike", name: "折叠单车", cost: 14, faces: [1, 2, 3], car: 0 },
+  { id: "bus", name: "快线巴士", cost: 26, faces: [4, 5, 6], car: 0 },
+  { id: "spring", name: "弹跳车", cost: 22, faces: [2, 4, 6], car: 0 },
+  { id: "moto", name: CARD.moto.name, cost: CARD.moto.cost + 80, faces: [], car: 2 },
+  { id: "car", name: CARD.car.name, cost: CARD.car.cost + 90, faces: [], car: 3 },
+];
+export function vehicleError(s: State, p: number, v: typeof VEHICLES[number]) {
+  if (!s.mode.garage) return "载具商店未开启";
+  if (s.over || s.cur !== p || s.pend?.k !== "act" || s.pend.p !== p) return "请在自己掷骰前购买";
+  const P = s.players[p];
+  if (s.vehicleBought) return "本回合已购买";
+  if (P.stay || P.turtle) return "停留或龟速时不能购车";
+  if (v.car && P.car >= v.car) return "已有同级或更好的车";
+  if (P.pt < v.cost) return "点券不足";
+  return null;
+}
 export const maxDice = (P: Player) => (P.car || 1);
 export const handCap = (_: Player) => RULES.hand;
 export const leader = (s: State) => s.players.map((_, i) => i).sort((a, b) => (s.players[a].out && s.players[b].out ? s.players[b].out - s.players[a].out : 0) || +!!s.players[a].out - +!!s.players[b].out || standing(s, b) - standing(s, a) || worth(s, b) - worth(s, a));
@@ -347,17 +366,17 @@ function run(s: State) {
   }
 }
 function turn(s: State) {
-  s.cur = seatAt(s, lead(s) + s.idx); const p = s.cur, P = s.players[p]; s.offered = s.asked = false; s.quota = 2; s.todo = [{ t: "end" }]; if (P.out) return;
+  s.cur = seatAt(s, lead(s) + s.idx); const p = s.cur, P = s.players[p]; if (s.mode.garage) s.vehicleBought = false; s.offered = s.asked = false; s.quota = 2; s.todo = [{ t: "end" }]; if (P.out) return;
   ev(s, "turn", { p, round: s.round });
   if (P.pet?.id === "cat") gain(s, p, 100, "pet"); if (P.pet?.id === "slime") P.pet.n = Math.min(1200, P.pet.n + 80);
   if (P.stuck > 0) { P.stuck--; stat(P, "skipped"); ev(s, "skip", { p, text: `跳过这回合：${P.why ? P.why + "，" : ""}${P.where === "jail" ? "在坐牢" : P.where === "trip" ? "在外面旅游" : P.where === "hotel" ? "在酒店住着" : "在住院"}，${P.stuck ? `还要跳过 ${P.stuck} 回合` : "下回合就能走"}` }); return; }
   P.where = null; if (asleep(P)) { ev(s, "skip", { p, text: "中了梦游卡，这回合自己乱走，不能操作" }); roll(s, p, 1 + Math.floor(rnd(s) * maxDice(P))); return; }
   s.pend = { k: "act", p };
 }
-function roll(s: State, p: number, k: number) {
+function roll(s: State, p: number, k: number, faces?: number[]) {
   const P = s.players[p]; let n: number;
   if (P.stay) { P.stay = false; n = 0; s.lastDice = []; ev(s, "note", { p, text: "停留卡生效，在原地再停一次" }); s.steps = 0; s.todo.push({ t: "land" }); return; }
-  if (P.turtle) { P.turtle--; n = 1; s.lastDice = [1]; ev(s, "note", { p, text: `乌龟卡生效，只走 1 步${P.turtle ? `，还有 ${P.turtle} 回合` : ""}` }); } else { s.lastDice = Array.from({ length: k }, () => 1 + Math.floor(rnd(s) * 6)); n = s.lastDice.reduce((a, b) => a + b, 0); }
+  if (P.turtle) { P.turtle--; n = 1; s.lastDice = [1]; ev(s, "note", { p, text: `乌龟卡生效，只走 1 步${P.turtle ? `，还有 ${P.turtle} 回合` : ""}` }); } else { s.lastDice = faces ? [faces[Math.floor(rnd(s) * faces.length)]] : Array.from({ length: k }, () => 1 + Math.floor(rnd(s) * 6)); n = s.lastDice.reduce((a, b) => a + b, 0); }
   s.steps = n; ev(s, "roll", { p, dice: s.lastDice, n, text: P.back ? "倒着走" : undefined }); s.todo.push({ t: "step", left: n });
 }
 function hold(s: State, p: number) { const P = s.players[p]; if (P.god && --P.god.left <= 0) { const g = GOD[P.god.id]; P.god = null; if (g.turn && Object.keys(s.gods).length < 4) { s.gods[spot(s)] = g.turn; ev(s, "note", { p, text: `${g.name}走了，变成${GOD[g.turn].name}落在路上` }); } else ev(s, "note", { p, text: `${g.name}走了` }); } if (P.truck > 0) P.truck--; P.back = false; P.sleep = Math.max(0, +P.sleep - 1); if (P.task) { checkTask(s, p); if (P.task && --P.task.left <= 0) { P.task = null; ev(s, "note", { p, text: "任务超时了" }); } } }
@@ -657,6 +676,7 @@ const free = (s: State, t: TileId) => !!s.props[t] && !s.props[t].mort && !inPla
 /** 执行一个操作；不合法时返回错误文字，状态不变。 */
 export function apply(s: State, by: number, x: Action): string | null {
   const d = s.pend, P = s.players[by]; if (!d || s.over) return "现在不能操作"; if (!P) return "没有这个玩家"; if (P.out) return "你已经出局了";
+  if (x.a === "vehicle" && d.k !== "act") return "请在自己掷骰前购买";
   if (x.a === "say" || SIDE.has(x.a) && !(d.k === "mini" || d.k === "shop" && x.a === "sell")) { s.ev = []; return side(s, by, x); }
   if (x.a === "offer") { if (d.k !== "act") return "等这一步做完再谈"; s.ev = []; return offerLot(s, by, x); }
   if (d.p >= 0 ? d.p !== by : !waiting(s).includes(by)) return "还没轮到你"; s.ev = [];
@@ -785,6 +805,18 @@ function offerLot(s: State, by: number, x: Action): string | null {
 function act(s: State, by: number, x: Action, d: Pend): string | null {
   const P = s.players[by];
   switch (x.a) {
+    case "vehicle": {
+      const v = VEHICLES.find((item) => item.id === x.id);
+      if (!v) return "没有这种车";
+      const error = vehicleError(s, by, v);
+      if (error) return error;
+      P.pt -= v.cost;
+      s.vehicleBought = true;
+      ev(s, "note", { p: by, text: `花 ${v.cost} 点券${v.car ? "买下" : "搭乘"}${v.name}` });
+      if (v.car) P.car = v.car;
+      else { s.pend = null; roll(s, by, 1, v.faces); run(s); }
+      return null;
+    }
     case "roll": if (!P.turtle && !P.stay && (!Number.isInteger(x.dice) || x.dice < 1 || x.dice > maxDice(P))) return "骰子数不对"; s.pend = null; roll(s, by, x.dice); run(s); return null;
     case "borrow": {
       if (s.asked) return "每回合只能借一次"; const L = s.players[x.to], F = RULES.friendLoan; if (!L || L.out || x.to === by) return "选一个人"; if (![500, 1000, 2000].includes(x.n) || !F.rates.includes(x.rate)) return "数目不对"; if (s.debts.some((q) => q.from === by)) return "先还清上一笔"; if (L.cash < x.n) return "对方没这么多现金";

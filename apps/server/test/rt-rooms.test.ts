@@ -118,3 +118,11 @@ it("抢先达标的金额同步到客人和对局，不能低于或等于开局�
     expect(() => table(2, 0, { end: "goal", cash: 10000, target })).toThrow(/达标金额/);
   expect(() => table(4, 0, { end: "goal", team: true, cash: 10000, target: 20000 })).toThrow(/达标金额/);
 });
+
+it("随身载具商店默认关闭，房主开启后同步客人和游戏", () => {
+  expect(table(2,0).views[0]!.mode.garage).toBe(false);
+  const { room, P, views } = table(2,0,{garage:true});
+  expect(room.snap(P[1]!.token).settings.garage).toBe(true);
+  expect(views[1]!.mode.garage).toBe(true);
+  expect(()=>table(2,0,{garage:"yes"})).toThrow(/设置无效/);
+});

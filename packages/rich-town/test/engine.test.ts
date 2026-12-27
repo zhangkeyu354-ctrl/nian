@@ -350,3 +350,55 @@ describe("股市", () => {
     expect(n).toBe(s.rounds - 1);
   }, 30000);
 });
+
+describe("随身载具商店", () => {
+  const shop = (garage = true) => {
+    const s = begin(2, 5, { first: 0, mode: { garage } });
+    clean(s);
+    s.players[0].pt = 500;
+    return s;
+  };
+  const buy = (s: State, id: string, p = 0) => apply(s, p, { a: "vehicle", id, cost: 0 });
+  it("关店、冒用别人的回合、未知商品、点券不足和移动限制都不能买", () => {
+    expect(buy(shop(false), "bike")).toMatch(/未开启/);
+    const s = shop(), P = s.players[0];
+    expect(buy(s, "bike", 1)).toMatch(/轮到/);
+    expect(buy(s, "remote")).toMatch(/没有/);
+    P.stay = true; expect(buy(s, "bike")).toMatch(/停留/);
+    P.stay = false; P.turtle = 1; expect(buy(s, "bus")).toMatch(/龟速/);
+    expect(P.pt).toBe(500);
+    P.turtle = 0; P.pt = 13; expect(buy(s, "bike")).toMatch(/不足/);
+    expect(P.pt).toBe(13);
+  });
+  it("按服务端售价装备，不能连买、降级或重复装备，下一位重置", () => {
+    const s = shop(), P = s.players[0];
+    expect(buy(s, "moto")).toBeNull();
+    expect([P.pt, maxDice(P)]).toEqual([340, 2]);
+    expect(buy(s, "car")).toMatch(/已购买/);
+    expect(buy(s, "bus")).toMatch(/已购买/);
+    expect(apply(s, 0, { a: "roll", dice: 2 })).toBeNull();
+    for (let i=0; i<100 && s.cur===0; i++) {
+      const p=next(s); expect(apply(s,p,botAct(s,p))).toBeNull();
+    }
+    expect(s.cur).toBe(1);
+    expect(s.vehicleBought).toBe(false);
+    const t = shop(); t.players[0].car=3;
+    expect(buy(t, "moto")).toMatch(/已有/);
+    expect(buy(t, "car")).toMatch(/已有/);
+  });
+  it("单程仅掷指定范围的一颗，立即出发，不叠加或替换原车", () => {
+    for (const [id, faces] of Object.entries({bike:[1,2,3],bus:[4,5,6],spring:[2,4,6]})) {
+      const seen = new Set<number>();
+      for (let seed=1;seed<=32;seed++) {
+        const s=shop(); s.seed=seed; s.players[0].car=3;
+        expect(buy(s,id)).toBeNull();
+        const roll=s.ev.find(e=>e.k==="roll")!;
+        seen.add(Number(roll.n));
+        expect(roll.dice).toEqual([roll.n]);
+        expect(s.players[0].car).toBe(3);
+        expect(buy(s,id)).not.toBeNull();
+      }
+      expect([...seen].sort()).toEqual(faces);
+    }
+  });
+});
