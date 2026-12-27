@@ -1,0 +1,29 @@
+﻿<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>夜场 · 牌桌试演</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#2b1a1f;background:#17453b;font:16px system-ui}
+main{max-width:500px;margin:auto;height:100dvh;min-height:540px;display:grid;grid-template-rows:auto 1fr auto;background:conic-gradient(from 45deg,#dd9883 25%,#e6a894 0 50%,#dd9883 0 75%,#e6a894 0) 0 0/76px 76px}
+header,footer,article{background:#fbf1dd;text-align:center;padding:16px}header{display:flex;justify-content:space-between;border-bottom:3px solid #17453b}
+section{display:grid;align-content:space-evenly;text-align:center}aside{display:flex;justify-content:space-around}
+figure{position:relative;margin:0;font-weight:bold}i{display:inline-block;width:1em;height:1em;background:url(art.png) var(--x,0%) var(--y,0%)/300% 200%;vertical-align:middle;font-size:min(16vh,110px)}
+.guest{--y:100%}.raised{position:absolute;left:50%;top:-5%;transform:translateX(-50%);font-size:min(14vh,96px);animation:lift .5s}
+@keyframes lift{from{opacity:0;transform:translate(-50%,50%)}}
+figcaption{background:#fbf1dd;padding:4px 10px}article{margin:auto;width:86%;border-block:2px solid #2b1a1f;line-height:1.7}
+strong,button{font:bold 19px SimSun,serif}button{background:#17453b;color:#fbf1dd;border:none;border-radius:6px;padding:14px 12px;flex:1}button:active{transform:translateY(2px)}nav{display:flex;gap:8px;margin-top:12px}.red{background:#c9362b}
+b{display:inline-block;width:16px;height:7px;background:#dfa52b;border:1px solid #2b1a1f;border-radius:50%;vertical-align:middle;margin:0 4px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<main><header><strong>夜场　/　试演</strong><span>第三幕　·　表态</span></header><section></section><footer></footer></main>
+<script>
+const masks=['法官','国王','骗徒','寡妇']
+function icon(n,c=''){return '<i class="'+c+'" style="--x:'+n%3*50+'%;--y:'+Math.floor(n/3)*100+'%" aria-label="'+(masks[n]||'客人')+'"></i>'}
+function seat(n,name,m,count){return '<figure>'+icon(n,'guest')+(m==null?'':icon(m,'raised'))+'<figcaption>'+name+'　<b style="box-shadow:'+Array.from({length:count-1},(_,i)=>'0 -'+(i+1)*2+'px #dfa52b').join(',')+'"></b>'+count+'</figcaption></figure>'}
+function draw(choice){
+const done=choice!==undefined
+document.querySelector('section').innerHTML='<aside>'+seat(4,'小月',done?0:1,6)+seat(5,'阿川',1,8)+'</aside><article aria-live="polite">'+(done?'<strong>小月是法官，阿川是国王</strong><br>'+(choice?'你也举起了国王面具':'你让过了'):'<strong>小月说「我是国王」</strong><br>阿川举起了同一张面具')+'</article><aside>'+seat(5,'我',done?2:null,5)+'</aside>'
+document.querySelector('header span').textContent='第三幕　·　'+(done?'揭晓':'表态')
+document.querySelector('footer').innerHTML=done?'试演结束<nav><button onclick="draw()">重新试演</button></nav>':'轮到你了，是否也要举起国王面具？<nav><button onclick="draw(false)">让过</button><button class="red" onclick="draw(true)">我才是国王！</button></nav>'
+}
+draw()
+</script>
+
