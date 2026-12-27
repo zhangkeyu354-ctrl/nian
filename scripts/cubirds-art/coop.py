@@ -16,7 +16,7 @@ def mix(a, b, t):
 def clear():
     bpy.ops.wm.read_factory_settings(use_empty=True); mats.clear()
 
-def studio(px, py, width, at=(0, 0, 0), tilt=6, samples=64, alpha=False, key=.88, world="#dfe6f2", amb=.72, exposure=0.0):
+def studio(px, py, width, at=(0, 0, 0), tilt=6, samples=64, alpha=False, key=.88, world="#dfe6f2", amb=.72, exposure=0.0, soft=False):
     """正交相机，左上一盏暖的大柔光，右边冷补光，背后一条轮廓光"""
     s = bpy.context.scene; s.render.engine = "CYCLES"; c = s.cycles
     c.device = "CPU"; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .03; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"
@@ -27,7 +27,7 @@ def studio(px, py, width, at=(0, 0, 0), tilt=6, samples=64, alpha=False, key=.88
     t = math.radians(90 - tilt); o.rotation_euler = (t, 0, 0); o.location = Vector(at) + Vector((0, -math.sin(t), math.cos(t))) * 40
     w = bpy.data.worlds.new("w"); s.world = w; w.use_nodes = True; bg = w.node_tree.nodes["Background"]; bg.inputs[0].default_value = (*lin(world), 1); bg.inputs[1].default_value = amb
     def area(x, y, z, size, e, col):
-        d = bpy.data.lights.new("a", "AREA"); d.energy = e * key; d.size = size; d.color = lin(col); q = link(bpy.data.objects.new("a", d)); q.location = Vector(at) + Vector((x, y, z)); q.rotation_euler = (-Vector((x, y, z))).to_track_quat("-Z", "Y").to_euler()
+        d = bpy.data.lights.new("a", "AREA"); d.energy = e * key; d.size = size; d.shape = "DISK" if soft else "SQUARE"; d.color = lin(col); q = link(bpy.data.objects.new("a", d)); q.location = Vector(at) + Vector((x, y, z)); q.rotation_euler = (-Vector((x, y, z))).to_track_quat("-Z", "Y").to_euler()
     area(-4.5, -6, 6.5, 3.2, 1500, "#fff0d8"); area(6, -5, 1.5, 5, 420, "#dbe6ff"); area(2.5, 5, 6, 3, 760, "#fff6e6")
     return s
 

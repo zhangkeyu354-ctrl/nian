@@ -53,6 +53,8 @@
     "verify:hg-ring": "tsx scripts/verify-hg-ring.ts",
     "verify:hg-looks": "tsx scripts/verify-hg-looks.ts",
     "verify:hg-stuck": "tsx scripts/verify-hg-stuck.ts",
+    "verify:dy-stuck": "tsx scripts/verify-dy-stuck.ts",
+    "verify:dy-browsers": "tsx scripts/verify-dy-browsers.ts",
     "verify:fn-stuck": "tsx scripts/verify-fn-stuck.ts",
     "verify:fn-browsers": "tsx scripts/verify-fn-browsers.ts",
     "verify:tg-browsers": "tsx scripts/verify-tg-browsers.ts",
