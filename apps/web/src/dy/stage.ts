@@ -34,7 +34,7 @@ export function framesOf(b: Beat, a: Look, name: (i: number) => string, played: 
       /* 自己挪的已经在手里预览过了，不再退回去演一遍 */ if (b.seat !== me) put({ ms: 340, cue: "tap", grab: [b.card], actor }, {}); const r = a.rows[b.row].filter(c => c !== b.card); r.splice(b.to, 0, b.card);
       put({ ms: BEAT.shift - (b.seat !== me ? 340 : 0), cue: "slide", grab: [b.card], actor, note: { seat: b.seat, text: "挪了一张" } }, { rows: row(b.row, r) }); break;
     }
-    case "swap": put({ ms: 340, cue: "tap", grab: [b.card, b.monkey] }, {}); put({ ms: BEAT.swap - 340, cue: "swap", grab: [b.card, b.monkey], note: { seat: b.seat, text: `猴子换走${nameOf(kindOf(b.card))}` } }, { rows: a.rows.map(r => r.map(c => c === b.card ? b.monkey : c === b.monkey ? b.card : c)) }); break;
+    case "swap": put({ ms: 340, cue: "tap", grab: [b.card, b.monkey] }, {}); put({ ms: BEAT.swap - 340, cue: "swap", grab: [b.card, b.monkey], note: { seat: b.seat, text: `用猴子换走${nameOf(kindOf(b.card))}` } }, { rows: a.rows.map(r => r.map(c => c === b.card ? b.monkey : c === b.monkey ? b.card : c)) }); break;
     case "guess":
       put({ ms: 700, cue: "say", call: PARROT, actor, banner: { text: `我猜是${nameOf(b.kind)}`, kind: b.kind } }, {});
       put({ ms: BEAT.guess - 700, cue: b.hit ? "good" : "bad", from: "deck-" + b.deck, banner: { text: b.hit ? "猜中了，再打一张" : `没猜中，是${nameOf(kindOf(b.card))}`, kind: kindOf(b.card), tone: b.hit ? "good" : "bad" } }, { held: b.card, decks: deck(b.deck, -1) }); break;

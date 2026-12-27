@@ -52,7 +52,7 @@ const names = Object.keys(cases).filter(k => !only || only.includes(k)), browser
 async function one(name: string, i: number) {
   const c = cases[name], port = first + i, from = Date.now(); let p: Page | undefined;
   try {
-    mkdirSync(join(dir, String(port), "dy"), { recursive: true }); const code = room(join(dir, String(port), "dy"), LOOKS.三人(), true); await serve(port);
+    mkdirSync(join(dir, String(port), "dy"), { recursive: true }); const code = room(join(dir, String(port), "dy"), LOOKS.四人(), true); await serve(port);
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), t: Trick = { mute: false, noJoin: false, ws: null }; p = await ctx.newPage(); const errors: string[] = []; p.on("pageerror", e => errors.push((e.stack ?? e.message).slice(0, 200)));
     await p.addInitScript("globalThis.__name = f => f"); await p.addInitScript(([k, v]) => localStorage.setItem(k, v), ["dy-seat-" + code, "seat-token-" + code + "0"]); if (c.init) await p.addInitScript(c.init);
     await p.routeWebSocket(/socket\.io/, ws => { t.ws = ws; const up = ws.connectToServer(); ws.onMessage(m => { if (t.noJoin && String(m).includes("dy:join")) return; up.send(m); }); up.onMessage(m => { if (t.mute && /^4[23]/.test(String(m))) return; ws.send(m); }); });
