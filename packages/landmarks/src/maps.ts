@@ -64,7 +64,7 @@ export const MAPS = {
   ],
 } as const;
 
-/** 公开照片和规则书里能看清的 52 张原版地形（交接包 V2 到 V8 抄录，按 12 种摆法去重）。原版整副 150 张没有公开，凑不齐。只用地形，起始词另抽。 */
+/** 公开照片和规则书里能看清的 54 张原版地形（交接包 V2 到 V9 抄录，按 12 种摆法去重）。原版整副 150 张没有公开，凑不齐。只用地形，起始词另抽。 */
 export const SAMPLES = {
   easy: [
     "....ccag..t.wwg.t.tt...ss.g..scx..w..", // official-de-setup-green
@@ -93,6 +93,7 @@ export const SAMPLES = {
     "..t..gwx..ctt...ss.ct..swac..wg.....g", // de-bonbon
     "w...wg.g..s.xcgss..a.t.t.cw..tt.....c", // nl-beer
     "g....tcs..a.ss.wtwtt...wg.g..ccx.....", // nez-dirty
+    "..gc.g...xwttt..w.assc.c.w.s.gt......", // pl-palec
   ],
   standard: [
     "gt.ggw.x..cwctc.act.g.t.wts.w.ss.ct..", // cn-photo-yellow
@@ -123,5 +124,6 @@ export const SAMPLES = {
     ".gjjc.b.a.bj..b...c.sb....ss.gcjc..cc", // dt2025-sandwich
     "cgb....cj.c.c.cj.b...bb.ssc...sjgj..a", // gbg2025-course
     "bj.cj...b.j...gccb..cacs....ssj.g.b.c", // nez-care
+    ".c..c..bcb.c.sbjg..csj....sj.abjcg...", // zx-kohle
   ],
 } as const;
