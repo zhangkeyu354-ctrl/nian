@@ -142,7 +142,7 @@ let N=5,HOLD=1,NAMES=[],G;const       $ = (s) => document.querySelector(s),
         return [
           x +
             mir(s) *
-              ((s ? 50 : 78) * (L.wide && !short ? (s ? 1.72 : 1.5) : 1) +
+              ((s ? 50 : 78) * (L.wide && !short ? (s ? 2.12 : 1.57) : 1) +
                 i *
                   (s
                     ? L.wide && !short
@@ -335,3 +335,4 @@ let N=5,HOLD=1,NAMES=[],G;const       $ = (s) => document.querySelector(s),
           `<div class="print" style="left:${x}%;top:${y}%;width:${s}px;transform:rotate(${r}deg)">${art(A.pics[k])}</div>`,
       )
       .join("");
+
