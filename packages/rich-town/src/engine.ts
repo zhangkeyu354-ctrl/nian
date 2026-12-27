@@ -21,7 +21,7 @@ export const ROUNDS: Record<number, number> = { 2: 50, 3: 45, 4: 40, 5: 35, 6: 3
 /** 短局轮数 */
 export const SHORT = 16;
 
-export interface Mode { /** 局长：短、标准、长 */ len?: "short" | "normal" | "long"; /** 两人一队（人数要是 4、6、8） */ team?: boolean; /** 每人在哪队，没给就是坐对面的两个人一队 */ teams?: number[]; /** 先到目标资产就赢 */ goal?: boolean; /** 破产出局，打到剩一个 */ knock?: boolean; /** 角色技能 */ roles?: boolean; /** 开局每人多少钱，没给就是 RULES.cash */ cash?: number; /** 神仙、随从、怪人、宝箱、礼物箱要正好停在那格才算；没有就是路过也算 */ exact?: boolean }
+export interface Mode { /** 局长：短、标准、长 */ len?: "short" | "normal" | "long"; /** 两人一队（人数要是 4、6、8） */ team?: boolean; /** 每人在哪队，没给就是坐对面的两个人一队 */ teams?: number[]; /** 先到目标资产就赢 */ goal?: boolean; target?: number | null; /** 破产出局，打到剩一个 */ knock?: boolean; /** 角色技能 */ roles?: boolean; /** 开局每人多少钱，没给就是 RULES.cash */ cash?: number; /** 神仙、随从、怪人、宝箱、礼物箱要正好停在那格才算；没有就是路过也算 */ exact?: boolean }
 export interface Regret { text: string; cash?: number; tile?: TileId }
 export interface Player {
   cash: number; dep: number; loan: number; pt: number; pos: TileId; cards: CardId[]; stocks: number[]; /** 手里每家股票一共花了多少钱买的，算买入价用；送的按当时股价算。老存档没有 */ paid?: number[];
@@ -427,7 +427,8 @@ export function goalDone(s: State, p: number): boolean {
 }
 /** 开局的钱比标准多多少；抢先达标的目标和存钱任务跟着加，不然一开局就赢了。 */
 const extraCash = (m: Mode) => (m.cash ?? RULES.cash) - RULES.cash;
-export const targetOf = (m: Mode) => (RULES.target + extraCash(m)) * (m.team ? 2 : 1);
+export const startingWorth = (m: Mode) => (m.cash ?? RULES.cash) * (m.team ? 2 : 1);
+export const targetOf = (m: Mode) => m.target ?? (RULES.target + extraCash(m)) * (m.team ? 2 : 1);
 export const goalText = (s: State, p: number) => { const g = s.players[p].goal; return g === "cash" ? `结束时现金加存款有 ${12000 + extraCash(s.mode)} 元` : GOALS.find((x) => x.id === g)!.text; };
 const TITLES: [string, string, (P: Player) => number][] = [
   ["最惨房客", "付租最多", (P) => P.stat["-rent"] ?? 0], ["赌神", "二十一点和赛马赢最多点券", (P) => P.stat.bjWin ?? 0], ["包工头", "加盖最多", (P) => P.stat.built ?? 0], ["小游戏之王", "小游戏赢最多", (P) => P.stat.miniWin ?? 0],

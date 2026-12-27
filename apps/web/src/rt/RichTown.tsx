@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {LOOKS,MAPS,ROLE,RULES,ROUNDS,SHORT,targetOf,teamCount,teamSeats} from "../../../../packages/rich-town/src/index.ts";
+import {LOOKS,MAPS,ROLE,RULES,ROUNDS,SHORT,startingWorth,targetOf,teamCount,teamSeats} from "../../../../packages/rich-town/src/index.ts";
 import type {RichAction,RichFull,RichSettings,RichSnapshot} from "../../../../packages/shared/src/rich-town-protocol.ts";
 import type {Board} from "../../../../packages/rich-town/trial/main.ts";
 import {TokenRoomLifecycle} from "../TokenRoomLifecycle.tsx";
@@ -9,7 +9,7 @@ import "./rt.css";
 
 const END:Record<RichSettings["end"],[string,string]>={round:["比总资产","打满轮数，总资产最多的赢"],goal:["抢先达标",""],knock:["破产出局","没钱付账就出局，剩最后一个赢；打满 65 轮就比总资产"]};
 const yuan=(n:number)=>n.toLocaleString("en-US");
-const winBy=(g:RichSettings)=>g.end==="goal"?`${g.team?"两人合计":"谁的"}总资产先到 ${yuan(targetOf({cash:g.cash,team:g.team}))} 元${g.team?"就赢":"谁赢"}`:END[g.end][1];
+const winBy=(g:RichSettings)=>g.end==="goal"?`${g.team?"两人合计":"谁的"}总资产先到 ${yuan(targetOf(g))} 元${g.team?"就赢":"谁赢"}`:END[g.end][1];
 const rounds=(g:RichSettings,n:number,len=g.len)=>len==="short"?SHORT:len==="long"?Math.round((ROUNDS[n]??ROUNDS[4])*1.5):ROUNDS[n]??ROUNDS[4];
 declare const __HALL_COVER_V__:Record<string,string>;
 const WIDE="/assets/hall/rt-wide.webp"+(typeof __HALL_COVER_V__!=="undefined"&&__HALL_COVER_V__["rt-wide"]?"?v="+__HALL_COVER_V__["rt-wide"]:"");
@@ -47,6 +47,25 @@ function Invite({code,party}:{code:string;party:boolean}){
   {note&&<small role="status">{note}{note.startsWith("复制不了")&&<><br/><span className="rt-link">{link}</span></>}</small>}
  </div>
 }
+function TargetPicker({g,busy,set}:{g:RichSettings;busy:boolean;set:(v:Partial<RichSettings>)=>void}){
+ const [draft,edit]=useState<string|null>(null);
+ const amount=Number(draft),min=startingWorth(g);
+ const valid=/^[0-9]+$/.test(draft??"")&&Number.isSafeInteger(amount)&&amount>min;
+ return <div className="rt-pick" role="group" aria-label="达标金额">
+  <span>达标金额</span><div>
+   <button type="button" disabled={busy} aria-pressed={g.target==null} onClick={()=>set({target:null})}>自动</button>
+   <button type="button" disabled={busy} aria-pressed={g.target!=null} onClick={()=>edit(String(targetOf(g)))}>自定义</button>
+  </div>
+  {draft!==null&&<Sheet title={g.team?"全队达标金额":"个人达标金额"} close={()=>edit(null)}>
+   <form onSubmit={e=>{e.preventDefault();if(valid&&!busy){set({target:amount});edit(null)}}}>
+    <label>总资产（元）<input autoFocus inputMode="numeric" value={draft} onFocus={e=>e.target.select()} onChange={e=>edit(e.target.value)} aria-invalid={!valid}/></label>
+    <p>请输入大于 {yuan(min)} 元的整数。分队时按两人合计计算。</p>
+    <button type="submit" disabled={busy||!valid}>确定</button>
+   </form>
+  </Sheet>}
+ </div>
+}
+
 function Pick<T extends string|number|boolean>({label,value,options,disabled,change}:{label:string;value:T;options:[T,string][];disabled:boolean;change:(v:T)=>void}){
  return <div className="rt-pick" role="group" aria-label={label}><span>{label}</span><div>{options.map(([v,t])=><button key={String(v)} type="button" aria-pressed={v===value} disabled={disabled&&v!==value} onClick={()=>{if(!disabled&&v!==value)change(v)}}>{t}</button>)}</div></div>
 }
@@ -120,8 +139,9 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
       {g&&host&&<div className="rt-set">
        <Pick label="地图" value={g.map} disabled={busy} options={MAPS.map(m=>[m.id,m.name])} change={v=>set({map:v})}/>
        <p className="rt-dim">{MAPS[g.map]?.text}</p>
-       <Pick label="怎么算赢" value={g.end} disabled={busy} options={(Object.keys(END) as RichSettings["end"][]).map(k=>[k,END[k][0]])} change={v=>set({end:v})}/>
+       <Pick label="怎么算赢" value={g.end} disabled={busy} options={(Object.keys(END) as RichSettings["end"][]).map(k=>[k,END[k][0]])} change={v=>set({end:v,target:null})}/>
        <p className="rt-dim">{winBy(g)}</p>
+       {g.end==="goal"&&<TargetPicker g={g} busy={busy} set={set}/>}
        {g.end==="round"&&<Pick label="多长" value={g.len} disabled={busy} options={(["short","normal","long"] as const).map(k=>[k,`${{short:"短局",normal:"标准",long:"长局"}[k]} ${rounds(g,n,k)} 轮`])} change={v=>set({len:v})}/>}
        <Pick label="初始资金" value={g.cash??RULES.cash} disabled={busy} options={RULES.cashes.map(v=>[v,v%10000?v<10000?v/1000+"千":v/10000+"万":v/10000+"万"])} change={v=>set({cash:v})}/>
        <Pick label="两人一队" value={g.team} disabled={busy} options={[[false,"不分队"],[true,"分队"]]} change={v=>set({team:v})}/>
