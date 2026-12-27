@@ -23,7 +23,8 @@ function useStage(v: View, me: number, name: (i: number) => string, mark: () => 
   const show = (look: Look, frame: Frame | null) => { try { mark(); } catch { /* 量不到就不飞 */ } setNow({ look, frame, key: ++n.current }); if (frame?.cue) cue(frame.cue); if (frame?.call !== undefined) cue(`call${frame.call}` as "call0", 90); };
   const settle = () => { clearTimeout(timer.current); timer.current = 0; queue.current = []; tail.current = { look: lookOf(latest.current), seq: latest.current.seq }; show(tail.current.look, null); setPlaying(false); };
   const step = () => { const f = queue.current.shift(); if (!f) return settle(); /* 先定好下一步再演，哪怕这一步出错也会往下走 */ timer.current = window.setTimeout(step, f.ms); show(f.look, f); };
-  useEffect(() => {
+  // 要在画到屏幕上以前就排好队，不然会先闪一下“新的步骤配旧的牌”
+  useLayoutEffect(() => {
     if (first.current) { first.current = false; if (v.seq === 1) { tail.current = { look: { ...lookOf(v), rows: v.rows.map(() => []) }, seq: 0 }; } else return; }
     if (v.seq === tail.current.seq) { if (!timer.current) { tail.current.look = lookOf(v); setNow(o => ({ look: lookOf(v), frame: null, key: o.key })); } return; }
     const f = document.hidden ? [] : script(tail.current, v, name, me); if (!f.length || queue.current.reduce((a, x) => a + x.ms, 0) > 8000) { settle(); return; }
