@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { TOPIC_CARDS, normalize, createJX, reduceJX, timeoutJX, scoreBoard, viewForJX, type JXState, type JXCommand } from "../src/index.ts";
+import { TOPIC_CARDS, ADVANCED_CARDS, normalize, createJX, reduceJX, timeoutJX, scoreBoard, viewForJX, type JXState, type JXCommand } from "../src/index.ts";
 
 type Payload = JXCommand extends infer T ? (T extends unknown ? Omit<T, "seat" | "seq"> : never) : never;
 const act = (s: JXState, seat: number, c: Payload) => reduceJX(s, { ...c, seat, seq: s.seq[seat] + 1 } as JXCommand);
@@ -161,15 +161,31 @@ describe("话题卡都玩过，换一张", () => {
 
 describe("JinxO 题库", () => {
   it("每卡三题，卡号和题目都不重复，停用的卡号不再出现", () => {
-    const topics = TOPIC_CARDS.flatMap((c) => c.topics);
-    expect(TOPIC_CARDS.every((c) => c.topics.length === 3 && c.topics.every((t) => t.trim()))).toBe(true);
-    expect(new Set(TOPIC_CARDS.map((c) => c.id)).size).toBe(TOPIC_CARDS.length);
+    const all = [...TOPIC_CARDS, ...ADVANCED_CARDS], topics = all.flatMap((c) => c.topics);
+    expect(all.every((c) => c.topics.length === 3 && c.topics.every((t) => t.trim()))).toBe(true);
+    expect(new Set(all.map((c) => c.id)).size).toBe(all.length);
     expect(new Set(topics.map(normalize)).size).toBe(topics.length);
-    expect(TOPIC_CARDS.filter((c) => /^jx(2(?!00)|3|4|500)/.test(c.id))).toEqual([]);
+    expect(all.filter((c) => /^jx(2(?!00)|3|4|500)/.test(c.id))).toEqual([]);
   });
   it("所有卡都抽得到", () => {
     const drawn = new Set<string>();
     for (let seed = 0; seed < TOPIC_CARDS.length; seed++) drawn.add(createJX(names, { seed, avoid: [...drawn] }).card!.id);
     expect(drawn.size).toBe(TOPIC_CARDS.length);
+  });
+  it("默认只抽标准题，进阶只抽进阶题，混合两种都有，换题也一样", () => {
+    const adv = new Set(ADVANCED_CARDS.map((c) => c.id));
+    const share = (topicMode?: "standard" | "mixed" | "advanced") => {
+      let hit = 0;
+      for (let seed = 0; seed < 200; seed++) {
+        const s = createJX(names, { seed, topicMode }), t = act(s, s.firstPlayer, { type: "REDRAW_TOPIC" });
+        hit += Number(adv.has(s.card!.id)) + Number(adv.has(t.card!.id));
+      }
+      return hit / 400;
+    };
+    expect(share()).toBe(0);
+    expect(share("standard")).toBe(0);
+    expect(share("advanced")).toBe(1);
+    expect(share("mixed")).toBeGreaterThan(0.4);
+    expect(share("mixed")).toBeLessThan(0.6);
   });
 });

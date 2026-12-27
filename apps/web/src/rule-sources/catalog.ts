@@ -10,6 +10,10 @@ export type Catalog = Record<string, Entry[]>;
 
 // 键与 GameHall.GAMES 保持一致。每项引用只说明其对应的版本或变体，不代表其他裁定也来自这个来源。
 export const catalog: Catalog = {
+  rose: [
+    { section: "base", name: "血与刃的白蔷薇 · 2023 标准水晶版", kind: "official", note: "5–10 人。水晶 5 和 11 只能指定他人，6 可选先手或末位。未混用骰子版、赛季及新版魔法。", sources: [{ title: "Moaideas 日本正式规则书", url: "https://www.jp.moaideas.net/_files/ugd/7f318b_673d49360d42434d9e44b53b66492053.pdf", locator: "第 3–7、11 页" }] },
+    { section: "house", name: "线上开局", kind: "site", note: "首枚金币由服务器随机分配，空位可以用电脑陪练补足。", sources: [] },
+  ],
   avalon:[{section:"base",name:"抵抗组织：阿瓦隆（2012）",kind:"physical",note:"本站采用原盒基础、四名可选角色和湖中仙女。未列入的大盒模块、赠卡和兰斯洛特不是本模式的一部分。",sources:[{title:"初版英文印刷规则",url:"https://avalon.fun/pdfs/rules.pdf",locator:"第 2–8 页：组队、投票、任务、结局、可选角色与湖中仙女"}]}],
   quest:[{section:"base",name:"亚瑟传奇 · 标准零售版",kind:"physical",note:"普通预设、四人备用版图，及六人以上可选推荐猎杀预设。导演剪辑版和众筹赠角另计，未合并。",sources:[{title:"标准版英文印刷规则",url:"https://www.sutherlandshire.nsw.gov.au/__data/assets/pdf_file/0015/121515/Quest-Rulebook.pdf",locator:"第 4–10 页"},{title:"中文发行方规则答疑",url:"https://2plus.com.tw/product/q085-quest-avalon/"},{title:"德文印刷规则",url:"https://www.brettspielversand.de/mediafiles/spieleanleitungen/indiegames/111-0002_Quest_Anleitung.pdf",locator:"第 5 页：魔法令牌交给出征队员之一"}]}],
 
@@ -1321,7 +1325,7 @@ export const catalog: Catalog = {
     },
     {
       section: "house", name: "第八人和中文题卡", kind: "site",
-      note: "原盒标示 4–7 人，本站可到 8 人。中文题库为本站另编的 300 张卡，每卡三题；每人每局可换题卡两次。",
+      note: "原盒标示 4–7 人，本站可到 8 人。中文题库为本站另编的 300 张卡，每卡三题；房主可另开 99 张进阶题卡，默认不开；每人每局可换题卡两次。",
       sources: [],
     },
     {

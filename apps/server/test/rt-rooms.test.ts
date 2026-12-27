@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RichRoom } from "../src/rt-rooms.ts";
-import { MINIS, botAct, botMini, cleanAction, diff, isTable, patch, viewFor, waiting, leader, seatAt, teamOf, teamSeats, autoTable, tableWaits, type State } from "../../../packages/rich-town/src/index.ts";
+import { apply, MINIS, botAct, botMini, cleanAction, diff, isTable, patch, viewFor, waiting, leader, seatAt, teamOf, teamSeats, autoTable, tableWaits, type State } from "../../../packages/rich-town/src/index.ts";
 
 const dirs: string[] = [];
 afterEach(() => { vi.useRealTimers(); for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -108,4 +108,46 @@ describe("大富翁联机房间", () => {
     expect(t.room.snap().players.map((p) => p.look)).toEqual([2, 5, undefined, undefined]); no(0, { type: "SET", settings: { cash: 12345 } }, "设置无效"); no(1, { type: "SET", settings: { cash: 20000 } }, "只有房主"); go(0, { type: "SET", settings: { cash: 20000, roles: true, exact: true } });
     go(0, { type: "START" }); const s = t.room.file.state!; expect(s.looks!.slice(0, 2)).toEqual([2, 5]); expect(new Set(s.looks).size).toBe(4); expect(s.players.every((P) => P.cash === 20000)).toBe(true); expect(s.mode.exact).toBe(true); no(0, { type: "LOOK", look: 1 }, "已经开始");
   });
+});
+
+it("抢先达标的金额同步到客人和对局，不能低于或等于开局资产", () => {
+  const { room, P, views } = table(2, 0, { end: "goal", cash: 10000, target: 34567 });
+  expect(room.snap(P[1]!.token).settings.target).toBe(34567);
+  expect(views[1]!.mode.target).toBe(34567);
+  for (const target of [10000, -1, 10001.5, "30000", Number.MAX_SAFE_INTEGER + 1])
+    expect(() => table(2, 0, { end: "goal", cash: 10000, target })).toThrow(/达标金额/);
+  expect(() => table(4, 0, { end: "goal", team: true, cash: 10000, target: 20000 })).toThrow(/达标金额/);
+});
+
+it("随身载具商店默认关闭，房主开启后同步客人和游戏", () => {
+  expect(table(2,0).views[0]!.mode.garage).toBe(false);
+  const { room, P, views } = table(2,0,{garage:true});
+  expect(room.snap(P[1]!.token).settings.garage).toBe(true);
+  expect(views[1]!.mode.garage).toBe(true);
+  expect(()=>table(2,0,{garage:"yes"})).toThrow(/设置无效/);
+});
+
+it("自定义 200 轮覆盖短局预设，客人同步，第 200 轮结束才按总资产结算", () => {
+  const {room, P, views}=table(2,0,{end:"round",rounds:200});
+  expect(room.snap(P[1]!.token).settings.rounds).toBe(200);
+  expect(views[1]!.rounds).toBe(200);
+  const s=room.file.state!;
+  // 两人都跳过时，一条命令可以推进多轮，按引擎事件计数。
+  const rounds=new Set<number>([1]);
+  for (let step=0;!s.over && step<30000;step++){
+    expect(s.round).toBeLessThan(200);
+    const p=waiting(s)[0]!;
+    expect(apply(s,p,botAct(s,p))).toBeNull();
+    for(const e of s.ev) if(e.k==="round")rounds.add(Number(e.n));
+  }
+  expect(rounds.size).toBe(200);
+  expect(s.round).toBe(200);
+  expect(s.over).toBe(true);
+  expect(s.ev.find(e=>e.k==="over")?.rank).toEqual(leader(s));
+});
+it("轮数校验、预设与其他胜利模式互不干扰", () => {
+  for(const rounds of [0,-1,1.5,"200",1000])
+    expect(()=>table(2,0,{rounds})).toThrow(/轮数/);
+  for(const rounds of [1,999])expect(table(2,0,{rounds}).views[0]!.rounds).toBe(rounds);
+  for(const end of ["goal","knock"])expect(table(2,0,{end,rounds:200,len:"normal"}).views[0]!.rounds).toBe(65);
 });

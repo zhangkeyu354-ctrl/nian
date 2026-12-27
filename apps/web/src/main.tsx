@@ -49,6 +49,7 @@ const Azul = lazy(() => import("./az/Azul.tsx").then(m => ({default:m.Azul})));
 const Presages = lazy(() => import("./ps/Presages.tsx").then(m => ({default:m.Presages})));
 const Dnup = lazy(() => import("./du/Dnup.tsx").then(m => ({default:m.Dnup})));
 const SodaSmugglers = lazy(() => import("./ss/SodaSmugglers.tsx").then(m => ({default:m.SodaSmugglers})));
+const Rose = lazy(() => import("./rose/Rose.tsx"));
 const Menace = lazy(() => import("./ta/Menace.tsx").then(m => ({default:m.Menace})));
 const CrimeScene = lazy(() => import("./cs/CrimeScene.tsx"));
 const BossFighters = lazy(() => import("./bf/BossFighters.tsx").then(m => ({default:m.BossFighters})));
@@ -142,6 +143,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "lc": return <LaCuenta {...credentials} />;
     case "un": return <Uno {...credentials} />;
     case "bf": return <BossFighters {...credentials} />;
+    case "rose": return <Rose {...credentials} />;
     case "ta": return <Menace {...credentials} />;
     case "du": return <Dnup {...credentials} />;
     case "sk": return <SkullKing {...credentials} />;
@@ -236,6 +238,8 @@ if (!resumeIfDropped()) { watchSoloRoom(); watchRoom(); createRoot(document.getE
       <Suspense fallback={null}>{q.has("mock") ? <WitchTownMock /> : <WitchTown />}</Suspense>
     ) : q.get("game") === "xb" ? (
       <Suspense fallback={null}><Xiabaiwang /></Suspense>
+    ) : q.get("game") === "rose" ? (
+      <Suspense fallback={null}><Rose /></Suspense>
     ) : q.get("game") === "ta" ? (
       <Suspense fallback={null}><Menace /></Suspense>
     ) : q.get("game") === "crime-scene" ? (
