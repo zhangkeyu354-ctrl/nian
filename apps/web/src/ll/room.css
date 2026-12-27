@@ -252,3 +252,9 @@
 .ll-app.ll-app .ll-host-away{display:block;margin-top:8px;padding:8px 10px;border-radius:10px;background:#f6e2c6;color:#7a3a2c;font-size:13px;line-height:1.45;text-align:left}
 .ll-app.ll-app .ll-lobby .ll-add-bot{width:100%;min-height:48px;margin-block:0 10px;border:1.5px dashed #a4505f;border-radius:14px;background:transparent;color:#7a3646;font-size:15px;font-weight:650;letter-spacing:.06em}
 .ll-app.ll-app .ll-lobby .ll-add-bot:disabled{opacity:.5}
+
+.ll-guess-setting{display:grid;gap:4px}
+.ll-app .ll-guess-setting>button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;text-align:left;padding:7px 12px}
+.ll-app .ll-guess-setting>button>b{border-radius:8px;padding:3px 9px;background:#6c2340;color:#fff2d8}
+.ll-app .ll-guess-setting>button[aria-pressed=false]>b{background:#705f5b}
+.ll-app .ll-guess-setting>small{font-size:12px;color:#775461}
