@@ -58,7 +58,9 @@ async function checkGame(g:string){const r:string[]=[];let bad=false;const H=awa
    await Promise.all([H,G].map(x=>x.p.getByTestId("ll-table").waitFor()));
   }
   if(g==='rt'){
-   await H.p.getByTestId('rt-lobby').waitFor();await G.p.getByTestId('rt-ready').click();
+   // 先旋转手机再点候场操作，符合大富翁的横屏引导。
+   for(const x of [H,G]){await x.p.setViewportSize({width:740,height:390});await x.p.getByTestId('rt-lobby').waitFor({timeout:20000});}
+   await G.p.getByTestId('rt-ready').click();
    await H.p.locator('[data-testid="rt-start"]:enabled').click();
    await Promise.all([H,G].map(x=>x.p.locator('.rt-app[data-playing]').waitFor()));
   }
