@@ -133,8 +133,8 @@ function controls(v,host){
  case 'bind':html=mine?form('看图，给它取个名字','BIND','取名'):from+'在取名';break
  case 'named':html=from+'叫它「'+text+'」';break
  case 'choose':html=mine?'<div class="st">万向牌，送给谁？</div><div class="targets">'+NAMES.slice(1).map((n,i)=>btn('TARGET',n,'data-target="'+seat(i+1)+'"')).join('')+'</div>':from+'在选收礼人';break
- case 'write':html=!mine?from+'正在送给'+to:snap.settings.speech?'<div class="st">告诉'+to+'这是什么</div>'+btn('SEND','说完了，送出'):form('送给'+to+'，说说这是什么','SEND','送出');break
- case 'offer':html=mine?'<div class="st">'+from+(snap.settings.speech?'送来的礼物':'说这是'+text)+'</div><div class="row">'+btn('ACCEPT','收下')+btn('DENY',snap.settings.speech?'这不是！':'这不是'+text+'！','','no')+'</div>':to+'在想要不要信';break
+ case 'write':html=!mine?from+'正在送给'+to:snap.settings.speech?'<div class="st">告诉'+to+'这是什么</div>'+btn('SEND','说完了，送出'):form('送给'+to+'，这是什么？','SEND','送出');break
+ case 'offer':html=mine?'<div class="st">'+from+(snap.settings.speech?'送来的礼物':'说这是'+text)+'</div><div class="row">'+btn('ACCEPT','收下')+btn('DENY',snap.settings.speech?'这不是！':'这不是'+text+'！','style="font-size:'+Math.max(15,Math.min(22,Math.floor((((L.p.width??L.W-28)-9)*.6-22)/(Array.from(v.claim).length+4))))+'px"','no')+'</div>':to+'在想要不要信';break
  case 'pause':html=to+'不信，翻开看看';break
  case 'reveal':html=v.right===null?'说得像吗？':v.right?to+'冤枉了'+from:from+'说错了';break
  case 'judge':html=mine?pick('这说法算对吗？','算他对','他说错了'):'等'+to+'判断';break

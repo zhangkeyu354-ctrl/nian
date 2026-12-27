@@ -56,7 +56,7 @@ let N=5,HOLD=1,NAMES=[],G;const       $ = (s) => document.querySelector(s),
         pad = 10;
       if (!wide) {
         $("header b").style.visibility = "";
-        const foot = typing ? 70 : Math.max(204, Math.min(222, H * 0.262)),
+        const foot = typing ? 70 : H < 700 ? 214 : Math.max(204, Math.min(222, H * 0.262)),
           ax = 36,
           top = 48 + 38,
           bot = H - foot - 74;

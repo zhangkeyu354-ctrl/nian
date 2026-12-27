@@ -14,7 +14,7 @@ try{res.setHeader('content-type',file.endsWith('.js')?'text/javascript':file.end
 res.end(await readFile(file))}catch{res.writeHead(404).end()}
 })
 await new Promise<void>(ok=>server.listen(0,'127.0.0.1',ok))
-const browser=await chromium.launch()
+const browser=await chromium.launch(process.env.PW_CHROME?{executablePath:process.env.PW_CHROME}:{})
 const p=await browser.newPage({reducedMotion:'reduce'})
 const errors:string[]=[]
 try{

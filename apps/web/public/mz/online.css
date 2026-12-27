@@ -30,3 +30,8 @@ summary{line-height:44px}
 #t:has(#menu:not([hidden])) #bs:not([hidden]){display:block}
 .seat.away .hat{opacity:.4}
 #p .row .btn.send{flex:0 0 104px}
+#p .row .btn.no{flex:1.5}
+#say{background:var(--paper);padding:5px 16px 7px;border-radius:9px 13px 8px 12px;box-shadow:0 2px #e3d4b4,0 5px 5px rgba(var(--shade),.3)}
+#end h1{text-wrap:balance}
+#end .row{position:sticky;bottom:-22px;padding:10px 0 22px;margin-bottom:-22px;background:var(--back);flex-shrink:0}
+#menu article a{color:inherit}
