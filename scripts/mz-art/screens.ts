@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-import { assertUiShot } from "../screenshot-check";
+import { assertUiShot } from "../screenshot-check.ts";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 async function run() {

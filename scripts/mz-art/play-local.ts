@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-import { assertUiShot } from "../screenshot-check";
+import { assertUiShot } from "../screenshot-check.ts";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 const dir = "docs/mz/check/第一阶段/";
