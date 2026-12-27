@@ -1,0 +1,1 @@
+const A={"pics":{"礼帽":"17.webp","雨伞":"27.webp","剪刀":"2.webp","茶杯":"7.webp"},"hats":["60.webp","62.webp","64.webp","66.webp","68.webp","70.webp","72.webp","74.webp"],"crown":["61.webp","63.webp","65.webp","67.webp","69.webp","71.webp","73.webp","75.webp"],"arrow":{"b":"76.webp","w":"77.webp"}}

@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-27-mz", date: "2026-12-27", game: "似帽非帽", title: "新游戏：似帽非帽", text: "记住桌上的礼物，按箭头送给下一个人。听到不对劲的名字，就翻开看看。2–8 人，空位能加电脑。可选基础、流行文化、隐姓埋名和混合玩法。" },
   { id: "2026-12-27-ag-preview-dismiss", date: "2026-12-27", game: "农场主", title: "农场主：行动格说明不再挡住牌桌", text: "· 修复手机上「课堂」等行动格说明关不掉的问题。现在可点右上角关闭，或者点说明外的牌桌区域收起。\n· 轮到自己时，仍可再次点同一个可用行动格派人。感谢玩家的反馈！" },
   { id: "2026-12-27-dy", date: "2026-12-27", game: "小动物大眼萌", title: "新游戏：小动物大眼萌", text: "· 2–5 人，一局 15 分钟左右，人不够能加电脑，四个人还能两两一队\n· 翻一张大眼睛小动物，放到自己那列的左边或右边，再用它的本事叼走、挪动、换掉别人的牌\n· 四张一样的连着、有狮子又凑齐七种、有章鱼又摆出三对，凑成一种就赢一轮。先拿两枚半冠赢下全场\n· 80 只软陶小动物每只表情都不一样。谁差一张会标出来，别忘了去拦\n· 开局前能换上孔雀和螳螂\n分类：派对聚会、纸牌出牌、策略烧脑、两人也好玩" },
   { id: "2026-12-27-dy-dev", dev: true, date: "2026-12-27", game: "小动物大眼萌", title: "小动物大眼萌首版（Claude）", text: "代号 dy。规则引擎 packages/collect（data.ts 动物表，engine.ts 按步骤走，pace.ts 是每件事演多久，前后端共用）。房间 dy-rooms.ts，派对 party-adapters/dy.ts。画面在 apps/web/src/dy，牌面、冠、封面是 Blender 渲染（scripts/collect-art）。裁定见 docs/collect/规则.md，画面和检查命令见 docs/collect/画面.md" },

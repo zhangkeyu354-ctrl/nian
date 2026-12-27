@@ -1,0 +1,1793 @@
+{
+  "schema_version": 1,
+  "edition": "pop",
+  "count": 110,
+  "original_deck": true,
+  "physical_card_mapping_verified": false,
+  "note_zh": "仅绿版30张万向数量确认；每张正反对应、黑白及左右细分均为原创配方；蓝版万向数量亦为原创提案。",
+  "cards": [
+    {
+      "id": "pop-001",
+      "edition": "pop",
+      "category": "老式电子",
+      "concept_zh": "磁带",
+      "accepted_zh": [
+        "磁带",
+        "卡带"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-001.svg",
+      "art_brief_zh": "只画磁带，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-002",
+      "edition": "pop",
+      "category": "老式电子",
+      "concept_zh": "便携卡带机",
+      "accepted_zh": [
+        "便携卡带机"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-002.svg",
+      "art_brief_zh": "只画便携卡带机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-003",
+      "edition": "pop",
+      "category": "老式电子",
+      "concept_zh": "收音机",
+      "accepted_zh": [
+        "收音机"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-003.svg",
+      "art_brief_zh": "只画收音机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-004",
+      "edition": "pop",
+      "category": "老式电子",
+      "concept_zh": "黑胶唱片",
+      "accepted_zh": [
+        "黑胶唱片"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-004.svg",
+      "art_brief_zh": "只画黑胶唱片，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-005",
+      "edition": "pop",
+      "category": "老式电子",
+      "concept_zh": "留声机",
+      "accepted_zh": [
+        "留声机"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-005.svg",
+      "art_brief_zh": "只画留声机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-006",
+      "edition": "pop",
+      "category": "老式电子",
+      "concept_zh": "老式电视",
+      "accepted_zh": [
+        "老式电视",
+        "电视机",
+        "电视"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-006.svg",
+      "art_brief_zh": "只画老式电视，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-007",
+      "edition": "pop",
+      "category": "老式电子",
+      "concept_zh": "录像带",
+      "accepted_zh": [
+        "录像带"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-007.svg",
+      "art_brief_zh": "只画录像带，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-008",
+      "edition": "pop",
+      "category": "老式电子",
+      "concept_zh": "胶卷相机",
+      "accepted_zh": [
+        "胶卷相机"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-008.svg",
+      "art_brief_zh": "只画胶卷相机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-009",
+      "edition": "pop",
+      "category": "老式电子",
+      "concept_zh": "拍立得相机",
+      "accepted_zh": [
+        "拍立得相机"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-009.svg",
+      "art_brief_zh": "只画拍立得相机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-010",
+      "edition": "pop",
+      "category": "老式电子",
+      "concept_zh": "软盘",
+      "accepted_zh": [
+        "软盘"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-010.svg",
+      "art_brief_zh": "只画软盘，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-011",
+      "edition": "pop",
+      "category": "老式电子",
+      "concept_zh": "光盘",
+      "accepted_zh": [
+        "光盘"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-011.svg",
+      "art_brief_zh": "只画光盘，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-012",
+      "edition": "pop",
+      "category": "游戏娱乐",
+      "concept_zh": "街机",
+      "accepted_zh": [
+        "街机"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-012.svg",
+      "art_brief_zh": "只画街机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-013",
+      "edition": "pop",
+      "category": "游戏娱乐",
+      "concept_zh": "游戏手柄",
+      "accepted_zh": [
+        "游戏手柄",
+        "手柄"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-013.svg",
+      "art_brief_zh": "只画游戏手柄，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-014",
+      "edition": "pop",
+      "category": "游戏娱乐",
+      "concept_zh": "掌上游戏机",
+      "accepted_zh": [
+        "掌上游戏机",
+        "掌机"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-014.svg",
+      "art_brief_zh": "只画掌上游戏机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-015",
+      "edition": "pop",
+      "category": "游戏娱乐",
+      "concept_zh": "弹珠台",
+      "accepted_zh": [
+        "弹珠台"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-015.svg",
+      "art_brief_zh": "只画弹珠台，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-016",
+      "edition": "pop",
+      "category": "游戏娱乐",
+      "concept_zh": "桌上足球",
+      "accepted_zh": [
+        "桌上足球"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-016.svg",
+      "art_brief_zh": "只画桌上足球，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-017",
+      "edition": "pop",
+      "category": "游戏娱乐",
+      "concept_zh": "摇杆",
+      "accepted_zh": [
+        "摇杆"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-017.svg",
+      "art_brief_zh": "只画摇杆，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-018",
+      "edition": "pop",
+      "category": "游戏娱乐",
+      "concept_zh": "游戏卡带",
+      "accepted_zh": [
+        "游戏卡带"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-018.svg",
+      "art_brief_zh": "只画游戏卡带，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-019",
+      "edition": "pop",
+      "category": "游戏娱乐",
+      "concept_zh": "卡拉OK麦克风",
+      "accepted_zh": [
+        "卡拉OK麦克风"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-019.svg",
+      "art_brief_zh": "只画卡拉OK麦克风，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-020",
+      "edition": "pop",
+      "category": "游戏娱乐",
+      "concept_zh": "激光唱机",
+      "accepted_zh": [
+        "激光唱机"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-020.svg",
+      "art_brief_zh": "只画激光唱机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-021",
+      "edition": "pop",
+      "category": "游戏娱乐",
+      "concept_zh": "八音盒",
+      "accepted_zh": [
+        "八音盒"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-021.svg",
+      "art_brief_zh": "只画八音盒，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-022",
+      "edition": "pop",
+      "category": "游戏娱乐",
+      "concept_zh": "魔方",
+      "accepted_zh": [
+        "魔方"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-022.svg",
+      "art_brief_zh": "只画魔方，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-023",
+      "edition": "pop",
+      "category": "潮流小物",
+      "concept_zh": "溜溜球",
+      "accepted_zh": [
+        "溜溜球",
+        "悠悠球"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-023.svg",
+      "art_brief_zh": "只画溜溜球，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-024",
+      "edition": "pop",
+      "category": "潮流小物",
+      "concept_zh": "弹簧圈",
+      "accepted_zh": [
+        "弹簧圈"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-024.svg",
+      "art_brief_zh": "只画弹簧圈，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-025",
+      "edition": "pop",
+      "category": "潮流小物",
+      "concept_zh": "水晶球",
+      "accepted_zh": [
+        "水晶球"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-025.svg",
+      "art_brief_zh": "只画水晶球，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-026",
+      "edition": "pop",
+      "category": "潮流小物",
+      "concept_zh": "灯笼裤",
+      "accepted_zh": [
+        "灯笼裤"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-026.svg",
+      "art_brief_zh": "只画灯笼裤，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-027",
+      "edition": "pop",
+      "category": "潮流小物",
+      "concept_zh": "吊带裤",
+      "accepted_zh": [
+        "吊带裤"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-027.svg",
+      "art_brief_zh": "只画吊带裤，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-028",
+      "edition": "pop",
+      "category": "潮流小物",
+      "concept_zh": "护腕",
+      "accepted_zh": [
+        "护腕"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-028.svg",
+      "art_brief_zh": "只画护腕，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-029",
+      "edition": "pop",
+      "category": "潮流小物",
+      "concept_zh": "发箍",
+      "accepted_zh": [
+        "发箍"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-029.svg",
+      "art_brief_zh": "只画发箍，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-030",
+      "edition": "pop",
+      "category": "潮流小物",
+      "concept_zh": "太阳镜",
+      "accepted_zh": [
+        "太阳镜"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-030.svg",
+      "art_brief_zh": "只画太阳镜，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-031",
+      "edition": "pop",
+      "category": "潮流小物",
+      "concept_zh": "鸭舌帽",
+      "accepted_zh": [
+        "鸭舌帽"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-031.svg",
+      "art_brief_zh": "只画鸭舌帽，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-032",
+      "edition": "pop",
+      "category": "潮流小物",
+      "concept_zh": "轮滑鞋",
+      "accepted_zh": [
+        "轮滑鞋"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-032.svg",
+      "art_brief_zh": "只画轮滑鞋，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-033",
+      "edition": "pop",
+      "category": "潮流小物",
+      "concept_zh": "冰刀鞋",
+      "accepted_zh": [
+        "冰刀鞋"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-033.svg",
+      "art_brief_zh": "只画冰刀鞋，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-034",
+      "edition": "pop",
+      "category": "老物件",
+      "concept_zh": "拨号电话",
+      "accepted_zh": [
+        "拨号电话",
+        "转盘电话"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-034.svg",
+      "art_brief_zh": "只画拨号电话，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-035",
+      "edition": "pop",
+      "category": "老物件",
+      "concept_zh": "寻呼机",
+      "accepted_zh": [
+        "寻呼机"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-035.svg",
+      "art_brief_zh": "只画寻呼机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-036",
+      "edition": "pop",
+      "category": "老物件",
+      "concept_zh": "翻盖手机",
+      "accepted_zh": [
+        "翻盖手机"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-036.svg",
+      "art_brief_zh": "只画翻盖手机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-037",
+      "edition": "pop",
+      "category": "老物件",
+      "concept_zh": "打字机",
+      "accepted_zh": [
+        "打字机"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-037.svg",
+      "art_brief_zh": "只画打字机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-038",
+      "edition": "pop",
+      "category": "老物件",
+      "concept_zh": "投影仪",
+      "accepted_zh": [
+        "投影仪"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-038.svg",
+      "art_brief_zh": "只画投影仪，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-039",
+      "edition": "pop",
+      "category": "老物件",
+      "concept_zh": "幻灯片",
+      "accepted_zh": [
+        "幻灯片"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-039.svg",
+      "art_brief_zh": "只画幻灯片，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-040",
+      "edition": "pop",
+      "category": "老物件",
+      "concept_zh": "机械计算器",
+      "accepted_zh": [
+        "机械计算器",
+        "计算器"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-040.svg",
+      "art_brief_zh": "只画机械计算器，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-041",
+      "edition": "pop",
+      "category": "老物件",
+      "concept_zh": "电话亭",
+      "accepted_zh": [
+        "电话亭"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-041.svg",
+      "art_brief_zh": "只画电话亭，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-042",
+      "edition": "pop",
+      "category": "老物件",
+      "concept_zh": "老式电扇",
+      "accepted_zh": [
+        "老式电扇"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-042.svg",
+      "art_brief_zh": "只画老式电扇，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-043",
+      "edition": "pop",
+      "category": "老物件",
+      "concept_zh": "煤油灯",
+      "accepted_zh": [
+        "煤油灯"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-043.svg",
+      "art_brief_zh": "只画煤油灯，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-044",
+      "edition": "pop",
+      "category": "老物件",
+      "concept_zh": "熨斗",
+      "accepted_zh": [
+        "熨斗"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-044.svg",
+      "art_brief_zh": "只画熨斗，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-045",
+      "edition": "pop",
+      "category": "休闲与派对",
+      "concept_zh": "迪斯科球",
+      "accepted_zh": [
+        "迪斯科球"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-045.svg",
+      "art_brief_zh": "只画迪斯科球，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-046",
+      "edition": "pop",
+      "category": "休闲与派对",
+      "concept_zh": "纸质派对帽",
+      "accepted_zh": [
+        "纸质派对帽",
+        "生日帽",
+        "派对帽"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-046.svg",
+      "art_brief_zh": "只画纸质派对帽，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-047",
+      "edition": "pop",
+      "category": "休闲与派对",
+      "concept_zh": "纸喇叭",
+      "accepted_zh": [
+        "纸喇叭"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-047.svg",
+      "art_brief_zh": "只画纸喇叭，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-048",
+      "edition": "pop",
+      "category": "休闲与派对",
+      "concept_zh": "彩旗",
+      "accepted_zh": [
+        "彩旗"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-048.svg",
+      "art_brief_zh": "只画彩旗，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-049",
+      "edition": "pop",
+      "category": "休闲与派对",
+      "concept_zh": "纸彩带",
+      "accepted_zh": [
+        "纸彩带"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-049.svg",
+      "art_brief_zh": "只画纸彩带，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-050",
+      "edition": "pop",
+      "category": "休闲与派对",
+      "concept_zh": "生日蜡烛",
+      "accepted_zh": [
+        "生日蜡烛"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-050.svg",
+      "art_brief_zh": "只画生日蜡烛，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-051",
+      "edition": "pop",
+      "category": "休闲与派对",
+      "concept_zh": "蛋糕",
+      "accepted_zh": [
+        "蛋糕"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-051.svg",
+      "art_brief_zh": "只画蛋糕，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-052",
+      "edition": "pop",
+      "category": "休闲与派对",
+      "concept_zh": "甜甜圈",
+      "accepted_zh": [
+        "甜甜圈"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-052.svg",
+      "art_brief_zh": "只画甜甜圈，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-053",
+      "edition": "pop",
+      "category": "休闲与派对",
+      "concept_zh": "爆米花",
+      "accepted_zh": [
+        "爆米花"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-053.svg",
+      "art_brief_zh": "只画爆米花，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-054",
+      "edition": "pop",
+      "category": "休闲与派对",
+      "concept_zh": "汽水瓶",
+      "accepted_zh": [
+        "汽水瓶"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-054.svg",
+      "art_brief_zh": "只画汽水瓶，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-055",
+      "edition": "pop",
+      "category": "休闲与派对",
+      "concept_zh": "玻璃吸管杯",
+      "accepted_zh": [
+        "玻璃吸管杯"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-055.svg",
+      "art_brief_zh": "只画玻璃吸管杯，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-056",
+      "edition": "pop",
+      "category": "街头出行",
+      "concept_zh": "复古汽车",
+      "accepted_zh": [
+        "复古汽车"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-056.svg",
+      "art_brief_zh": "只画复古汽车，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-057",
+      "edition": "pop",
+      "category": "街头出行",
+      "concept_zh": "踏板摩托",
+      "accepted_zh": [
+        "踏板摩托"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-057.svg",
+      "art_brief_zh": "只画踏板摩托，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-058",
+      "edition": "pop",
+      "category": "街头出行",
+      "concept_zh": "双层巴士",
+      "accepted_zh": [
+        "双层巴士"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-058.svg",
+      "art_brief_zh": "只画双层巴士，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-059",
+      "edition": "pop",
+      "category": "街头出行",
+      "concept_zh": "电车",
+      "accepted_zh": [
+        "电车"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-059.svg",
+      "art_brief_zh": "只画电车，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-060",
+      "edition": "pop",
+      "category": "街头出行",
+      "concept_zh": "邮筒",
+      "accepted_zh": [
+        "邮筒"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-060.svg",
+      "art_brief_zh": "只画邮筒，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-061",
+      "edition": "pop",
+      "category": "街头出行",
+      "concept_zh": "风格化路牌",
+      "accepted_zh": [
+        "风格化路牌",
+        "路牌"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-061.svg",
+      "art_brief_zh": "只画风格化路牌，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-062",
+      "edition": "pop",
+      "category": "街头出行",
+      "concept_zh": "红绿灯",
+      "accepted_zh": [
+        "红绿灯"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-062.svg",
+      "art_brief_zh": "只画红绿灯，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-063",
+      "edition": "pop",
+      "category": "街头出行",
+      "concept_zh": "行李箱",
+      "accepted_zh": [
+        "行李箱"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-063.svg",
+      "art_brief_zh": "只画行李箱，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-064",
+      "edition": "pop",
+      "category": "街头出行",
+      "concept_zh": "旅行明信片",
+      "accepted_zh": [
+        "旅行明信片"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-064.svg",
+      "art_brief_zh": "只画旅行明信片，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-065",
+      "edition": "pop",
+      "category": "街头出行",
+      "concept_zh": "车票",
+      "accepted_zh": [
+        "车票"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-065.svg",
+      "art_brief_zh": "只画车票，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-066",
+      "edition": "pop",
+      "category": "街头出行",
+      "concept_zh": "加油机",
+      "accepted_zh": [
+        "加油机"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-066.svg",
+      "art_brief_zh": "只画加油机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-067",
+      "edition": "pop",
+      "category": "音乐",
+      "concept_zh": "电吉他",
+      "accepted_zh": [
+        "电吉他"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-067.svg",
+      "art_brief_zh": "只画电吉他，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-068",
+      "edition": "pop",
+      "category": "音乐",
+      "concept_zh": "小提琴",
+      "accepted_zh": [
+        "小提琴",
+        "提琴"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-068.svg",
+      "art_brief_zh": "只画小提琴，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-069",
+      "edition": "pop",
+      "category": "音乐",
+      "concept_zh": "手风琴",
+      "accepted_zh": [
+        "手风琴"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-069.svg",
+      "art_brief_zh": "只画手风琴，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-070",
+      "edition": "pop",
+      "category": "音乐",
+      "concept_zh": "手鼓",
+      "accepted_zh": [
+        "手鼓"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-070.svg",
+      "art_brief_zh": "只画手鼓，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-071",
+      "edition": "pop",
+      "category": "音乐",
+      "concept_zh": "架子鼓",
+      "accepted_zh": [
+        "架子鼓"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-071.svg",
+      "art_brief_zh": "只画架子鼓，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-072",
+      "edition": "pop",
+      "category": "音乐",
+      "concept_zh": "口琴",
+      "accepted_zh": [
+        "口琴"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-072.svg",
+      "art_brief_zh": "只画口琴，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-073",
+      "edition": "pop",
+      "category": "音乐",
+      "concept_zh": "萨克斯",
+      "accepted_zh": [
+        "萨克斯"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-073.svg",
+      "art_brief_zh": "只画萨克斯，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-074",
+      "edition": "pop",
+      "category": "音乐",
+      "concept_zh": "长号",
+      "accepted_zh": [
+        "长号"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-074.svg",
+      "art_brief_zh": "只画长号，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-075",
+      "edition": "pop",
+      "category": "音乐",
+      "concept_zh": "大提琴",
+      "accepted_zh": [
+        "大提琴"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-075.svg",
+      "art_brief_zh": "只画大提琴，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-076",
+      "edition": "pop",
+      "category": "音乐",
+      "concept_zh": "钢琴",
+      "accepted_zh": [
+        "钢琴"
+      ],
+      "back_color": "white",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-076.svg",
+      "art_brief_zh": "只画钢琴，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-077",
+      "edition": "pop",
+      "category": "音乐",
+      "concept_zh": "音叉",
+      "accepted_zh": [
+        "音叉"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-077.svg",
+      "art_brief_zh": "只画音叉，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-078",
+      "edition": "pop",
+      "category": "童年",
+      "concept_zh": "弹弓",
+      "accepted_zh": [
+        "弹弓"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-078.svg",
+      "art_brief_zh": "只画弹弓，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-079",
+      "edition": "pop",
+      "category": "童年",
+      "concept_zh": "铁皮机器人",
+      "accepted_zh": [
+        "铁皮机器人"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-079.svg",
+      "art_brief_zh": "只画铁皮机器人，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-080",
+      "edition": "pop",
+      "category": "童年",
+      "concept_zh": "发条玩具",
+      "accepted_zh": [
+        "发条玩具"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-080.svg",
+      "art_brief_zh": "只画发条玩具，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-081",
+      "edition": "pop",
+      "category": "童年",
+      "concept_zh": "橡皮鸭",
+      "accepted_zh": [
+        "橡皮鸭"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-081.svg",
+      "art_brief_zh": "只画橡皮鸭，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-082",
+      "edition": "pop",
+      "category": "童年",
+      "concept_zh": "塑料跳绳",
+      "accepted_zh": [
+        "塑料跳绳"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-082.svg",
+      "art_brief_zh": "只画塑料跳绳，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-083",
+      "edition": "pop",
+      "category": "童年",
+      "concept_zh": "竹蜻蜓",
+      "accepted_zh": [
+        "竹蜻蜓"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-083.svg",
+      "art_brief_zh": "只画竹蜻蜓，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-084",
+      "edition": "pop",
+      "category": "童年",
+      "concept_zh": "万花筒",
+      "accepted_zh": [
+        "万花筒"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-084.svg",
+      "art_brief_zh": "只画万花筒，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-085",
+      "edition": "pop",
+      "category": "童年",
+      "concept_zh": "玻璃弹珠",
+      "accepted_zh": [
+        "玻璃弹珠",
+        "弹珠"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-085.svg",
+      "art_brief_zh": "只画玻璃弹珠，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-086",
+      "edition": "pop",
+      "category": "童年",
+      "concept_zh": "毽子",
+      "accepted_zh": [
+        "毽子"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-086.svg",
+      "art_brief_zh": "只画毽子，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-087",
+      "edition": "pop",
+      "category": "童年",
+      "concept_zh": "木马",
+      "accepted_zh": [
+        "木马"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-087.svg",
+      "art_brief_zh": "只画木马，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-088",
+      "edition": "pop",
+      "category": "童年",
+      "concept_zh": "指尖陀螺",
+      "accepted_zh": [
+        "指尖陀螺"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-088.svg",
+      "art_brief_zh": "只画指尖陀螺，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-089",
+      "edition": "pop",
+      "category": "影视漫画",
+      "concept_zh": "场记板",
+      "accepted_zh": [
+        "场记板"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-089.svg",
+      "art_brief_zh": "只画场记板，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-090",
+      "edition": "pop",
+      "category": "影视漫画",
+      "concept_zh": "导演椅",
+      "accepted_zh": [
+        "导演椅"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-090.svg",
+      "art_brief_zh": "只画导演椅，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-091",
+      "edition": "pop",
+      "category": "影视漫画",
+      "concept_zh": "电影票",
+      "accepted_zh": [
+        "电影票"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-091.svg",
+      "art_brief_zh": "只画电影票，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-092",
+      "edition": "pop",
+      "category": "影视漫画",
+      "concept_zh": "胶片卷",
+      "accepted_zh": [
+        "胶片卷"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-092.svg",
+      "art_brief_zh": "只画胶片卷，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-093",
+      "edition": "pop",
+      "category": "影视漫画",
+      "concept_zh": "电影放映机",
+      "accepted_zh": [
+        "电影放映机"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-093.svg",
+      "art_brief_zh": "只画电影放映机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-094",
+      "edition": "pop",
+      "category": "影视漫画",
+      "concept_zh": "电影院座椅",
+      "accepted_zh": [
+        "电影院座椅"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-094.svg",
+      "art_brief_zh": "只画电影院座椅，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-095",
+      "edition": "pop",
+      "category": "影视漫画",
+      "concept_zh": "剧场面具",
+      "accepted_zh": [
+        "剧场面具"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-095.svg",
+      "art_brief_zh": "只画剧场面具，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-096",
+      "edition": "pop",
+      "category": "影视漫画",
+      "concept_zh": "奖杯",
+      "accepted_zh": [
+        "奖杯"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-096.svg",
+      "art_brief_zh": "只画奖杯，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-097",
+      "edition": "pop",
+      "category": "影视漫画",
+      "concept_zh": "太空头盔",
+      "accepted_zh": [
+        "太空头盔"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-097.svg",
+      "art_brief_zh": "只画太空头盔，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-098",
+      "edition": "pop",
+      "category": "影视漫画",
+      "concept_zh": "魔术棒",
+      "accepted_zh": [
+        "魔术棒"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-098.svg",
+      "art_brief_zh": "只画魔术棒，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-099",
+      "edition": "pop",
+      "category": "影视漫画",
+      "concept_zh": "木偶",
+      "accepted_zh": [
+        "木偶"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-099.svg",
+      "art_brief_zh": "只画木偶，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-100",
+      "edition": "pop",
+      "category": "装饰与零食",
+      "concept_zh": "熔岩灯",
+      "accepted_zh": [
+        "熔岩灯",
+        "岩浆灯"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-100.svg",
+      "art_brief_zh": "只画熔岩灯，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-101",
+      "edition": "pop",
+      "category": "装饰与零食",
+      "concept_zh": "水晶吊灯",
+      "accepted_zh": [
+        "水晶吊灯"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-101.svg",
+      "art_brief_zh": "只画水晶吊灯，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-102",
+      "edition": "pop",
+      "category": "装饰与零食",
+      "concept_zh": "霓虹招牌轮廓",
+      "accepted_zh": [
+        "霓虹招牌轮廓"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-102.svg",
+      "art_brief_zh": "只画霓虹招牌轮廓，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-103",
+      "edition": "pop",
+      "category": "装饰与零食",
+      "concept_zh": "铁皮饼干盒",
+      "accepted_zh": [
+        "铁皮饼干盒"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-103.svg",
+      "art_brief_zh": "只画铁皮饼干盒，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-104",
+      "edition": "pop",
+      "category": "装饰与零食",
+      "concept_zh": "棒棒糖",
+      "accepted_zh": [
+        "棒棒糖"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-104.svg",
+      "art_brief_zh": "只画棒棒糖，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-105",
+      "edition": "pop",
+      "category": "装饰与零食",
+      "concept_zh": "冰淇淋筒",
+      "accepted_zh": [
+        "冰淇淋筒"
+      ],
+      "back_color": "black",
+      "direction": "any",
+      "art_path": "assets/tnah/pop/pop-105.svg",
+      "art_brief_zh": "只画冰淇淋筒，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-106",
+      "edition": "pop",
+      "category": "装饰与零食",
+      "concept_zh": "糖果罐",
+      "accepted_zh": [
+        "糖果罐"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-106.svg",
+      "art_brief_zh": "只画糖果罐，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-107",
+      "edition": "pop",
+      "category": "装饰与零食",
+      "concept_zh": "巧克力排块",
+      "accepted_zh": [
+        "巧克力排块"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-107.svg",
+      "art_brief_zh": "只画巧克力排块，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-108",
+      "edition": "pop",
+      "category": "装饰与零食",
+      "concept_zh": "摇摇杯",
+      "accepted_zh": [
+        "摇摇杯"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/pop/pop-108.svg",
+      "art_brief_zh": "只画摇摇杯，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-109",
+      "edition": "pop",
+      "category": "装饰与零食",
+      "concept_zh": "沙漏",
+      "accepted_zh": [
+        "沙漏"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-109.svg",
+      "art_brief_zh": "只画沙漏，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "pop-110",
+      "edition": "pop",
+      "category": "装饰与零食",
+      "concept_zh": "怀旧闹钟",
+      "accepted_zh": [
+        "怀旧闹钟"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/pop/pop-110.svg",
+      "art_brief_zh": "只画怀旧闹钟，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    }
+  ],
+  "official_any_count": 30,
+  "proposed_back_counts": {
+    "black_left": 20,
+    "black_right": 20,
+    "white_left": 20,
+    "white_right": 20,
+    "black_any": 15,
+    "white_any": 15
+  }
+}

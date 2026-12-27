@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "default": {
+    "edition": "base",
+    "players": 4,
+    "holding": 1,
+    "arrowColor": "all",
+    "anyEnabled": false,
+    "series": false,
+    "nameMode": "fixed",
+    "timerSeconds": 0,
+    "allowBots": false
+  },
+  "editions": {
+    "base": {
+      "year": 2023,
+      "players": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "printedPlayers": "3–8; official two-player variant",
+      "decks": [
+        "base"
+      ],
+      "anyEnabled": [
+        false
+      ],
+      "anyOfficialCount": 0,
+      "nameMode": [
+        "fixed"
+      ]
+    },
+    "pop": {
+      "year": 2024,
+      "players": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "decks": [
+        "pop"
+      ],
+      "anyEnabled": [
+        false,
+        true
+      ],
+      "defaultAnyEnabled": false,
+      "anyOfficialCount": 30,
+      "nameMode": [
+        "fixed"
+      ]
+    },
+    "incognito": {
+      "year": 2025,
+      "players": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "decks": [
+        "incognito"
+      ],
+      "anyEnabled": [
+        true
+      ],
+      "anyOfficialCount": null,
+      "anyProposedCount": 30,
+      "nameMode": [
+        "fixed",
+        "optionalRename",
+        "mustRename"
+      ],
+      "defaultNameMode": "fixed"
+    },
+    "mixed": {
+      "label": "基础＋流行文化",
+      "players": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "decks": [
+        "base",
+        "pop"
+      ],
+      "anyEnabled": [
+        false,
+        true
+      ],
+      "nameMode": [
+        "fixed"
+      ],
+      "officialMixAllowed": true
+    }
+  },
+  "common": {
+    "holding": [
+      1,
+      2,
+      3
+    ],
+    "twoPlayerHolding": 2,
+    "arrowColor": [
+      "all",
+      "black",
+      "white"
+    ],
+    "penaltyLimit": 3,
+    "seriesRounds": "players",
+    "roundWinner": "minPenaltyAllTies",
+    "directionConvention": "stableSeatRing",
+    "timerOptionalPlatformRule": true,
+    "threeHolding": "publisher FAQ additional challenge; recommend 3–8 players, check deck capacity >= players*holding+2*players+1"
+  },
+  "status": {
+    "threeRules": "verified manuals",
+    "physicalDeckFaceAndBackMapping": "not verified",
+    "originalDeck": "330 objects ready; artwork not rendered",
+    "popAnyCount": "verified 30",
+    "incognitoAnyCount": "proposed 30, not verified",
+    "basePopMix": "official FAQ allows; selector details platform policy",
+    "extremeJudgement": "human adjudication required"
+  }
+}

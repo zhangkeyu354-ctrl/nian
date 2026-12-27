@@ -1,0 +1,1792 @@
+{
+  "schema_version": 1,
+  "edition": "base",
+  "count": 110,
+  "original_deck": true,
+  "physical_card_mapping_verified": false,
+  "note_zh": "仅绿版30张万向数量确认；每张正反对应、黑白及左右细分均为原创配方；蓝版万向数量亦为原创提案。",
+  "cards": [
+    {
+      "id": "base-001",
+      "edition": "base",
+      "category": "日用品",
+      "concept_zh": "牙刷",
+      "accepted_zh": [
+        "牙刷"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-001.svg",
+      "art_brief_zh": "只画牙刷，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-002",
+      "edition": "base",
+      "category": "日用品",
+      "concept_zh": "牙膏",
+      "accepted_zh": [
+        "牙膏"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-002.svg",
+      "art_brief_zh": "只画牙膏，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-003",
+      "edition": "base",
+      "category": "日用品",
+      "concept_zh": "梳子",
+      "accepted_zh": [
+        "梳子"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-003.svg",
+      "art_brief_zh": "只画梳子，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-004",
+      "edition": "base",
+      "category": "日用品",
+      "concept_zh": "吹风机",
+      "accepted_zh": [
+        "吹风机"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-004.svg",
+      "art_brief_zh": "只画吹风机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-005",
+      "edition": "base",
+      "category": "日用品",
+      "concept_zh": "指甲剪",
+      "accepted_zh": [
+        "指甲剪"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-005.svg",
+      "art_brief_zh": "只画指甲剪，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-006",
+      "edition": "base",
+      "category": "日用品",
+      "concept_zh": "肥皂",
+      "accepted_zh": [
+        "肥皂"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-006.svg",
+      "art_brief_zh": "只画肥皂，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-007",
+      "edition": "base",
+      "category": "日用品",
+      "concept_zh": "毛巾",
+      "accepted_zh": [
+        "毛巾"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-007.svg",
+      "art_brief_zh": "只画毛巾，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-008",
+      "edition": "base",
+      "category": "日用品",
+      "concept_zh": "镜子",
+      "accepted_zh": [
+        "镜子"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-008.svg",
+      "art_brief_zh": "只画镜子，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-009",
+      "edition": "base",
+      "category": "日用品",
+      "concept_zh": "纸巾盒",
+      "accepted_zh": [
+        "纸巾盒"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-009.svg",
+      "art_brief_zh": "只画纸巾盒，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-010",
+      "edition": "base",
+      "category": "日用品",
+      "concept_zh": "洗衣夹",
+      "accepted_zh": [
+        "洗衣夹"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-010.svg",
+      "art_brief_zh": "只画洗衣夹，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-011",
+      "edition": "base",
+      "category": "日用品",
+      "concept_zh": "衣架",
+      "accepted_zh": [
+        "衣架"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-011.svg",
+      "art_brief_zh": "只画衣架，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-012",
+      "edition": "base",
+      "category": "厨房",
+      "concept_zh": "汤匙",
+      "accepted_zh": [
+        "汤匙",
+        "勺子",
+        "汤勺"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-012.svg",
+      "art_brief_zh": "只画汤匙，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-013",
+      "edition": "base",
+      "category": "厨房",
+      "concept_zh": "筷子",
+      "accepted_zh": [
+        "筷子"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-013.svg",
+      "art_brief_zh": "只画筷子，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-014",
+      "edition": "base",
+      "category": "厨房",
+      "concept_zh": "餐叉",
+      "accepted_zh": [
+        "餐叉",
+        "叉子"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-014.svg",
+      "art_brief_zh": "只画餐叉，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-015",
+      "edition": "base",
+      "category": "厨房",
+      "concept_zh": "菜刀",
+      "accepted_zh": [
+        "菜刀"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-015.svg",
+      "art_brief_zh": "只画菜刀，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-016",
+      "edition": "base",
+      "category": "厨房",
+      "concept_zh": "平底锅",
+      "accepted_zh": [
+        "平底锅"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-016.svg",
+      "art_brief_zh": "只画平底锅，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-017",
+      "edition": "base",
+      "category": "厨房",
+      "concept_zh": "砧板",
+      "accepted_zh": [
+        "砧板"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-017.svg",
+      "art_brief_zh": "只画砧板，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-018",
+      "edition": "base",
+      "category": "厨房",
+      "concept_zh": "漏勺",
+      "accepted_zh": [
+        "漏勺"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-018.svg",
+      "art_brief_zh": "只画漏勺，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-019",
+      "edition": "base",
+      "category": "厨房",
+      "concept_zh": "擀面杖",
+      "accepted_zh": [
+        "擀面杖"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-019.svg",
+      "art_brief_zh": "只画擀面杖，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-020",
+      "edition": "base",
+      "category": "厨房",
+      "concept_zh": "水壶",
+      "accepted_zh": [
+        "水壶"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-020.svg",
+      "art_brief_zh": "只画水壶，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-021",
+      "edition": "base",
+      "category": "厨房",
+      "concept_zh": "茶杯",
+      "accepted_zh": [
+        "茶杯",
+        "杯子"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-021.svg",
+      "art_brief_zh": "只画茶杯，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-022",
+      "edition": "base",
+      "category": "厨房",
+      "concept_zh": "饭碗",
+      "accepted_zh": [
+        "饭碗"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-022.svg",
+      "art_brief_zh": "只画饭碗，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-023",
+      "edition": "base",
+      "category": "食物",
+      "concept_zh": "面包",
+      "accepted_zh": [
+        "面包"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-023.svg",
+      "art_brief_zh": "只画面包，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-024",
+      "edition": "base",
+      "category": "食物",
+      "concept_zh": "煎蛋",
+      "accepted_zh": [
+        "煎蛋"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-024.svg",
+      "art_brief_zh": "只画煎蛋，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-025",
+      "edition": "base",
+      "category": "食物",
+      "concept_zh": "米饭",
+      "accepted_zh": [
+        "米饭"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-025.svg",
+      "art_brief_zh": "只画米饭，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-026",
+      "edition": "base",
+      "category": "食物",
+      "concept_zh": "香蕉",
+      "accepted_zh": [
+        "香蕉"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-026.svg",
+      "art_brief_zh": "只画香蕉，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-027",
+      "edition": "base",
+      "category": "食物",
+      "concept_zh": "苹果",
+      "accepted_zh": [
+        "苹果"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-027.svg",
+      "art_brief_zh": "只画苹果，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-028",
+      "edition": "base",
+      "category": "食物",
+      "concept_zh": "梨",
+      "accepted_zh": [
+        "梨"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-028.svg",
+      "art_brief_zh": "只画梨，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-029",
+      "edition": "base",
+      "category": "食物",
+      "concept_zh": "草莓",
+      "accepted_zh": [
+        "草莓"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-029.svg",
+      "art_brief_zh": "只画草莓，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-030",
+      "edition": "base",
+      "category": "食物",
+      "concept_zh": "胡萝卜",
+      "accepted_zh": [
+        "胡萝卜"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-030.svg",
+      "art_brief_zh": "只画胡萝卜，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-031",
+      "edition": "base",
+      "category": "食物",
+      "concept_zh": "玉米",
+      "accepted_zh": [
+        "玉米"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-031.svg",
+      "art_brief_zh": "只画玉米，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-032",
+      "edition": "base",
+      "category": "食物",
+      "concept_zh": "西兰花",
+      "accepted_zh": [
+        "西兰花"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-032.svg",
+      "art_brief_zh": "只画西兰花，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-033",
+      "edition": "base",
+      "category": "食物",
+      "concept_zh": "蘑菇",
+      "accepted_zh": [
+        "蘑菇"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-033.svg",
+      "art_brief_zh": "只画蘑菇，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-034",
+      "edition": "base",
+      "category": "动物",
+      "concept_zh": "小猫",
+      "accepted_zh": [
+        "小猫",
+        "猫"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-034.svg",
+      "art_brief_zh": "只画小猫，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-035",
+      "edition": "base",
+      "category": "动物",
+      "concept_zh": "小狗",
+      "accepted_zh": [
+        "小狗",
+        "狗"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-035.svg",
+      "art_brief_zh": "只画小狗，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-036",
+      "edition": "base",
+      "category": "动物",
+      "concept_zh": "兔子",
+      "accepted_zh": [
+        "兔子"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-036.svg",
+      "art_brief_zh": "只画兔子，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-037",
+      "edition": "base",
+      "category": "动物",
+      "concept_zh": "金鱼",
+      "accepted_zh": [
+        "金鱼",
+        "鱼"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-037.svg",
+      "art_brief_zh": "只画金鱼，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-038",
+      "edition": "base",
+      "category": "动物",
+      "concept_zh": "乌龟",
+      "accepted_zh": [
+        "乌龟"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-038.svg",
+      "art_brief_zh": "只画乌龟，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-039",
+      "edition": "base",
+      "category": "动物",
+      "concept_zh": "刺猬",
+      "accepted_zh": [
+        "刺猬"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-039.svg",
+      "art_brief_zh": "只画刺猬，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-040",
+      "edition": "base",
+      "category": "动物",
+      "concept_zh": "青蛙",
+      "accepted_zh": [
+        "青蛙"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-040.svg",
+      "art_brief_zh": "只画青蛙，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-041",
+      "edition": "base",
+      "category": "动物",
+      "concept_zh": "企鹅",
+      "accepted_zh": [
+        "企鹅"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-041.svg",
+      "art_brief_zh": "只画企鹅，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-042",
+      "edition": "base",
+      "category": "动物",
+      "concept_zh": "鸽子",
+      "accepted_zh": [
+        "鸽子"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-042.svg",
+      "art_brief_zh": "只画鸽子，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-043",
+      "edition": "base",
+      "category": "动物",
+      "concept_zh": "蝴蝶",
+      "accepted_zh": [
+        "蝴蝶"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-043.svg",
+      "art_brief_zh": "只画蝴蝶，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-044",
+      "edition": "base",
+      "category": "动物",
+      "concept_zh": "小猪",
+      "accepted_zh": [
+        "小猪",
+        "猪"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-044.svg",
+      "art_brief_zh": "只画小猪，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-045",
+      "edition": "base",
+      "category": "穿戴",
+      "concept_zh": "礼帽",
+      "accepted_zh": [
+        "礼帽",
+        "高礼帽",
+        "帽子"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-045.svg",
+      "art_brief_zh": "只画礼帽，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-046",
+      "edition": "base",
+      "category": "穿戴",
+      "concept_zh": "围巾",
+      "accepted_zh": [
+        "围巾"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-046.svg",
+      "art_brief_zh": "只画围巾，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-047",
+      "edition": "base",
+      "category": "穿戴",
+      "concept_zh": "雨靴",
+      "accepted_zh": [
+        "雨靴"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-047.svg",
+      "art_brief_zh": "只画雨靴，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-048",
+      "edition": "base",
+      "category": "穿戴",
+      "concept_zh": "手套",
+      "accepted_zh": [
+        "手套"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-048.svg",
+      "art_brief_zh": "只画手套，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-049",
+      "edition": "base",
+      "category": "穿戴",
+      "concept_zh": "领带",
+      "accepted_zh": [
+        "领带"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-049.svg",
+      "art_brief_zh": "只画领带，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-050",
+      "edition": "base",
+      "category": "穿戴",
+      "concept_zh": "袜子",
+      "accepted_zh": [
+        "袜子"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-050.svg",
+      "art_brief_zh": "只画袜子，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-051",
+      "edition": "base",
+      "category": "穿戴",
+      "concept_zh": "眼镜",
+      "accepted_zh": [
+        "眼镜"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-051.svg",
+      "art_brief_zh": "只画眼镜，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-052",
+      "edition": "base",
+      "category": "穿戴",
+      "concept_zh": "耳环",
+      "accepted_zh": [
+        "耳环"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-052.svg",
+      "art_brief_zh": "只画耳环，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-053",
+      "edition": "base",
+      "category": "穿戴",
+      "concept_zh": "背包",
+      "accepted_zh": [
+        "背包"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-053.svg",
+      "art_brief_zh": "只画背包，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-054",
+      "edition": "base",
+      "category": "穿戴",
+      "concept_zh": "腰带",
+      "accepted_zh": [
+        "腰带"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-054.svg",
+      "art_brief_zh": "只画腰带，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-055",
+      "edition": "base",
+      "category": "穿戴",
+      "concept_zh": "雨衣",
+      "accepted_zh": [
+        "雨衣"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-055.svg",
+      "art_brief_zh": "只画雨衣，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-056",
+      "edition": "base",
+      "category": "文具",
+      "concept_zh": "钢笔",
+      "accepted_zh": [
+        "钢笔"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-056.svg",
+      "art_brief_zh": "只画钢笔，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-057",
+      "edition": "base",
+      "category": "文具",
+      "concept_zh": "铅笔",
+      "accepted_zh": [
+        "铅笔"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-057.svg",
+      "art_brief_zh": "只画铅笔，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-058",
+      "edition": "base",
+      "category": "文具",
+      "concept_zh": "橡皮",
+      "accepted_zh": [
+        "橡皮"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-058.svg",
+      "art_brief_zh": "只画橡皮，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-059",
+      "edition": "base",
+      "category": "文具",
+      "concept_zh": "尺子",
+      "accepted_zh": [
+        "尺子"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-059.svg",
+      "art_brief_zh": "只画尺子，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-060",
+      "edition": "base",
+      "category": "文具",
+      "concept_zh": "剪刀",
+      "accepted_zh": [
+        "剪刀"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-060.svg",
+      "art_brief_zh": "只画剪刀，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-061",
+      "edition": "base",
+      "category": "文具",
+      "concept_zh": "订书机",
+      "accepted_zh": [
+        "订书机"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-061.svg",
+      "art_brief_zh": "只画订书机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-062",
+      "edition": "base",
+      "category": "文具",
+      "concept_zh": "回形针",
+      "accepted_zh": [
+        "回形针"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-062.svg",
+      "art_brief_zh": "只画回形针，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-063",
+      "edition": "base",
+      "category": "文具",
+      "concept_zh": "胶带",
+      "accepted_zh": [
+        "胶带"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-063.svg",
+      "art_brief_zh": "只画胶带，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-064",
+      "edition": "base",
+      "category": "文具",
+      "concept_zh": "胶棒",
+      "accepted_zh": [
+        "胶棒"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-064.svg",
+      "art_brief_zh": "只画胶棒，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-065",
+      "edition": "base",
+      "category": "文具",
+      "concept_zh": "信封",
+      "accepted_zh": [
+        "信封"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-065.svg",
+      "art_brief_zh": "只画信封，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-066",
+      "edition": "base",
+      "category": "文具",
+      "concept_zh": "文件夹",
+      "accepted_zh": [
+        "文件夹"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-066.svg",
+      "art_brief_zh": "只画文件夹，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-067",
+      "edition": "base",
+      "category": "家居",
+      "concept_zh": "沙发",
+      "accepted_zh": [
+        "沙发"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-067.svg",
+      "art_brief_zh": "只画沙发，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-068",
+      "edition": "base",
+      "category": "家居",
+      "concept_zh": "床",
+      "accepted_zh": [
+        "床"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-068.svg",
+      "art_brief_zh": "只画床，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-069",
+      "edition": "base",
+      "category": "家居",
+      "concept_zh": "椅子",
+      "accepted_zh": [
+        "椅子"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-069.svg",
+      "art_brief_zh": "只画椅子，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-070",
+      "edition": "base",
+      "category": "家居",
+      "concept_zh": "衣柜",
+      "accepted_zh": [
+        "衣柜"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-070.svg",
+      "art_brief_zh": "只画衣柜，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-071",
+      "edition": "base",
+      "category": "家居",
+      "concept_zh": "台灯",
+      "accepted_zh": [
+        "台灯"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-071.svg",
+      "art_brief_zh": "只画台灯，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-072",
+      "edition": "base",
+      "category": "家居",
+      "concept_zh": "挂钟",
+      "accepted_zh": [
+        "挂钟",
+        "钟"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-072.svg",
+      "art_brief_zh": "只画挂钟，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-073",
+      "edition": "base",
+      "category": "家居",
+      "concept_zh": "窗帘",
+      "accepted_zh": [
+        "窗帘"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-073.svg",
+      "art_brief_zh": "只画窗帘，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-074",
+      "edition": "base",
+      "category": "家居",
+      "concept_zh": "地毯",
+      "accepted_zh": [
+        "地毯"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-074.svg",
+      "art_brief_zh": "只画地毯，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-075",
+      "edition": "base",
+      "category": "家居",
+      "concept_zh": "垃圾桶",
+      "accepted_zh": [
+        "垃圾桶"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-075.svg",
+      "art_brief_zh": "只画垃圾桶，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-076",
+      "edition": "base",
+      "category": "家居",
+      "concept_zh": "枕头",
+      "accepted_zh": [
+        "枕头"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-076.svg",
+      "art_brief_zh": "只画枕头，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-077",
+      "edition": "base",
+      "category": "家居",
+      "concept_zh": "衣篮",
+      "accepted_zh": [
+        "衣篮"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-077.svg",
+      "art_brief_zh": "只画衣篮，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-078",
+      "edition": "base",
+      "category": "户外",
+      "concept_zh": "雨伞",
+      "accepted_zh": [
+        "雨伞"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-078.svg",
+      "art_brief_zh": "只画雨伞，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-079",
+      "edition": "base",
+      "category": "户外",
+      "concept_zh": "水桶",
+      "accepted_zh": [
+        "水桶"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-079.svg",
+      "art_brief_zh": "只画水桶，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-080",
+      "edition": "base",
+      "category": "户外",
+      "concept_zh": "铲子",
+      "accepted_zh": [
+        "铲子"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-080.svg",
+      "art_brief_zh": "只画铲子，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-081",
+      "edition": "base",
+      "category": "户外",
+      "concept_zh": "锤子",
+      "accepted_zh": [
+        "锤子"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-081.svg",
+      "art_brief_zh": "只画锤子，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-082",
+      "edition": "base",
+      "category": "户外",
+      "concept_zh": "扳手",
+      "accepted_zh": [
+        "扳手"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-082.svg",
+      "art_brief_zh": "只画扳手，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-083",
+      "edition": "base",
+      "category": "户外",
+      "concept_zh": "梯子",
+      "accepted_zh": [
+        "梯子"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-083.svg",
+      "art_brief_zh": "只画梯子，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-084",
+      "edition": "base",
+      "category": "户外",
+      "concept_zh": "花盆",
+      "accepted_zh": [
+        "花盆"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-084.svg",
+      "art_brief_zh": "只画花盆，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-085",
+      "edition": "base",
+      "category": "户外",
+      "concept_zh": "浇水壶",
+      "accepted_zh": [
+        "浇水壶",
+        "洒水壶"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-085.svg",
+      "art_brief_zh": "只画浇水壶，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-086",
+      "edition": "base",
+      "category": "户外",
+      "concept_zh": "扫帚",
+      "accepted_zh": [
+        "扫帚"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-086.svg",
+      "art_brief_zh": "只画扫帚，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-087",
+      "edition": "base",
+      "category": "户外",
+      "concept_zh": "水管",
+      "accepted_zh": [
+        "水管"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-087.svg",
+      "art_brief_zh": "只画水管，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-088",
+      "edition": "base",
+      "category": "户外",
+      "concept_zh": "帐篷",
+      "accepted_zh": [
+        "帐篷"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-088.svg",
+      "art_brief_zh": "只画帐篷，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-089",
+      "edition": "base",
+      "category": "交通与运动",
+      "concept_zh": "自行车",
+      "accepted_zh": [
+        "自行车",
+        "单车",
+        "脚踏车"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-089.svg",
+      "art_brief_zh": "只画自行车，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-090",
+      "edition": "base",
+      "category": "交通与运动",
+      "concept_zh": "公交车",
+      "accepted_zh": [
+        "公交车",
+        "公共汽车"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-090.svg",
+      "art_brief_zh": "只画公交车，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-091",
+      "edition": "base",
+      "category": "交通与运动",
+      "concept_zh": "火车",
+      "accepted_zh": [
+        "火车"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-091.svg",
+      "art_brief_zh": "只画火车，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-092",
+      "edition": "base",
+      "category": "交通与运动",
+      "concept_zh": "帆船",
+      "accepted_zh": [
+        "帆船"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-092.svg",
+      "art_brief_zh": "只画帆船，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-093",
+      "edition": "base",
+      "category": "交通与运动",
+      "concept_zh": "飞机",
+      "accepted_zh": [
+        "飞机"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-093.svg",
+      "art_brief_zh": "只画飞机，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-094",
+      "edition": "base",
+      "category": "交通与运动",
+      "concept_zh": "滑板",
+      "accepted_zh": [
+        "滑板"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-094.svg",
+      "art_brief_zh": "只画滑板，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-095",
+      "edition": "base",
+      "category": "交通与运动",
+      "concept_zh": "羽毛球",
+      "accepted_zh": [
+        "羽毛球"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-095.svg",
+      "art_brief_zh": "只画羽毛球，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-096",
+      "edition": "base",
+      "category": "交通与运动",
+      "concept_zh": "篮球",
+      "accepted_zh": [
+        "篮球"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-096.svg",
+      "art_brief_zh": "只画篮球，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-097",
+      "edition": "base",
+      "category": "交通与运动",
+      "concept_zh": "哑铃",
+      "accepted_zh": [
+        "哑铃"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-097.svg",
+      "art_brief_zh": "只画哑铃，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-098",
+      "edition": "base",
+      "category": "交通与运动",
+      "concept_zh": "网球拍",
+      "accepted_zh": [
+        "网球拍"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-098.svg",
+      "art_brief_zh": "只画网球拍，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-099",
+      "edition": "base",
+      "category": "交通与运动",
+      "concept_zh": "救生圈",
+      "accepted_zh": [
+        "救生圈"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-099.svg",
+      "art_brief_zh": "只画救生圈，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-100",
+      "edition": "base",
+      "category": "玩具与杂物",
+      "concept_zh": "风筝",
+      "accepted_zh": [
+        "风筝"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-100.svg",
+      "art_brief_zh": "只画风筝，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-101",
+      "edition": "base",
+      "category": "玩具与杂物",
+      "concept_zh": "气球",
+      "accepted_zh": [
+        "气球"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-101.svg",
+      "art_brief_zh": "只画气球，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-102",
+      "edition": "base",
+      "category": "玩具与杂物",
+      "concept_zh": "积木",
+      "accepted_zh": [
+        "积木"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-102.svg",
+      "art_brief_zh": "只画积木，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-103",
+      "edition": "base",
+      "category": "玩具与杂物",
+      "concept_zh": "陀螺",
+      "accepted_zh": [
+        "陀螺"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-103.svg",
+      "art_brief_zh": "只画陀螺，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-104",
+      "edition": "base",
+      "category": "玩具与杂物",
+      "concept_zh": "风车",
+      "accepted_zh": [
+        "风车"
+      ],
+      "back_color": "black",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-104.svg",
+      "art_brief_zh": "只画风车，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-105",
+      "edition": "base",
+      "category": "玩具与杂物",
+      "concept_zh": "拼图",
+      "accepted_zh": [
+        "拼图"
+      ],
+      "back_color": "white",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-105.svg",
+      "art_brief_zh": "只画拼图，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-106",
+      "edition": "base",
+      "category": "玩具与杂物",
+      "concept_zh": "骰子",
+      "accepted_zh": [
+        "骰子"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-106.svg",
+      "art_brief_zh": "只画骰子，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-107",
+      "edition": "base",
+      "category": "玩具与杂物",
+      "concept_zh": "铃铛",
+      "accepted_zh": [
+        "铃铛"
+      ],
+      "back_color": "black",
+      "direction": "left",
+      "art_path": "assets/tnah/base/base-107.svg",
+      "art_brief_zh": "只画铃铛，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-108",
+      "edition": "base",
+      "category": "玩具与杂物",
+      "concept_zh": "钥匙",
+      "accepted_zh": [
+        "钥匙"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-108.svg",
+      "art_brief_zh": "只画钥匙，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-109",
+      "edition": "base",
+      "category": "玩具与杂物",
+      "concept_zh": "指南针",
+      "accepted_zh": [
+        "指南针"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-109.svg",
+      "art_brief_zh": "只画指南针，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    },
+    {
+      "id": "base-110",
+      "edition": "base",
+      "category": "玩具与杂物",
+      "concept_zh": "望远镜",
+      "accepted_zh": [
+        "望远镜"
+      ],
+      "back_color": "white",
+      "direction": "right",
+      "art_path": "assets/tnah/base/base-110.svg",
+      "art_brief_zh": "只画望远镜，轮廓清晰、主体居中；无字、无场景、无商标。",
+      "art_status": "待绘制",
+      "origin": "original_replacement",
+      "direction_assignment": "original_balanced_not_verified_physical"
+    }
+  ],
+  "official_any_count": 0,
+  "proposed_back_counts": {
+    "black_left": 28,
+    "black_right": 27,
+    "white_left": 27,
+    "white_right": 28
+  }
+}
