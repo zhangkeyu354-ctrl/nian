@@ -1,0 +1,569 @@
+[
+  {
+    "id": "W01",
+    "row": [
+      "crab",
+      "crab",
+      "crab",
+      "crab"
+    ],
+    "expected": [
+      "four"
+    ],
+    "desc": "四蟹连续",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W02",
+    "row": [
+      "crab",
+      "crab",
+      "crab"
+    ],
+    "expected": [],
+    "desc": "三蟹不够",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W03",
+    "row": [
+      "crab",
+      "crab",
+      "monkey",
+      "crab",
+      "crab"
+    ],
+    "expected": [],
+    "desc": "四蟹分开",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W04",
+    "row": [
+      "parrot",
+      "crab",
+      "crab",
+      "crab",
+      "crab",
+      "monkey"
+    ],
+    "expected": [
+      "four"
+    ],
+    "desc": "内部连续也有效",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W05",
+    "row": [
+      "crab",
+      "chameleon",
+      "crab",
+      "crab"
+    ],
+    "expected": [
+      "four"
+    ],
+    "desc": "变色龙在中间",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W06",
+    "row": [
+      "chameleon",
+      "crab",
+      "crab",
+      "crab"
+    ],
+    "expected": [
+      "four"
+    ],
+    "desc": "变色龙在端点",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W07",
+    "row": [
+      "crab",
+      "crab",
+      "chameleon",
+      "monkey",
+      "crab"
+    ],
+    "expected": [],
+    "desc": "万能只能替一个物种，不能跨猴",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W08",
+    "row": [
+      "lion",
+      "crab",
+      "hermit_crab",
+      "crocodile",
+      "monkey",
+      "parrot",
+      "octopus"
+    ],
+    "expected": [
+      "lion"
+    ],
+    "desc": "七种且有狮",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W09",
+    "row": [
+      "lion",
+      "crab",
+      "lion",
+      "hermit_crab",
+      "crocodile",
+      "monkey",
+      "parrot",
+      "octopus"
+    ],
+    "expected": [
+      "lion"
+    ],
+    "desc": "七种可以含多余重复",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W10",
+    "row": [
+      "lion",
+      "crab",
+      "hermit_crab",
+      "crocodile",
+      "monkey",
+      "parrot"
+    ],
+    "expected": [],
+    "desc": "六种无万能",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W11",
+    "row": [
+      "lion",
+      "crab",
+      "hermit_crab",
+      "crocodile",
+      "monkey",
+      "parrot",
+      "chameleon"
+    ],
+    "expected": [
+      "lion"
+    ],
+    "desc": "六种加万能填缺一色",
+    "peacock": false,
+    "mantis": false,
+    "status": "platform_interpretation_R08"
+  },
+  {
+    "id": "W12",
+    "row": [
+      "crab",
+      "hermit_crab",
+      "crocodile",
+      "monkey",
+      "parrot",
+      "octopus",
+      "chameleon"
+    ],
+    "expected": [],
+    "desc": "无真狮且无对子",
+    "peacock": false,
+    "mantis": false,
+    "status": "community_plus_rulebook_R07"
+  },
+  {
+    "id": "W13",
+    "row": [
+      "octopus",
+      "crab",
+      "crab",
+      "crocodile",
+      "crocodile",
+      "monkey",
+      "monkey"
+    ],
+    "expected": [
+      "octopus"
+    ],
+    "desc": "章鱼不入对子",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W14",
+    "row": [
+      "crab",
+      "crab",
+      "lion",
+      "crocodile",
+      "crocodile",
+      "octopus",
+      "monkey",
+      "monkey"
+    ],
+    "expected": [
+      "octopus"
+    ],
+    "desc": "对子彼此不必邻接",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W15",
+    "row": [
+      "octopus",
+      "octopus",
+      "crab",
+      "crab",
+      "monkey",
+      "monkey"
+    ],
+    "expected": [
+      "octopus"
+    ],
+    "desc": "双章鱼是对子",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W16",
+    "row": [
+      "octopus",
+      "crab",
+      "crocodile",
+      "crab",
+      "crocodile",
+      "monkey",
+      "monkey"
+    ],
+    "expected": [],
+    "desc": "前两种不相邻",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W17",
+    "row": [
+      "octopus",
+      "crab",
+      "crab",
+      "crab",
+      "monkey",
+      "monkey"
+    ],
+    "expected": [],
+    "desc": "同色三张不是两种对子",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W18",
+    "row": [
+      "octopus",
+      "crab",
+      "crab",
+      "monkey",
+      "crab",
+      "crab",
+      "crocodile",
+      "crocodile"
+    ],
+    "expected": [],
+    "desc": "只有蟹、鳄鱼两种对子；重复蟹不算第三种",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W19",
+    "row": [
+      "octopus",
+      "crab",
+      "crab",
+      "crab",
+      "crab",
+      "monkey",
+      "monkey"
+    ],
+    "expected": [
+      "four"
+    ],
+    "desc": "两个相同蟹对子不能算三种",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W20",
+    "row": [
+      "octopus",
+      "crab",
+      "chameleon",
+      "monkey",
+      "monkey",
+      "crocodile",
+      "crocodile"
+    ],
+    "expected": [
+      "octopus"
+    ],
+    "desc": "万能配蟹",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W21",
+    "row": [
+      "crab",
+      "crab",
+      "crocodile",
+      "crocodile",
+      "monkey",
+      "monkey"
+    ],
+    "expected": [],
+    "desc": "三对但没有真章鱼",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W22",
+    "row": [
+      "octopus",
+      "crab",
+      "chameleon",
+      "crocodile",
+      "monkey",
+      "monkey"
+    ],
+    "expected": [],
+    "desc": "一张万能不能重叠配蟹与鳄鱼",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W23",
+    "row": [
+      "octopus",
+      "octopus",
+      "octopus",
+      "chameleon"
+    ],
+    "expected": [
+      "four"
+    ],
+    "desc": "四章鱼仍可走基础胜法",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W24",
+    "row": [
+      "peacock",
+      "peacock",
+      "peacock",
+      "peacock"
+    ],
+    "expected": [
+      "four"
+    ],
+    "desc": "孔雀代鳄鱼牌库",
+    "peacock": true,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W25",
+    "row": [
+      "crab",
+      "crab",
+      "mantis",
+      "crab"
+    ],
+    "expected": [
+      "four"
+    ],
+    "desc": "螳螂通配",
+    "peacock": false,
+    "mantis": true,
+    "status": "platform_interpretation_R21-R25"
+  },
+  {
+    "id": "W26",
+    "row": [
+      "lion",
+      "crab",
+      "hermit_crab",
+      "peacock",
+      "monkey",
+      "parrot",
+      "mantis"
+    ],
+    "expected": [
+      "lion"
+    ],
+    "desc": "双扩展7种",
+    "peacock": true,
+    "mantis": true,
+    "status": "platform_interpretation_R08"
+  },
+  {
+    "id": "W27",
+    "row": [
+      "octopus",
+      "crab",
+      "crab",
+      "peacock",
+      "peacock",
+      "monkey",
+      "mantis"
+    ],
+    "expected": [
+      "octopus"
+    ],
+    "desc": "双扩展三不同对子",
+    "peacock": true,
+    "mantis": true,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W28",
+    "row": [
+      "lion",
+      "lion",
+      "lion",
+      "lion",
+      "crab",
+      "hermit_crab",
+      "crocodile",
+      "monkey",
+      "parrot",
+      "octopus"
+    ],
+    "expected": [
+      "four",
+      "lion"
+    ],
+    "desc": "双胜法只颁一冠",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W29",
+    "row": [
+      "octopus",
+      "octopus",
+      "crab",
+      "crab",
+      "monkey",
+      "monkey",
+      "hermit_crab",
+      "hermit_crab",
+      "hermit_crab",
+      "hermit_crab"
+    ],
+    "expected": [
+      "four",
+      "octopus"
+    ],
+    "desc": "四连与章鱼同时成立",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W30",
+    "row": [
+      "octopus",
+      "crab",
+      "crab",
+      "monkey",
+      "monkey",
+      "crocodile",
+      "crocodile",
+      "parrot",
+      "lion",
+      "hermit_crab"
+    ],
+    "expected": [
+      "octopus",
+      "lion"
+    ],
+    "desc": "章鱼狮子同时成立",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W31",
+    "row": [
+      "octopus",
+      "octopus",
+      "crab",
+      "crab",
+      "monkey",
+      "chameleon",
+      "crocodile"
+    ],
+    "expected": [
+      "octopus"
+    ],
+    "desc": "匹配搜索不贪心使用万能",
+    "peacock": false,
+    "mantis": false,
+    "status": "official_or_direct_inference"
+  },
+  {
+    "id": "W32",
+    "row": [
+      "crab",
+      "crab",
+      "chameleon",
+      "chameleon"
+    ],
+    "expected": [],
+    "desc": "非法稳定双变色龙必须先清理",
+    "peacock": false,
+    "mantis": false,
+    "status": "invalid_state_cleanup",
+    "invalid_before_win": true
+  }
+]
