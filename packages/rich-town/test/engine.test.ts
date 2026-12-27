@@ -97,8 +97,9 @@ describe("规则", () => {
   it("住院和坐牢都停 2 回合，卡面写的和规则一样", () => { expect(Object.values(RULES.days)).toEqual([2, 2, 2]); for (const c of ["mine", "bomb", "frame", "missile"] as const) expect(CARD[c].text).toContain("2 回合"); });
   it("公共事件每 5 轮一次，提前一轮预告，来的就是预告的那件", () => {
     for (let seed = 1; seed <= 6; seed++) {
-      const s = begin(4, seed, { map: seed % 2 }), told: string[] = []; let soon = "", g = 0, at = 0;
-      while (!s.over && ++g < 20000) { const w = next(s); expect(apply(s, w, botAct(s, w, {}))).toBeNull(); for (const e of s.ev) { if (e.k === "news" && e.title === "预告") { soon = s.soon!.id; at = s.soon!.at; expect(soonText(s).length).toBeGreaterThan(4); } else if (e.k === "news" && soon && e.id === soon && e.p === undefined) { expect(s.round).toBe(at); told.push(soon); soon = ""; } } }
+      const s = begin(4, seed, { map: seed % 2 }), told: string[] = []; let soon = "", g = 0, at = 0, no = 1;
+      // 大家都在住院时，一步会连着过好几轮，所以第几轮要跟着事件数，不能看这一步走完以后的 s.round
+      while (!s.over && ++g < 20000) { const w = next(s); expect(apply(s, w, botAct(s, w, {}))).toBeNull(); for (const e of s.ev) { if (e.k === "round") no = e.n as number; else if (e.k === "news" && e.title === "预告") { at = no + 1; if (s.soon) { expect(s.soon.at).toBe(at); expect(soonText(s).length).toBeGreaterThan(4); } soon = s.soon?.id ?? s.told!.at(-1)!; } else if (e.k === "news" && soon && e.id === soon && e.p === undefined) { expect(no).toBe(at); told.push(soon); soon = ""; } } }
       expect(told.length).toBe(Array.from({ length: s.rounds - 1 }, (_, i) => i + 1).filter(showAt).length); expect(new Set(told).size).toBe(told.length);
     }
     for (let no = 1; no <= 80; no++) if (showAt(no)) expect([no % RULES.mayorEvery, no % RULES.grand.every].includes(0)).toBe(false);

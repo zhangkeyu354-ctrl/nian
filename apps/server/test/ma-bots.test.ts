@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MARoom, MARoomStore } from "../src/ma-rooms.ts";
 
+/** 不能总选第一个：作弊豹每次都把骰子设成 1，会一直走进退 3 格的箭头，这局永远打不完 */
+const anyOf = <T,>(options: readonly T[]) => options[Math.floor(Math.random() * options.length)];
 /** 房主（真人）也随机作答，人机由 botStep 推进，直到整局结束 */
 function playOut(room: MARoom, hostToken: string, hostId: string) {
   for (let i = 0; i < 20000; i++) {
@@ -15,7 +17,7 @@ function playOut(room: MARoom, hostToken: string, hostId: string) {
     else if (s.phase === "choose") {
       const me = s.players.find((p) => p.id === hostId)!;
       room.apply(hostToken, v, { type: "CHOOSE", racer: me.hand.find((r) => !me.used.includes(r))! });
-    } else if (s.pending?.player === hostId) room.apply(hostToken, v, { type: "ANSWER", value: s.pending.options[0].value });
+    } else if (s.pending?.player === hostId) room.apply(hostToken, v, { type: "ANSWER", value: anyOf(s.pending.options).value });
     else throw new Error("卡住了：" + JSON.stringify(s.pending ?? s.phase));
   }
   throw new Error("步数过多");
