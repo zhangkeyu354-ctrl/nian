@@ -1,8 +1,8 @@
 // 电脑对手：看几步以内的得失做决定。style 用来模拟不同打法，查有没有一种打法稳赢。
 import { STREETS, TILES, type TileId } from "./map.ts";
 import { CARD, CHANCES, GOD, MAGICS, MINIS, type BigType, type CardId, type Fx } from "./content.ts";
-import { RULES, ahead, allied, alive, barred, bjTotal, blast, buildCost, buyCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, destPrize, freeShares, halted, inside, handCap, hasSet, lotValue, mapOf, nearGod, maxDice, mindScores, nextOf, owned, ranks, inReach, rentFor, rentOf, scapegoats, siteLots, streetsOf, sweepable, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
-export interface Style { build?: number; stock?: number; buy?: boolean; cards?: boolean; route?: "big" | "mid" | "small"; dice?: number; bigType?: BigType; skill?: number; trade?: boolean; chain?: boolean; /** 只保这个恶人；none 是谁也不保 */ crook?: string; random?: boolean; /** 从来不买也不用的道具 */ ban?: CardId[] }
+import { VEHICLES, vehicleError, RULES, ahead, allied, alive, barred, bjTotal, blast, buildCost, buyCost, canBuild, canLast, cardPlayable, chainRent, chains, chairman, destPrize, freeShares, halted, inside, handCap, hasSet, lotValue, mapOf, nearGod, maxDice, mindScores, nextOf, owned, ranks, inReach, rentFor, rentOf, scapegoats, siteLots, streetsOf, sweepable, teamOf, upCost, worth, type Action, type State } from "./engine.ts";
+export interface Style { /** 测试专购某一款，none 不买 */ vehicle?: string; build?: number; stock?: number; buy?: boolean; cards?: boolean; route?: "big" | "mid" | "small"; dice?: number; bigType?: BigType; skill?: number; trade?: boolean; chain?: boolean; /** 只保这个恶人；none 是谁也不保 */ crook?: string; random?: boolean; /** 从来不买也不用的道具 */ ban?: CardId[] }
 const R = Math.random;
 let rand = R; export const setRandom = (f: () => number) => (rand = f);
 const bigType = (st: Style) => st.bigType ?? (["hotel", "hotel", "mall", "gas", "lab"] as BigType[])[Math.floor(rand() * 5)];
@@ -35,7 +35,20 @@ export function botAct(s: State, p: number, st: Style = {}): Action {
       const want = st.stock ?? 0.15; const sv = P.stocks.reduce((a, n, c) => a + n * s.price[c], 0);
       if (want > 0 && end > 3 && P.cash > keep + 1500 && sv < worth(s, p) * want) { const x = wantStock(s, p, P.cash - keep); if (x) return { a: "stock", ...x }; }
       if (st.trade !== false && !s.offered) { const S = streetsOf(s).find((S) => { const o = S.tiles.filter((t) => s.props[t]?.owner !== p); return o.length === 1 && s.props[o[0]] && !s.props[o[0]].mort && !s.players[s.props[o[0]].owner].stuck && P.cash > lotValue(s, o[0]) * 1.35 + keep; }); if (S && rand() < 0.5) { const t = S.tiles.find((t) => s.props[t].owner !== p)!; return { a: "offer", tile: t, price: Math.round(lotValue(s, t) * (1.15 + rand() * 0.25)) }; } }
-      const m = maxDice(P); let b = Math.min(m, 2), bv = -1e9; for (let k = 1; k <= m; k++) { const v = diceEV(s, p, k, st); if (v > bv) { bv = v; b = k; } } return { a: "roll", dice: st.dice ? Math.min(m, st.dice) : b };
+      const m = maxDice(P); let b = Math.min(m, 2), bv = -1e9; for (let k = 1; k <= m; k++) { const v = diceEV(s, p, k, st); if (v > bv) { bv = v; b = k; } }
+      if (s.mode.garage && !st.dice && !s.vehicleBought) {
+        let best = "";
+        for (const v of VEHICLES) {
+          if ((st.vehicle && st.vehicle !== v.id) || vehicleError(s, p, v)) continue;
+          const value = v.car
+            ? diceEV(s, p, v.car, st) + Math.min(12, end - 1) * (v.car - m) * 140
+            : 120 + v.faces.reduce((sum, n) => sum + walkEV(s, p, n, st), 0) / v.faces.length;
+          const net = value - v.cost * 11;
+          if (net > bv) { best = v.id; bv = net; }
+        }
+        if (best) return { a: "vehicle", id: best };
+      }
+      return { a: "roll", dice: st.dice ? Math.min(m, st.dice) : b };
     }
     case "free": { const f = d.who.find((i) => allied(s, i, p)); if (f !== undefined && P.pt >= RULES.bail) return { a: "free", to: f }; const l = d.crooks.filter((c) => !st.crook || c === st.crook); return l.length && end > 6 ? { a: "hire", id: l[Math.floor(rand() * l.length)] } : { a: "no" }; }
     case "firm": { const x = end > 4 && st.stock !== 0 ? wantStock(s, p, P.cash - 1500, d.co) : null; return { a: "ok", n: x?.n ?? 0 }; }

@@ -128,6 +128,7 @@ export class RichRoom{
      if(v.end!==undefined){ensure(["round","goal","knock"].includes(v.end),"设置无效");n.end=v.end}
      if(v.team!==undefined)n.team=v.team===true;if(v.roles!==undefined)n.roles=v.roles===true;if(v.exact!==undefined)n.exact=v.exact===true;
      if(v.cash!==undefined){ensure(RULES.cashes.includes(v.cash),"设置无效");n.cash=v.cash}
+     if(v.garage!==undefined){ensure(typeof v.garage==="boolean","设置无效");n.garage=v.garage}
      if(v.target!==undefined)n.target=v.target;
      if(n.target!=null)ensure(Number.isSafeInteger(n.target)&&n.target>startingWorth(n),"达标金额必须是高于开局总资金的整数，请先调整达标金额或恢复自动");
      f.settings=n;break
@@ -155,7 +156,7 @@ export class RichRoom{
      ensure(!f.state&&host,"请房主开始");const n=f.players.length;ensure(n>=2,"至少需要两位玩家，可以加人机");
      ensure(f.players.every(x=>x===p||x.ready||x.bot),"请等所有玩家准备");ensure(f.players.every(x=>this.live(x)),"请等玩家回到牌桌");
      const g=f.settings;ensure(!g.team||n>=4&&n%2===0,"两人一队要 4、6 或 8 个人");
-     f.state=create(n,randomInt(1,0x7fffffff),{map:g.map,looks:f.players.map(x=>x.look),mode:{cash:g.cash??RULES.cash,len:g.len,goal:g.end==="goal",target:g.end==="goal"?g.target:undefined,knock:g.end==="knock",team:g.team,...(g.team?{teams:teamSeats(f.players.map(x=>x.team))}:{}),roles:g.roles,exact:g.exact===true}});f.state.ev=[];
+     f.state=create(n,randomInt(1,0x7fffffff),{map:g.map,looks:f.players.map(x=>x.look),mode:{cash:g.cash??RULES.cash,len:g.len,garage:g.garage===true,goal:g.end==="goal",target:g.end==="goal"?g.target:undefined,knock:g.end==="knock",team:g.team,...(g.team?{teams:teamSeats(f.players.map(x=>x.team))}:{}),roles:g.roles,exact:g.exact===true}});f.state.ev=[];
      f.table=null;f.gameEpoch++;f.rev=1;this.acks.clear();this.sleepy.clear();this.missed.clear();this.stepAt=this.bornAt=Date.now();this.readyAt=0;break
     }
     case "REMATCH":ensure(host&&f.state?.over&&!f.party,"普通房房主可以在整局后重开");this.closeGame();break
