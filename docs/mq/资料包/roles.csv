@@ -1,0 +1,46 @@
+edition,id,zh_name,en_name,copies,min_players,income_mark,gender,ability_opcode,parameters_and_notes,source
+2013,judge,法官,Judge,1,4,0,M,collect_court,法院当前全部金币；先能力再罚款,原版p9
+2013,bishop,主教,Bishop,1,4,0,M,steal_richest,其他玩家最多金币者；2金币；并列选一,原版p8
+2013,king,国王,King,1,4,1,M,bank_gain,3,原版p11
+2013,queen,王后,Queen,1,4,1,F,bank_gain,2,原版p10
+2013,fool,弄臣,Fool,1,4,1,M,fool,先银行1；另两名玩家的牌盲换或假换,原版p8
+2013,thief,小偷,Thief,1,4,0,M,steal_neighbors,左右邻座各1,原版p12
+2013,witch,女巫,Witch,1,4,0,F,swap_wealth,与一名其他玩家互换全部财富；先能力再罚款；是否必须交换详FAQ证据,原版p11
+2013,spy,间谍,Spy,1,4,0,F,spy,私看自己的牌和另一张（可中央）；选择交换或不换,原版p8
+2013,peasant,农民,Peasant,2,8,1,M,peasant,银行1；两张农民都在质疑中翻开则各2,原版p10
+2013,cheat,骗徒,Cheat,1,4,0,M,instant_win,当前至少10即胜,原版p11
+2013,inquisitor,审判官,Inquisitor,1,8,0,M,quiz_identity,指定他人猜自己的角色；错则付4,原版p9
+2013,widow,寡妇,Widow,1,4,1,F,top_up,补至10；已有10或以上不减钱,原版p12
+2013,blank,空白牌,Blank character,1,NA,NA,NA,custom_only,无固定能力；常规禁用,原版p2
+2014,alchemist,炼金术士,Alchemist,1,4,0,M,rotate_wealth,选择左右；所有玩家财富按该方向同时移动,扩展p4
+2014,actress,女演员,Actress,1,8,1,F,copy_last,复制上一位已使用能力的声明角色；详规则特殊农民及死灵法师和篡位者,扩展p4
+2014,courtesan,交际花,Courtesan,1,8,0,F,reveal_right_male,右邻公开角色；男性支付3；至少1/3角色为女性,扩展p4
+2014,gambler,赌徒,Gambler,1,4,1,F,guess_coins,银行取3；暗选1至3；他人猜中归他；错归自己；没选的还银行,扩展p5
+2014,puppet_master,操偶师,Puppet Master,1,6,0,F,swap_players,指定两名其他玩家各收1；玩家换实体座位；卡与金钱留原位,扩展p5
+2014,damned,被诅咒者,Damned,1,8,0,M,curse,不可声明；揭牌淘汰；例外与替换规则见引擎说明,扩展p5
+2014,patron,资助者,Patron,1,4,1,M,patron,银行给本人3及左右邻各1,扩展p6
+2014,beggar,乞丐,Beggar,1,4,0,F,beggar,从左邻依次检查；严格比当前自己富有者付1,扩展p6
+2014,bear_tamer,驯熊人,Bear Tamer,1,NA,NA,NA,custom_only,自定义空白牌；无固定能力,扩展p6
+2014,necromancer,死灵法师,Necromancer,1,4,1,M,graveyard_copy,翻墓地顶执行能力后放回墓地底；翻诅咒者则淘汰,扩展p7
+2014,princess,公主,Princess,1,6,1,F,princess,银行2；令另一人向除本人外所有人展示角色,扩展p7
+2014,sage,贤者,Sage,1,8,1,M,sage,银行1；私看其他两张可选中央,扩展p7
+2014,usurper,篡位者,Usurper,1,8,1,M,usurp,猜他人角色并亮牌；正确复制其能力；不能选刚以同角色质疑亮牌的人,扩展p8
+2013_promo,usurper,篡位者,Usurper,1,NA,0,M,usurp,原宣传单未列最低人数；并入扩展时8+且不可重复放,官方宣传单p1
+2013_promo,damned,被诅咒者,Damned,1,NA,0,M,curse,宣传单未列最低人数；与2014同角色；详异常,官方宣传单p1
+2021,trickster,魔术师,Trickster,1,4,0,NA,steal_richest,其他玩家最多金币者；2金币；并列选一,新版p7/官方英样卡/乌克兰卡图
+2021,empress,女皇,Empress,1,4,1,NA,bank_gain,3,新版p6/乌克兰卡图
+2021,judge,法官,Judge,1,4,0,NA,collect_court,法院当前全部金币；先能力再罚款,新版p6/乌克兰卡图
+2021,guru,宗师,Guru,1,8,0,NA,quiz_identity,指定另一人猜自己角色；错付4；不足4付全部且结束,新版p6/法文卡图/乌克兰卡图
+2021,beggar,乞丐,Beggar,1,4,0,NA,beggar,顺时针逐个比较当下财富；较富者给1,新版p6/乌克兰卡图
+2021,patron,资助者,Patron,1,6,1,NA,patron,银行本人3及左右邻各1,新版p6/官方英样卡/乌克兰卡图
+2021,cheater,骗徒,Cheater,1,4,0,NA,instant_win,当前至少10即胜,新版p6/乌克兰卡图
+2021,king,国王,King,1,4,1,NA,bank_gain,2,新版p6/乌克兰卡图
+2021,fool,弄臣,Fool,1,4,1,NA,fool,银行1；另一两名玩家的牌盲换或假换,新版p6/乌克兰卡图
+2021,widow,寡妇,Widow,1,4,1,NA,top_up,补至10；10以上不减,新版p7/乌克兰卡图
+2021,spy,间谍,Spy,1,6,0,NA,spy,私看自己与另一玩家的牌后选择是否交换,新版p7/乌克兰卡图
+2021,puppeteer,操偶师,Puppeteer,1,6,0,NA,swap_players,两名其他玩家各付1并换座位；牌钱保留原位,新版p7/乌克兰卡图
+2021,princess,公主,Princess,1,6,1,NA,princess,银行2；让另一人向本人以外所有人展示牌；早期英语媒体样卡未印6★，法文单卡与乌克兰卡角均为6★,新版p7/乌克兰卡图/法文单卡74228
+2021,sorceress,女巫,Sorceress,1,4,0,NA,swap_wealth,可与他人交换全部金币；先能力再罚款,新版p7/乌克兰卡图
+2021,peasant,农民,Peasant,2,8,1,NA,peasant,银行1；质疑时两农民翻开则分别2,新版p7/乌克兰卡图
+2021,thief,小偷,Thief,1,4,0,NA,steal_neighbors,左右邻各1,新版p7/乌克兰卡图
+2021_promo,gamer,玩家,Gamer,1,4,1,NA,guess_coins,与旧赌徒同机制；官方宣传PDF页底样卡确认右下角★、无人数数字,新版官方Gamer规则p1文字＋卡图

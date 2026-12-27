@@ -1,0 +1,429 @@
+{
+  "source": {
+    "2013": "原版英文规则p3、14–15",
+    "2014": "扩展英文、法文规则p3",
+    "2021": "出版社英文媒体包 EN/03_CONTENT/_RULES/MAS_EN02_Scenario_Sheets.pdf 18页"
+  },
+  "base2013": {
+    "2": [
+      "bishop",
+      "fool",
+      "judge",
+      "queen",
+      "king",
+      "witch"
+    ],
+    "3": [
+      "bishop",
+      "fool",
+      "judge",
+      "queen",
+      "king",
+      "witch"
+    ],
+    "4": [
+      "judge",
+      "bishop",
+      "king",
+      "queen",
+      "thief",
+      "cheat"
+    ],
+    "5": [
+      "judge",
+      "bishop",
+      "king",
+      "queen",
+      "witch",
+      "cheat"
+    ],
+    "6": [
+      "judge",
+      "bishop",
+      "king",
+      "queen",
+      "witch",
+      "cheat"
+    ],
+    "7": [
+      "judge",
+      "bishop",
+      "king",
+      "fool",
+      "queen",
+      "thief",
+      "witch"
+    ],
+    "8": [
+      "judge",
+      "bishop",
+      "king",
+      "fool",
+      "queen",
+      "witch",
+      "peasant",
+      "peasant"
+    ],
+    "9": [
+      "judge",
+      "bishop",
+      "king",
+      "fool",
+      "queen",
+      "witch",
+      "peasant",
+      "peasant",
+      "cheat"
+    ],
+    "10": [
+      "judge",
+      "bishop",
+      "king",
+      "fool",
+      "queen",
+      "witch",
+      "spy",
+      "peasant",
+      "peasant",
+      "cheat"
+    ],
+    "11": [
+      "judge",
+      "bishop",
+      "king",
+      "fool",
+      "queen",
+      "witch",
+      "spy",
+      "peasant",
+      "peasant",
+      "cheat",
+      "inquisitor"
+    ],
+    "12": [
+      "judge",
+      "bishop",
+      "king",
+      "fool",
+      "queen",
+      "witch",
+      "spy",
+      "peasant",
+      "peasant",
+      "cheat",
+      "inquisitor",
+      "widow"
+    ],
+    "13": [
+      "judge",
+      "bishop",
+      "king",
+      "fool",
+      "queen",
+      "witch",
+      "spy",
+      "peasant",
+      "peasant",
+      "cheat",
+      "inquisitor",
+      "widow",
+      "thief"
+    ]
+  },
+  "extension2014": {
+    "inherit_base": "2013",
+    "scenario_6_13": {
+      "classic": {
+        "6_8": [
+          "alchemist",
+          "spy",
+          "gambler",
+          "judge",
+          "patron",
+          "beggar",
+          "necromancer",
+          "puppet_master"
+        ],
+        "9": "sage",
+        "10": "princess",
+        "11": "witch",
+        "12": "cheat",
+        "13": "actress"
+      },
+      "let_it_roll": {
+        "6_8": [
+          "alchemist",
+          "fool",
+          "gambler",
+          "judge",
+          "necromancer",
+          "puppet_master",
+          "bishop",
+          "inquisitor"
+        ],
+        "9": "princess",
+        "10": "courtesan",
+        "11": "cheat",
+        "12": "sage",
+        "13": "usurper"
+      },
+      "strength_in_unity": {
+        "6_8": [
+          "alchemist",
+          "actress",
+          "courtesan",
+          "sage",
+          "judge",
+          "puppet_master",
+          "peasant",
+          "peasant"
+        ],
+        "9": "beggar",
+        "10": "princess",
+        "11": "inquisitor",
+        "12": "fool",
+        "13": "cheat"
+      },
+      "ultimate_combo": {
+        "6_8": [
+          "alchemist",
+          "actress",
+          "inquisitor",
+          "judge",
+          "necromancer",
+          "princess",
+          "cheat",
+          "usurper"
+        ],
+        "9": "gambler",
+        "10": "courtesan",
+        "11": "damned",
+        "12": "puppet_master",
+        "13": "patron"
+      }
+    },
+    "2_deadly_duel": [
+      "bishop",
+      "gambler",
+      "judge",
+      "damned",
+      "queen",
+      "sage"
+    ],
+    "3_infernal_trio": [
+      "alchemist",
+      "bishop",
+      "gambler",
+      "judge",
+      "queen",
+      "sage"
+    ],
+    "note": "6–8全部用列出的8张，中央牌=8-人数；9–13逐项累加。官方场景本身可突破通常人数角标；4/5人扩展未列固定组合，允许自行配置。"
+  },
+  "base2021": {
+    "4": {
+      "A": [
+        "cheater",
+        "king",
+        "empress",
+        "thief",
+        "judge",
+        "trickster"
+      ],
+      "B": [
+        "beggar",
+        "judge",
+        "empress",
+        "sorceress",
+        "fool",
+        "widow"
+      ]
+    },
+    "5": {
+      "A": [
+        "cheater",
+        "king",
+        "empress",
+        "thief",
+        "judge",
+        "trickster"
+      ],
+      "B": [
+        "beggar",
+        "judge",
+        "empress",
+        "sorceress",
+        "fool",
+        "widow"
+      ]
+    },
+    "6": {
+      "A": [
+        "cheater",
+        "princess",
+        "judge",
+        "sorceress",
+        "patron",
+        "trickster"
+      ],
+      "B": [
+        "beggar",
+        "king",
+        "empress",
+        "thief",
+        "judge",
+        "widow"
+      ]
+    },
+    "7": {
+      "A": [
+        "empress",
+        "fool",
+        "sorceress",
+        "judge",
+        "thief",
+        "patron",
+        "trickster"
+      ],
+      "B": [
+        "beggar",
+        "cheater",
+        "princess",
+        "judge",
+        "trickster",
+        "king",
+        "widow"
+      ]
+    },
+    "8": {
+      "A": [
+        "cheater",
+        "sorceress",
+        "judge",
+        "spy",
+        "king",
+        "thief",
+        "princess",
+        "trickster"
+      ],
+      "B": [
+        "beggar",
+        "judge",
+        "puppeteer",
+        "peasant",
+        "peasant",
+        "trickster",
+        "princess",
+        "widow"
+      ]
+    },
+    "9": {
+      "A": [
+        "cheater",
+        "empress",
+        "sorceress",
+        "judge",
+        "spy",
+        "patron",
+        "thief",
+        "princess",
+        "trickster"
+      ],
+      "B": [
+        "beggar",
+        "peasant",
+        "peasant",
+        "guru",
+        "princess",
+        "judge",
+        "puppeteer",
+        "patron",
+        "widow"
+      ]
+    },
+    "10": {
+      "A": [
+        "cheater",
+        "sorceress",
+        "empress",
+        "spy",
+        "judge",
+        "thief",
+        "patron",
+        "trickster",
+        "princess",
+        "widow"
+      ],
+      "B": [
+        "beggar",
+        "guru",
+        "princess",
+        "judge",
+        "sorceress",
+        "patron",
+        "trickster",
+        "peasant",
+        "peasant",
+        "widow"
+      ]
+    },
+    "11": {
+      "A": [
+        "empress",
+        "princess",
+        "fool",
+        "puppeteer",
+        "judge",
+        "sorceress",
+        "patron",
+        "thief",
+        "peasant",
+        "peasant",
+        "trickster"
+      ],
+      "B": [
+        "cheater",
+        "princess",
+        "guru",
+        "puppeteer",
+        "judge",
+        "sorceress",
+        "patron",
+        "spy",
+        "peasant",
+        "peasant",
+        "trickster"
+      ]
+    },
+    "12": {
+      "A": [
+        "beggar",
+        "cheater",
+        "peasant",
+        "peasant",
+        "fool",
+        "princess",
+        "guru",
+        "sorceress",
+        "judge",
+        "trickster",
+        "patron",
+        "widow"
+      ],
+      "B": [
+        "cheater",
+        "empress",
+        "princess",
+        "guru",
+        "puppeteer",
+        "judge",
+        "sorceress",
+        "patron",
+        "spy",
+        "peasant",
+        "peasant",
+        "trickster"
+      ]
+    }
+  }
+}

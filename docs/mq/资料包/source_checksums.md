@@ -1,0 +1,7 @@
+# 主来源实取记录
+原文件不放入交付ZIP；可由 sources.md 下载。
+- rule2013.pdf: 10552593 bytes / SHA256 aab83d96f5a116074e9f41566f9df5ed85e4b2e82d369d4fcdf957876b60eed9
+- rule2014.pdf: 1191131 bytes / SHA256 ff5781e1d058b90f373e5d63b57307fb079d5c0712ccecc51e4d881e0c09e8fe
+- rule2021.pdf: 7084966 bytes / SHA256 42d8838321d5fd3b31c9cd11f8791edadcb9e38346cc231431f3932928496ac6
+- press.zip: 38110579 bytes / SHA256 045e697c0403f07d2f3ffd04ff2670ca69b53f15adac2d89b069c098e9c7fd17
+- MAS_EN02_Scenario_Sheets.pdf: 10510479 bytes / SHA256 be69ec7dab85ace98a6781f86a6ccb8c7ddb1e1806697f907ac20b8266c109f9
