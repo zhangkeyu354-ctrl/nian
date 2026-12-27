@@ -52,6 +52,20 @@ export function Table({ snap, me, act, busy, net, onRef }: { snap: AgSnapshot; m
   const [seen, setSeen] = useState<string | null>(null), [space, setSpace] = useState<string | null>(null), [page, setPage] = useState<Page>(null), [card, setCard] = useState<string | null>(null), [special, setSpecial] = useState<{ card: string; id: string; tile: string | null } | null>(null), [high, setHigh] = useState(false), root = useRef<HTMLDivElement>(null);
   const ask = useAskSafe({ snap, mine, me, act, busy, net, look: setCard, on: myTurn && i.stateId === "wait" }), idle = myTurn && i.stateId === "idle" && v.phase !== "draft" && v.phase !== "parent-selection";
   useEffect(() => { setSpace(null); setSpecial(null); }, [v.round, i.requestKey, i.stateId, v.actor, v.log[0]?.n]);
+  // 行动格说明只是本地预览，不是必须回答的引擎提问。点空白、导航或开始拖人时应能收起；
+  // 行动格本身留给 pickSpace 处理，避免把原本的再次点格派人变成重新打开预览。
+  useEffect(() => {
+    if (!space) return;
+    const dismiss = (e: PointerEvent) => {
+      const target = e.target;
+      if (target instanceof Element && root.current?.contains(target) && target.closest('.ag-ask[data-kind="space"], .ag-space[data-space]')) return;
+      setSpace(null);
+    };
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") setSpace(null); };
+    document.addEventListener("pointerdown", dismiss, true);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", dismiss, true); document.removeEventListener("keydown", escape); };
+  }, [space]);
   useEffect(() => { if (ask?.farm || special) setSeen(null); }, [ask?.farm, ask?.owner, i.requestKey, !!special]);
   useSend(root, idle && !busy, mine?.id, id => act({ t: "space", id }), id => mine ? whyNot(id, v, mine) : null);
   useDrove(root, !!ask?.drove && !busy, ask?.drove);
@@ -65,7 +79,17 @@ export function Table({ snap, me, act, busy, net, onRef }: { snap: AgSnapshot; m
   // 轮到自己时，点一下自家的牲口就能挪
   const herd = own && idle && !special && any.some(a => a.id === "reorganize") ? new Map<string, Mark>(herdTiles(shown).map(k => [k, { quiet: true, label: undefined }])) : undefined;
   const no = place0(space, v), reason = no && idle && mine && !v.open.includes(no.id) ? whyNot(no.id, v, mine) : null;
-  const pickSpace = (id: string) => { cue("pick"); const r = root.current?.querySelector(`[data-space="${id}"]`)?.getBoundingClientRect(), b = root.current?.querySelector(".ag-board")?.getBoundingClientRect(); setHigh(!!r && !!b && b.height > 320 && r.bottom > b.bottom - 190); setSpace(space === id && !idle ? null : id); setSpecial(null); if (space === id && idle && v.open.includes(id)) void act({ t: "space", id }); };
+  const pickSpace = (id: string) => {
+    cue("pick");
+    if (space === id) {
+      if (idle && !busy && v.open.includes(id)) void act({ t: "space", id });
+      else setSpace(null);
+      return;
+    }
+    const r = root.current?.querySelector(`[data-space="${id}"]`)?.getBoundingClientRect(), b = root.current?.querySelector(".ag-board")?.getBoundingClientRect();
+    setHigh(!!r && !!b && b.height > 320 && r.bottom > b.bottom - 190);
+    setSpace(id); setSpecial(null);
+  };
   const open = (p: Page) => { cue("card"); setPage(p); };
   if (v.phase === "draft" && mine) return <Early>{<DraftPanel snap={snap} me={mine} act={act} busy={busy} look={setCard}/>}{card && <CardSheet id={card} close={() => setCard(null)}/>}</Early>;
   if (v.phase === "parent-selection" && mine) return <Early><ParentsPanel snap={snap} act={act} busy={busy}/></Early>;
@@ -78,7 +102,7 @@ export function Table({ snap, me, act, busy, net, onRef }: { snap: AgSnapshot; m
       <Board snap={snap} picked={space} onPick={pickSpace}/>
       <div className="ag-dock">
         {ask && !special ? ask.panel : special ? <section className="ag-ask"><header><h2>{maybe("moor.specialActions." + special.id)}</h2></header><p>{moorEffect(special.id, v.players.length)}。点一格{TERRAIN[special.id] === "moor" ? "沼泽" : "林地"}</p><div className="ag-row"><button type="button" className="ag-btn quiet" onClick={() => setSpecial(null)}>算了</button><button type="button" className="ag-btn main" disabled={busy || !special.tile} onClick={() => void act({ t: "special", card: special.card, id: special.id, payload: { tile: tileOf(special.tile!) } })}>就这格</button></div></section>
-          : place ? <section className="ag-ask" data-kind="space" data-high={high || undefined}><header><h2>{spaceName(place.id)}</h2>{Object.keys(place.resources).length > 0 && <Pile of={place.resources}/>}</header><p><Rich text={spaceText(place.id, v)}/>{mill && `。这里有${mill.owner === mine?.id ? "你" : names[mill.owner!]}的${millName(mill.id)}`}{cider && "。已经有人了，花 1 苹果酒能一起用，货物先补一次"}</p>{reason && <p className="ag-why" role="status">{reason}</p>}<div className="ag-row"><button type="button" className="ag-btn quiet" onClick={() => setSpace(null)}>算了</button>{idle && <button type="button" className="ag-btn main" data-testid="ag-send" disabled={busy || !v.open.includes(place.id)} onClick={() => void act({ t: "space", id: place.id })}>{cider ? "喝酒，挤进去" : v.open.includes(place.id) ? "派人去" : place.takenBy.length ? "已经有人了" : "现在去不了"}</button>}</div></section> : null}
+          : place ? <section className="ag-ask" data-kind="space" data-high={high || undefined}><header><h2>{spaceName(place.id)}</h2>{Object.keys(place.resources).length > 0 && <Pile of={place.resources}/>}<button type="button" className="ag-preview-close" aria-label="关闭行动说明" onClick={() => setSpace(null)}>×</button></header><div className="ag-preview-copy"><p><Rich text={spaceText(place.id, v)}/>{mill && `。这里有${mill.owner === mine?.id ? "你" : names[mill.owner!]}的${millName(mill.id)}`}{cider && "。已经有人了，花 1 苹果酒能一起用，货物先补一次"}</p>{reason && <p className="ag-why" role="status">{reason}</p>}</div>{idle && <div className="ag-row"><button type="button" className="ag-btn quiet" onClick={() => setSpace(null)}>算了</button><button type="button" className="ag-btn main" data-testid="ag-send" disabled={busy || !v.open.includes(place.id)} onClick={() => void act({ t: "space", id: place.id })}>{cider ? "喝酒，挤进去" : v.open.includes(place.id) ? "派人去" : place.takenBy.length ? "已经有人了" : "现在去不了"}</button></div>}</section> : null}
         <nav className="ag-nav">{mine && !v.bare && <Tab k="hand" n={hand.length} on={() => open("hand")}>手牌</Tab>}<Tab k="played" on={() => open("played")}>{own ? "已打出" : shown.name + "的牌"}</Tab><Tab k="major" on={() => open("major")}>主要改良</Tab>{!!v.moor && <Tab k="moor" on={() => open("moor")}>特别行动</Tab>}<Tab k="score" n={mine && v.scores ? Math.round(v.scores.find(x => x.playerId === mine.id)?.total ?? 0) : undefined} on={() => open("score")}>得分</Tab><Tab k="log" on={() => open("log")}>记录</Tab>
           {any.length > 0 && <Tab k="any" hot on={() => open("any")}>随时能用</Tab>}{(v.undo || v.undoAll) && i.request?.kind !== "confirm-next-player" && <Tab k="undo" id="ag-undo" off={busy} on={() => { cue("undo"); void act({ t: "undo", whole: !v.undo }); }}>撤销</Tab>}</nav>
       </div>{onRef}
