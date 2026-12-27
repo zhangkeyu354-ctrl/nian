@@ -36,9 +36,17 @@ class Clay:
             m = np.clip(m, 0, 1)[:, None]; C = C * (1 - m) + c * m
         o = mesh(V, F[:, ::-1], skin(rough, coat, sss)); q = o.data.attributes.new("col", "FLOAT_COLOR", "POINT"); q.data.foreach_set("color", np.c_[C, np.ones(len(C))].astype(np.float32).ravel()); return o
 def skin(rough, coat, sss):
+    """软陶：表面哑光、透一点光，带细颗粒和手捏的起伏。rough 越小越润"""
     k = ("skin", rough, coat, sss)
     if k in mats: return mats[k]
-    m = tinted(rough, coat, .0).copy(); p = m.node_tree.nodes["Principled BSDF"]; p.inputs["Subsurface Weight"].default_value = sss; p.inputs["Subsurface Radius"].default_value = (.12, .06, .04); p.inputs["Subsurface Scale"].default_value = 1; mats[k] = m; return m
+    m = tinted(rough, coat, .0).copy(); N, L = m.node_tree.nodes, m.node_tree.links; p = N["Principled BSDF"]
+    for a, v in (("Roughness", .5 + rough * .35), ("Coat Weight", coat * .22), ("Coat Roughness", .38), ("Subsurface Weight", .22 if sss else 0), ("Subsurface Radius", (.14, .07, .05)), ("Subsurface Scale", 1), ("Sheen Weight", .12), ("Sheen Roughness", .5)): p.inputs[a].default_value = v
+    g = N.new("ShaderNodeTexCoord"); last = None
+    for scale, det, st, dist in ((3.2, 2, .5, .05), (46, 3, .32, .012)):
+        n = N.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = scale; n.inputs["Detail"].default_value = det; L.new(g.outputs["Object"], n.inputs["Vector"]); b = N.new("ShaderNodeBump"); b.inputs["Strength"].default_value = st; b.inputs["Distance"].default_value = dist; L.new(n.outputs["Fac"], b.inputs["Height"])
+        if last: L.new(last.outputs["Normal"], b.inputs["Normal"])
+        last = b
+    L.new(last.outputs["Normal"], p.inputs["Normal"]); mats[k] = m; return m
 # ── 泥块：都返回 f(P) -> 距离 ──
 def egg(c, r, rot=None):
     c, r = V3(*c), V3(*r) if hasattr(r, "__len__") else V3(r, r, r); R = turn(rot) if rot else None

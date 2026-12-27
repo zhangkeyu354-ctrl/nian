@@ -4,7 +4,7 @@ import { proofs, type Way } from "../../../../packages/collect/src/engine.ts";
 
 export const A = "/assets/dy/";
 /** 五个座位五种颜色；两两一队时只用两种，同队同色 */
-export const HUE = ["#e4573d", "#2b8fd0", "#e0a11b", "#2f9e67", "#9a63d6"];
+export const HUE = ["#e0644c", "#3d94cc", "#c85f8e", "#6aa34c", "#8a73d6"];
 export const hue = (i: number, team = false) => ({ "--hue": HUE[team ? i % 2 : (i + 5) % 5] }) as CSSProperties;
 export const Head = ({ k, className }: { k: number; className?: string }) => <img className={"dy-head " + (className ?? "")} src={`${A}k${k}.webp`} alt="" draggable={false}/>;
 export const src = (c: number) => `${A}c${c}.webp`;

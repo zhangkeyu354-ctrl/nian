@@ -4,8 +4,6 @@ import sys, time; sys.path.insert(0, __import__("os").path.dirname(__import__("o
 from eyes import *
 DRAFT = bool(os.environ.get("DRAFT")); H = .045 if DRAFT else .026
 KINDS = ["crocodile", "parrot", "crab", "lion", "monkey", "hermit", "octopus", "chameleon", "peacock", "mantis"]
-# 每种一块大底色：第一个是墙，第二个是身后那个大圆
-WALL = dict(crocodile=("#0f9f86", "#35c9a4"), parrot=("#f2730f", "#ff9f3a"), crab=("#a30d2c", "#cf2440"), lion=("#f3b200", "#ffd95a"), monkey=("#7a4a2b", "#a87147"), hermit=("#123f9e", "#2a6fe0"), octopus=("#6a35b8", "#9c69e6"), chameleon=("#ffffff", "#ffffff"), peacock=("#067a7d", "#1fb0a6"), mantis=("#ffffff", "#ffffff"))
 L = lambda *a, **k: k
 # 八种神态，十种动物共用；每种动物再各自微调
 MOOD = [
@@ -150,16 +148,10 @@ def mantis(m, i):
     for s in (-1, 1): eye((s * .68, -.5, .42), .56, "#b8ff5a", "#128a4a", lid="#ff8a3a" if s < 0 else "#ffb43a", face=(s * .2, 0), **look(m, s))
 CAST = [crocodile, parrot, crab, lion, monkey, hermit, octopus, chameleon, peacock, mantis]
 SIT = dict(crocodile=(-.06, 1.08), parrot=(-.14, 1.08), crab=(.16, .97), lion=(-.05, 1.07), monkey=(-.06, 1.09), hermit=(-.02, 1.0), octopus=(-.12, 1.0), chameleon=(-.1, 1.02), peacock=(-.12, 1.05), mantis=(-.14, 1.0))
-def wall(kind, y=2.6):
-    a, b = WALL[kind]
-    if kind in ("chameleon", "mantis"):   # 百搭：六块大色的转盘
-        cols = RAIN if kind == "chameleon" else RAIN[3:] + RAIN[:3]
-        for j, col in enumerate(cols): t0, t1 = 2 * pi * j / 6 + .3, 2 * pi * (j + 1) / 6 + .3; mesh([(0, y, 0)] + [(math.cos(t) * 9, y, math.sin(t) * 9) for t in np.linspace(t0, t1, 12)], [(0, q, q + 1) for q in range(1, 12)], mat(tint(col, .12), .9), False)
-        return
-    mesh([(-9, y, -9), (9, y, -9), (9, y, 9), (-9, y, 9)], [(0, 1, 2, 3)], mat(a, .9), False); slab([(math.cos(t) * 1.34, math.sin(t) * 1.34) for t in np.linspace(0, 2 * pi, 90)[:-1]], .14, mat(b, .85), (0, y - .12, .35), r=.05)
+from home import wall
 def cast(id_, at=(0, 0, 0), k=1.0, **more):
     kind, i = KINDS[id_ // 8], id_ % 8; m = {**MOOD[i], **more}; b = have(); CAST[id_ // 8](m, i); dz, s = SIT[kind]; yaw = m.get("yaw", 0) + (.1 if i % 2 else -.08) * (kind not in ("hermit",)); group(b, (at[0], at[1], at[2] + dz * k), (0, m.get("roll", 0), yaw), k * s)
-def one(id_, px=420, py=644, samples=56): clear(); studio(px, py, 3.0, (0, 0, .0), tilt=3, samples=samples, key=.8, amb=.62, world="#e8ecf6"); wall(KINDS[id_ // 8]); cast(id_)
+def one(id_, px=420, py=644, samples=36): clear(); studio(px, py, 3.0, (0, 0, .0), tilt=3, samples=samples, soft=True, key=.82, amb=.6, world="#f1efff"); wall(KINDS[id_ // 8]); cast(id_)
 if __name__ == "__main__":
     out, n, part = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); os.makedirs(out, exist_ok=True)
     for j, id_ in enumerate([int(x) for x in sys.argv[4:]] or range(80)):

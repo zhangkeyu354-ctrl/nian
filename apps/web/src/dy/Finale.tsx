@@ -7,7 +7,7 @@ export function Finale({ v, players, me, children }: { v: View; players: DyPlaye
   const mine = v.winners.includes(me), last = v.last?.seat ?? v.winners[0], row = v.rows[last], lit = new Set(v.last?.proofs[0]?.at), score = (i: number) => (v.winners.includes(i) ? 100 : 0) + (v.full === i ? 10 : 0) + v.halves[i], order = players.map((_, i) => i).sort((a, b) => score(b) - score(a));
   const names = v.winners.map(i => i === me ? "你" : short(players[i].name)).join("和"), why = v.full !== null ? "拿到了整冠" : "攒齐了两枚半冠";
   return <section className="dy-finale" data-testid="dy-finale">
-    <div className="dy-drops" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => <i key={i} style={{ "--x": (i * 37) % 100, "--d": (i * 53) % 40 / 10, "--s": 4 + (i * 29) % 30 / 10, "--c": `var(--d${i % 5})` } as CSSProperties}/>)}</div>
+    <div className="dy-drops" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => <i key={i} style={{ "--x": i % 2 ? (i * 7) % 15 : 81 + (i * 7) % 15, "--d": (i * 53) % 40 / 10, "--s": 4 + (i * 29) % 30 / 10, "--c": `var(--d${i % 5})` } as CSSProperties}/>)}</div>
     <div className="dy-big" aria-hidden="true"><i className="dy-crown" data-full data-has/></div>
     <h2>{mine && v.winners.length === 1 ? "你赢了" : `${names}赢了`}</h2><p className="dy-why">{v.opts.team ? `${last === me ? "你" : short(players[last].name)}${why}` : why}，最后一轮是{v.last?.proofs.map(p => WAY[p.way]).join("、")}</p>
     <div className="dy-parade" style={{ "--n": row.length } as CSSProperties}>{row.map((c, i) => <Card key={c} c={c} className={lit.has(i) ? "lit" : ""} style={{ "--i": i } as CSSProperties}/>)}</div>
