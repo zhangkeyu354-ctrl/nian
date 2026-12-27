@@ -117,6 +117,7 @@ import { createFeedback } from "./feedback.ts";
 import { createStats, tokyoDay } from "./stats.ts";
 import { deviceFromCookie, stranger, type Device } from "./device.ts";
 import { tableState, type TableState } from "./table-state.ts";
+import { countActiveTableDevices, isTableActivityEvent } from "./active-table-devices.ts";
 import { createTableWatch, type TableSeen } from "./table-watch.ts";
 import { GAME_NAMES, gameCodeOfRoom, statsGameName } from "./game-names.ts";
 import { extname, join, normalize, resolve } from "node:path";
@@ -324,7 +325,7 @@ const http = createServer((req, res) => {
         // 去重后：在任意房间里的连接数（不管多久没操作）
         people: liveCounts().people,
         // 按设备去重：全站开着页面的、近 5 分钟来过的、坐在开了局的牌桌上的
-        live: { site: siteNow.size, recent: siteRecent(), playing: atTables.size },
+        live: { site: siteNow.size, recent: siteRecent(), playing: atTables.size, activeTableDevices },
         // 语音中转是否可用（ok / missing / failed: 原因）
         voiceRelay: relayStatus(),
         // 每款游戏的房间数（全部游戏）
@@ -681,6 +682,8 @@ io.engine.on("connection", (raw: { on: (ev: string, f: (p: { type: string; data?
 });
 // 记录每个房间最后一次有人操作的时间（任何游戏事件都算），给健康检查判断「挂着没人玩」
 const lastActive = new Map<string, number>();
+/** 新口径专用：只接本游戏事件，不让派对/语音或其他牌桌的消息续时。 */
+const lastTableActivity = new Map<string, number>();
 // /site：每个页面都连的提示频道（网站要重启时推送），不参与游戏
 /** 站长发的维护广播（只存在内存里，服务器重启就没了，正好：更新完自然消失） */
 let siteBroadcast: { text: string; until: number } | null = null;
@@ -691,6 +694,8 @@ const siteNow = new Map<string, number>();
 const siteLeft = new Map<string, number>();
 /** 坐在开了局的牌桌上的设备，每 2 秒更新 */
 let atTables = new Set<string>();
+/** 每桌按设备计一次；独立实时口径，不写入旧的每日统计。 */
+let activeTableDevices = 0;
 const siteRecent = () => {
   const since = Date.now() - 5 * 60_000;
   for (const [id, at] of siteLeft) if (at < since) siteLeft.delete(id);
@@ -716,10 +721,13 @@ io.of("/site").on("connection", (sock) => {
 io.on("connection", (socket) => {
   noteDevice(socket);
   // 只算真正的游戏操作；进房/重连/认领座位/心跳不算（手机切后台再回来会自动重连，不能当成「在玩」）
-  socket.onAny((event: string) => {
+  socket.onAny((event: string, body?: unknown) => {
     if (/(^|:)(join|claim|create|ping|update)$/.test(event)) return;
     const now = Date.now();
-    for (const r of socket.rooms) if (r !== socket.id) lastActive.set(r, now);
+    for (const r of socket.rooms) if (r !== socket.id) {
+      lastActive.set(r, now);
+      if (isTableActivityEvent(gameCodeOfRoom(r), event, body)) lastTableActivity.set(r, now);
+    }
   });
 });
 // 聪明绝顶用自己的 /clever 频道，在线人数和操作时间按同样口径记
@@ -727,7 +735,10 @@ io.of("/clever").on("connection", (socket) => {
   noteDevice(socket);
   socket.onAny((_event: string, msg?: { op?: unknown }) => {
     if (!["start", "play", "next", "reroll", "return"].includes(String(msg?.op))) return;
-    for (const r of socket.rooms) if (r !== socket.id) lastActive.set(r, Date.now());
+    for (const r of socket.rooms) if (r !== socket.id) {
+      lastActive.set(r, Date.now());
+      if (gameCodeOfRoom(r) === "clever") lastTableActivity.set(r, Date.now());
+    }
   });
 });
 // Each enabled game installs one connection/disconnect handler. Keep a finite
@@ -1427,10 +1438,10 @@ function roomStats() {
 // 每日统计：每 2 秒看一遍有人连着的牌桌，数打完几局、哪些设备真的在玩
 const watchTables = createTableWatch((game, solo) => stats.countDone(game, solo));
 /** 牌桌现在的状态；房间表里找不到的（刚解散）当作没开局 */
-function stateOfRoom(name: string): TableState {
+function roomOfTable(name: string) {
   const at = name.indexOf(":"), key = at < 0 ? "dbd" : name.slice(0, at), code = name.slice(at + 1);
   const s = (allStores() as Record<string, unknown>)[key] as { rooms?: Map<string, unknown>; get?(code: string): unknown } | undefined;
-  return tableState(key, s?.rooms?.get(code) ?? s?.get?.(code));
+  return { key, code, room: s?.rooms?.get(code) ?? s?.get?.(code) };
 }
 function playCheck(code: string) {
   for (const [key, s] of Object.entries(allStores())) {
@@ -1443,11 +1454,13 @@ function playCheck(code: string) {
 }
 setInterval(() => {
   const now = Date.now(), tables: TableSeen[] = [], seated = new Set<string>();
+  let participation = 0;
   for (const [name, members] of tableRooms()) {
     if (!gameCodeOf(name)) continue;
     const game = statsGameName(name, (code) => dpStore.rooms.get(code)?.file.mode);
     if (!game) continue;
-    const state = stateOfRoom(name), people = new Set<string>();
+    const { key, code, room } = roomOfTable(name);
+    const state = tableState(key, room), people = new Set<string>();
     const last = lastActive.get(name) ?? 0;
     for (const id of members) {
       const device = deviceOf.get(id);
@@ -1455,10 +1468,20 @@ setInterval(() => {
       // 挂在牌桌上没人动的不算今天玩过
       if (device && state === "play" && now - last < 2 * 60_000) stats.countPlayer(device);
     }
+    const sockets = key === "clever" ? io.of("/clever").sockets : io.sockets.sockets;
+    participation += countActiveTableDevices({ game: key, state, room, now,
+      lastActivity: lastTableActivity.get(name),
+      members: [...members].flatMap(id => {
+        const socket = sockets.get(id);
+        return socket ? [{ code, socketId: id, deviceId: deviceOf.get(id)?.id, data: socket.data }] : [];
+      }),
+    });
     tables.push({ room: name, game, state, people: people.size });
     if (state !== "wait" && now - (last || STARTED_AT) < 30 * 60_000) for (const id of people) seated.add(id);
   }
   atTables = seated;
+  activeTableDevices = participation;
+  for (const [name, at] of lastTableActivity) if (now - at >= 30 * 60_000) lastTableActivity.delete(name);
   stats.live(siteNow.size, seated.size);
   watchTables(tables);
 }, 2_000).unref();
