@@ -202,6 +202,18 @@ export default function Rose({
       window.removeEventListener("keydown", escape);
     };
   }, []);
+  // 等人入席时先把人物和面具取回来，开局翻牌不会露空框
+  const seated = !!r;
+  useEffect(() => {
+    if (!seated) return;
+    for (const src of [
+      ...faces.map((_, i) => art(i)),
+      ...Array.from({ length: 10 }, (_, i) => guest(i)),
+      art("back"),
+      art("coin"),
+    ])
+      new Image().src = src;
+  }, [seated]);
   const muted = useRef(mute);
   muted.current = mute;
   const ctx = useRef<AudioContext | null>(null);
