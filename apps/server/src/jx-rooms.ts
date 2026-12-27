@@ -6,7 +6,7 @@ import { storeSeen, seenBy, forgetSeen } from "./seen.ts";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
-import { createJX, reduceJX, timeoutJX, viewForJX, assertInvariantsJX, type JXState, type JXCommand } from "../../../packages/jinxo/src/index.ts";
+import { createJX, reduceJX, timeoutJX, viewForJX, assertInvariantsJX, isTopicMode, type JXState, type JXCommand } from "../../../packages/jinxo/src/index.ts";
 import { finishMs } from "../../../packages/jinxo/src/show.ts";
 import { JX_EVENTS, type JXAction, type JXSettings, type JXSnapshot, type JXAck } from "../../../packages/shared/src/jx-protocol.ts";
 
@@ -49,7 +49,7 @@ const gameFields: Record<string, string[]> = {
 };
 const fields: Record<string, string[]> = {
   ...gameFields,
-  READY: [], SEEN: ["ids"], SET_SETTINGS: ["count"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
+  READY: [], SEEN: ["ids"], SET_SETTINGS: ["count", "topics"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
 };
 function objectKeys(value: unknown, allowed: string[]) {
   ensure(value && typeof value === "object" && !Array.isArray(value), "请求格式不正确");
@@ -139,7 +139,9 @@ export class JXRoom {
           case "SET_SETTINGS": {
             const n = c.count;
             ensure(Number.isInteger(n) && n >= 4 && n <= 8 && n >= this.file.players.length, "人数必须为 4–8 且不少于已入座人数");
-            this.file.settings = { count: n };
+            const topics = c.topics ?? this.file.settings.topics ?? "standard";
+            ensure(isTopicMode(topics), "没有这种题目");
+            this.file.settings = { count: n, topics };
             break;
           }
           case "READY":
@@ -154,7 +156,7 @@ export class JXRoom {
           case "START": {
             ensure(this.file.players.length === this.file.settings.count && this.file.players.every((p) => p.ready), "人数未满或有人尚未准备");
             ensure(c.seed === undefined || this.options.allowFixedSeed, "生产房间不能指定种子");
-            this.file.state = createJX(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), avoid: [...(this.file.usedCards ?? []), ...seenBy(this.file, this.file.players.map((p) => p.id))] });
+            this.file.state = createJX(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), topicMode: this.file.settings.topics, avoid: [...(this.file.usedCards ?? []), ...seenBy(this.file, this.file.players.map((p) => p.id))] });
             this.remember();
             break;
           }
