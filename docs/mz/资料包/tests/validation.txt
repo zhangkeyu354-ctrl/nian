@@ -1,0 +1,7 @@
+base 110 entries; back counts [(('black', 'left'), 28), (('black', 'right'), 27), (('white', 'left'), 27), (('white', 'right'), 28)]
+pop 110 entries; back counts [(('black', 'any'), 15), (('black', 'left'), 20), (('black', 'right'), 20), (('white', 'any'), 15), (('white', 'left'), 20), (('white', 'right'), 20)]
+incognito 110 entries; back counts [(('black', 'any'), 15), (('black', 'left'), 20), (('black', 'right'), 20), (('white', 'any'), 15), (('white', 'left'), 20), (('white', 'right'), 20)]
+Data: 330 unique IDs, 220 distinct physical-object concepts for mix, no alias collisions.
+Reference model: 340 configurations, 2 capacity-excluded, 6800 completed rounds, 86244 operations, 6800 valid terminals.
+PASS: package data/counts, direction, FIFO accept, correct/incorrect challenge, replenishment, terminal and conservation invariants.
+NOT TESTED: website code, browser, assets, actual physical deck identity mapping, manual semantic dispute UX; see acceptance list.

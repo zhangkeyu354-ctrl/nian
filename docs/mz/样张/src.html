@@ -1,0 +1,149 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><title>似帽非帽样张</title><meta name="claude:search" content="桌游《似帽非帽》的单机样张：看过的礼物扣着传来传去，要记住它是什么，不信就说这不是。玫红礼物牌、黄色桌布、手绘墨线。可换人数、看固定局面。">
+<style>
+@font-face{font-family:mzhand;src:url(/*FONT*/) format("woff2")}
+:root{--cloth:#f6b52e;--cloth2:#e9a31a;--shade:120,62,0;--back:#ee3d7c;--back2:#d32a67;--paper:#fff9ec;--ink:#1f1a1d;--soft:#6d4a12;--hand:mzhand,"PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--cloth);color:var(--ink);font:15px/1.4 "PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
+button,input{font:inherit;color:inherit}
+/* 桌布：平涂宽条 + 很轻的布纹。没有光晕、没有大渐变 */
+#t{position:relative;height:100dvh;overflow:hidden;user-select:none;background:url(/*WEAVE*/),repeating-linear-gradient(90deg,transparent 0 58px,rgba(255,226,140,.34) 58px 116px)}
+.print{position:absolute;opacity:.1;pointer-events:none}.print path{fill:#9a5a00}
+header{position:absolute;inset:0 0 auto;height:48px;padding:0 6px 0 14px;display:flex;align-items:center;z-index:60}
+header b{font:26px/1 var(--hand);letter-spacing:.02em;margin-right:auto}
+header{white-space:nowrap}header button{border:0;background:none;min-width:44px;height:44px;padding:0 7px;font-weight:600;color:var(--soft)}
+/* 座位 */
+.seat{position:absolute;width:0;height:0;z-index:5}
+.seat>*{position:absolute}
+.hat{width:62px;height:62px;transform:translate(-50%,-50%);transition:transform .25s cubic-bezier(.2,.8,.3,1.2)}
+.seat.live .hat{transform:translate(-50%,-56%) scale(1.16)}
+.seat.hit .hat{animation:hit .55s}
+@keyframes hit{20%{transform:translate(-50%,-38%) scale(1.12,.82)}45%{transform:translate(-50%,-62%) scale(.94,1.1) rotate(-6deg)}70%{transform:translate(-50%,-48%) rotate(4deg)}}
+.name{white-space:nowrap;font-weight:700;font-size:14px;transform:translateX(-50%);max-width:96px;overflow:hidden;text-overflow:ellipsis;padding:0 3px}
+.seat.live .name{background:var(--ink);color:var(--paper);border-radius:7px 9px 6px 8px;padding:0 7px}
+.slot{width:20px;height:25px;border-radius:4px;background:rgba(var(--shade),.17)}
+/* 牌：一张厚纸，不描边，影子短，颜色取自桌布 */
+.card{position:absolute;left:0;top:0;width:144px;height:180px;margin:-90px 0 0 -72px;transition:transform .42s cubic-bezier(.3,.75,.25,1);perspective:900px;pointer-events:none}
+.card.calm{transition-duration:.01s}
+.in{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .46s cubic-bezier(.35,.1,.25,1)}
+.card.down .in{transform:rotateY(180deg)}
+.fc{position:absolute;inset:0;border-radius:15px;backface-visibility:hidden;background:var(--paper);display:grid;place-items:center;box-shadow:0 2px 0 #e3d4b4,0 5px 5px rgba(var(--shade),.3)}
+.fc svg{width:132px;height:132px}
+.bk{transform:rotateY(180deg);background:linear-gradient(90deg,transparent 57px,var(--back2) 57px 87px,transparent 87px),linear-gradient(transparent 75px,var(--back2) 75px 105px,transparent 105px),var(--back);box-shadow:0 2px 0 #a81c50,0 5px 5px rgba(var(--shade),.3)}
+.bk svg{width:118px;height:118px;transition:transform .3s}
+.deck{position:absolute;width:144px;height:180px;margin:-90px 0 0 -72px;border-radius:15px;background:var(--paper);box-shadow:0 5px 0 #f3e7cc,0 7px 0 #d9c69d,0 12px 0 #f3e7cc,0 14px 0 #d9c69d,0 19px 0 #f3e7cc,0 24px 7px rgba(var(--shade),.36)}
+.cap{position:absolute;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:700;color:var(--soft)}
+/* 礼物吊牌：写着送的人说这是什么 */
+#tag{position:absolute;z-index:50;transform:translate(-50%,0) rotate(-1.6deg);transform-origin:12% 0;min-width:150px;padding:7px 20px 9px 38px;background:var(--paper);clip-path:polygon(18px 0,99.4% 1%,100% 97%,18px 100%,0 72%,0 27%);display:none}
+#tag.on{display:block;animation:tag .4s cubic-bezier(.2,.8,.3,1.25)}
+@keyframes tag{from{transform:translate(-50%,-26px) rotate(-14deg);opacity:0}}
+#tag:before{content:"";position:absolute;left:14px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--cloth2)}
+#tag small{display:block;font-size:12px;color:#7b6a55;font-weight:600}
+#tag strong{display:block;font:30px/1.1 var(--hand);white-space:nowrap}
+#tagwrap{position:absolute;inset:0;z-index:50;pointer-events:none;filter:drop-shadow(0 3px 2px rgba(120,62,0,.3))}
+/* 揭晓大字 */
+#say{position:absolute;z-index:55;transform:translate(-50%,-50%);font:38px/1.1 var(--hand);white-space:nowrap;text-align:center;opacity:0;pointer-events:none}
+#say.on{opacity:1;animation:say .36s cubic-bezier(.2,.8,.3,1.4)}
+@keyframes say{from{transform:translate(-50%,-50%) scale(1.5) rotate(-5deg);opacity:0}}
+/* 操作区 */
+#p{position:absolute;z-index:58;display:flex;flex-direction:column;justify-content:flex-end;gap:7px}
+#p .st{font:23px/1.2 var(--hand)}#p .su{font-size:14px;color:var(--soft);font-weight:600;margin-top:-3px}
+.row{display:flex;gap:9px}
+.btn{flex:1;min-height:56px;border:0;padding:0 10px;font:23px/1 var(--hand);border-radius:17px 13px 19px 12px/14px 18px 12px 17px;background:var(--ink);color:var(--paper);transition:transform .09s;white-space:nowrap;cursor:pointer}
+.btn.no{background:var(--back);border-radius:13px 18px 12px 17px/17px 12px 18px 14px}.btn:active{transform:translateY(2px) scale(.975)}
+.btn:disabled{background:rgba(var(--shade),.24);color:rgba(31,26,29,.6)}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+input{flex:1;min-width:0;height:56px;border:0;border-radius:13px 17px 14px 16px;background:var(--paper);padding:0 16px;font:25px/1 var(--hand);outline:0;user-select:text}
+input::placeholder{color:#b7a48a}.row .send{flex:0 0 94px}
+/* 结束 */
+#end{position:absolute;inset:0;z-index:80;background:var(--back);color:var(--paper);display:none;overflow:auto;padding:26px 22px 22px}
+#end.on{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#end .w{width:min(46vw,190px,30dvh);animation:drop .7s cubic-bezier(.2,.8,.3,1.2)}@keyframes drop{from{transform:translateY(-60px) rotate(-8deg);opacity:0}}
+#end h1{font:42px/1.1 var(--hand);margin:0 0 4px;font-weight:400;text-align:center}#end p{margin:0 0 16px;font-size:15px}
+#end ol{list-style:none;margin:0 0 20px;padding:0;width:min(100%,430px)}
+#end li{display:flex;align-items:center;gap:10px;min-height:52px;border-top:2px solid var(--back2);font-weight:700;font-size:16px}
+#end li .h{width:44px;height:44px}#end li span{flex:1}#end li i{width:32px;height:40px;background:var(--paper);border-radius:5px;display:grid}
+#end .row{width:min(100%,430px)}#end .btn.no{background:var(--back2)}
+#rules{position:absolute;inset:0;z-index:90;background:var(--paper);display:none;padding:22px;overflow:auto}#rules.on{display:block}
+#rules>div{max-width:560px;margin:auto}#rules h2{font:32px/1.2 var(--hand);font-weight:400;margin:0 0 12px}#rules li{margin:0 0 12px;font-size:17px;line-height:1.55}#rules ol{padding-left:24px}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+</style>
+<div id="t"><header><b>似帽非帽</b><button id="bn"></button><button id="bd">看局面</button><button id="br">规则</button><button id="bs">重开</button></header><div id="prints"></div><div id="seats"></div><div id="cards"></div><div id="tagwrap"><div id="tag"></div></div><div id="say"></div><div id="p"></div><div id="end"></div>
+<div id="rules"><div><h2>怎么玩</h2><ol><li>桌上的牌先看清楚，记住谁有什么。</li><li>收到新礼物，就把手上最早的那件扣着送出去，箭头指谁就给谁，还要说出它是什么。</li><li>忘了也得说。可以猜，也可以骗。</li><li>收礼的人不信，就说“这不是”。翻开看，谁错了谁留下这张牌。</li><li>有人留下三张就结束，留得最少的人赢。</li></ol><button class="btn" style="width:100%" id="bx">知道了</button></div></div></div>
+<script>
+const A=/*ART*/;
+const Q=new URLSearchParams(location.search);let N=Math.max(2,Math.min(8,+Q.get('n')||5)),HOLD=N==2?2:+Q.get('hold')||1,DEMO=Q.get('demo');const FAST=+Q.get('fast')||1;
+const NAMES=['你','小月','大树','阿哲','糯米','可乐','豆豆','老陈'],$=s=>document.querySelector(s),T=$('#t');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms/FAST)),pick=a=>a[Math.random()*a.length|0];
+const art=d=>`<svg viewBox="0 0 256 256">${d}</svg>`;
+let G,run=0;
+function setup(){run++;let ks=Object.keys(A.pics);if(!DEMO)ks.sort(()=>Math.random()-.5);
+ const cards=ks.map((k,i)=>({id:i,k,dir:i%3?1:-1,ink:i%2?'b':'w',up:true}));G={shop:cards,hold:[...Array(N)].map(()=>[]),pen:[...Array(N)].map(()=>[]),fly:null,from:1,to:0,turn:0,say:'',mode:'memo',bel:{}};
+ for(let h=0;h<HOLD;h++)for(let s=0;s<N;s++)G.hold[s].push(G.shop.pop());
+ $('#cards').innerHTML='<div class="deck"></div><div class="cap"></div>';$('#end').className='';$('#say').className='';$('#tag').className='';
+ for(const c of cards.concat(...G.hold))mk(c)}
+function mk(c){const e=c.el=document.createElement('div');e.className='card calm';e.innerHTML=`<div class="in"><div class="fc">${art(A.pics[c.k])}</div><div class="fc bk">${art(A.arrow[c.ink])}</div></div>`;$('#cards').append(e)}
+/* 排版：一切按容器大小算。座位从自己左手边开始顺时针绕一圈 */
+const RING={1:[[.5,0]],2:[[0,.1],[1,.1]],3:[[0,.42],[.5,0],[1,.42]],4:[[0,.5],[.1,0],[.9,0],[1,.5]],5:[[0,.6],[0,.08],[.5,0],[1,.08],[1,.6]],6:[[0,.9],[0,.45],[.1,0],[.9,0],[1,.45],[1,.9]],7:[[0,.92],[0,.46],[0,.01],[.5,0],[1,.01],[1,.46],[1,.92]]};
+let L;
+function layout(){const W=T.clientWidth,H=T.clientHeight,wide=W>H*1.15,typing=!wide&&H<560&&G.mode=='write';L={W,H,wide,typing,s:[],seat:[]};
+ const short=H<520,pad=10;
+ if(!wide){$('header b').style.visibility='';const foot=typing?70:Math.max(204,Math.min(222,H*.262)),ax=36,top=48+38,bot=H-foot-74;
+  L.k=W<380||H<700?.29:.33;L.c=[W/2,typing?48+(H-48-96)*.36:top+(bot+36-top)*(N>4?.52:.5)+(N==4||N==5||N==7?0:0)];L.ck=Math.min(1.12,(W-228)/146,(H-foot-130)/250);if(typing)L.ck=Math.min(.95,(H-230)/190);
+  L.s[0]=[46,H-foot+34];for(let i=1;i<N;i++){const[x,y]=RING[N-1][i-1];L.s[i]=[ax+x*(W-2*ax)-(x==.5?24:0),top+y*(bot-top)]}
+  L.p={left:14,right:14,bottom:typing?10:14};L.shop=[W-50,H-foot+30,.44];L.mk=.44;L.tagy=L.c[1]+90*L.ck-26}
+ else{const R=short?290:0,cx=(W-R)/2,cy=short?H*.45:H*.44,rx=Math.min(cx-80,540),ry=H*.3;L.k=short?.29:.56;L.ck=short?.66:1.22;L.c=[cx+(short?0:0),cy-(short?4:0)];
+  $('header b').style.visibility=short&&N>5?'hidden':'';L.s[0]=[cx-(short?40:60),H-(short?70:112)];for(let i=1;i<N;i++){if(short){const[x,y]=RING[N-1][i-1];L.s[i]=[44+x*(W-R-88),40+y*(H-150)-(x==.5?4:0)];continue}const a=Math.PI/2+(i/N)*Math.PI*2;let x=Math.cos(a),y=Math.sin(a);L.s[i]=[cx+Math.sign(x)*Math.abs(x)**.8*rx,cy+(short?6:0)+y*ry*1.08]}
+  L.p=short?{right:14,width:276,bottom:14}:{left:cx+200+(HOLD-1)*108,width:Math.min(390,W-cx-224-(HOLD-1)*108),bottom:34};L.shop=short?[W-60,86,.44]:[cx-Math.min(250,W*.18),cy-6,.72];L.mk=short?.4:.72;L.tagy=L.c[1]+90*L.ck-(short?30:30)}
+ const mir=s=>s&&L.s[s][0]>L.c[0]+20?-1:1;L.hold=(s,i)=>{const k=s?L.k:L.mk,[x,y]=L.s[s];const n=HOLD;return[x+mir(s)*((s?50:78)*(L.wide&&!short?(s?1.72:1.5):1)+i*(s?(L.wide&&!short?26:15):62*(short?1:L.wide?1.75:1))),y-(s?2:0),k]};
+ L.pen=(s,i)=>{const[x,y]=L.s[s];const big=L.wide&&!short;const z=big?1.45:1;return[x+(i-1)*22*z,y+(big?92:s?60:62),.135*z]}}
+const angle=(s,d)=>{const t=(s+d+N)%N,a=L.s[s],b=t==s?[a[0],a[1]-9]:L.s[t];return Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI};
+function put(c,x,y,k,z,up,ow){const e=c.el;if(!e)return;e.style.transform=`translate(${x}px,${y}px) scale(${k})`;e.style.zIndex=z;e.classList.toggle('down',!up);e.style.visibility='';if(ow!=null){const r=e.querySelector('.bk svg');r.style.transform=`rotate(${angle(ow,c.dir)}deg)`}}
+function draw(){layout();
+ const sh=$('#seats');if(sh.children.length!=N)sh.innerHTML=NAMES.slice(0,N).map((n,i)=>`<div class="seat"><div class="hat">${art(A.hats[i])}</div><div class="name">${n}</div>${'<div class="slot"></div>'.repeat(3)}</div>`).join('');
+ const act=G.mode=='offer'?G.to:G.mode=='write'||G.mode=='show'?G.from:-1,big=L.wide&&L.H>=520;
+ [...sh.children].forEach((e,i)=>{const[x,y]=L.s[i];e.style.transform=`translate(${x}px,${y}px)`;e.style.display=L.typing?'none':'';e.classList.toggle('live',i==act);const h=e.children[0];h.style.width=h.style.height=(big?100:i?58:62)+'px';e.children[1].style.top=(big?48:i?28:31)+'px';e.children[1].style.fontSize=big?'16px':'';
+  for(let j=0;j<3;j++){const p=L.pen(i,j),q=e.children[2+j];q.style.left=p[0]-x-p[2]*72+'px';q.style.top=p[1]-y-p[2]*90+'px';q.style.width=p[2]*144+'px';q.style.height=p[2]*180+'px'}
+  G.hold[i].forEach((c,j)=>{const h=L.hold(i,j);put(c,L.typing?-200:h[0],h[1],h[2],10+j,c.up,i)});G.pen[i].forEach((c,j)=>{const p=L.pen(i,j);put(c,L.typing?-200:p[0],p[1],p[2],8,true)})});
+ G.shop.forEach((c,i)=>{put(c,...L.shop,3,true);if(L.typing||i<G.shop.length-1)c.el.style.visibility='hidden'});
+ const d=$('.deck');d.style.transform=`translate(${L.shop[0]}px,${L.shop[1]}px) scale(${L.shop[2]})`;d.style.display=L.typing?'none':'';const cp=$('.cap');cp.textContent='礼物店 '+G.shop.length;cp.style.left=L.shop[0]+'px';cp.style.top=L.shop[1]+100*L.shop[2]+14*L.shop[2]+4+'px';cp.style.display=L.typing?'none':'';
+ if(G.fly)put(G.fly,L.c[0],L.c[1],L.ck*(G.mode=='show'?1.12:1),40,G.fly.up,G.from);
+ const t=$('#tag');t.style.left=L.c[0]+'px';t.style.top=L.tagy+'px';const y=$('#say');y.style.left=L.c[0]+'px';y.style.top=L.c[1]-90*L.ck-28+'px';
+ const p=$('#p');p.style.cssText='';for(const k in L.p)p.style[k]=L.p[k]+'px'}
+const status=(a,b='')=>$('#p').innerHTML=`<div class="st">${a}</div>${b?`<div class="su">${b}</div>`:''}`;
+const nm=i=>NAMES[i];
+function tag(){const t=$('#tag');t.innerHTML=`<small>${nm(G.from)}送给${nm(G.to)}</small><strong></strong>`;t.lastChild.textContent=G.say;const n=G.say.length;t.lastChild.style.fontSize=(n<4?31:n<6?25:n<9?18:14)+'px';t.className='on'}
+const ask=html=>new Promise(r=>{$('#p').innerHTML=html;const i=$('#p input');$('#p').onclick=e=>{const b=e.target.closest('.btn');if(!b)return;if(i&&!i.value.trim()){i.focus();return}$('#p').onclick=null;r(i?i.value.trim():+b.dataset.v)};if(i)i.onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing)$('#p .btn').click()}});
+const composer=()=>`<div class="st">送给${nm(G.to)}，说说这是什么</div><div class="row"><input maxlength="12" enterkeyhint="send" autocomplete="off" placeholder="这是……"><button class="btn send">送出</button></div>`;
+const judge=()=>`<div class="st">${nm(G.from)}说这是${G.say}</div><div class="row"><button class="btn" data-v="0">收下</button><button class="btn no" data-v="1">这不是${G.say}！</button></div>`;
+async function game(){setup();const me=run,ok=()=>me==run;draw();T.offsetWidth;for(const e of document.querySelectorAll('.calm'))e.classList.remove('calm');
+ await ask(`<div class="st">先记住每个人的礼物</div><button class="btn" data-v="0">记住了</button>`);let src=0,fresh=true;
+ while(ok()){G.from=src;let c;
+  if(fresh){c=G.fly=G.shop.pop();G.mode='show';draw();status(`${nm(src)}拿到新礼物：${c.k}`,'看清楚，马上就扣上了');await sleep(1900)}
+  else{c=G.fly=G.hold[src].shift();G.mode='pass';draw();status(`${nm(src)}要送出最早的那件`);await sleep(350)}
+  if(!ok())return;G.to=(src+c.dir+N)%N;c.up=false;c.age=(c.age||0)+1;G.mode='write';draw();
+  if(src==0)G.say=await ask(composer());else{status(`${nm(src)}在写吊牌`,`这件要送给${nm(G.to)}`);await sleep(1300);G.say=Math.random()<Math.max(.45,1-c.age*.09)?c.k:pick(Object.keys(A.pics).slice(0,20))}
+  if(!ok())return;G.mode='offer';draw();tag();let no;
+  if(G.to==0)no=await ask(judge());else{status(`${nm(G.to)}在想要不要信`,`${nm(G.from)}说这是${G.say}`);await sleep(1700);no=Math.random()<(G.say==c.k?.07:.62)}
+  if(!ok())return;$('#tag').className='';
+  if(!no){const to=G.to;status(`${nm(to)}收下了`);G.hold[to].push(c);G.fly=null;G.mode='pass';draw();await sleep(620);src=to;fresh=false;continue}
+  await reveal(c);if(!ok())return;const r=c.k==G.say,who=r?G.to:G.from;G.pen[who].push(c);G.fly=null;G.mode='pass';$('#say').className='';draw();$('#seats').children[who].classList.add('hit');status(`${nm(who)}留下这张牌`,`现在有${G.pen[who].length}张，三张就结束`);await sleep(1300);$('#seats').children[who].classList.remove('hit');
+  if(G.pen[who].length>=3)return end();src=who;fresh=true}}
+async function reveal(c){G.mode='reveal';tag();status(`${nm(G.to)}说：这不是${G.say}！`);await sleep(650);c.up=true;draw();await sleep(430);const r=c.k==G.say;$('#say').textContent=r?`真的是${c.k}`:`这是${c.k}`;$('#say').className='on';status(r?`${nm(G.to)}冤枉了${nm(G.from)}`:`${nm(G.from)}说错了`);await sleep(1900);$('#tag').className=''}
+function end(){const o=[...Array(N).keys()].sort((a,b)=>G.pen[a].length-G.pen[b].length),m=G.pen[o[0]].length,w=o.filter(i=>G.pen[i].length==m);
+ $('#end').innerHTML=`<div class="w">${art(A.crown[w[0]])}</div><h1>${w.map(nm).join('、')}戴上了真帽子</h1><p>留下的牌最少</p><ol>${o.map(i=>`<li><div class="h">${art(w.includes(i)?A.crown[i]:A.hats[i])}</div><span>${nm(i)}</span>${G.pen[i].map(c=>`<i>${art(A.pics[c.k])}</i>`).join('')||'一张没留'}</li>`).join('')}</ol><div class="row"><button class="btn" id="ag">再来一局</button><button class="btn no">回房间</button></div>`;$('#end').className='on';$('#ag').onclick=()=>{DEMO=null;game()}}
+async function demo(){setup();$('#p').onclick=null;const g=(s,k)=>{const c=G.shop.splice(G.shop.findIndex(c=>c.k==k),1)[0];G.pen[s].push(c)};if(DEMO!='memo')g(1,'领带');if(N>3&&DEMO!='memo'){g(3,'骰子');g(3,'香蕉')}if(N>4&&DEMO!='memo')g(4,'风筝');
+ for(let s=0;s<N;s++)G.hold[s].forEach(c=>{if(s!=2)c.up=false});const c=G.fly=G.shop.splice(G.shop.findIndex(c=>c.k=='梳子'),1)[0];c.up=false;G.mode='offer';
+ if(DEMO=='memo'){G.hold.flat().forEach(c=>c.up=true);G.pen=G.pen.map(()=>[]);G.shop.push(c);c.up=true;G.fly=null;G.mode='memo';$('#p').innerHTML=`<div class="st">先记住每个人的礼物</div><button class="btn">记住了</button>`}
+ if(DEMO=='show'){c.up=true;G.from=1;G.to=0;G.mode='show';status('小月拿到新礼物：梳子','看清楚，马上就扣上了')}
+ if(DEMO=='judge'){G.from=1;G.to=0;c.dir=-1;G.say='牙刷';$('#p').innerHTML=judge();draw();tag()}
+ if(DEMO=='write'){G.from=0;G.to=1;c.dir=1;G.mode='write';$('#p').innerHTML=composer();$('#p input').value='梳子'}
+ if(DEMO=='wait'){G.from=1;G.to=2%N;c.dir=1;G.say='牙刷';status(`${nm(G.to)}在想要不要信`,'小月说这是牙刷');draw();tag()}
+ if(DEMO=='no'){G.from=1;G.to=0;G.say='牙刷';G.mode='reveal';c.up=true;draw();tag();$('#say').textContent='这是梳子';$('#say').className='on';status('小月说错了')}
+ if(DEMO=='end'){while(G.pen[N-1].length<3)G.pen[N-1].push(G.shop.shift());draw();end();return}
+ draw()}
+addEventListener('resize',()=>G&&draw());$('#br').onclick=()=>$('#rules').className='on';$('#bx').onclick=()=>$('#rules').className='';$('#bs').onclick=()=>{DEMO=null;game()};
+$('#bn').onclick=()=>{N=N%8+1;if(N<2)N=2;HOLD=N==2?2:1;$('#bn').textContent=N+' 人';DEMO?demo():game()};$('#bn').textContent=N+' 人';
+$('#bd').onclick=()=>{const l=['memo','show','write','judge','wait','no','end'];DEMO=l[(l.indexOf(DEMO)+1)%l.length];demo()};
+$('#prints').innerHTML=[['礼帽',-5,58,300,-16],['雨伞',80,-6,330,14],['剪刀',78,62,300,24],['茶杯',-4,-4,260,12]].map(([k,x,y,s,r])=>`<div class="print" style="left:${x}%;top:${y}%;width:${s}px;transform:rotate(${r}deg)">${art(A.pics[k])}</div>`).join('');
+document.fonts.load('20px mzhand','似').finally(()=>DEMO?demo():game());
+</script>
