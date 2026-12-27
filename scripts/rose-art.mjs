@@ -110,7 +110,7 @@ const portraits = [
 function write(id, w, h, body) {
   writeFileSync(
     "apps/web/public/assets/rose/" + id + ".svg",
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${body}</svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" ${["garden","bough","fillet"].includes(id) ? 'preserveAspectRatio="none" ' : ""}viewBox="0 0 ${w} ${h}">${body}</svg>`,
   );
 }
 portraits.forEach((s, i) =>
@@ -219,3 +219,19 @@ write(
   156,
   '<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".61" numOctaves="3" seed="27" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="156" height="156" filter="url(#grain)"/>',
 );
+// Carved rose boughs. The four corners print from the same block.
+const gild='#d69962', soot='#150f1a', carmine='#ad2634'
+const leaf=path('M0 0Q12-23 28-24L26-20 48-24 43-19 74-17Q53-7 49 1L49-3Q32 12 24 10L26 6Q12 9 0 0',carmine)+path('M0 1Q26-11 65-16L20-5Z',soot)+repeat(7,j=>path('M'+(12+j*5)+' '+(-3-j)+'l'+(j+4)+' -'+(13-j)+' -2 9Z',soot))
+const printRose=(x,y,s,r)=>turn(path('M-14-41L-64-57 -43-11 -73 9 -32 23 -41 62 3 38 49 60 37 20 74-6 39-18 45-59Z',soot)+flower.replaceAll(paper,red).replaceAll(ink,soot)+path('M-42-16L-21-42 -4-48 -19-37Z',gild),'translate('+x+' '+y+') rotate('+r+') scale('+s+')')
+const branch=path('M0 346Q80 123 338 0L208 0 180 38 179 20 104 78 77 49 79 116 31 161 18 128 0 203Z',soot)+repeat(9,j=>turn(leaf,'translate('+(9+2.8*j*j)+' '+(304-32*j)+') rotate('+(-75+j*12)+') scale('+(1.3-j*.045)+')'))+repeat(6,j=>turn(leaf,'translate('+(12+5*j*j)+' '+(220-32*j)+') scale(-1 1) rotate(79)'))+printRose(77,130,1.18,-16)+printRose(164,55,.82,15)+printRose(22,235,.58,-30)+turn(star,'translate(128 92)')+turn(star,'translate(38 205) scale(.7)')
+const mirrored=b=>b+turn(b,'translate(1000 0) scale(-1 1)')
+const edge=mirrored(branch)
+const ellipse=(rx,ry,c,w,attr='')=>'<ellipse cx="500" cy="400" rx="'+rx+'" ry="'+ry+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" '+attr+'/>'
+const border=ellipse(450,328,soot,52)+ellipse(460,337,gild,2)+ellipse(452,329,'#742b2e',12)+ellipse(452,329,gild,8,'stroke-dasharray="1 8"')+ellipse(440,317,gild,3)+ellipse(426,304,'#a4503d',2)
+const wheel=turn(radial(48,path('M-1-168L0-300 4-275Z','#8a3439')+path('M0-262L4-252 0-243 -4-252Z','#b45845')),'translate(500 400) scale(1.37 1)')
+const field='<ellipse cx="500" cy="400" rx="450" ry="330" fill="#531e2a"/>'+wheel+border+edge+turn(edge,'translate(0 800) scale(1 -1)')
+write('garden',1000,800,field)
+write('bough',1000,800,edge+turn(edge,'translate(0 800) scale(1 -1)'))
+write('rosette',160,160,printRose(80,80,1,0))
+write('sun',300,300,turn(radial(24,path('M0-98L4-113 0-147 -4-113Z',gild)+path('M8-98L14-117 16-100Z',red)),'translate(150 150)'))
+write('fillet',200,290,'<rect x="6" y="6" width="188" height="278" rx="3" fill="none" stroke="'+paper+'" stroke-width="1.6"/>'+repeat(4,i=>turn(path('M0 0H36L12 7 7 12 0 36ZM16 11L21 16 16 21 11 16Z',paper),'translate('+(i%2?194:6)+' '+(i>1?284:6)+') scale('+(i%2?-1:1)+' '+(i>1?-1:1)+')')))
