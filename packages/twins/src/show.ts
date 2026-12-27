@@ -32,7 +32,11 @@ export const stampAt = (seats: number) => whoAt(seats) + 120;
 export function holdMs(entries: Pick<TWEntry, "kind" | "points" | "seats">[], shown: number) {
   if (!shown) return OPEN_MS;
   const a = stepStart(entries, shown), n = shown - a;
-  return entries[a].points ? stampAt(entries[a].seats.length) + 2000 : soloAt(n, n) + 2200;
+  if (entries[a].points) return stampAt(entries[a].seats.length) + 3000;
+  // 未撞上的图片是整批展示（每组两张）；最后一组翻完后才开始留阅读/讨论时间。
+  // 多图多留一些时间，但最多八秒，房主仍可随时提前下一组。
+  const readingMs = Math.min(8000, 4000 + (n - 1) * 150);
+  return soloAt(n - 1, n) + 360 + readingMs;
 }
 /** 颁奖演完、看一眼，派对房再弹总结算 */
 export const FINAL_MS = 7000;
