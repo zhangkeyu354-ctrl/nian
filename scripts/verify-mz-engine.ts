@@ -46,6 +46,9 @@ assert.equal(
   judge(220, "乙", ["甲"], ["甲", "乙"], "optionalRename", false, false),
   null,
 );
+// 只和这一局牌库里的牌比：基础版里没有磁带，得由人判断；混合版里有，就是说错了
+assert.equal(judge(0, "磁带", [], [], "fixed", false, false), null);
+assert.equal(judge(0, "磁带", [], [], "fixed", false, false, "mixed"), false);
 assert.equal(majority([-1, 1]), true);
 assert.equal(majority([]), true);
 let runs = 0,
@@ -94,7 +97,7 @@ function play(r: Settings, n: number, audit: boolean) {
     s = advance(
       s,
       seat ?? -1,
-      seat === undefined ? null : bot(v, seat, m[seat], rand),
+      seat === undefined ? null : bot(v, seat, m[seat], rand, s.used),
       id,
     );
     if (prior?.up && s.fly && !s.fly.up) assert.notEqual(s.fly.id, prior.id);

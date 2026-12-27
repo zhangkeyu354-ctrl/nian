@@ -1,3 +1,4 @@
+import { norm } from "./judge.ts";
 import type { View, Move } from "./engine.ts";
 type Mind = { hands: string[][]; held: string; seen: number };
 export type Memory = Mind[];
@@ -26,11 +27,15 @@ export function bot(
   i: number,
   m: Mind | undefined,
   rand: () => number,
+  /** 这局取过的名字：真人撞名会被提醒换一个，电脑自己避开 */
+  used: string[] = [],
 ): Move {
   const remembered = m?.held || "";
-  // 每次随机，撞了名字下一次会换一个，不会卡住
   const pick = (list: string[]) => list[Math.floor(rand() * list.length)];
-  const name = pick(["爱迟到的", "没睡醒的", "会唱歌的", "戴眼镜的", "爱吃糖的", "走丢的", "忘带伞的", "跑得快的", "不说话的", "爱打扮的", "怕黑的", "刚下班的"]) + pick(["阿姨", "同桌", "老师", "大叔", "队长", "邻居", "表哥", "店长", "司机", "教练", "班长", "奶奶", "画家", "厨师"]);
+  const invent = () => pick(["爱迟到的", "没睡醒的", "会唱歌的", "戴眼镜的", "爱吃糖的", "走丢的", "忘带伞的", "跑得快的", "不说话的", "爱打扮的", "怕黑的", "刚下班的"]) + pick(["阿姨", "同桌", "老师", "大叔", "队长", "邻居", "表哥", "店长", "司机", "教练", "班长", "奶奶", "画家", "厨师"]);
+  let name = invent();
+  for (let k = 0; k < 30 && used.includes(norm(name)); k++) name = invent();
+  if (used.includes(norm(name))) name += v.step;
   switch (v.phase) {
     case "memo":
       return { type: "READY" };

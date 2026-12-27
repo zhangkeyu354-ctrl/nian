@@ -89,7 +89,7 @@ const pkmBrowserPayload: Plugin = {
 };
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
-  plugins: [tailwindcss(), preloadHallCovers, bootBeforeCss, lazyCssAfterMain, pkmBrowserPayload],
+  plugins: [tailwindcss(), preloadHallCovers, bootBeforeCss, lazyCssAfterMain, mzStamp, pkmBrowserPayload],
   // 版本号：Render 构建时取提交号，本地为 local（设置页面底部显示）
   define: {
     __HALL_COVER_V__: JSON.stringify(hallCoverVersions),

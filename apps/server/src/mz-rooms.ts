@@ -138,7 +138,7 @@ export class MzRoom {
  if(this.remaining()===0){this.step(-1,null);return true}
  const i=actors(s).find(j=>this.plays(j))
  if(i!==undefined&&now>=this.botAt){
- this.step(i,bot(viewFor(s),i,f.memory[i],rand));return true
+ this.step(i,bot(viewFor(s),i,f.memory[i],rand,s.used));return true
  }
  return changed
  }
