@@ -2,6 +2,10 @@
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+// 款数从大厅的名单里数，加了新游戏不用再来改数字（大厅文件带样式，不能直接引用）
+const hall = readFileSync(new URL("../apps/web/src/GameHall.tsx", import.meta.url), "utf8"), listed = (name: string) => JSON.parse(hall.match(new RegExp(`export const ${name} = (\\[.*?\\]);`))![1]) as string[];
+const NATIVE_SOLO_GAMES = listed("NATIVE_SOLO_GAMES"), BOT_SOLO_GAMES = listed("BOT_SOLO_GAMES");
 const base = process.env.HALL_URL ?? "http://127.0.0.1:3400";
 const out = process.env.SOLO_OUT ?? "docs/lobby-check";
 mkdirSync(out, { recursive: true });
@@ -15,8 +19,8 @@ try {
     await p.getByTestId("hall-players-1").click();
     const native = p.getByTestId("hall-solo-native"), bots = p.getByTestId("hall-solo-bots");
     assert.equal(await native.locator(".cart").count(),9);
-    assert.equal(await bots.locator(".cart").count(),45);
-    assert.match(await p.getByTestId("hall-count").innerText(),/54 \/ 75/);
+    assert.equal(await bots.locator(".cart").count(),BOT_SOLO_GAMES.length);
+    assert.match(await p.getByTestId("hall-count").innerText(),new RegExp(`${NATIVE_SOLO_GAMES.length + BOT_SOLO_GAMES.length} / \\d+`));
     assert.ok(await native.getByTestId("cart-hm").isVisible());
     assert.ok(await bots.getByTestId("cart-rose").isVisible());
     assert.ok((await native.locator(".cart small").allTextContents()).every(t=>t.includes("单人玩法")));
@@ -45,7 +49,7 @@ try {
     assert.equal(await p.locator(".hall2-grid [data-testid='cart-rose']").count(),0);
     assert.equal(await p.locator(".hall2-grid [data-testid='cart-cb']").count(),1);
     assert.deepEqual(errors,[]);
-    console.log(`✓ ${width}×${height}：9+45、标签、无横溢/标签截断、搜索、详情返回与二人筛选`);
+    console.log(`✓ ${width}×${height}：${NATIVE_SOLO_GAMES.length}+${BOT_SOLO_GAMES.length}、标签、无横溢/标签截断、搜索、详情返回与二人筛选`);
     await c.close();
   }
 } finally { await browser.close(); }
