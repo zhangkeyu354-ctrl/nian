@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-27-rose", date: "2026-12-27", game: "血与刃的白蔷薇", title: "新游戏：血与刃的白蔷薇", text: "· 5–10 人的身份推理，一局 20 到 40 分钟，人不够能加电脑\n· 每人暗出一张牌，洗乱再翻开。白方要让白蔷薇平安现身，血刃要和她同一轮出牌\n· 金币交给谁，谁就发动自己的水晶，十二种水晶效果各不相同\n· 有配乐和音效，右上角能换成只留音效或静音\n分类：身份推理" },
+  { id: "2026-12-27-rose-dev", dev: true, date: "2026-12-27", game: "血与刃的白蔷薇", title: "白蔷薇首版（Codex 做规则和联机，Claude 做画面、演出和声音）", text: "代号 rose。规则 packages/rose/game.ts，房间 apps/server/src/rose.ts，派对 party-adapters/rose.ts，画面 apps/web/src/rose。配乐和音效由 scripts/rose-sound.py 合成，起止点在 marks.ts。看图和整局检查用 scripts/rose-gallery.ts，说明见 docs/rose/README.md" },
   { id: "2026-12-26-hg", date: "2026-12-26", game: "德国心脏病", title: "新游戏：德国心脏病", text: "· 2–6 人抢铃，一局 5 到 10 分钟，人不够能加电脑，一个人也能玩\n· 轮流翻牌，桌上同一种水果正好 5 个，马上拍铃。抢到的拿走全桌的牌，拍错了要赔\n· 四种玩法：经典、小丑（找两张同色笑脸）、极限（一样的牌、猪、动物爱吃的）、音乐派对（两张牌有两样相同）\n· 网慢的人不吃亏：比的是你看见牌到按下去用了多久\n· 可以自己翻牌，也可以让电脑自动翻，大家只管抢\n· 电脑上空格按铃、F 翻牌。惯用左手的，菜单里能左右对调" },
   { id: "2026-12-26-hg-dev", dev: true, date: "2026-12-26", game: "德国心脏病", title: "德国心脏病首版（Claude）", text: "代号 hg。规则引擎 packages/halli-galli：judge.ts 判能不能按，engine.ts 结算，fair.ts 算谁先按，pace.ts 是演出时长。房间 hg-rooms.ts 用准点计时，不走 200 毫秒循环。画面在 apps/web/src/hg：stage.ts 把一件事拆成几个画面，layout.ts 算摆法。水果、小丑、动物、封面是 Blender 渲染（scripts/halli-galli-art），音效在手机上现算。说明在 docs/halli-galli。" },
   { id: "2026-12-26-faster-images", date: "2026-12-26", game: "全站", title: "打开网站更快了", text: "· 有玩家反映卡。首页的游戏封面压小了，第一次打开要下载的图片少了一截，画面看起来和以前一样\n如果你还是觉得卡，告诉我们是打开网站时慢，还是游戏里每点一下都慢" },

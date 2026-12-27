@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, type CSSProperties } from "react";
 import { io, type Socket } from "socket.io-client";
+import { openSound, readVolume, type Effect, type Volume } from "./sound.js";
 import {
   names,
   effects,
@@ -179,7 +180,7 @@ export default function Rose({
     [pick, select] = useState<number | null>(null),
     [online, connect] = useState(false),
     [msg, text] = useState(""),
-    [mute, silence] = useState(false),
+    [volume, setVolume] = useState<Volume>(readVolume),
     [seen, read] = useState("");
   useEffect(() => {
     function onHide() {
@@ -215,27 +216,13 @@ export default function Rose({
     ])
       new Image().src = src;
   }, [seated]);
-  const muted = useRef(mute);
-  muted.current = mute;
-  const ctx = useRef<AudioContext | null>(null);
-  function sound(f = 370) {
-    if (muted.current || !window.AudioContext) return;
-    const a = (ctx.current ??= new AudioContext());
-    const o = a.createOscillator(),
-      g = a.createGain();
-    o.frequency.value = f;
-    o.frequency.exponentialRampToValueAtTime(f * 0.6, a.currentTime + 0.14);
-    g.gain.value = 0.09;
-    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.24);
-    o.connect(g).connect(a.destination);
-    o.start();
-    o.stop(a.currentTime + 0.25);
-  }
+  const audio = useRef<ReturnType<typeof openSound> | null>(null);
+  const sound = (name: Effect, loud?: number) => audio.current?.play(name, loud);
   function send(type: string, x?: number, again = false) {
     const s = socket.current;
     if (!s?.connected) return error("等待重新连接");
     error("");
-    sound();
+    if (type !== "move") sound("tap");
     const key = code.trim().toUpperCase();
     s.timeout(7000).emit(
       "rose",
@@ -265,6 +252,7 @@ export default function Rose({
   }
   useEffect(() => {
     const s = (socket.current = io({ forceNew: true }));
+    const a = (audio.current = openSound());
     s.on("connect", () => {
       connect(true);
       const c = room.current?.code || code;
@@ -303,7 +291,7 @@ export default function Rose({
     });
     return () => {
       s.disconnect();
-      ctx.current?.close();
+      a.close();
     };
   }, []);
   const v = r?.game,
@@ -321,7 +309,9 @@ export default function Rose({
     turn = !!v?.options.length,
     round = (v?.history.length || 0) + (reveal || end || night ? 0 : 1);
   useEffect(() => {
-    if (!skip && (turn || reveal)) sound(reveal ? 155 : 620);
+    if (skip) return;
+    if (turn && !reveal && !night && !end) sound("turn");
+    if (reveal && last?.cards.length && m !== 2) sound("deal", 0.7);
     if (
       skip ||
       !reveal ||
@@ -331,12 +321,26 @@ export default function Rose({
       return;
     const timers = last.cards.map(({ card }, i) =>
       setTimeout(
-        () => sound(card === 0 ? 820 : blood(card) ? 132 : 420),
+        () => sound(card === 0 ? "flipRose" : blood(card) ? "flipBlade" : "flip"),
         (m === 2 ? 300 : 720) + i * 120,
       ),
     );
     return () => timers.forEach(clearTimeout);
   }, [phase, reveal ? false : turn, round, skip]);
+  useEffect(() => {
+    audio.current?.night(night);
+    if (night) sound("night");
+  }, [night]);
+  const coin = v?.coin,
+    laid = v?.players.filter((p, i) => i !== me && p.status === "已出").length || 0,
+    before = useRef({ coin, laid });
+  useEffect(() => {
+    const old = before.current;
+    before.current = { coin, laid };
+    if (old.coin === undefined || skip) return;
+    if (coin !== undefined && coin !== old.coin) sound("coin");
+    else if (laid > old.laid) sound("card", 0.55);
+  }, [coin, laid]);
   useEffect(() => {
     if (!err) return;
     const t = setTimeout(() => error(""), 4000);
@@ -357,6 +361,9 @@ export default function Rose({
         ? ["最先行动", "最后行动"][x]
         : who(x);
   const action = (x: number) => {
+    if (night) sound("seal");
+    else if (reveal) sound("tap");
+    else if (play) sound(x < 0 ? "pass" : "card");
     send("move", x);
     select(null);
   };
@@ -544,12 +551,14 @@ export default function Rose({
           stage(event);
           sound(
             event === "终幕"
-              ? 245
+              ? v?.win === "白方"
+                ? "white"
+                : "blood"
               : event === "白蔷薇遇刺"
-                ? 94
+                ? "slash"
                 : event === "献祭达标"
-                  ? 532
-                  : 925,
+                  ? "offer"
+                  : "bloom",
           );
         }, at),
         setTimeout(() => stage(""), at + 960),
@@ -618,7 +627,7 @@ export default function Rose({
     </>
   );
   return (
-    <main className={skip ? "rose fast" : "rose"}>
+    <main className={skip ? "rose fast" : "rose"} data-own-click-sound>
       {scene && !skip && (
         <div key={scene} className="theatre" data-event={scene}>
           <div>
@@ -656,7 +665,16 @@ export default function Rose({
         )}
         {!partyCode && <a href="/">‹ 大厅</a>}
         <b>{r && !partyCode ? "房间 " + r.code : "血与刃的白蔷薇"}</b>
-        <button onClick={() => silence(!mute)}>音效{mute ? "关" : "开"}</button>
+        <button
+          title="切换：音乐和音效、只留音效、静音"
+          onClick={() => {
+            const next = ((volume + 1) % 3) as Volume;
+            setVolume(next);
+            audio.current?.volume(next);
+          }}
+        >
+          {["声音开", "仅音效", "静音"][volume]}
+        </button>
         <button onClick={() => show("规则")}>规则</button>
       </header>
       {!r || !v ? (

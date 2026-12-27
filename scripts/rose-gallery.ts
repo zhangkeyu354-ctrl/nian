@@ -2,6 +2,7 @@
 // npx tsx scripts/rose-gallery.ts 10 [输出目录]
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
+import marks from "../apps/web/src/rose/marks.js";
 const n = Number(process.argv[2] || 10),
   out = process.argv[3] || "docs/rose/gallery";
 mkdirSync(out, { recursive: true });
@@ -16,6 +17,17 @@ const sizes = [
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 390, height: 844 } });
 p.setDefaultTimeout(9000);
+// 记下实际播放了哪些音效（按在 sound.mp3 里的起点辨认）
+await p.addInitScript(() => {
+  const w = window as any;
+  w.heard = JSON.parse(sessionStorage.heard || "[]"); // 中途会刷新一次，跨刷新保留
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (...a: any[]) {
+    w.heard.push(this.loop ? "waltz" : a[1]);
+    sessionStorage.heard = JSON.stringify(w.heard);
+    return start.apply(this, a as any);
+  };
+});
 const bad: string[] = [];
 p.on("pageerror", (e) => bad.push(e.message));
 const done = new Set<string>();
@@ -123,6 +135,10 @@ try {
   await p.getByText("记录", { exact: true }).click();
   await shots("ledger");
   console.log([...done].join(" "));
+  const heard: any[] = await p.evaluate(() => (window as any).heard);
+  const names = new Set(heard.map((x) => (x === "waltz" ? x : Object.entries(marks.fx).find(([, v]) => v[0] === x)?.[0])));
+  console.log("声音", [...names].join(" "));
+  for (const need of ["waltz", "night", "seal", "deal"]) if (!names.has(need)) bad.push("没有播放 " + need);
   if (bad.length) throw Error("\n" + bad.join("\n"));
   console.log("PASS", n);
 } finally {
