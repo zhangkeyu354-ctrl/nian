@@ -32,7 +32,7 @@ const phone = async (who: string) => {
   p.on("response", r => { if (r.status() >= 400 && !r.url().endsWith("pwa-lantern-192.png")) errors.push(`${who} HTTP ${r.status()}：${r.url()}`); });
   return p;
 };
-const shot = async (p: Page, name: string) => { if (taken.has(name)) return; taken.add(name); await p.waitForTimeout(150); await p.screenshot({ path: `${out}/${name}.png` }); };
+const shot = async (p: Page, name: string) => { if (taken.has(name)) return; taken.add(name); await p.waitForTimeout(150); await p.screenshot({ path: `${out}/${name}.png`, timeout: 30000 }); };
 async function check(p: Page, where: string) {
   const bad = await p.evaluate(() => {
     const out: string[] = [], root = document.querySelector<HTMLElement>(".gc-app"); if (!root) return out;
