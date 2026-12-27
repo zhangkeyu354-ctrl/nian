@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-27-jx-advanced", date: "2026-12-27", game: "JinxO", title: "JinxO：多了进阶题，想开再开", text: "· 有玩家喜欢偏门、难撞的题，之前拿掉的题里挑了 297 道回来\n· 房主开局前可以选：标准、混合（各一半）、进阶\n· 不选就是标准，和现在一样" },
+  { id: "2026-12-27-jx-advanced-dev", dev: true, date: "2026-12-27", game: "JinxO", title: "JinxO 进阶题库（Claude，玩家反馈 #4848，站长转来）", text: "packages/jinxo/data/topics-advanced.zh.json，99 张，卡号 jx601–699，从 12-24 去掉的题里筛出，问心事、糗事、要编句子的没放回。房间设置加 topics（standard/mixed/advanced），旧房间按 standard；混合是每次抽卡先掷一次硬币再选题库。选择条是候场里的 jx/TopicPicker.tsx，开房间进来也在候场选，再来一局沿用上局的选择。" },
   { id: "2026-12-26-hg", date: "2026-12-26", game: "德国心脏病", title: "新游戏：德国心脏病", text: "· 2–6 人抢铃，一局 5 到 10 分钟，人不够能加电脑，一个人也能玩\n· 轮流翻牌，桌上同一种水果正好 5 个，马上拍铃。抢到的拿走全桌的牌，拍错了要赔\n· 四种玩法：经典、小丑（找两张同色笑脸）、极限（一样的牌、猪、动物爱吃的）、音乐派对（两张牌有两样相同）\n· 网慢的人不吃亏：比的是你看见牌到按下去用了多久\n· 可以自己翻牌，也可以让电脑自动翻，大家只管抢\n· 电脑上空格按铃、F 翻牌。惯用左手的，菜单里能左右对调" },
   { id: "2026-12-26-hg-dev", dev: true, date: "2026-12-26", game: "德国心脏病", title: "德国心脏病首版（Claude）", text: "代号 hg。规则引擎 packages/halli-galli：judge.ts 判能不能按，engine.ts 结算，fair.ts 算谁先按，pace.ts 是演出时长。房间 hg-rooms.ts 用准点计时，不走 200 毫秒循环。画面在 apps/web/src/hg：stage.ts 把一件事拆成几个画面，layout.ts 算摆法。水果、小丑、动物、封面是 Blender 渲染（scripts/halli-galli-art），音效在手机上现算。说明在 docs/halli-galli。" },
   { id: "2026-12-26-faster-images", date: "2026-12-26", game: "全站", title: "打开网站更快了", text: "· 有玩家反映卡。首页的游戏封面压小了，第一次打开要下载的图片少了一截，画面看起来和以前一样\n如果你还是觉得卡，告诉我们是打开网站时慢，还是游戏里每点一下都慢" },

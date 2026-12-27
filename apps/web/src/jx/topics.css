@@ -1,0 +1,9 @@
+/* JinxO 候场选题目。叠类名，压过全站的按钮样式 */
+.jx-mode { color: #2b1030; }
+.jx-mode-head { display: flex; align-items: baseline; gap: 10px; }
+.jx-mode-head b { font-size: 17px; white-space: nowrap; }
+.jx-mode-head small { font-size: 13px; line-height: 1.3; color: #6b5565; }
+.jx-mode-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 8px; padding: 4px; border-radius: 14px; background: #efe3d3; }
+.jx-mode .jx-mode-row button.jx-mode-pick.jx-mode-pick.jx-mode-pick { font: inherit; font-size: 16px; font-weight: 700; min-height: 44px; min-width: 0; margin: 0; padding: 0 6px; border: 0; border-radius: 11px; background: transparent; color: #2b1030; box-shadow: none; cursor: pointer; }
+.jx-mode .jx-mode-row button.jx-mode-pick.jx-mode-pick.jx-mode-pick[aria-checked="true"] { background: #ffd23f; box-shadow: 0 2px 0 rgba(43, 16, 48, 0.22); }
+.jx-mode .jx-mode-row button.jx-mode-pick:focus-visible { outline: 3px solid #2b1030; outline-offset: 1px; }

@@ -10,6 +10,7 @@ import { useJXRoom } from "./jx-net.ts";
 import { Emblem, Logo, Scene } from "./Art.tsx";
 import { Game } from "./Table.tsx";
 import { RulesText } from "./rules.tsx";
+import { TopicPicker } from "./TopicPicker.tsx";
 import type { Room } from "./parts.tsx";
 import { cue } from "./sfx.ts";
 import "../fonts/zcool-kuaile.css";
@@ -93,6 +94,9 @@ function Lobby({ room, s }: { room: Room; s: JXSnapshot }) {
           })}
         </ul>
         {host && <HostKickList players={s.players} me={me.id} onKick={(id) => room.act({ type: "KICK", target: s.players.findIndex((p) => p.id === id) })} />}
+      </section>
+      <section className="jx-panel">
+        <TopicPicker value={s.settings.topics} locked={!host} disabled={room.pending} onChange={(topics) => { cue("pick"); void room.act({ type: "SET_SETTINGS", count: s.settings.count, topics }); }} />
       </section>
       <Rules />
       <div className="jx-dock">

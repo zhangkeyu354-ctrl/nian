@@ -1,12 +1,18 @@
 // JinxO（心有灵犀 3×3）规则引擎。
 // 依据：官方规则书（rulespal.com/jinxo/rulebook）+ 用户裁定（docs/handoff/JinxO_规则与裁定.md）。
 import topicBank from "../data/topics.zh.json" with { type: "json" };
+import advancedBank from "../data/topics-advanced.zh.json" with { type: "json" };
 
 export interface JXTopicCard {
   id: string;
   topics: string[];
 }
 export const TOPIC_CARDS: JXTopicCard[] = topicBank as JXTopicCard[];
+/** 进阶题：偏门、难撞，看各人脑洞。房主自己选开不开，默认不开 */
+export const ADVANCED_CARDS: JXTopicCard[] = advancedBank as JXTopicCard[];
+export const TOPIC_MODES = ["standard", "mixed", "advanced"] as const;
+export type JXTopicMode = (typeof TOPIC_MODES)[number];
+export const isTopicMode = (x: unknown): x is JXTopicMode => TOPIC_MODES.includes(x as JXTopicMode);
 
 export const ROUNDS = 3;
 export const TOPICS_PER_ROUND = 3;
@@ -68,6 +74,7 @@ export interface JXState {
   scores: JXRoundScore[][]; // [round-1][seat]
   doneBy: number | null; // 谁先写完（触发本轮结束）
   nextReady?: number[]; // 看完本轮结算、准备下一轮的玩家
+  topicMode?: JXTopicMode; // 没有就是标准题
   avoid?: string[]; // 开局时要避开的话题卡（房间出过的 + 在场所有人玩过的）
   swaps?: number[]; // 每人已换话题卡次数
   lastCall?: JXCall | null; // 本轮最后一次喊答案（结算页回顾）
@@ -102,8 +109,15 @@ export function normalize(text: string) {
     .replace(/[\s\p{P}\p{S}]/gu, "");
 }
 function drawCard(s: JXState, avoid: Set<string>) {
-  const pool = TOPIC_CARDS.filter((c) => !s.usedCards.includes(c.id) && !avoid.has(c.id));
-  const from = pool.length ? pool : TOPIC_CARDS.filter((c) => !s.usedCards.includes(c.id));
+  const mode = s.topicMode ?? "standard";
+  let cards = mode === "advanced" ? ADVANCED_CARDS : TOPIC_CARDS;
+  if (mode === "mixed") { // 两种题各一半，不按张数比例
+    const coin = next(s.rng);
+    s.rng = coin.rng;
+    if (coin.value < 0.5) cards = ADVANCED_CARDS;
+  }
+  const pool = cards.filter((c) => !s.usedCards.includes(c.id) && !avoid.has(c.id));
+  const from = pool.length ? pool : cards.filter((c) => !s.usedCards.includes(c.id));
   const n = next(s.rng);
   s.rng = n.rng;
   const card = from[Math.floor(n.value * from.length)];
@@ -114,7 +128,7 @@ const avoidMap = new WeakMap<JXState, Set<string>>();
 const avoidOf = (s: JXState) => avoidMap.get(s) ?? new Set(s.avoid ?? []);
 export const SWAPS_PER_PLAYER = 2;
 
-export function createJX(names: string[], opts: { seed: number; avoid?: string[] }): JXState {
+export function createJX(names: string[], opts: { seed: number; avoid?: string[]; topicMode?: JXTopicMode }): JXState {
   ensure(names.length >= 4 && names.length <= 8, "人数必须为 4–8 人");
   let rng = opts.seed >>> 0;
   const n = next(rng);
@@ -141,6 +155,7 @@ export function createJX(names: string[], opts: { seed: number; avoid?: string[]
     doneBy: null,
     seq: names.map(() => 0),
     avoid: opts.avoid ?? [],
+    topicMode: opts.topicMode ?? "standard",
     swaps: names.map(() => 0),
   };
   avoidMap.set(s, new Set(opts.avoid ?? []));
