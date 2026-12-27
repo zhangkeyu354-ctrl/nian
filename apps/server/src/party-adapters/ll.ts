@@ -13,10 +13,12 @@ export function loveLetterParty(
    if(requested!==undefined&&!isEdition(requested))throw Error("情书版本无效");
    const edition:Edition=isEdition(requested)?requested:total>6?"big":"modern";
    if(total>editions[edition].max)throw Error("这个版本容纳不了现有座位，请先调整人数");
-   const room=create(edition);try{const seats=members.map(p=>room.claim(p.name));room.addBots(opts.addBots);return {code:room.code,seats};}catch(e){discard(room);throw e;}
+   const counts=opts.settings&&typeof opts.settings==="object"&&"showGuessCounts" in opts.settings?opts.settings.showGuessCounts:undefined;
+   if(counts!==undefined&&typeof counts!=="boolean")throw Error("剩余牌数设置无效");
+   const room=create(edition);try{if(counts===false)room.change(d=>{d.showGuessCounts=false;});const seats=members.map(p=>room.claim(p.name));room.addBots(opts.addBots);return {code:room.code,seats};}catch(e){discard(room);throw e;}
   },
   join(code,name){const r=rooms.get(code);return r&&!r.file.state&&r.file.players.length<editions[r.edition].max?r.claim(name):null;},
-  replaySettings(code){return {edition:rooms.get(code)?.edition};},
+  replaySettings(code){const r=rooms.get(code);return {edition:r?.edition,showGuessCounts:r?.file.showGuessCounts!==false};},
   syncHostSeat(code,id){const r=rooms.get(code);if(id&&r?.syncHost(id))publish(r);},
   prepareWaitingLeave(seat) {
     const room = rooms.get(seat.code);

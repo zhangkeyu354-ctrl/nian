@@ -113,7 +113,7 @@ export class LoveLetterRoom{
  snap(token?:string):LLSnapshot{
   const me=this.me(token),d=this.file;
   const mySeat=d.players.findIndex(p=>p.id===me?.id);
-  return {code:this.code,version:d.version,match:d.match,party:d.party,mySeat,host:d.players.findIndex(p=>p.id===d.hostId),edition:this.edition,
+  return {code:this.code,version:d.version,match:d.match,party:d.party,mySeat,host:d.players.findIndex(p=>p.id===d.hostId),edition:this.edition,showGuessCounts:d.showGuessCounts!==false,
    players:d.players.map(p=>({id:p.id,name:p.name,online:this.live(p),...(p.bot?{bot:true}:{})})),away:this.awayWait(),serverNow:Date.now(),
    table:d.state?d.state.mode==="premium"?premiumPublicView(d.state):publicView(d.state):null,
    self:d.state&&mySeat>=0?d.state.mode==="premium"?premiumOwnView(d.state,mySeat):ownView(d.state,mySeat):null};
@@ -149,6 +149,10 @@ export class LoveLetterRoom{
     ensure(!g&&isEdition(a.edition),"只能在候场切换可用版本");
     ensure(d.players.length<=editions[a.edition].max,"该版本最多 "+editions[a.edition].max+" 人，先调整座位再切换");
     d.edition=a.edition;return;
+   }
+   if(a.type==="GUESS_COUNTS"){
+    ensure(!g&&typeof a.enabled==="boolean","只能在候场设置剩余牌数提示");
+    d.showGuessCounts=a.enabled;return;
    }
    if(a.type==="START"){
     const edition=this.edition;
