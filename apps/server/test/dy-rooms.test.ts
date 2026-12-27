@@ -49,7 +49,7 @@ describe("小动物大眼萌房间", () => {
     f.room.connections.set(f.ids[1], 1); expect(f.room.snapshot().players[1].auto).toBeUndefined(); f.room.connections.clear(); f.wait(400); const w = f.room.file.version; f.wait(900_000, 5000); expect(f.room.file.version).toBe(w);
   });
   it("一轮打完：真人都看过就开下一轮，没人按也会自己往下走", () => {
-    const f = offline(["甲", "乙"], 1); f.play(() => f.state().step === "round"); const r = f.state().round; f.room.command(f.ids[0], { type: "READY" }, true); f.wait(6000); expect(f.state().round).toBe(r); f.room.command(f.ids[1], { type: "READY" }, true); f.wait(1500); expect(f.state().round).toBe(r + 1);
+    const f = offline(["甲", "乙"], 1); f.play(() => f.state().step === "round"); const r = f.state().round; /* 测试里真人出手不等演出，先把欠下的演出放完 */ while (f.room.snapshot().wait!.seconds >= DY_LIMIT.round) f.wait(300); f.room.command(f.ids[0], { type: "READY" }, true); f.wait(6000); expect(f.state().round).toBe(r); f.room.command(f.ids[1], { type: "READY" }, true); f.wait(1500); expect(f.state().round).toBe(r + 1);
     f.play(() => f.state().step === "round" || f.state().step === "over"); if (f.state().step === "round") { f.wait(40_000); expect(f.state().round).toBe(r + 2); }
   });
   it("重启接回原样；派对再来一局沿用玩法", () => { const f = offline(["甲", "乙"], 1, { mantis: true, pace: "slow" }); f.play(); const again = new DyRooms(f.dir, f.now); expect(again.get(f.room.code)!.file.state).toEqual(f.state()); const p = collectParty(f.store), made = p.start([{ name: "甲" }, { name: "乙" }] as never, { addBots: 1, hostIndex: 0, settings: p.replaySettings!(f.room.code) } as never) as { code: string }; expect(f.store.get(made.code)!.file.settings).toMatchObject({ mantis: true, pace: "slow" }); });

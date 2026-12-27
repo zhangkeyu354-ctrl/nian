@@ -1,9 +1,9 @@
 // 正常速度打一局（一个人加两个电脑），录成带声音的高清竖屏录像。先 npm run build，再 npx tsx scripts/collect-art/record.ts 输出目录
 // 整段都把网页里的时间放慢三倍来拍，再按正常速度放，动画才有足够的帧；声音按出声的时刻另外混。
-// 环境变量：PW_CHROME；DY_N 几个人；DY_SECONDS 最多录几秒；DY_WIDE=1 录电脑横屏。
+// 环境变量：PW_CHROME；DY_N 几个人；DY_SECONDS 最多录几秒；DY_LAST 只留最后几秒（打到赢再看结尾用）；DY_WIDE=1 录电脑横屏。
 import { chromium } from "playwright";
 import { spawn, execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { choose } from "../../packages/collect/src/bot.ts";
@@ -26,8 +26,8 @@ let zero = 0; const setSlow = async (x: number) => { pace = x; await p.evaluate(
 /** 拍的时刻换成放的时刻 */
 const real = (t: number) => zero + (t - zero) / SLOW;
 let list: { t: number; f: string }[] = [], marks: [number, string][] = [], on = false, serial = 0; const mark = (s: string) => marks.push([Date.now(), s]);
-cdp.on("Page.screencastFrame", e => { void cdp.send("Page.screencastFrameAck", { sessionId: e.sessionId }).catch(() => {}); if (!on) return; const f = `${String(serial++).padStart(6, "0")}.jpg`; list.push({ t: e.metadata.timestamp! * 1000, f }); writeFileSync(join(frames, f), Buffer.from(e.data, "base64")); });
-const rng = (n: number) => Math.floor(Math.random() * n), LONG = Number(process.env.DY_SECONDS ?? 90) * 1000; let drags = 0, done = false;
+cdp.on("Page.screencastFrame", e => { void cdp.send("Page.screencastFrameAck", { sessionId: e.sessionId }).catch(() => {}); if (!on) return; const f = `${String(serial++).padStart(6, "0")}.jpg`; list.push({ t: e.metadata.timestamp! * 1000, f }); writeFileSync(join(frames, f), Buffer.from(e.data, "base64")); while (LAST && list[0].t < e.metadata.timestamp! * 1000 - LAST * SLOW) unlinkSync(join(frames, list.shift()!.f)); });
+const LAST = Number(process.env.DY_LAST ?? 0) * 1000, rng = (n: number) => Math.floor(Math.random() * n), LONG = Number(process.env.DY_SECONDS ?? 90) * 1000; let drags = 0, done = false;
 await p.goto(base + "/?game=dy"); await wait(1200); await p.locator(".dy-form input").first().fill("阿月"); await p.getByRole("button", { name: "开一桌" }).click(); await p.locator(".dy-people").waitFor(); for (let i = 0; i < Number(process.env.DY_N ?? 3) - 1; i++) { await p.getByTestId("dy-add-bot").click(); await wait(500); }
 rmSync(frames, { recursive: true, force: true }); mkdirSync(frames, { recursive: true }); await wait(2500); await setSlow(SLOW); await cdp.send("Page.startScreencast", { format: "jpeg", quality: 88 }); await p.evaluate(() => { (globalThis as unknown as { __cues: unknown[] }).__cues.length = 0; }); zero = Date.now(); on = true; await wait(700); await p.getByTestId("dy-start").click(); await p.locator(".dy-table").waitFor(); const from = Date.now();
 while (!done && Date.now() - from < LONG * SLOW) {
