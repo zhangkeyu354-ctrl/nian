@@ -58,11 +58,18 @@ const DAY = 86_400_000;
 
 /** 大厅筛选的人数档：8 表示「8 人及以上」。 */
 export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
-/**
- * 「1 人」档：一个人就能开局的游戏——自带单人模式，或开局前能加人机补位（2026-12-19 用户确认）。
- * 不能加人机的游戏（猜词、画画、语音推理等）不放进来。新游戏若支持人机，记得加到这里。
+/** 1人玩法：独立单人规则（可含专用自动对手），与普通多人规则的人机补位分开。
+ * 新游戏若支持一人开局，请核验实际模式后登记；仅支持掉线托管不算人机补位。
  */
-export const SOLO_GAMES = ["rose", "hg", "clever", "fn", "tg", "bb", "pq", "tt", "wl", "gc", "fv", "lv", "mi", "ab", "aw", "ag", "gh", "rt", "lc", "az", "hm", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "nm", "itb", "fl", "hd", "sp", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const NATIVE_SOLO_GAMES = ["clever", "fn", "sp", "mi", "ag", "gh", "nm", "ca", "hm"];
+export const BOT_SOLO_GAMES = ["rose", "hg", "tg", "bb", "pq", "tt", "wl", "gc", "fv", "lv", "ab", "aw", "rt", "lc", "az", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "itb", "fl", "hd", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const SOLO_GAMES = [...NATIVE_SOLO_GAMES, ...BOT_SOLO_GAMES];
+export function soloKind(id: string): "native" | "bots" | null {
+  return NATIVE_SOLO_GAMES.includes(id) ? "native" : BOT_SOLO_GAMES.includes(id) ? "bots" : null;
+}
+export function groupSoloGames<T extends Pick<Game, "id">>(list: T[]) {
+  return { native: list.filter(g => soloKind(g.id) === "native"), bots: list.filter(g => soloKind(g.id) === "bots") };
+}
 /**
  * 大厅分类（参考 Board Game Arena 的快捷标签和「机制」筛选，2026-12-16 用户确认）。
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
@@ -297,7 +304,7 @@ function ImageCover({ g, kind, eager = false }: { g: Game; kind: "card" | "wide"
   );
 }
 
-function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (rect?: DOMRect) => void; small?: boolean; i?: number; eager?: boolean }) {
+function Cart({ g, onOpen, small, i = 0, eager = false, solo }: { g: Game; onOpen: (rect?: DOMRect) => void; small?: boolean; i?: number; eager?: boolean; solo?: "native" | "bots" }) {
   return (
     <button
       type="button"
@@ -319,7 +326,7 @@ function Cart({ g, onOpen, small, i = 0, eager = false }: { g: Game; onOpen: (re
         <b>{g.title}</b>
         {!small && (
           <small>
-            {g.min === g.max ? g.min : `${g.min}–${g.max}`} 人 · {g.tag}
+            {solo && <>{solo === "native" ? "单人玩法" : "可加人机"} · </>}{g.min === g.max ? g.min : `${g.min}–${g.max}`} 人{!solo && <> · {g.tag}</>}
           </small>
         )}
       </span>
@@ -616,6 +623,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const [players, setPlayers] = useState<number | null>(saved.players);
   const [category, setCategory] = useState<string | null>(saved.category);
   const shown = useMemo(() => filterGames(GAMES, players, query, category), [players, query, category]);
+  const soloGroups = useMemo(() => groupSoloGames(shown), [shown]);
   const filtering = players != null || query.trim() !== "" || category != null;
   const scrollY = useRef(saved.y);
   useLayoutEffect(() => { if (saved.y > 0) window.scrollTo(0, saved.y); }, [saved]);
@@ -778,12 +786,31 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
             <button type="button" onClick={() => { setQuery(""); setPlayers(null); setCategory(null); }}>清除筛选</button>
           </p>
         )}
-        <div className="hall2-grid">
-          {shown.map((g, i) => {
-            const eagerCount = typeof window === "undefined" ? 6 : window.innerWidth >= 1600 ? 24 : window.innerWidth >= 1280 ? 15 : window.innerWidth >= 960 ? 12 : 6;
-            return <Cart key={g.id} g={g} i={i} eager={i < eagerCount} onOpen={(rect) => openCard(g, rect)} />;
-          })}
-        </div>
+        {players === 1 && shown.length > 0 ? (
+          <div className="hall2-solo-results" data-testid="hall-solo-results">
+            <p className="hall2-solo-intro">一个人也能开局。单人玩法和需要电脑补位的游戏分开显示，人数仍是牌桌总座位数。</p>
+            {([{ kind: "native", title: "单人玩法", description: "有专门的单人模式" }, { kind: "bots", title: "可与人机游玩", description: "按多人规则开局，在准备界面添加人机补足人数" }] as const).map(({ kind, title, description }) => {
+              const group = soloGroups[kind];
+              if (!group.length) return null;
+              return <section key={kind} className="hall2-solo-group" aria-labelledby={`hall-solo-title-${kind}`} data-testid={`hall-solo-${kind}`}>
+                <h4 id={`hall-solo-title-${kind}`}>{title}<span>{group.length} 款</span></h4>
+                <p>{description}</p>
+                <div className="hall2-grid">{group.map((g, i) => {
+                  const rank = kind === "native" ? i : soloGroups.native.length + i;
+                  const eagerCount = typeof window === "undefined" ? 6 : window.innerWidth >= 1600 ? 24 : window.innerWidth >= 1280 ? 15 : window.innerWidth >= 960 ? 12 : 6;
+                  return <Cart key={g.id} g={g} i={rank} eager={rank < eagerCount} solo={kind} onOpen={(rect) => openCard(g, rect)} />;
+                })}</div>
+              </section>;
+            })}
+          </div>
+        ) : (
+          <div className="hall2-grid">
+            {shown.map((g, i) => {
+              const eagerCount = typeof window === "undefined" ? 6 : window.innerWidth >= 1600 ? 24 : window.innerWidth >= 1280 ? 15 : window.innerWidth >= 960 ? 12 : 6;
+              return <Cart key={g.id} g={g} i={i} eager={i < eagerCount} onOpen={(rect) => openCard(g, rect)} />;
+            })}
+          </div>
+        )}
       </section>
 
       {open && <Detail g={open.g} origin={open.origin} closing={closing} publicRooms={publicRooms} onClose={close} />}
