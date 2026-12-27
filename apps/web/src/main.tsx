@@ -81,6 +81,7 @@ const Woodland = lazy(() => import("./wl/Woodland.tsx").then(m => ({ default: m.
 const GoodCop = lazy(() => import("./gc/GoodCop.tsx").then(m => ({ default: m.GoodCop })));
 const TakeTime = lazy(() => import("./tt/TakeTime.tsx").then(m => ({ default: m.TakeTime })));
 const Clever = lazy(() => import("./clever/Clever.tsx").then(m => ({ default: m.Clever })));
+const Collect = lazy(() => import("./dy/Collect.tsx").then(m => ({ default: m.Collect })));
 const Cubirds = lazy(() => import("./fn/Cubirds.tsx").then(m => ({ default: m.Cubirds })));
 const HalliGalli = lazy(() => import("./hg/HalliGalli.tsx").then(m => ({ default: m.HalliGalli })));
 const TheGang = lazy(() => import("./tg/TheGang.tsx").then(m => ({ default: m.TheGang })));
@@ -160,6 +161,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "tt": return <TakeTime {...credentials} />;
     case "bb": return <BombBusters {...credentials} />;
     case "clever": return <Clever {...credentials} />;
+    case "dy": return <Collect {...credentials} />;
     case "fn": return <Cubirds {...credentials} />;
     case "hg": return <HalliGalli {...credentials} />;
     case "tg": return <TheGang {...credentials} />;
@@ -300,6 +302,8 @@ if (!resumeIfDropped()) { watchSoloRoom(); watchRoom(); createRoot(document.getE
       <Suspense fallback={null}><Woodland /></Suspense>
     ) : q.get("game") === "hg" ? (
       <Suspense fallback={null}><HalliGalli /></Suspense>
+    ) : q.get("game") === "dy" ? (
+      <Suspense fallback={null}><Collect /></Suspense>
     ) : q.get("game") === "fn" ? (
       <Suspense fallback={null}><Cubirds /></Suspense>
     ) : q.get("game") === "tg" ? (

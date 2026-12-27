@@ -1,0 +1,1156 @@
+{
+  "note": "deck arrays top-first; move destination index after removal. These are expected test vectors, not website test results.",
+  "cases": [
+    {
+      "id": "A01",
+      "description": "选第一摞保留",
+      "initial": {
+        "deckA": [
+          "crab",
+          "parrot"
+        ],
+        "deckB": [
+          "monkey",
+          "lion"
+        ],
+        "own": []
+      },
+      "action": {
+        "draw": "A",
+        "keep": true,
+        "side": "right"
+      },
+      "expected": {
+        "row": [
+          "crab"
+        ],
+        "deckA": [
+          "parrot"
+        ]
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A02",
+      "description": "退回原堆，强制取另一堆",
+      "initial": {
+        "deckA": [
+          "crab",
+          "parrot"
+        ],
+        "deckB": [
+          "monkey",
+          "lion"
+        ]
+      },
+      "action": {
+        "draw": "A",
+        "returnTo": "A"
+      },
+      "expected": {
+        "public": [
+          "crab",
+          "monkey"
+        ],
+        "kept": "monkey",
+        "deckA": [
+          "crab",
+          "parrot"
+        ],
+        "deckB": [
+          "lion"
+        ]
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A03",
+      "description": "退回另一堆，必须从原堆抽其下一张",
+      "initial": {
+        "deckA": [
+          "crab",
+          "parrot"
+        ],
+        "deckB": [
+          "monkey",
+          "lion"
+        ]
+      },
+      "action": {
+        "draw": "A",
+        "returnTo": "B"
+      },
+      "expected": {
+        "public": [
+          "crab",
+          "parrot"
+        ],
+        "kept": "parrot",
+        "deckA": [],
+        "deckB": [
+          "crab",
+          "monkey",
+          "lion"
+        ]
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A04",
+      "description": "第二张不能再退",
+      "initial": {
+        "phase": "forcedKeep",
+        "revealed": "chameleon"
+      },
+      "action": {
+        "returnTo": "A"
+      },
+      "expected": {
+        "rejected": true
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A05",
+      "description": "初抽变色龙可退",
+      "initial": {
+        "phase": "firstChoice",
+        "revealed": "chameleon"
+      },
+      "action": {
+        "returnTo": "A"
+      },
+      "expected": {
+        "allowed": true
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A06",
+      "description": "只能端点放",
+      "initial": {
+        "row": [
+          "crab",
+          "monkey"
+        ],
+        "held": "parrot"
+      },
+      "action": {
+        "insertIndex": 1
+      },
+      "expected": {
+        "rejected": true
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A07",
+      "description": "鳄鱼移走自家内部牌",
+      "initial": {
+        "row": [
+          "crab",
+          "monkey",
+          "crab",
+          "crocodile"
+        ],
+        "deckA": [
+          "parrot"
+        ]
+      },
+      "action": {
+        "played": "crocodile",
+        "targetIndex": 1,
+        "bottom": "A"
+      },
+      "expected": {
+        "row": [
+          "crab",
+          "crab",
+          "crocodile"
+        ],
+        "deckA": [
+          "parrot",
+          "monkey"
+        ]
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A08",
+      "description": "鳄鱼移走对手牌",
+      "initial": {
+        "own": [
+          "crocodile"
+        ],
+        "other": [
+          "crab",
+          "monkey",
+          "crab"
+        ],
+        "deckB": [
+          "parrot"
+        ]
+      },
+      "action": {
+        "played": "crocodile",
+        "targetSeat": 1,
+        "targetIndex": 1,
+        "bottom": "B"
+      },
+      "expected": {
+        "other": [
+          "crab",
+          "crab"
+        ],
+        "deckB": [
+          "parrot",
+          "monkey"
+        ]
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A09",
+      "description": "螃蟹内部移动",
+      "initial": {
+        "row": [
+          "crab",
+          "monkey",
+          "crab",
+          "parrot",
+          "crab"
+        ]
+      },
+      "action": {
+        "moveIndex": 1,
+        "insertIndexAfterRemoval": 4
+      },
+      "expected": {
+        "row": [
+          "crab",
+          "crab",
+          "parrot",
+          "crab",
+          "monkey"
+        ]
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A10",
+      "description": "螃蟹不能跨玩家",
+      "initial": {
+        "other": [
+          "parrot",
+          "crab"
+        ],
+        "own": [
+          "crab"
+        ]
+      },
+      "action": {
+        "moveAcrossRows": true
+      },
+      "expected": {
+        "rejected": true
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A11",
+      "description": "猴子跨列交换原位",
+      "initial": {
+        "own": [
+          "crab",
+          "monkey"
+        ],
+        "other": [
+          "hermit_crab",
+          "parrot",
+          "crab"
+        ]
+      },
+      "action": {
+        "sourceIndex": 1,
+        "targetSeat": 1,
+        "targetIndex": 1
+      },
+      "expected": {
+        "own": [
+          "crab",
+          "parrot"
+        ],
+        "other": [
+          "hermit_crab",
+          "monkey",
+          "crab"
+        ],
+        "noParrotTrigger": true
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A12",
+      "description": "猴子交换自己牌列",
+      "initial": {
+        "own": [
+          "parrot",
+          "crab",
+          "monkey"
+        ]
+      },
+      "action": {
+        "sourceIndex": 2,
+        "targetSeat": 0,
+        "targetIndex": 0
+      },
+      "expected": {
+        "own": [
+          "monkey",
+          "crab",
+          "parrot"
+        ],
+        "noParrotTrigger": true
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A13",
+      "description": "鹦鹉正确猜蟹",
+      "initial": {
+        "own": [
+          "parrot"
+        ],
+        "deckA": [
+          "crab",
+          "lion"
+        ]
+      },
+      "action": {
+        "guess": "crab",
+        "from": "A",
+        "place": "left",
+        "activateNew": true
+      },
+      "expected": {
+        "row": [
+          "crab",
+          "parrot"
+        ],
+        "newAbility": "crab",
+        "deckA": [
+          "lion"
+        ]
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A14",
+      "description": "鹦鹉猜错可指定回堆",
+      "initial": {
+        "own": [
+          "parrot"
+        ],
+        "deckA": [
+          "crab",
+          "lion"
+        ],
+        "deckB": [
+          "monkey"
+        ]
+      },
+      "action": {
+        "guess": "hermit_crab",
+        "from": "A",
+        "returnTo": "B"
+      },
+      "expected": {
+        "row": [
+          "parrot"
+        ],
+        "deckA": [
+          "lion"
+        ],
+        "deckB": [
+          "crab",
+          "monkey"
+        ]
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A15",
+      "description": "鹦鹉命中鹦鹉",
+      "initial": {
+        "own": [
+          "parrot"
+        ],
+        "deckA": [
+          "parrot",
+          "lion"
+        ]
+      },
+      "action": {
+        "guess": "parrot",
+        "from": "A",
+        "place": "right"
+      },
+      "expected": {
+        "row": [
+          "parrot",
+          "parrot"
+        ],
+        "newAbility": "parrot"
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A16",
+      "description": "鹦鹉命中变色龙仍是变色龙",
+      "initial": {
+        "own": [
+          "parrot"
+        ],
+        "deckA": [
+          "chameleon",
+          "lion"
+        ]
+      },
+      "action": {
+        "guess": "crab",
+        "from": "A",
+        "place": "right"
+      },
+      "expected": {
+        "row": [
+          "parrot",
+          "chameleon"
+        ],
+        "isWild": true,
+        "newAbilityNot": "crab"
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A17",
+      "description": "鹦鹉强制第二只变色龙，清除两只",
+      "initial": {
+        "own": [
+          "chameleon",
+          "parrot"
+        ],
+        "deckA": [
+          "chameleon",
+          "lion"
+        ],
+        "deckB": [
+          "crab"
+        ]
+      },
+      "action": {
+        "guess": "parrot",
+        "from": "A",
+        "place": "right",
+        "pairBottom": "B"
+      },
+      "expected": {
+        "row": [
+          "parrot"
+        ],
+        "deckB": [
+          "crab",
+          "chameleon",
+          "chameleon"
+        ]
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A18",
+      "description": "寄居蟹无普通蟹无额外",
+      "initial": {
+        "own": [
+          "hermit_crab",
+          "hermit_crab"
+        ]
+      },
+      "action": {
+        "played": "hermit_crab"
+      },
+      "expected": {
+        "extraTurn": false
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A19",
+      "description": "寄居蟹有普通蟹",
+      "initial": {
+        "own": [
+          "crab",
+          "hermit_crab"
+        ]
+      },
+      "action": {
+        "played": "hermit_crab",
+        "use": true
+      },
+      "expected": {
+        "extraTurn": true
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A20",
+      "description": "寄居蟹有万能",
+      "initial": {
+        "own": [
+          "chameleon",
+          "hermit_crab"
+        ]
+      },
+      "action": {
+        "played": "hermit_crab",
+        "use": true
+      },
+      "expected": {
+        "extraTurn": true
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A21",
+      "description": "额外回合中再次寄居蟹",
+      "initial": {
+        "own": [
+          "crab",
+          "hermit_crab",
+          "hermit_crab"
+        ],
+        "extraTurnActive": true
+      },
+      "action": {
+        "played": "hermit_crab",
+        "use": true
+      },
+      "expected": {
+        "nextActiveUnchanged": true
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A22",
+      "description": "交换刚完成后对手列出现双变色龙，执行强制清理（中间状态）",
+      "initial": {
+        "own": [
+          "monkey",
+          "crab"
+        ],
+        "other": [
+          "chameleon",
+          "chameleon"
+        ]
+      },
+      "action": {
+        "normalize": "allRows",
+        "bottom": "A"
+      },
+      "expected": {
+        "other": [],
+        "removed": 2
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A23",
+      "description": "孔雀替换同格同堆",
+      "initial": {
+        "own": [
+          "peacock"
+        ],
+        "other": [
+          "crab",
+          "monkey",
+          "hermit_crab"
+        ],
+        "deckB": [
+          "lion",
+          "parrot"
+        ]
+      },
+      "action": {
+        "targetSeat": 1,
+        "targetIndex": 1,
+        "deck": "B"
+      },
+      "expected": {
+        "other": [
+          "crab",
+          "lion",
+          "hermit_crab"
+        ],
+        "deckB": [
+          "parrot",
+          "monkey"
+        ],
+        "noLionOnEntry": true
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A24",
+      "description": "孔雀能力可跳过",
+      "initial": {
+        "own": [
+          "peacock"
+        ],
+        "phase": "ability"
+      },
+      "action": {
+        "skip": true
+      },
+      "expected": {
+        "row": [
+          "peacock"
+        ],
+        "phase": "end"
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A25",
+      "description": "螳螂必弃不能跳过",
+      "initial": {
+        "own": [
+          "crab",
+          "mantis"
+        ],
+        "phase": "ability"
+      },
+      "action": {
+        "skip": true
+      },
+      "expected": {
+        "rejected": true
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A26",
+      "description": "螳螂移除另一张",
+      "initial": {
+        "own": [
+          "crab",
+          "mantis"
+        ],
+        "deckA": [
+          "parrot"
+        ]
+      },
+      "action": {
+        "removeIndex": 0,
+        "bottom": "A"
+      },
+      "expected": {
+        "row": [
+          "mantis"
+        ],
+        "deckA": [
+          "parrot",
+          "crab"
+        ]
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A27",
+      "description": "第一回合螳螂可弃自己",
+      "initial": {
+        "own": [
+          "mantis"
+        ],
+        "deckB": [
+          "parrot"
+        ]
+      },
+      "action": {
+        "removeIndex": 0,
+        "bottom": "B"
+      },
+      "expected": {
+        "row": [],
+        "deckB": [
+          "parrot",
+          "mantis"
+        ]
+      },
+      "status": "platform_R22"
+    },
+    {
+      "id": "A28",
+      "description": "螳螂不套用双变色龙",
+      "initial": {
+        "own": [
+          "crab",
+          "mantis",
+          "mantis"
+        ]
+      },
+      "action": {
+        "played": "mantis",
+        "removeIndex": 0,
+        "bottom": "A"
+      },
+      "expected": {
+        "row": [
+          "mantis",
+          "mantis"
+        ]
+      },
+      "status": "official_S26_multiple_mantis"
+    },
+    {
+      "id": "A29",
+      "description": "孔雀替出螳螂不触发入场",
+      "initial": {
+        "other": [
+          "crab"
+        ],
+        "deckA": [
+          "mantis",
+          "parrot"
+        ]
+      },
+      "action": {
+        "targetSeat": 1,
+        "targetIndex": 0,
+        "deck": "A"
+      },
+      "expected": {
+        "other": [
+          "mantis"
+        ],
+        "deckA": [
+          "parrot",
+          "crab"
+        ],
+        "noForcedMantisOnReplacement": true
+      },
+      "status": "platform_R23"
+    },
+    {
+      "id": "A30",
+      "description": "螳螂版鹦鹉通配命中",
+      "initial": {
+        "own": [
+          "parrot"
+        ],
+        "deckB": [
+          "mantis",
+          "lion"
+        ]
+      },
+      "action": {
+        "guess": "crab",
+        "from": "B",
+        "place": "right"
+      },
+      "expected": {
+        "row": [
+          "parrot",
+          "mantis"
+        ],
+        "forcedMantis": true
+      },
+      "status": "platform_R24"
+    },
+    {
+      "id": "A31",
+      "description": "螳螂可满足寄居蟹",
+      "initial": {
+        "own": [
+          "mantis",
+          "hermit_crab"
+        ]
+      },
+      "action": {
+        "played": "hermit_crab",
+        "use": true
+      },
+      "expected": {
+        "extraTurn": true
+      },
+      "status": "platform_R25"
+    },
+    {
+      "id": "A32",
+      "description": "一堆空取另一堆底半",
+      "initial": {
+        "deckA": [],
+        "deckB": [
+          "crab",
+          "lion",
+          "parrot",
+          "monkey"
+        ]
+      },
+      "action": {
+        "rebalance": true
+      },
+      "expected": {
+        "deckA": [
+          "parrot",
+          "monkey"
+        ],
+        "deckB": [
+          "crab",
+          "lion"
+        ]
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A33",
+      "description": "奇数取底部较小半",
+      "initial": {
+        "deckA": [],
+        "deckB": [
+          "crab",
+          "lion",
+          "parrot",
+          "monkey",
+          "hermit_crab"
+        ]
+      },
+      "action": {
+        "rebalance": true
+      },
+      "expected": {
+        "deckA": [
+          "monkey",
+          "hermit_crab"
+        ],
+        "deckB": [
+          "crab",
+          "lion",
+          "parrot"
+        ]
+      },
+      "status": "platform_R17"
+    },
+    {
+      "id": "A34",
+      "description": "最后仅一张可抽",
+      "initial": {
+        "deckA": [],
+        "deckB": [
+          "crab"
+        ]
+      },
+      "action": {
+        "draw": "B",
+        "keep": true
+      },
+      "expected": {
+        "allowed": true
+      },
+      "status": "platform_R17"
+    },
+    {
+      "id": "A35",
+      "description": "双方都没有牌平局",
+      "initial": {
+        "deckA": [],
+        "deckB": [],
+        "pending": null,
+        "alliance": false
+      },
+      "action": {
+        "finish": true
+      },
+      "expected": {
+        "drawRound": true,
+        "award": null
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A36",
+      "description": "末张完成四连优先获胜",
+      "initial": {
+        "deckA": [],
+        "deckB": [],
+        "row": [
+          "crab",
+          "crab",
+          "crab",
+          "crab"
+        ],
+        "pending": null
+      },
+      "action": {
+        "finish": true
+      },
+      "expected": {
+        "award": "half"
+      },
+      "status": "platform_R18"
+    },
+    {
+      "id": "A37",
+      "description": "第一次获胜",
+      "initial": {
+        "halfPool": 3,
+        "halves": [
+          0,
+          0
+        ],
+        "winner": 1
+      },
+      "action": {
+        "settle": true
+      },
+      "expected": {
+        "halfPool": 2,
+        "halves": [
+          0,
+          1
+        ],
+        "nextStart": 0,
+        "matchEnd": false
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A38",
+      "description": "第二份半冠结束",
+      "initial": {
+        "halfPool": 2,
+        "halves": [
+          0,
+          1
+        ],
+        "winner": 1
+      },
+      "action": {
+        "settle": true
+      },
+      "expected": {
+        "halfPool": 1,
+        "halves": [
+          0,
+          2
+        ],
+        "matchEnd": true
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A39",
+      "description": "半冠领空以后整冠",
+      "initial": {
+        "halfPool": 0,
+        "halves": [
+          1,
+          1,
+          1,
+          0
+        ],
+        "winner": 3
+      },
+      "action": {
+        "settle": true
+      },
+      "expected": {
+        "fullCrownOwner": 3,
+        "matchEnd": true
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A40",
+      "description": "同队两人各一半不获胜",
+      "initial": {
+        "team": true,
+        "halfPool": 2,
+        "halves": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "winner": 2
+      },
+      "action": {
+        "settle": true
+      },
+      "expected": {
+        "halves": [
+          1,
+          0,
+          1,
+          0
+        ],
+        "matchEnd": false
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A41",
+      "description": "同队单人两半夺冠",
+      "initial": {
+        "team": true,
+        "halfPool": 2,
+        "halves": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "winner": 0
+      },
+      "action": {
+        "settle": true
+      },
+      "expected": {
+        "halves": [
+          2,
+          0,
+          0,
+          0
+        ],
+        "winningTeam": [
+          0,
+          2
+        ]
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A42",
+      "description": "行动者及对手同获联盟",
+      "initial": {
+        "active": 0,
+        "eligible": [
+          0,
+          1
+        ]
+      },
+      "action": {
+        "finish": true
+      },
+      "expected": {
+        "winner": 0
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A43",
+      "description": "只非行动者成组",
+      "initial": {
+        "active": 0,
+        "eligible": [
+          1
+        ]
+      },
+      "action": {
+        "finish": true
+      },
+      "expected": {
+        "winner": null,
+        "nextActive": 1
+      },
+      "status": "platform_R04"
+    },
+    {
+      "id": "A44",
+      "description": "多种胜法只取一冠",
+      "initial": {
+        "eligible": [
+          "four",
+          "octopus"
+        ],
+        "halfPool": 3
+      },
+      "action": {
+        "settle": true
+      },
+      "expected": {
+        "halfPool": 2
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A45",
+      "description": "轮末回收所有牌",
+      "initial": {
+        "originalCount": 64,
+        "totalRows": 35,
+        "totalDecks": 29
+      },
+      "action": {
+        "newRound": true
+      },
+      "expected": {
+        "totalRows": 0,
+        "deckA_count": 32,
+        "deckB_count": 32,
+        "total": 64
+      },
+      "status": "official_or_direct_inference"
+    },
+    {
+      "id": "A46",
+      "description": "重连未完成的鹦鹉选择",
+      "initial": {
+        "phase": "parrot_declare",
+        "active": 1,
+        "version": 22
+      },
+      "action": {
+        "reconnect": 1
+      },
+      "expected": {
+        "phase": "parrot_declare",
+        "active": 1,
+        "version": 22,
+        "noNewRandomDraw": true
+      },
+      "status": "digital"
+    },
+    {
+      "id": "A47",
+      "description": "对手不能偷看未揭示种类",
+      "initial": {
+        "deckA_count": 32,
+        "deckB_count": 32
+      },
+      "action": {
+        "publicView": true
+      },
+      "expected": {
+        "containsHiddenSpecies": false,
+        "containsHiddenIds": false
+      },
+      "status": "digital"
+    },
+    {
+      "id": "A48",
+      "description": "重复版本动作拒绝",
+      "initial": {
+        "phase": "draw",
+        "version": 8
+      },
+      "action": {
+        "requestVersion": 7,
+        "draw": "A"
+      },
+      "expected": {
+        "rejected": true,
+        "version": 8,
+        "rngUnchanged": true
+      },
+      "status": "digital"
+    }
+  ]
+}
