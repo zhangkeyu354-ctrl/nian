@@ -426,6 +426,9 @@ export default function Rose({
     const x = first ? (i + 0.5) / top : 1 - (i - top - 0.5) / bottom;
     return { left: 6 + x * 88 + "%", top: first ? "12%" : "88%" };
   }
+  function marks(value:number,goal:number){
+    return <em aria-hidden="true">{Array.from({length:goal},(_,j)=><i key={j} className={j<value?'lit':''}/>)}</em>
+  }
   const table = v && (
     <div className="rseats" data-size={n} data-coin={v.coin}>
       {v.players.map((p, i) => (
@@ -438,8 +441,8 @@ export default function Rose({
           onClick={() => select(i)}
           className={(p.acting ? "acting " : "") + (i === me ? "my" : "")}
         >
-          <b>
-            {i + 1} {i === me ? "我" : r?.people[i].name}
+          <u>{i+1}</u><b>
+            {i === me ? "我" : r?.people[i].name}
           </b>
           <span>
             {!r?.people[i].connected ? (
@@ -748,11 +751,11 @@ export default function Rose({
               style={{ animationDelay: duration + "s" }}
             >
               <b>
-                献祭 {v.given}/{boards[n - 5][0]}
+                献祭 {v.given}/{boards[n - 5][0]}{marks(v.given,boards[n-5][0])}
               </b>
               <span>{v.safe ? "花已安全" : "花未安全"}</span>
               <b>
-                死亡 {v.dead}/{boards[n - 5][1]}
+                死亡 {v.dead}/{boards[n - 5][1]}{marks(v.dead,boards[n-5][1])}
               </b>
             </div>
             {!end ? (

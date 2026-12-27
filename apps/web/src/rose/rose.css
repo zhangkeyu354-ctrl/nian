@@ -1631,3 +1631,94 @@
     line-height: 1.1;
   }
 }
+/* Printed table and cut brass fittings */
+.rose{background:#17121d url('/assets/rose/paper.svg') repeat;background-size:128px;background-blend-mode:soft-light}
+.rose .rboard{background:none}
+.rose header{border-bottom:1px solid #a8714a}
+.rose header b{letter-spacing:.06em}
+.rose .rscore{border-top:0;border-color:#996240}
+.rscore b{display:flex;align-items:center;gap:12px}
+.rscore em{display:flex;gap:6px}
+.rscore em i{width:12px;height:12px;transform:rotate(45deg);border:1px solid currentColor}
+.rscore em .lit{background:currentColor}
+.rscore b:last-child em{order:-1}
+.rscore span{display:flex;align-items:center;gap:5px}
+.rscore span:before{content:"";background:url('/assets/rose/rosette.svg') center/contain;width:34px;height:34px}
+.rose .rseats button{position:relative;isolation:isolate}
+.rseats u{text-decoration:none;position:absolute;left:2px;top:2px;font:700 14px/20px Georgia;color:#ffdfad;background:#941f2e;width:21px;clip-path:polygon(50% 0,100% 20%,100% 78%,50% 100%,0 78%,0 20%)}
+.rose .rseats button b{padding-left:17px}
+.rose .rseats button span{gap:9px}
+.rose .rseats button{border-radius:2px;box-shadow:inset 0 0 0 1px #9f6652,0 3px #0e0910;background:#34212a}
+.rose .rseats button:enabled{background:#ffdfa0;color:#331e24;box-shadow:inset 0 0 0 2px #cb863d,0 3px #833923}
+.rose .rseats button.acting{background:#ac1e2e;color:#fff4d8;box-shadow:inset 0 0 0 2px #ffcb88,0 3px #671323}
+.rseats button.acting u{background:#ffdb9b;color:#712022}
+.rose .rh button{border:4px solid #f9dfad;box-shadow:0 2px #9a6749,0 4px #dbc294,0 6px #4c2823,0 10px 12px #0c0713aa}
+.rh button:before{content:"";position:absolute;inset:0;background:url('/assets/rose/fillet.svg') center/100% 100% no-repeat;pointer-events:none;z-index:1}
+.rose .rh strong{background:#2a1821;color:#ffe0ac;letter-spacing:.13em;padding:9px 0 12px}
+.rh strong:before,.rh strong:after{content:"✦";color:#c08651;font-size:65%;margin:0 .6em}
+.rboard footer .rline button{background:#281d26;border:1px solid #976444;border-radius:2px;box-shadow:inset 0 0 0 3px #281d26,inset 0 0 0 4px #684336;color:#ffdfb1}
+.rboard article>small,.rboard.mine article>small{display:inline-block;min-width:55%;color:#ffe2b9;background:#9a1f31;clip-path:polygon(0 0,100% 0,95% 50%,100% 100%,0 100%,5% 50%);padding:5px 22px;font-weight:700}
+.rose .rboard .rcoin{display:grid;position:relative}
+.rose .rcoin:before{content:"";position:absolute;inset:-28%;background:url('/assets/rose/sun.svg') center/contain no-repeat}
+.rboard .trail i{background:#2a1821;color:#ffd39c;outline:1px solid #d6a165;clip-path:polygon(50% 0,100% 40%,50% 100%,0 40%)}
+@media(min-width:961px) and (min-height:601px){
+.rose .rboard .rseats:before{inset:0;border:0;border-radius:0;outline:none;background:url('/assets/rose/garden.svg') center/100% 100% no-repeat;box-shadow:none}
+.rose .rboard .rseats button{clip-path:polygon(0 12px,12px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px));border:0;border-radius:0;box-shadow:inset 0 0 0 2px #be885d,inset 0 0 0 5px #24151d,inset 0 0 0 6px #b57b53;background:#30212a;padding:12px;width:19.6%}
+.rose .rboard .rseats button:enabled{background:#ffdc9e;color:#291622}
+.rose .rboard .rseats button.acting{background:#aa1e32;color:#fff1cd}
+.rose .rseats button u{top:50%;left:9px;transform:translateY(-50%);width:26px;line-height:32px;font-size:18px}
+.rose .rseats button b{padding-left:24px}
+.rboard .rseats span{padding-left:20px}
+.rose .rboard .token{width:49px;transform:translate(-50%,35%)}
+.rose .rboard:not(.intro,.finished,.reveal) article:before{display:none}
+.rose .rboard:not(.finished) article .rcoin{width:min(11vh,115px);margin:3.7vh auto}
+.rose .rboard article h2{font-weight:900;letter-spacing:.035em}
+.rose .rboard footer .rh{gap:14px 8px}
+.rose .rboard footer .rh button{max-width:min(220px,calc((100dvh - 282px)/2.6))}
+.rose .rboard footer .rh button:first-child:nth-last-child(3){transform:rotate(-3deg);margin-bottom:0}
+.rose .rboard footer .rh button:nth-child(2):nth-last-child(2){transform:rotate(-5deg)}
+.rose .rboard footer .rh button:nth-child(3){transform:rotate(5deg)}
+.rose .rboard footer .rh button:hover{z-index:3;transform:translateY(-10px)}
+.rose .rboard footer .rh{margin-bottom:8px}
+.rose .rscore b{font-size:18px}
+}
+@media(max-width:960px),(max-height:600px){
+.rscore b{flex-direction:column;gap:4px}.rscore em i{width:6px;height:6px}
+.rscore b:last-child em{order:0}
+.rose .rscore span:before{width:23px;height:23px}
+.rose .rseats button span{gap:4px}
+.rose .rseats button u{font-size:13px;width:18px}
+.rose .rh strong{padding:6px 0 9px}
+.rose .rh strong:before,.rose .rh strong:after{margin:0 .2em}
+.rose .rboard article{isolation:isolate}
+.rose .rboard:not(.finished) article:before{display:block;inset:0;background:#501e29 url('/assets/rose/bough.svg') center/100% 100% no-repeat;opacity:.65;mask-image:none;border-block:1px solid #b97852;z-index:-1}
+.rose .rboard article h2{font-size:22px}
+.rose .rboard article p{font-size:16px;margin:5px auto}
+.rose .rboard article>small{font-size:14px;padding:4px 15px}
+.rose .rboard .rcoin{margin:15px auto;width:50px}
+.rose .rboard .trail{margin:5px auto}
+.rose .rboard .trail i{line-height:22px;width:20px}
+.rose .rboard .rh{margin:10px auto}
+.rose .rboard footer .rline button{min-height:42px}
+}
+@media(orientation:portrait) and (min-height:740px){
+.rose .rboard article{padding-block:10px}
+.rose .rboard article p{max-width:86%}
+.rose .rseats button{min-height:48px}
+}
+@media(orientation:landscape) and (max-height:600px){
+.rose .rboard .rh strong{letter-spacing:0;font-size:14px}
+.rose .rboard .rh strong:before,.rose .rboard .rh strong:after,.rose .rscore span:before{display:none}
+.rose .rboard article{padding:14px 4px}
+}
+@media(max-width:960px),(max-height:600px){.rose .rseats button{inset:auto!important;transform:none}.rose .rboard:not(.finished) article:before{background-size:115% 125%}}
+
+@media(min-width:961px) and (min-height:601px){
+ .rose .rboard footer .rh{margin-bottom:22px;gap:18px 8px}
+ .rose .rboard footer .rh button{width:46%}
+}
+@media(orientation:portrait) and (min-height:780px){
+ .rose .rboard:not(.intro,.finished,.reveal):has(.rseats[data-size="5"]) article{padding-block:28px}
+ .rose .rboard:not(.intro,.finished,.reveal):has(.rseats[data-size="5"]) article .rcoin{width:68px;margin:21px auto}
+ .rose .rboard:not(.finished) article:before{background-size:105% 108%}
+}
