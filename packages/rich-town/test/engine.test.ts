@@ -4,7 +4,7 @@ import { CARD, CARDS, CHANCES, FATES, FREE, LOOKS, MINIS, NEWS, PUBLIC, SALE, TO
 import { inReach, inside, firmOf, showAt, soonText, ahead, halted, chairman, barred, place, turnOrder, targetOf, maxDice, upCost, buyCost, lottoOpen, RULES, alive, chainRent, rentFor, waiting, mindScores, apply, create as begin, income, leader, owned, rentOf, worth, type Mode, type State, asleep } from "../src/engine.ts";
 import type { CardId, GodId, RoleId } from "../src/content.ts";
 import { TUG, openTable, playTable, tugAt } from "../src/table.ts";
-import { botAct } from "../src/bot.ts";
+import { botAct, setRandom } from "../src/bot.ts";
 import { PIECE, SCENE } from "../trial/stage/yard.ts";
 import { SPOTS } from "../trial/stage/spots.ts";
 
@@ -96,12 +96,53 @@ describe("规则", () => {
   });
   it("住院和坐牢都停 2 回合，卡面写的和规则一样", () => { expect(Object.values(RULES.days)).toEqual([2, 2, 2]); for (const c of ["mine", "bomb", "frame", "missile"] as const) expect(CARD[c].text).toContain("2 回合"); });
   it("公共事件每 5 轮一次，提前一轮预告，来的就是预告的那件", () => {
-    for (let seed = 1; seed <= 6; seed++) {
-      const s = begin(4, seed, { map: seed % 2 }), told: string[] = []; let soon = "", g = 0, at = 0, no = 1;
-      // 大家都在住院时，一步会连着过好几轮，所以第几轮要跟着事件数，不能看这一步走完以后的 s.round
-      while (!s.over && ++g < 20000) { const w = next(s); expect(apply(s, w, botAct(s, w, {}))).toBeNull(); for (const e of s.ev) { if (e.k === "round") no = e.n as number; else if (e.k === "news" && e.title === "预告") { at = no + 1; if (s.soon) { expect(s.soon.at).toBe(at); expect(soonText(s).length).toBeGreaterThan(4); } soon = s.soon?.id ?? s.told!.at(-1)!; } else if (e.k === "news" && soon && e.id === soon && e.p === undefined) { expect(no).toBe(at); told.push(soon); soon = ""; } } }
-      expect(told.length).toBe(Array.from({ length: s.rounds - 1 }, (_, i) => i + 1).filter(showAt).length); expect(new Set(told).size).toBe(told.length);
-    }
+    const play = (seed: number, forceSkip = false) => {
+      const s = begin(4, seed, { map: seed % 2 }), told: string[] = [];
+      let soon = "", at = 0, g = 0, skippedEventRound = false;
+      while (!s.over && ++g < 20000) {
+        const w = next(s), before = s.round, action = botAct(s, w, {});
+        // 固定复现：一次操作可以跨越两轮（所有人住院、自动跳过），
+        // 不能把事件所在的轮次误当成操作结束后的 s.round。
+        if (forceSkip && s.soon?.at === 23 && before === 22) {
+          for (const P of s.players) { P.stuck = P === s.players[w] ? 2 : 3; P.where = "hosp"; }
+        }
+        expect(apply(s, w, action)).toBeNull();
+        let eventRound = before + 1;
+        for (const e of s.ev) {
+          if (e.k === "round") eventRound = Number(e.n);
+          else if (e.k === "news" && e.title === "预告") {
+            expect(soon).toBe("");
+            const event = NEWS.find((n) => e.text?.startsWith(`预告：下一轮结束时${n.title}，`));
+            expect(event).toBeDefined();
+            soon = event!.id;
+            at = eventRound + 1;
+            expect(showAt(at)).toBe(true);
+          } else if (e.k === "news" && e.id !== undefined && e.p === undefined) {
+            expect(e.id).toBe(soon);
+            expect(eventRound).toBe(at);
+            skippedEventRound ||= s.round > at;
+            told.push(soon);
+            soon = "";
+          }
+        }
+        if (s.soon) {
+          expect(s.soon).toMatchObject({ id: soon, at });
+          expect(soonText(s).length).toBeGreaterThan(4);
+        }
+      }
+      expect(s.over).toBe(true);
+      expect(soon).toBe("");
+      expect(told.length).toBe(Array.from({ length: s.rounds - 1 }, (_, i) => i + 1).filter(showAt).length);
+      expect(new Set(told).size).toBe(told.length);
+      return skippedEventRound;
+    };
+    let rng = 1;
+    setRandom(() => ((rng = (Math.imul(1664525, rng) + 1013904223) | 0) >>> 0) / 4294967296);
+    try {
+      for (let seed = 1; seed <= 6; seed++) play(seed);
+      rng = 1;
+      expect(play(1, true)).toBe(true);
+    } finally { setRandom(Math.random); }
     for (let no = 1; no <= 80; no++) if (showAt(no)) expect([no % RULES.mayorEvery, no % RULES.grand.every].includes(0)).toBe(false);
   });
   it("慈善晚会：钱给最穷的人，捐最多的得好神仙和道具；自己最穷时给倒数第二", () => {
