@@ -43,7 +43,7 @@ while (!done && Date.now() - from < LONG * SLOW) {
     else if (m.type === "SWAP") { await touch("dy-card-" + m.card); await wait(900); await touch("dy-swap"); }
     else if (m.type === "SHIFT") { const row = v.rows.find(r => r.includes(m.card))!; await touch("dy-card-" + m.card); await wait(700); await touch("dy-card-" + row[m.to]); await wait(1000); await touch("dy-shift"); }
     else if (m.type === "GUESS") { await touch("dy-bet-" + m.kind); await wait(700); await touch("dy-deck-" + m.deck); }
-    else if (m.type === "AGAIN") await touch("dy-again-turn"); else if (m.type === "SKIP") await touch("dy-skip"); else await touch("dy-deck-" + m.deck);
+    else if (m.type === "AGAIN") await touch("dy-again-turn"); else if (m.type === "SKIP") await touch("dy-skip"); else if ("deck" in m) await touch("dy-deck-" + m.deck);
   } catch { /* 画面换了，重新想 */ } await wait(500);
 }
 on = false; await cdp.send("Page.stopScreencast");
