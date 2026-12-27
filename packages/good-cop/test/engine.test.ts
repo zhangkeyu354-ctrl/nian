@@ -43,6 +43,45 @@ describe("四种行动", () => {
   it("没能做的行动才能跳过", () => { const s = table(FIVE); expect(() => go(s, 0, { type: "REST" })).toThrow("能做的行动"); });
 });
 
+
+describe("经典限枪（只改变枪池）", () => {
+  it.each([4, 5, 6, 7, 8])("%i 人：默认8把、经典按人数，拿完后拒绝、归还再拿", n => {
+    const s = table([...FIVE, "chh", "hcc", "cch"].slice(0, n));
+    expect(viewFor(s, 0).guns).toBe(8); // 缺新字段的旧存档
+    s.opts.classicGuns = true;
+    const cap = Math.ceil(n / 2);
+    expect(viewFor(s, 0).guns).toBe(cap);
+    for (let i = 0; i < cap; i++) {
+      expect(s.actor).toBe(i);
+      go(s, i, { type: "ACT", a: "arm", at: 1 });
+      expect(s.ask?.why).toBe("aim");
+      say(s, { seats: [n - 1] });
+      expect(viewFor(s, i).guns).toBe(cap - i - 1);
+    }
+    expect(viewFor(s, cap).acts!.arm).toMatchObject({ ok: false, why: "桌上没有枪了" });
+    expect(() => go(s, cap, { type: "ACT", a: "arm", at: 0 })).toThrow("桌上没有枪了");
+    // 转移已有枪，不改变枪池总数；放下后可以再次拿。
+    use(s, cap, "Taser", { seats: [0] }); say(s, { seats: [n - 1] });
+    expect(s.players[0].gun).toBeNull(); expect(s.players[cap].gun).not.toBeNull();
+    expect(viewFor(s, cap).guns).toBe(0);
+    use(s, 0, "K9Unit", { seats: [cap] });
+    expect(viewFor(s, cap).guns).toBe(1);
+    expect(viewFor(s, cap).acts!.arm.ok).toBe(true);
+    go(s, cap, { type: "ACT", a: "arm", at: 0 }); say(s, { seats: [n - 1] });
+    expect(viewFor(s, cap).guns).toBe(0);
+  });
+  it("潜伏战线：限枪拿完后，放贷人仍能用装备换现有枪，但不能凭空多拿", () => {
+    const s = table(FIVE.slice(0, 4), "undercover"); s.opts.classicGuns = true;
+    arm(s, 1, 2); arm(s, 2, 0); s.players[0].cover = { id: "LoanShark", at: 2 }; s.players[0].hand = ["Coffee"];
+    expect(viewFor(s, 0).guns).toBe(0); expect(viewFor(s, 0).acts!.arm.ok).toBe(true);
+    go(s, 0, { type: "ACT", a: "arm", at: 1 });
+    expect(s.ask).toMatchObject({ why: "loan", seats: [1, 2] }); expect(s.ask?.skip).toBeUndefined();
+    say(s, { seats: [1] }); say(s, { seats: [3] });
+    expect(s.players[0].gun).not.toBeNull(); expect(s.players[1].gun).toBeNull();
+    expect(viewFor(s, 0).guns).toBe(0);
+  });
+});
+
 describe("开枪和胜负", () => {
   it("打中普通人：翻开全部，出局，枪放回桌上", () => { const s = table(FIVE); arm(s, 0, 2); s.players[2].hand = ["Coffee"]; arm(s, 2, 1); shoot(s); expect(s.step).toBe("react"); expect(waiting(s)).toEqual([2]); go(s, 2, { type: "PASS" }); expect(s.players[2]).toMatchObject({ out: true, gun: null, hand: [] }); expect(s.players[2].cards.every(c => c.up)).toBe(true); expect(s.players[0].gun).toBeNull(); expect(s.actor).toBe(1); });
   it("打中首领：先受伤并摸一张装备，再中一枪才结束", () => {
@@ -166,11 +205,11 @@ describe("僵尸", () => {
 describe("不漏底、不卡死", () => {
   it("每种装备和晋升都有做法和说明", () => { expect(EQUIP_IDS.filter(id => !GEAR[id])).toEqual(["PenetratingRounds", "SecretPlans"]); expect(PROMO_IDS.filter(id => !PROMO[id])).toEqual(["SwatOfficer"]); expect(COVER_IDS).toHaveLength(14); expect(EQUIP_IDS.every(id => EQUIPS[id].text.length > 6)).toBe(true); });
   it("请求乱来也不会改坏局面", () => { const s = table(FIVE); for (const m of [null, 3, {}, { type: "ACT" }, { type: "ACT", a: "x" }, { type: "ACT", a: "inv" }, { type: "ACT", a: "inv", seat: "1", at: 0 }, { type: "ACT", a: "promo", promo: "Sheriff" }, { type: "USE", card: "Coffee" }, { type: "ANSWER", id: 1, answer: {} }, { type: "AIM", seat: 9 }, { type: "SAY", seat: 9, at: 0, k: "honest" }, { type: "SAY", seat: 1, at: 7, k: "honest" }, { type: "ARRANGE", order: [0, 0, 1] }, { type: "COVER", at: 1 }, { type: "SKILL", id: "Mole" }]) expect(() => go(s, 0, m as Move)).toThrow(); });
-  for (const module of MODULE_IDS) it(`${module}：随便打、电脑打都能打完，牌不多不少，别人的视角里没有秘密`, () => {
+  for (const module of MODULE_IDS) for (const classicGuns of [false, true]) it(`${module}${classicGuns ? "经典限枪" : "第四版"}：随便打、电脑打都能打完，牌不多不少，别人的视角里没有秘密`, () => {
     for (let g = 0; g < 24; g++) {
-      const rnd = rng(g * 991 + module.length), n = 4 + g % 5, s = setup(n, { module, smuggler: g % 2 === 0, firstPromo: g % 3 === 0 }, rnd, rnd(n)), total = deckOf(module).length; let k = 0;
+      const rnd = rng(g * 991 + module.length), n = 4 + g % 5, s = setup(n, { module, smuggler: g % 2 === 0, firstPromo: g % 3 === 0, classicGuns }, rnd, rnd(n)), total = deckOf(module).length; let k = 0;
       while (s.step !== "over") {
-        const w = waiting(s); expect(w.length).toBeGreaterThan(0); const i = w[rnd(w.length)], v = viewFor(s, i), l = g % 2 ? moves(v, rnd) : [botMove(v, rnd)!]; apply(s, i, l[rnd(l.length)], rnd); const q = g % 2 ? null : botSay(viewFor(s, i), rnd); if (q) apply(s, i, q, rnd); expect(beatMs(s.events)).toBeGreaterThanOrEqual(0);
+        const w = waiting(s); expect(w.length).toBeGreaterThan(0); const i = w[rnd(w.length)], v = viewFor(s, i), l = g % 2 ? moves(v, rnd) : [botMove(v, rnd)!]; apply(s, i, l[rnd(l.length)], rnd); const q = g % 2 ? null : botSay(viewFor(s, i), rnd); if (q) apply(s, i, q, rnd); expect(beatMs(s.events)).toBeGreaterThanOrEqual(0); expect(s.players.filter(p => p.gun).length).toBeLessThanOrEqual(classicGuns ? Math.ceil(n / 2) : 8);
         expect(new Set(s.players.flatMap(p => p.cards.map(c => c.id))).size).toBe(n * 3); expect(s.deck.length + s.discard.length + s.players.reduce((a, p) => a + p.hand.length + p.table.length, 0) + s.players.reduce((a, p) => a + p.cards.filter(c => c.taint).length, 0) + (s.ask?.card ? 1 : 0)).toBeLessThanOrEqual(total);
         expect(s.players.every(p => !(p.gun && p.arms !== null) && (s.ask || s.step === "over" || s.step === "award" || p.out || p.hand.length <= handLimit(p)))).toBe(true); if (s.action && (s.action.k === "shoot" || s.action.k === "bite")) expect(targetsOf(s, s.action).length).toBeGreaterThan(0);
         if (!s.result) { const me = rnd(n), z = viewFor(s, me); z.players.forEach((p, j) => { if (j === me) return; expect(p.hand).toBeNull(); expect(p.side).toBeNull(); p.cards.forEach((c, at) => { if (!c.up && !s.players[me].knows.includes(s.players[j].cards[at].id)) expect(c.k).toBeNull(); }); }); expect(z.events.some(e => "only" in e || "x" in e)).toBe(false); if (s.ask && s.ask.seat !== me) expect(z.ask).toBeNull(); }

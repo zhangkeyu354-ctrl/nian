@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import "./gc.css";
-import { MAX, MIN, MODULE_IDS, MODULES } from "../../../../packages/good-cop/src/engine.ts";
+import { gunSupply, MAX, MIN, MODULE_IDS, MODULES } from "../../../../packages/good-cop/src/engine.ts";
 import type { GcAction, GcSettings, GcSnapshot, Pace } from "../../../../packages/good-cop/src/protocol.ts";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { getNickname, NICKNAME_MAX, setNickname } from "../nickname.ts";
@@ -65,6 +65,7 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: GcSnapshot; me:
       <h2>玩法</h2><div className="gc-mods" role="group" aria-label="玩法">{MODULE_IDS.map(k => <button type="button" key={k} data-testid={"gc-mod-" + k} aria-pressed={set.module === k} disabled={off} onClick={() => { cue("pick"); change({ module: k }); }}><Pic src={ICON[k]}/><b>{MODULES[k].name}</b></button>)}</div><p className="gc-tip">{MODULES[set.module].text}</p>
       {set.module === "undercover" && <Switch id="gc-smuggler" on={set.smuggler} off={off} set={() => change({ smuggler: !set.smuggler })} name="加入走私客" text="官方单独发行的一张卧底牌：拿枪不用翻底细"/>}
       {set.module === "promoted" && <Switch id="gc-first" on={set.firstPromo} off={off} set={() => change({ firstPromo: !set.firstPromo })} name="开局先发一张晋升牌" text="只打一局时打开它，第一局就能用上本事"/>}
+      <Switch id="gc-classic-guns" on={!!set.classicGuns} off={off} set={() => change({ classicGuns: !set.classicGuns })} name="经典限枪" text={set.classicGuns ? `按人数限枪：4人2把、5–6人3把、7–8人4把；当前 ${n >= MIN ? gunSupply(n, true) + " 把" : "待定"}。其余规则仍按第四版。` : "默认官方第四版：桌上共8把枪。打开后仅调整枪数，其余规则不变。"}/>
       <h2>节奏</h2><div className="gc-seg" role="group" aria-label="节奏">{(Object.keys(PACES) as Pace[]).map(k => <button type="button" key={k} aria-pressed={set.pace === k} disabled={off} onClick={() => { cue("pick"); change({ pace: k }); }}><b>{PACES[k][0]}</b><small>{PACES[k][1]}</small></button>)}</div>
       <label className="gc-starter">谁先行动<select value={set.starterId ?? ""} disabled={off} onChange={x => change({ starterId: x.target.value || null })}><option value="">随机</option>{snap.players.map(p => <option key={p.id} value={p.id}>{short(p.name)}</option>)}</select></label></>}</div>
     {(me >= 0 || party) && <footer>{host ? <button type="button" className="gc-btn main" data-testid="gc-start" disabled={busy || !!why} onClick={() => { cue("stamp"); void go({ type: "START" }); }}>{why || "发底细，开始"}</button> : <p role="status">{n < MIN ? why : "等房主开始"}</p>}</footer>}
@@ -81,7 +82,7 @@ function Room({ code, token }: { code: string; token?: string }) {
   };
   const over = s?.step === "over" && !playing, log = menu && s ? (net.snap?.view ?? s).events.flatMap(e => { const t = tell(e, name); return t ? [{ n: e.n, t, big: e.t === "turn" }] : []; }).reverse() : [];
   return <TokenRoomLifecycle socket={net.socket} game="gc" code={code} host={!party && host} party={party} tokenKey={seatKey(code)} buttonClass="gc-btn" actionTarget="#gc-room-actions" mySeatId={snap?.mySeat ?? null} players={snap?.players} inGame={!!s}>
-    <Shell code={code} party={party} root={root} stage={!s ? "lobby" : over ? "over" : "play"} live={!!s && !over} sub={s ? MODULES[s.opts.module].short + "版" : undefined} tools={snap && (!party || s) ? <button type="button" className="gc-tool" onClick={() => { cue("deal"); setMenu(true); }}>{party ? "记录" : s ? "房间" : "房间"}</button> : null}>
+    <Shell code={code} party={party} root={root} stage={!s ? "lobby" : over ? "over" : "play"} live={!!s && !over} sub={s ? MODULES[s.opts.module].short + "版" + (s.opts.classicGuns ? " · 经典限枪" : "") : undefined} tools={snap && (!party || s) ? <button type="button" className="gc-tool" onClick={() => { cue("deal"); setMenu(true); }}>{party ? "记录" : s ? "房间" : "房间"}</button> : null}>
       {snap && !net.online && <p className="gc-offline" role="status">网络断了，正在重连<button type="button" onClick={() => void net.retry()}>重试</button></p>}
       {net.error && <p className="gc-error" role="alert">{net.error}{!snap && <a href="/?game=gc">去开新的一桌</a>}</p>}
       {!snap ? !net.error && <p className="gc-loading" role="status">正在找座位…</p> : !s ? <Lobby snap={snap} me={me} host={host} party={party} net={net} go={go} busy={busy || !net.online}/> : over ? <Final snap={snap} me={me} host={host} party={party} go={go} busy={busy || !net.online}/> : <Table snap={snap} me={me} go={go} busy={busy || !net.online} note={note} pop={pop} bubbles={bubbles} playing={playing} skip={skip}/>}

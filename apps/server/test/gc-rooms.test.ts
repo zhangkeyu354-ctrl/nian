@@ -57,5 +57,22 @@ describe("无间风云房间", () => {
     expect(new GcRooms(f.dir, () => 1_000_000).get(f.room.code)!.phase).toBe("over"); expect(() => f.room.command(f.ids[0], { type: "RESTART" }, true)).toThrow("回到房间"); f.room.command(f.ids[0], { type: "RESTART" }, false); expect(f.room.phase).toBe("lobby");
   });
   it("选项只收认识的；别的玩法不会带上不相干的开关", () => { const store = new GcRooms(folder()), room = store.create(), p = room.claim("甲"); room.connections.set(p.playerId, 1); room.addBots(3); for (const settings of [{ module: "three" }, { pace: "x" }, { smuggler: 1 }, { starterId: "nobody" }]) expect(() => room.command(p.playerId, { type: "SETTINGS", settings: settings as never }, false)).toThrow(); room.command(p.playerId, { type: "SETTINGS", settings: { smuggler: true, firstPromo: true } }, false); room.command(p.playerId, { type: "START" }, false); expect(room.file.state!.opts).toEqual({ module: "base", smuggler: false, firstPromo: false }); room.addBots(9); });
+  it("房主经典限枪设置同步、不能局中改，重启存档与派对重开保留", () => {
+    const dir = folder(), store = new GcRooms(dir), made = store.createParty(["甲","乙"], 0, 2), room = store.get(made.code)!;
+    const [host, guest] = made.seats.map(p => p.playerId); room.partyHostId = host; room.connections.set(host, 1); room.connections.set(guest, 1);
+    expect(room.snapshot().settings.classicGuns).toBe(false);
+    expect(() => room.command(guest, { type: "SETTINGS", settings: { classicGuns: true } }, true)).toThrow();
+    expect(() => room.command(host, { type: "SETTINGS", settings: { classicGuns: "yes" as never } }, true)).toThrow();
+    room.command(host, { type: "SETTINGS", settings: { classicGuns: true } }, true);
+    expect(room.snapshot().settings.classicGuns).toBe(true); room.command(host, { type: "START" }, true);
+    expect(room.file.state!.opts.classicGuns).toBe(true); expect(viewFor(room.file.state!, 0).guns).toBe(2);
+    expect(() => room.command(host, { type: "SETTINGS", settings: { classicGuns: false } }, true)).toThrow();
+    const restored = new GcRooms(dir).get(made.code)!;
+    expect(restored.file.settings.classicGuns).toBe(true); expect(viewFor(restored.file.state!, 0).guns).toBe(2);
+    const replay = offline(["甲"], 3, { classicGuns: true, pace: "fast" });
+    replay.play(() => replay.state().step === "over");
+    const next = goodCopParty(replay.store).start([{ name: "甲" }], { addBots: 3, hostIndex: 0, settings: goodCopParty(replay.store).replaySettings!(replay.room.code) });
+    expect(replay.store.get(next.code)!.file.settings.classicGuns).toBe(true);
+  });
   it("派对房：普通入口抢不了座，补位到八人为止", async () => { const n = await network(), party = goodCopParty(n.store), made = party.start([{ name: "甲" }, { name: "乙" }], { hostIndex: 0, addBots: 0 }); registerPartyOwnership(n.io, (game, code) => game === "gc" && code === made.code); expect((await n.api(await n.open(), "claim", { code: made.code, name: "路人" })).ok).toBe(false); for (const x of "丙丁戊己庚辛") expect(party.join!(made.code, x)).toBeTruthy(); expect(party.join!(made.code, "壬")).toBeNull(); });
 });

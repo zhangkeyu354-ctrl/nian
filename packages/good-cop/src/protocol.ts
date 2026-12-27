@@ -3,7 +3,7 @@ import type { Move, Options, PromoId, View } from "./engine.ts";
 export const GC_EVENTS = { create: "gc:create", join: "gc:join", claim: "gc:claim", act: "gc:act", update: "gc:update" } as const;
 export type Pace = "slow" | "normal" | "fast";
 export interface GcSettings extends Options { pace: Pace; starterId: string | null }
-export const GC_DEFAULT: GcSettings = { module: "base", smuggler: false, firstPromo: false, pace: "normal", starterId: null };
+export const GC_DEFAULT: GcSettings = { module: "base", smuggler: false, firstPromo: false, classicGuns: false, pace: "normal", starterId: null };
 export type GcAction =
   | Move
   /** 自动略过：不是开枪就不问我 */

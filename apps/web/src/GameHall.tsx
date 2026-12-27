@@ -608,6 +608,7 @@ function NoticesDialog({ dialog }: { dialog: DialogRef }) {
             </p>
             <h3>{n.title}</h3>
             <p>{n.text}</p>
+              {n.source && <p><a href={n.source.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline", color: "inherit" }}>{n.source.label}</a></p>}
           </article>
         ))}
       </div>

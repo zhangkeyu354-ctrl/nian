@@ -11,10 +11,10 @@ export function Rules({ close }: { close: () => void }) {
   return <Sheet title="规则" close={close}><div className="gc-seg" role="tablist">{TABS.map(t => <button type="button" role="tab" key={t} aria-pressed={t === tab} aria-selected={t === tab} onClick={() => setTab(t)}><b>{t}</b></button>)}</div><div className="gc-rules">{tab === "怎么玩" ? <>
     <p className="gc-goalrow"><span><Id c={{ up: true, k: "agent" }} big/><Id c={{ up: true, k: "kingpin" }} big/></span>忠诚方要打倒黑帮头目，变节方要打倒探长。先做到的一方全体赢，出局的队友也算赢。</p>
     <Step n={1} name="看底细，知道自己是哪边"><p>每人三张底细，只有自己能看。</p><p className="gc-show"><Id c={{ up: true, k: "honest" }} big/><Id c={{ up: true, k: "honest" }} big/><Id c={{ up: true, k: "crooked" }} big/><span>忠诚多，你是忠诚方。变节多，就是变节方。</span></p><p className="gc-show"><Id c={{ up: true, k: "agent" }} big/><Id c={{ up: true, k: "crooked" }} big/><Id c={{ up: true, k: "crooked" }} big/><span>有探长或黑帮头目，就跟着首领走，另外两张不用管。</span></p></Step>
-    <Step n={2} name="轮到你，做一件事"><ul className="gc-four"><li><Pic src={item("lens")}/><b>调查</b>看别人一张盖着的底细</li><li><Pic src="/assets/gc/gun.webp"/><b>拿枪</b>翻开自己一张底细，拿一把枪</li><li><Pic src={item("WeaponsCrate")}/><b>拿装备</b>翻开自己一张底细，摸一张装备，手里只能留一张</li><li><Pic src={item("target")}/><b>开枪</b>打你正瞄准的人</li></ul><p>底细已经全翻开时，拿枪和拿装备就不用再翻。</p></Step>
+    <Step n={2} name="轮到你，做一件事"><ul className="gc-four"><li><Pic src={item("lens")}/><b>调查</b>看别人一张盖着的底细</li><li><Pic src="/assets/gc/gun.webp"/><b>拿枪</b>翻开自己一张底细，拿一把枪</li><li><Pic src={item("WeaponsCrate")}/><b>拿装备</b>翻开自己一张底细，摸一张装备，手里只能留一张</li><li><Pic src={item("target")}/><b>开枪</b>打你正瞄准的人</li></ul><p>底细已经全翻开时，拿枪和拿装备就不用再翻。</p><p>默认依照官方第四版：共 8 把枪。房主可在开局前开启「经典限枪」，4 人 2 把、5–6 人 3 把、7–8 人 4 把；仅改变枪的总数。</p></Step>
     <Step n={3} name="有枪就要瞄准"><p>回合结束时，手里有枪就得瞄准一个人。下回合开枪，只能打你瞄准的那位，所以大家都看得到谁有危险。</p></Step>
     <Step n={4} name="中枪以后"><p>中枪的人翻开全部底细，开枪的人把枪放回桌上。</p><p>普通人出局。首领第一次中枪只是受伤，还会摸一张装备；再中一枪，这局就结束。</p></Step>
-    <Step n={5} name="装备随时能打断"><p>别人做事的时候，手里有装备的人可以先用装备。有人开枪时会多等一会儿，给大家机会救人。</p></Step>
+    <Step n={5} name="装备随时能打断"><p>别人做事时，能用的装备下方「使用」按钮会亮起。不用装备可点继续，或等倒计时结束；开枪时会保留较长的响应时间。</p></Step>
     <Step n={6} name="可以说话，也可以骗人"><p>点一个人的头像，就能说他的第几张是什么。真话假话都行，但出局的人不能透露自己知道的事。</p></Step>
     <Step n={7} name="很少见，但会发生"><p>两张首领都到了一个人手里，他一个人赢。</p></Step>
     <h3>按人数用几张</h3><table><thead><tr><th>人数</th><th>忠诚</th><th>变节</th><th>首领</th><th>没人看的</th></tr></thead><tbody>{Object.entries(MIX).map(([n, k]) => <tr key={n}><td>{n}</td><td>{k}</td><td>{k}</td><td>2</td><td>{k * 2 + 2 - Number(n) * 3}</td></tr>)}</tbody></table></> : tab === "装备" ? <>
