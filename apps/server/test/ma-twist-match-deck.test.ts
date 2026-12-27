@@ -7,6 +7,8 @@ import { MARoomStore } from "../src/ma-rooms.ts";
 
 const fourTwisty = ["twisty-twirl", "twisty-twirl", "twisty-twirl", "twisty-twirl"];
 
+/** 不能总选第一个：有的选手会一直原地来回，这局永远打不完 */
+const anyOf = <T,>(options: readonly T[]) => options[Math.floor(Math.random() * options.length)];
 /** 让房间里的人随便做决定，直到条件满足或整局结束 */
 function playUntil(room: any, tokens: Record<string, string>, stop: () => boolean) {
   for (let i = 0; i < 40000 && room.state.phase !== "over" && !stop(); i++) {
@@ -16,7 +18,7 @@ function playUntil(room: any, tokens: Record<string, string>, stop: () => boolea
       const p = s.players.find((x: any) => !x.choices.length);
       room.apply(tokens[p.id], version, { type: "CHOOSE", racer: p.hand.find((r: string) => !p.used.includes(r)) });
     } else if (s.pending) {
-      room.apply(tokens[s.pending.player], version, { type: "ANSWER", value: s.pending.options[0].value });
+      room.apply(tokens[s.pending.player], version, { type: "ANSWER", value: anyOf(s.pending.options as any[]).value });
     } else throw new Error("no decision");
   }
 }
