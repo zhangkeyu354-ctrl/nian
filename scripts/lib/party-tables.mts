@@ -66,6 +66,18 @@ export async function openTable(browser: Browser, base: string, game: string, { 
     await wait(2500);
     return { game, host, guests, errors, started, before: "", at: "" };
   }
+  if (game === "mz") { // 牌桌是内嵌网页：房主发牌，每人看完点“记住了”
+    const table = (p: Page) => p.frameLocator('iframe[title="似帽非帽"]');
+    const press = async () => {
+      for (const p of [...guests, host]) await quiet(p.getByRole("button", { name: "我看懂了" }).first().click({ timeout: 800 }));
+      await quiet(table(host).locator('[data-action="START"]:not([disabled])').click({ timeout: 8000 }));
+      const dealt = await quiet(table(guests[0]).locator('[data-action="READY"]').waitFor({ timeout: 10_000 }));
+      for (const p of [host, ...guests]) await quiet(table(p).locator('[data-action="READY"]').click({ timeout: 3000 }));
+      return dealt;
+    };
+    const started = await press(); await wait(2500);
+    return { game, host, guests, errors, started, before: "", at: "", press };
+  }
   if (game === "cn") {
     for (const [idx, p] of [host, ...guests].entries()) await quiet(p.getByRole("button", { name: idx % 2 === 0 ? "加入红队" : "加入蓝队" }).click({ timeout: 3000 }));
     await wait(500);

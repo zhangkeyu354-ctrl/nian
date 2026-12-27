@@ -2,7 +2,7 @@ import { defineConfig, type Plugin } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 // 大厅封面的内容指纹：封面换图后地址自动变（…/nn-card.webp?v=指纹），
 // 手机不会再显示缓存了 7 天的旧图（2026-12-01 忍者之夜/奥秘小队换封面后用户看到旧图）。
@@ -56,6 +56,17 @@ const lazyCssAfterMain: Plugin = {
     const find = "document.head.appendChild(link)";
     if (code.split(find).length !== 2) this.error("样式顺序：Vite 的预加载函数变了，请核对 lazy-css-after-main");
     return { code: code.replace(find, '(link.rel === "stylesheet" ? document.body : document.head).appendChild(link)'), map: null };
+  },
+};
+// 似帽非帽的牌桌页在 public 里，Vite 不给它的脚本加指纹；服务器让脚本缓存 7 天，不加的话更新后玩家还在跑旧脚本。
+const mzStamp: Plugin = {
+  name: "mz-stamp",
+  apply: "build",
+  writeBundle(options) {
+    const dir = `${options.dir}/mz`, page = `${dir}/online.html`; if (!existsSync(page)) return;
+    const stamp = (name: string) => `${name}?v=${createHash("sha1").update(readFileSync(`${dir}/${name}`)).digest("hex").slice(0, 8)}`;
+    let n = 0; const html = readFileSync(page, "utf8").replace(/\b(art\.js|table\.js|control\.js|online\.css|hand\.woff2)\b(\?v=\w+)?/g, (_, name: string) => { n++; return stamp(name); });
+    if (n !== 5) this.error(`似帽非帽：牌桌页应有 5 处引用，找到 ${n} 处`); writeFileSync(page, html);
   },
 };
 // 针对最终浏览器产物（含延迟加载 chunk）：避免图鉴误导入服务端整副牌。

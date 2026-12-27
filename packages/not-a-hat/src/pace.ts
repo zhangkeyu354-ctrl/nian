@@ -2,7 +2,7 @@ export const pace = {
   memo: 0,
   show: 1900,
   bind: 60000,
-  named: 1900,
+  named: 2600,
   choose: 60000,
   write: 60000,
   offer: 30000,

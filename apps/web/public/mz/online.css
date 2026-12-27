@@ -27,4 +27,6 @@ summary{line-height:44px}
 @media(max-height:500px){#end.on{justify-content:flex-start}#p .targets{grid-template-columns:repeat(3,minmax(0,1fr))}#p .targets .btn{font-size:16px}}
 #menu input{width:100%;display:block;margin:10px 0}
 #p .st time{font:15px system-ui;float:right}
-#bs{display:block!important}
+#t:has(#menu:not([hidden])) #bs:not([hidden]){display:block}
+.seat.away .hat{opacity:.4}
+#p .row .btn.send{flex:0 0 104px}

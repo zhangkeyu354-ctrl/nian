@@ -280,6 +280,7 @@ export function advance(
               r.nameMode,
               r.speech,
               s.timeout,
+              r.edition,
             );
       break;
     case "reveal":
@@ -357,6 +358,8 @@ export function viewFor(s: State) {
       ? s.claim
       : "",
     right: s.right,
+    // 翻开以后才告诉大家它原来叫什么
+    named: s.fly?.up && s.rules.edition === "incognito" && s.rules.nameMode === "fixed" && !s.rules.speech && ["reveal", "judge", "appeal", "vote"].includes(s.phase) ? (s.fly.history[0] ?? "") : "",
   };
 }
 export type View = ReturnType<typeof viewFor>;

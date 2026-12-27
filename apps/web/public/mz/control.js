@@ -4,7 +4,7 @@ const short=n=>esc(Array.from(n.replace(/^电脑·/,'')).slice(0,3).join(''))
 let me=0,send,party=false,snap,locked=false,prior='',nonce=0,deadline=0,errTimer,online=false
 const seat=i=>(i+Math.max(me,0))%N
 const local=i=>i<0?-1:(i+N-Math.max(me,0))%N
-const btn=(type,label,more='')=>`<button class="btn" data-action="${type}" ${more}>${label}</button>`
+const btn=(type,label,more='',look='')=>`<button class="btn ${look}" data-action="${type}" ${more}>${label}</button>`
 const say=(x,sticky=false)=>{clearTimeout(errTimer);$('#msg').textContent=x;if(!sticky)errTimer=setTimeout(()=>$('#msg').textContent='',3400)}
 async function go(a){
  if(locked)return
@@ -13,7 +13,7 @@ async function go(a){
  catch{say('没有收到回音，请重试')}
  finally{locked=false}
 }
-$('#bs').onclick=()=>say('房号 '+snap.code)
+$('#bs').onclick=()=>window.openMenu?.()
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-action]')
  if(!b)return
@@ -30,12 +30,12 @@ document.addEventListener('click',async e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.matches('input'))e.target.parentElement.querySelector('[data-action]')?.click()})
 document.addEventListener('pointerdown',()=>{if(!ctx&&!muted)sound(1)})
 const options={
- edition:['牌库','蓝版要给图起名，混合只用基础和流行文化。',{base:'基础版',pop:'流行文化',incognito:'隐姓埋名',mixed:'混合'}],
+ edition:['牌库','隐姓埋名要自己给图起名。混合只混基础和流行文化。',{base:'基础版',pop:'流行文化',incognito:'隐姓埋名',mixed:'混合'}],
  holding:['每人几件','最前面那件先送。两人固定两件。',{1:'一件',2:'两件',3:'三件'}],
  color:['箭头','只用一种颜色，更难记。',{all:'黑白都用',black:'只用黑色',white:'只用白色'}],
  any:['万向牌','可以送给任意一位其他玩家。',{false:'不加',true:'加入'}],
  nameMode:['起名','普通记首名，必须改名时旧名不能再用。',{fixed:'普通',optionalRename:'可以改名',mustRename:'必须改名'}],
- speech:['怎么说','开口说时大家自己判断，蓝版先打字取名。',{false:'打字',true:'开口说'}],
+ speech:['怎么说','开口说时由大家判断对错。隐姓埋名还是先打字取名。',{false:'打字',true:'开口说'}],
  limit:['倒计时','写吊牌 60 秒，收不收 30 秒。',{true:'限时',false:'不限'}],
  series:['打几局','系列赛每人先手一次，最后加总罚牌。',{false:'一局',true:'系列赛'}]
 }
@@ -63,11 +63,20 @@ function lobby(host,nickname){
  </article>`
  menu.scrollTop=scroll
 }
+/** 谁掉线了、谁由电脑代打：写在名字那里，不重画操作区，打到一半的字不会没 */
+function people(){
+ if(!G)return
+ for(const [i,e] of [...$('#seats').children].entries()){
+ const p=snap.players[seat(i)],away=!p.bot&&(p.auto||!p.online)
+ e.classList.toggle('away',away)
+ e.children[1].textContent=away?(p.auto?'电脑代打':'掉线了'):NAMES[i]
+ }
+}
 const cached=new Map()
 async function prepare(edition){
  if(cached.has(edition))return cached.get(edition)
  const task=(async()=>{
- const paths=(await (await fetch('files.json')).json())
+ const paths=(await (await fetch('files.json',{cache:'no-cache'})).json())
  const files=edition==='mixed'?[...paths.base,...paths.pop]:paths[edition]
  const images=await Promise.all(files.map(async file=>{
  const im=new Image();im.src='cards/'+file+'.webp';await im.decode();return im
@@ -106,36 +115,38 @@ function table(v){
  $('#tag').className=$('#say').className=''
  if(v.claim&&v.to>=0)tag()
  if(['reveal','judge','appeal','vote'].includes(v.phase)){
- $('#say').textContent=v.fly.name?'这是'+v.fly.name:'看这张图'
+ $('#say').textContent=v.fly.name?'这是'+v.fly.name:v.named?'它叫'+v.named:'看这张图'
  $('#say').className='on'
  }
+ if(v.phase==='named'){$('#say').textContent='它叫'+v.claim;$('#say').className='on'}
 }
+const who=seats=>seats.length>3?'其他人':seats.map(i=>nm(local(i))).join('、')
 function controls(v,host){
  const mine=v.waiting.includes(me),from=nm(G.from),to=nm(G.to)
- const form=(title,type,label)=>'<div class="st">'+title+'</div><div class="row"><input maxlength="12" placeholder="这是……" autocomplete="off" enterkeyhint="send">'+btn(type,label,'class="send"')+'</div>'
+ const form=(title,type,label)=>'<div class="st">'+title+'</div><div class="row"><input maxlength="12" placeholder="这是……" autocomplete="off" enterkeyhint="send">'+btn(type,label,'','send')+'</div>'
  const pick=(title,a,b)=>'<div class="st">'+title+'</div><div class="row">'+btn('YES',a)+btn('NO',b)+'</div>'
  const text=esc(v.claim)
  let html=''
  switch(v.phase){
- case 'memo':html=mine?'<div class="st">先记住每个人的礼物</div>'+btn('READY','记住了'):'等其他人记好';break
+ case 'memo':html=mine?'<div class="st">先记住每个人的礼物</div>'+btn('READY','记住了'):'等'+who(v.waiting)+'记好';break
  case 'show':html=from+'拿到'+(v.fly.name||'新礼物');break
  case 'bind':html=mine?form('看图，给它取个名字','BIND','取名'):from+'在取名';break
  case 'named':html=from+'叫它「'+text+'」';break
  case 'choose':html=mine?'<div class="st">万向牌，送给谁？</div><div class="targets">'+NAMES.slice(1).map((n,i)=>btn('TARGET',n,'data-target="'+seat(i+1)+'"')).join('')+'</div>':from+'在选收礼人';break
  case 'write':html=!mine?from+'正在送给'+to:snap.settings.speech?'<div class="st">告诉'+to+'这是什么</div>'+btn('SEND','说完了，送出'):form('送给'+to+'，说说这是什么','SEND','送出');break
- case 'offer':html=mine?'<div class="st">'+from+(snap.settings.speech?'送来的礼物':'说这是'+text)+'</div><div class="row">'+btn('ACCEPT','收下')+btn('DENY',snap.settings.speech?'这不是！':'这不是'+text+'！')+'</div>':to+'在想要不要信';break
+ case 'offer':html=mine?'<div class="st">'+from+(snap.settings.speech?'送来的礼物':'说这是'+text)+'</div><div class="row">'+btn('ACCEPT','收下')+btn('DENY',snap.settings.speech?'这不是！':'这不是'+text+'！','','no')+'</div>':to+'在想要不要信';break
  case 'pause':html=to+'不信，翻开看看';break
  case 'reveal':html=v.right===null?'说得像吗？':v.right?to+'冤枉了'+from:from+'说错了';break
  case 'judge':html=mine?pick('这说法算对吗？','算他对','他说错了'):'等'+to+'判断';break
  case 'appeal':html=mine?pick('对方说你说错了','认了','不服'):'等'+from+'回应';break
- case 'vote':html=mine?pick('你觉得说得像吗？','算他对','他说错了'):'等其他人投票';break
+ case 'vote':html=mine?pick('你觉得说得像吗？','算他对','他说错了'):'等'+who(v.waiting)+'投票';break
  case 'accept':html=to+'收下了';break
  case 'penalty':html=nm(local(v.loser))+'留下这张牌';break
  case 'round':html='第 '+v.round+' 局结束，准备下一局';break
  case 'end':{
  const order=v.total.map((_,i)=>i).sort((i,j)=>v.total[i]-v.total[j])
  const winners=order.filter(i=>v.total[i]===v.total[order[0]])
- $('#end').innerHTML='<div class="w">'+art(A.crown[winners[0]])+'</div><h1>'+winners.map(i=>nm(local(i))).join('、')+'戴上了真帽子</h1><p>留下的牌最少</p><ol>'+order.map((i,j)=>'<li style="--i:'+j+'"><div class="h">'+art(winners.includes(i)?A.crown[i]:A.hats[i])+'</div><span>'+nm(local(i))+'</span>'+v.total[i]+' 张</li>').join('')+'</ol><div class="row">'+(!party&&host?btn('START','再来一局')+btn('LOBBY','回房间'):party?'从派对房再开一局':'等房主决定下一局')+'</div>'
+ $('#end').innerHTML='<div class="w">'+art(A.crown[winners[0]])+'</div><h1>'+(winners.length>3?nm(local(winners[0]))+'等 '+winners.length+' 人':winners.map(i=>nm(local(i))).join('、'))+'戴上了真帽子</h1><p>留下的牌最少</p><ol>'+order.map((i,j)=>'<li style="--i:'+j+'"><div class="h">'+art(winners.includes(i)?A.crown[i]:A.hats[i])+'</div><span>'+nm(local(i))+'</span>'+v.total[i]+' 张</li>').join('')+'</ol><div class="row">'+(!party&&host?btn('START','再来一局')+btn('LOBBY','回房间'):party?'从派对房再开一局':'等房主决定下一局')+'</div>'
  $('#end').className='on';$('#end').onclick=()=>$('#end').getAnimations({subtree:true}).forEach(a=>a.finish())
  break
  }}
@@ -152,7 +163,8 @@ window.paint=async function paint(data,inside,connected,error,nickname,dispatch)
  snap=data;N=data.players.length;me=data.players.findIndex(p=>p.id===data.mySeat)
  const host=data.players[me]?.host
  const key=[data.version,me,data.match,data.code,v?.phase,inside].join()
- if(v&&prior===key)return
+ $('#bs').hidden=party||!v
+ if(v&&prior===key){people();return}
  prior=key
  const mark=++nonce
  HOLD=N===2?2:r.holding;T.dataset.set=r.edition
@@ -161,7 +173,7 @@ window.paint=async function paint(data,inside,connected,error,nickname,dispatch)
   G=null;menu.hidden=false;T.classList.remove('typing')
   for(const sel of ['#cards','#seats','#p','#end'])$(sel).innerHTML=''
   $('#tag').className=$('#say').className=''
-  lobby(host,nickname)
+  lobby(host,nickname);prepare(r.edition).catch(()=>{})
   if(!party&&me<0&&nickname&&sessionStorage.getItem('mz-sit')===snap.code){sessionStorage.removeItem('mz-sit');go({type:'JOIN',name:nickname})}
   return
  }
@@ -173,7 +185,7 @@ window.paint=async function paint(data,inside,connected,error,nickname,dispatch)
  if(mark!==nonce)return
  menu.hidden=true;deadline=data.left===null?0:Date.now()+data.left
  const prev=G?.mode
- table(v);controls(v,host)
+ table(v);controls(v,host);people()
  if(prev!==v.phase)sound(({memo:0,show:1,write:2,offer:3,reveal:v.right?4:5,accept:1,penalty:6,end:7})[v.phase]??0)
 }
 resize()

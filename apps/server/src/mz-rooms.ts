@@ -253,7 +253,9 @@ export function attachMz(io: Server, directory: string, options: Options = {}) {
     on(MZ_EVENTS.act, req => {
       const r = find(req.code), p = r.me(req.token) ?? fail("请先重新确认座位");
       if (socket.data.mzRoom !== r || socket.data.mzToken !== p.token) fail("请先重新确认座位");
-      if (req.version !== r.file.version) fail("桌面已更新，请再点一次");
+      // 记牌、投票是大家同时点的，候场改选项也常碰上有人进来：别人先点了一下，不算这一下过期
+      const type = (req.action as { type?: string } | undefined)?.type ?? "", s = r.file.state, together = s ? s.phase === "memo" && type === "READY" || s.phase === "vote" && (type === "YES" || type === "NO") : type === "SETTINGS" || type === "START";
+      if (req.version !== r.file.version && !together) fail("桌面已更新，请再点一次");
       r.onChange = () => broadcast(r); return r.command(p.id, req.action as MzAction, partyOwnsRoom(io, "mz", r.code));
     });
     socket.on("disconnect", leave);

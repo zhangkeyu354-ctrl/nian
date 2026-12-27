@@ -19,7 +19,14 @@ export const norm = (s: string) =>
 const words = cards.map(
   (c) => new Set([c.name, ...c.aliases].filter(Boolean).map(norm)),
 );
-const known = new Set(words.flatMap((a) => [...a]));
+const named = (editions: string[]) =>
+  new Set(words.flatMap((a, i) => (editions.includes(cards[i].edition) ? [...a] : [])));
+// 只和这一局牌库里的别的牌比：基础版没有“相机”，说了相机就该由人判断
+const known: Record<string, Set<string>> = {
+  base: named(["base"]),
+  pop: named(["pop"]),
+  mixed: named(["base", "pop"]),
+};
 export function judge(
   index: number,
   claim: string,
@@ -28,12 +35,13 @@ export function judge(
   mode: string,
   spoken: boolean,
   timeout: boolean,
+  library: string = cards[index].edition,
 ) {
   if (timeout) return false;
   if (spoken) return null;
   const word = norm(claim);
   if (cards[index].edition !== "incognito")
-    return words[index].has(word) ? true : known.has(word) ? false : null;
+    return words[index].has(word) ? true : known[library].has(word) ? false : null;
   if (mode === "mustRename" && history.includes(word)) return false;
   if (mode !== "fixed") return null;
   return history[0] === word ? true : used.includes(word) ? false : null;

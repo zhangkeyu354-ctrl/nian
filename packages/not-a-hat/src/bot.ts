@@ -28,9 +28,9 @@ export function bot(
   rand: () => number,
 ): Move {
   const remembered = m?.held || "";
-  const name =
-    ["阿姨", "小明", "同桌", "老师", "大叔", "队长", "邻居", "小白"][i] +
-    v.step;
+  // 每次随机，撞了名字下一次会换一个，不会卡住
+  const pick = (list: string[]) => list[Math.floor(rand() * list.length)];
+  const name = pick(["爱迟到的", "没睡醒的", "会唱歌的", "戴眼镜的", "爱吃糖的", "走丢的", "忘带伞的", "跑得快的", "不说话的", "爱打扮的", "怕黑的", "刚下班的"]) + pick(["阿姨", "同桌", "老师", "大叔", "队长", "邻居", "表哥", "店长", "司机", "教练", "班长", "奶奶", "画家", "厨师"]);
   switch (v.phase) {
     case "memo":
       return { type: "READY" };
@@ -49,14 +49,12 @@ export function bot(
           remembered ||
           (v.fly?.edition === "incognito"
             ? name
-            : ["牙刷", "游戏手柄", "梳子", "水壶", "气球"][
-                Math.floor(rand() * 5)
-              ]),
+            : pick(v.fly?.edition === "pop" ? ["磁带", "手机", "蛋糕", "吉他", "游戏手柄", "收音机"] : ["牙刷", "梳子", "水壶", "气球", "雨伞", "苹果"])),
       };
     case "offer":
       return {
         type:
-          rand() < (remembered ? (remembered === v.claim ? 0.08 : 0.75) : 0.48)
+          rand() < (remembered ? (remembered === v.claim ? 0.08 : 0.75) : 0.36)
             ? "DENY"
             : "ACCEPT",
       };

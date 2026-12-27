@@ -1,16 +1,17 @@
-import {readFileSync as read,writeFileSync as write} from 'node:fs'
+import {readFileSync as read,writeFileSync as write,rmSync,mkdirSync} from 'node:fs'
 import {chromium} from 'playwright'
 import {createHash} from 'node:crypto'
 import {svg} from './pen.mjs'
 import * as sample from './gifts.mjs'
 import {revisions} from './revise.mjs'
 import assert from 'node:assert/strict'
-const aliasSource=read('apps/web/public/mz/names.js','utf8')
+const aliasSource=read('scripts/mz-art/names.js','utf8')
 const alias=Function(aliasSource.split('const normalize')[0]+';return aliases')()
 const rename={风格化路牌:'路牌',霓虹招牌轮廓:'霓虹灯牌',塑料跳绳:'跳绳',纸质派对帽:'派对帽',玻璃吸管杯:'吸管杯',便携卡带机:'随身听',巧克力排块:'巧克力'}
 const hints={侦探放大镜与帽子:'侦探',女巫扫帚与尖帽:'尖帽和扫帚',幽灵床单轮廓:'幽灵'}
 const extra=Object.fromEntries(read('scripts/mz-art/aliases.txt','utf8').trim().split(/\r?\n/).map(s=>[s.split(' ')[0],s.slice(s.indexOf(' ')+1)]))
 const cards=[],hashes=new Set()
+rmSync('apps/web/public/mz/cards',{recursive:true,force:true});mkdirSync('apps/web/public/mz/cards',{recursive:true})
 const browser=await chromium.launch()
 try{
 const page=await browser.newPage()
@@ -21,8 +22,9 @@ for(const edition of ['base','pop','incognito']){
  for(const {id,concept_zh:n,accepted_zh,back_color:color,direction} of rows){
  const key=hints[n]??n
  assert(art[key],key)
- const file=createHash('sha256').update(id+'-mz-2').digest('hex').slice(0,16)
  const xml=svg(art[key],key,edition)
+ // 文件名跟着画走：改了画名字就变，玩家手机不会留着旧图
+ const file=createHash('sha256').update(id+xml).digest('hex').slice(0,16)
  pictures.push(xml)
  const name=edition==='incognito'?'':rename[n]??n
  const names=[...new Set([...accepted_zh,n,...(alias[n]??[]),...(extra[n]??'').split(' ')].filter(x=>x&&x!==name))]
@@ -46,5 +48,6 @@ for(const edition of ['base','pop','incognito']){
 }
 assert.equal(hashes.size,330)
 write('packages/not-a-hat/src/data.ts','// 由 scripts/mz-art/catalog.mjs 按资料包顺序生成。隐姓埋名不导出提示词。\nexport type Card={edition:"base"|"pop"|"incognito";file:string;name:string;aliases:string[];color:"black"|"white";direction:"left"|"right"|"any"}\nexport const cards:Card[]=[\n'+cards.map(c=>JSON.stringify(c)).join(',\n')+'\n]\n')
+write('apps/web/public/mz/files.json',JSON.stringify(Object.fromEntries(['base','pop','incognito'].map(e=>[e,cards.filter(c=>c.edition===e).map(c=>c.file).sort()])))+'\n')
 console.log(hashes.size,'distinct rendered images')
 }finally{await browser.close()}
