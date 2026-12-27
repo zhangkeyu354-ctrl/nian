@@ -69,6 +69,12 @@ export const catalog: Catalog = {
     { section: "house", name: "单人分档", kind: "site", note: "挑战盘借用经典盘的分档作参考，资料里没列的分数会写明。", sources: [] },
     { section: "house", name: "网上加的地方", kind: "site", note: "落笔前先预演加几分、领什么奖励。联机时有人掉线 45 秒，由电脑先代走，回来能接着玩。插画全部原创。", sources: [] },
   ],
+  dy: [
+    { section: "base", name: "基础规则、两两一队 · 2–5 人", kind: "official", note: "八种动物的本事、三种凑法、放回重翻、半冠和整冠、4 人两两一队，照出版社英文规则书 V1.2，再和日文规则书对过。中文名是本站译的，插画全部重画。", sources: [{ title: "CMON · Collect! 英文规则书 V1.2", url: "https://www.cmon.com/wp-content/uploads/2026/04/Collect-Rulebook_WebVersion1-2.pdf", locator: "全文" }] },
+    { section: "variant", name: "扩展：孔雀、螳螂", kind: "official", note: "孔雀替掉鳄鱼，螳螂替掉变色龙，能只换一种，也能都换。螳螂必须拿掉自己一张。", sources: [{ title: "CMON · Sharp & Shimmer 扩展说明 V2", url: "https://www.cmon.com/wp-content/uploads/2026/12/CLT002_Rules_Leaflet_v2_Web.pdf", locator: "第 1 页" }] },
+    { section: "house", name: "规则书没写清的地方", kind: "site", note: "鳄鱼不能叼走刚打出的自己，螳螂可以拿掉自己。平局后由这一轮先手的下一家先来。六种动物加一张百搭，算凑齐七种。别人的回合里你被凑成了，要等到你自己的回合结束时还在才算。最后一张翻完，先用完本事再判平局。", sources: [] },
+    { section: "house", name: "网上加的地方", kind: "site", note: "每一步有时间，到点由电脑代走。会标出谁差一张、谁已经凑成。聊天换成几句短话。", sources: [] },
+  ],
   fn: [
     { section: "base", name: "标准规则 · 2–5 人", kind: "official", note: "110 张牌的张数、成群门槛、放鸟、补排、摸牌、重新发牌和三种结束方式，照出版社规则书。牌名是本站译的，插画全部重画。", sources: [{ title: "Pandasaurus Games · CuBirds 英文规则书", url: "https://pandasaurusgames.com/products/cubirds", locator: "规则书全文" }, { title: "Catch Up Games · CuBirds 法文原书", url: "https://catchupgames.com/media/cubirds/regles_cubirds.pdf", locator: "全文" }] },
     { section: "variant", name: "高手：开局没有收藏", kind: "official", note: "照俄文版规则书。只改开局，其余和标准一样。", sources: [{ title: "Эврикус · CuBirds 俄文规则书", url: "https://images.firma-gamma.ru/files/instructions-pr/G/9/3/d/0/40037539872/BG-11039_instruction_rus.pdf", locator: "第 12 页" }] },
@@ -114,7 +120,7 @@ export const catalog: Catalog = {
   ld: [
     { section: "base", name: "合作玩法（入门、标准）· 2–10 人", kind: "official", note: "水壶 7 格、三个出发词、宝藏和出口、陷阱、诅咒和护身符，照出版社规则书。", sources: [{ title: "Floodgate · Landmarks 英文规则书", url: "https://cdn.shopify.com/s/files/1/2319/3985/files/Landmarks_-_Rulebook.pdf?v=1723060511", locator: "合作模式全文" }] },
     { section: "variant", name: "双队对抗 · 4–10 人", kind: "official", note: "两位向导看同一张地图，先拿到 4 份宝藏的队赢。后出手的队多一枚护身符。", sources: [{ title: "Floodgate · Landmarks 英文规则书", url: "https://cdn.shopify.com/s/files/1/2319/3985/files/Landmarks_-_Rulebook.pdf?v=1723060511", locator: "对抗模式" }] },
-    { section: "house", name: "地图和出发词", kind: "site", note: "原版几百张地图卡没有全部公开。这里的地图是照原版的格子数量和规则新编的，每张都验算过走得通；另有 52 张抄自原版的公开照片。每局随机转个方向，三个出发词从本站词库另抽。", sources: [] },
+    { section: "house", name: "地图和出发词", kind: "site", note: "原版几百张地图卡没有全部公开。这里的地图是照原版的格子数量和规则新编的，每张都验算过走得通；另有 54 张抄自原版的公开照片。每局随机转个方向，三个出发词从本站词库另抽。", sources: [] },
     { section: "house", name: "拍板、提异议和换人", kind: "site", note: "规则书只说大家商量。本站每一步轮流由一名探险者拍板，其他人点格子表态。觉得词犯规，翻开前可以提出来，由向导决定换不换，收回不多扣水。有人掉线 45 秒，或者 3 分钟没动，同伴可以替他。", sources: [] },
   ],
   lv: [

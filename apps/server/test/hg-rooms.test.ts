@@ -11,8 +11,26 @@ import type { HgSnapshot, Settings } from "../../../packages/halli-galli/src/pro
 import { attachHg, HG_GATHER_MS, HG_OFFLINE_MS, HgRooms } from "../src/hg-rooms.ts";
 import { halliGalliParty } from "../src/party-adapters/hg.ts";
 
+// 房间使用 crypto.randomInt 洗牌、决定电脑翻牌与误按。只在整局模拟中固定种子，
+// 真实连接测试和其他用例仍使用系统随机源；不改游戏服务端。
+const simulation = vi.hoisted(() => ({ seed: null as number | null }));
+vi.mock("node:crypto", async importOriginal => {
+  const crypto = await importOriginal<typeof import("node:crypto")>();
+  return {
+    ...crypto,
+    randomInt: (...args: unknown[]) => {
+      if (simulation.seed === null || typeof args[0] !== "number" || args.length > 2 || (args.length === 2 && typeof args[1] !== "number")) {
+        return (crypto.randomInt as (...args: unknown[]) => unknown)(...args);
+      }
+      const from = args.length === 1 ? 0 : args[0], to = args.length === 1 ? args[0] : args[1] as number;
+      let t = simulation.seed = (simulation.seed + 0x6d2b79f5) | 0;
+      t = Math.imul(t ^ (t >>> 15), 1 | t); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return from + (((t ^ (t >>> 14)) >>> 0) % (to - from));
+    },
+  };
+});
 const cleanup: (() => void | Promise<void>)[] = [];
-afterEach(async () => { while (cleanup.length) await cleanup.pop()!(); });
+afterEach(async () => { simulation.seed = null; while (cleanup.length) await cleanup.pop()!(); });
 const folder = () => { const dir = mkdtempSync(join(tmpdir(), "hg-")); cleanup.push(() => rmSync(dir, { recursive: true, force: true })); return dir; };
 /** 不经网络、用假钟的房间 */
 function offline(names = ["甲", "乙"], bots = 0, settings: Partial<Settings> = {}) {
@@ -62,9 +80,51 @@ describe("抢铃房间（假钟）", () => {
   it("人数超过就不能选那种玩法", () => { const f = offline(["甲", "乙", "丙", "丁", "戊"]); f.room.file.state = null; expect(() => f.room.command(f.ids[0], { type: "SETTINGS", settings: { mode: "junior" } }, true)).toThrow("小丑最多 4 个人"); });
   const all = (Object.keys(MODES) as Mode[]).flatMap(mode => [2, MODES[mode].max].flatMap(n => (["hand", "auto"] as const).map(flip => [mode, n, flip] as const)));
   it.each(all)("%s，%i 人，%s：一个真人不动，加电脑打到底，重启接得回", (mode, n, flip) => {
+    simulation.seed = 0x19d4 + Object.keys(MODES).indexOf(mode) * 100 + n * 2 + Number(flip === "auto");
     const f = offline(["甲"], n - 1, { mode, flip, pace: "fast", limit: 10 }); f.wait(60_000);
     const again = new HgRooms(f.dir); expect(again.get(f.room.code)!.file.state).toEqual(f.state());
-    for (let i = 0; i < 1400 && !f.state().over; i++) f.wait(1000); expect(f.state().over).toBe(true); const r = halliGalliParty(f.store).result!(f.room.code)!; expect(r.finished).toBe(true); expect([...r.ranking!].sort()).toEqual(f.room.file.players.map((_, i) => i)); expect(f.room.file.tally.some(t => t.got > 0)).toBe(true);
+    for (let i = 0; i < 1400 && !f.state().over; i++) f.wait(1000); expect(f.state().over).toBe(true); const r = halliGalliParty(f.store).result!(f.room.code)!; expect(r.finished).toBe(true); expect([...r.ranking!].sort()).toEqual(f.room.file.players.map((_, i) => i));
+    // 极限两人局可以由电脑连续误按两次出局，真人全程没按也能合法获胜。
+    // 不能用随机牌序/电脑随机犯错来保证至少一次有效抢铃；无正分时严格核对这条终局。
+    if (mode === "extreme" && n === 2 && !f.room.file.tally.some(t => t.got > 0)) {
+      expect(f.room.file.tally[0]).toMatchObject({ got: 0, bad: 0 });
+      expect(f.room.file.tally[1]).toMatchObject({ got: 0, bad: 2, fell: 1 });
+      expect(f.state().seats[1]).toMatchObject({ out: true, wrong: 2, deck: [], open: [] });
+      expect(f.state().winners).toEqual([0]);
+      expect(f.state().bell.every(b => b.from === 1)).toBe(true);
+      expect(f.state().bell).toHaveLength(DECKS.extreme.length / 2);
+      // 日志仅保留最后60条；第一次误按可能已被许多次翻牌挤出。
+      expect(f.state().log.at(-3)).toMatchObject({ k: "miss", seat: 1 });
+      expect(f.state().log.at(-2)).toMatchObject({ k: "out", seat: 1 });
+      expect(f.state().log.at(-1)).toMatchObject({ k: "over", winners: [0] });
+    } else {
+      expect(f.room.file.tally.some(t => t.got > 0)).toBe(true);
+    }
+  });
+  it("极限两人：两次误按即淘汰，双方抢对数可为零", () => {
+    const f = offline(["甲", "乙"], 0, { mode: "extreme", pace: "slow", limit: 10 });
+    const s = f.state(), front = [[54, 41, 6], [7, 49, 20, 33]];
+    // 固定采用一次真实失败轨迹的牌序前缀，其余牌补齐为完整的72张合法牌库。
+    const remaining = DECKS.extreme.map((_, i) => i).filter(i => !front.flat().includes(i));
+    s.seats.forEach((p, i) => { p.deck = [...front[i], ...remaining.splice(0, DECKS.extreme.length / 2 - front[i].length)]; });
+    s.turn = 1;
+    const flipAt = (seat: number) => {
+      const board = s.board;
+      expect(s.turn).toBe(seat);
+      f.room.command(f.ids[seat], { type: "FLIP", board }, true);
+      f.wait(0); expect(s.board).toBe(board + 1);
+      f.wait(1100);
+    };
+    f.wait(1700); flipAt(1); flipAt(0); flipAt(1);
+    expect(verdict(s).ok).toBe(false); f.bell(1, 995);
+    expect(s.seats[1].wrong).toBe(1); expect(s.over).toBe(false);
+    f.wait(1600); flipAt(0); flipAt(1); flipAt(0); flipAt(1);
+    expect(verdict(s).ok).toBe(false); f.bell(1, 995);
+    expect(s.over).toBe(true); expect(s.winners).toEqual([0]);
+    expect(f.room.file.tally).toMatchObject([{ got: 0, bad: 0 }, { got: 0, bad: 2, fell: 1 }]);
+    expect(s.bell).toHaveLength(36); expect(s.seats[1]).toMatchObject({ out: true, wrong: 2, deck: [], open: [] });
+    const again = new HgRooms(f.dir); expect(again.get(f.room.code)!.file.state).toEqual(s);
+    expect(halliGalliParty(f.store).result!(f.room.code)).toMatchObject({ finished: true, ranking: [0, 1] });
   });
   it("派对再来一局沿用设置", () => { const f = offline(["甲", "乙"], 1, { mode: "party", pace: "slow" }), p = halliGalliParty(f.store), made = p.start([{ name: "甲" }, { name: "乙" }] as never, { addBots: 0, hostIndex: 0, settings: p.replaySettings!(f.room.code) } as never) as { code: string }; expect(f.store.get(made.code)!.file.settings).toMatchObject({ mode: "party", pace: "slow" }); });
   it("同局面停服降版本重启后，重连仍可立即翻牌与按铃", () => {

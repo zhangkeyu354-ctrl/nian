@@ -822,7 +822,7 @@ function Game({ net, snap, party }: { net: Net; snap: CBRoomSnapshot; party: boo
                 {p.row.map((s, idx) => {
                   const pos = { owner: i, idx };
                   const can = canPick(pos) && (pick.mode === "spy" || pick.mode === "swap" || pick.mode === "snap");
-                  return <CardView key={s.id} tid={v.round + "-" + s.id} v={valueAt(i, idx, s)} up={s.up} size="sm" sel={isSel(pos)} hl={hlOf(pos)} onClick={can ? () => tap(pos) : undefined} onDeny={can ? undefined : deny(pos)} label={`${p.name}的${ord(idx)}`} tag={tagAt(i, idx, s)} i={idx} eye={!!spot && spot.owner === i && spot.idx === idx && v.turn !== me} drag={canDrag(pos) ? `card:${i}:${idx}` : undefined} drop={`card:${i}:${idx}`} />;
+                  return <CardView key={s.id} tid={v.round + "-" + s.id} v={valueAt(i, idx, s)} up={s.up} size="sm" sel={isSel(pos)} hl={hlOf(pos)} onClick={can ? () => tap(pos) : undefined} onDeny={can ? undefined : deny(pos)} label={`${p.name}的${ord(idx)}`} tag={tagAt(i, idx, s)} i={idx} eye={(v.phase === "LOOK" && p.openingLook?.includes(idx)) || (!!spot && spot.owner === i && spot.idx === idx && v.turn !== me)} drag={canDrag(pos) ? `card:${i}:${idx}` : undefined} drop={`card:${i}:${idx}`} />;
                 })}
                 {!p.row.length && <span className="cb-empty">没牌了</span>}
               </div>

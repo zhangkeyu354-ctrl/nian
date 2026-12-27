@@ -13,21 +13,27 @@ import { chromium, type Page } from "playwright";
 
 const SIZE = { width: 390, height: 844 };
 const PORT = Number(process.env.CB_PORT ?? 3383);
+const openingOnly = process.env.CB_OPENING_ONLY === "1";
+const six = process.env.CB_SIX === "1";
+const voice = process.env.CB_VOICE === "1";
 const only = process.env.CB_ONLY; // normal / party：只跑一半，两半可以用不同 CB_PORT 同时跑
 const base = `http://127.0.0.1:${PORT}`;
 const data = mkdtempSync(join(tmpdir(), "cb-verify-"));
 const shots = process.env.CB_SHOTS === "1";
-const shotDir = "docs/cabo/screens/verify";
+const shotDir = process.env.CB_SHOT_DIR ?? "docs/cabo/screens/verify";
 if (shots) mkdirSync(shotDir, { recursive: true });
 
 const server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], {
   env: { ...process.env, PORT: String(PORT), DBD_DATA_DIR: join(data, "dbd"), CB_DATA_DIR: join(data, "cb") },
-  stdio: "ignore",
+  stdio: ["ignore", "inherit", "inherit"],
 });
-for (let i = 0; i < 80; i++) {
-  try { if ((await fetch(base + "/api/health")).ok) break; } catch {}
+let healthy = false;
+for (let i = 0; i < 240; i++) {
+  try { if ((await fetch(base + "/api/health")).ok) { healthy = true; break; } } catch {}
+  if (server.exitCode !== null) break;
   await new Promise((r) => setTimeout(r, 250));
 }
+if (!healthy) { server.kill(); throw new Error("卡波测试服务器未启动"); }
 const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
 const errors: string[] = [];
 const layout = new Set<string>();
@@ -123,6 +129,44 @@ async function drive(pages: Page[], until: () => Promise<boolean>, label: string
   throw new Error("一直没等到：" + label);
 }
 
+/** 两端真实点击：只传公开牌位，确认后仍显示，到所有人确认才清除。 */
+async function openingEyes(a: Page, b: Page, label: string) {
+  const selected = six ? [0, 2, 5] : [1, 3];
+  const own = (p: Page) => p.locator(".cb-me .cb-card");
+  const other = (p: Page) => p.locator(".cb-opp .cb-card");
+  const check = async (p: Page, expected: number[]) => {
+    await p.waitForFunction((idx) => {
+      const cards = Array.from(document.querySelectorAll(".cb-opp .cb-card"));
+      return cards.length > 0 && cards.every((c, i) => !!c.querySelector(".cb-eye") === idx.includes(i) && c.classList.contains("back") && !c.hasAttribute("data-v"));
+    }, expected);
+  };
+  const look = async (p: Page) => {
+    for (const i of selected) await own(p).nth(i).click();
+    await p.getByTestId("cb-look").click();
+    await p.getByTestId("cb-ready").waitFor();
+  };
+  await check(b, []);
+  await look(a);
+  await check(b, selected);
+  await check(a, []);
+  assert.equal(await own(a).locator(".cb-eye").count(), 0);
+  await shot(a, label + "-本人记牌");
+  await shot(b, label + "-客人看到小眼睛");
+  await a.getByTestId("cb-ready").click();
+  await check(b, selected);
+  await b.reload();
+  await b.getByTestId("cb-game").waitFor({ timeout: 20000 });
+  await check(b, selected);
+  await look(b);
+  await check(a, selected);
+  await shot(a, label + "-房主看到小眼睛");
+  await b.getByTestId("cb-ready").click();
+  await check(a, []);
+  await check(b, []);
+  await checkLayout(a, label); await checkLayout(b, label);
+  results.push(label + "：双方只看见对方查看位置，点数不外泄；确认、刷新保持；全部确认后清除");
+}
+
 async function playNormal() {
   const a = await phone();
   const b = await phone();
@@ -137,6 +181,7 @@ async function playNormal() {
   await b.getByTestId("cb-claim").click();
   await b.getByTestId("cb-lobby").waitFor();
   await a.getByTestId("cb-target-50").click();
+  if (six) await a.getByTestId("cb-set-six").click();
   await a.waitForTimeout(300);
   await shot(a, "01-普通房-房主房间"); await shot(b, "02-普通房-玩家房间");
   await checkLayout(a, "房主房间"); await checkLayout(b, "玩家房间");
@@ -147,6 +192,8 @@ async function playNormal() {
   await shot(a, "03-普通房-房主看牌"); await shot(b, "04-普通房-玩家看牌");
   await checkLayout(a, "房主看牌"); await checkLayout(b, "玩家看牌");
 
+  await openingEyes(a, b, "普通房" + (six ? "-六张" : "-四张"));
+  if (openingOnly) { await a.context().close(); await b.context().close(); return; }
   let shotTurn = false;
   await drive([a, b], async () => (await a.getByTestId("cb-round").count()) > 0, "第一局结算", async () => {
     if (shotTurn) return;
@@ -200,6 +247,14 @@ async function playParty() {
   const code = new URL(a.url()).searchParams.get("party")!;
   await b.goto(base + "/?party=" + code);
   await b.locator(".party-lobby").waitFor();
+  if (voice) {
+    await a.getByRole("button", { name: "房间设置", exact: true }).click();
+    const pane = a.getByRole("dialog", { name: "房间设置" });
+    await pane.getByLabel("房间类型").selectOption("voice");
+    await pane.getByRole("button", { name: "保存房间信息" }).click();
+    await pane.waitFor({ state: "hidden" });
+    for (const p of [a, b]) await p.locator(".party-visibility").filter({ hasText: "语音房" }).waitFor();
+  }
   await a.locator('.party-games button[data-game="cb"]').click();
   await shot(a, "20-房间-房主选游戏");
   await a.locator(".party-detail .party-start-button").click();
@@ -209,10 +264,13 @@ async function playParty() {
   await shot(a, "21-房间-房主房间"); await shot(b, "22-房间-玩家房间");
   await checkLayout(a, "房间 房主房间"); await checkLayout(b, "房间 玩家房间");
   await a.getByTestId("cb-target-50").click();
+  if (six) await a.getByTestId("cb-set-six").click();
   await a.getByTestId("cb-start").click();
   for (const p of [a, b]) await p.getByTestId("cb-game").waitFor({ timeout: 20000 });
   await shot(a, "23-房间-房主对局"); await shot(b, "24-房间-玩家对局");
   await checkLayout(a, "房间 房主对局"); await checkLayout(b, "房间 玩家对局");
+  await openingEyes(a, b, (voice ? "语音房" : "派对房") + (six ? "-六张" : "-四张"));
+  if (openingOnly) { await a.context().close(); await b.context().close(); return; }
   let reloaded = false;
   await drive([a, b], async () => (await a.locator(".party-result").count()) > 0, "房间结算", async (n) => {
     if (reloaded || n < 6) return;

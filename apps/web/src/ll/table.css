@@ -367,3 +367,7 @@
  .ll-table .ll-side{align-self:start}.ll-table .ll-word{position:relative;z-index:1}
 }
 @media(prefers-reduced-motion:reduce){.ll-study-flicker,.ll-flame,.ll-aegis,.ll-seat .ll-seat-initial,.ll-table h2,.ll-guess-panel,.ll-result,.ll-secret *{animation:none!important}.ll-app .ll-hand .ll-card{transition:none}}
+
+/* 关闭计数时只留角色名/点数，不用灰化或数字暗示余量。 */
+.ll-guesses[data-counts="false"] button>span{bottom:8px}
+.ll-guesses[data-counts="false"][data-numbers] button>span{padding-bottom:5px}

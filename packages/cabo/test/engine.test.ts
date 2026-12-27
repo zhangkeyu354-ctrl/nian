@@ -53,6 +53,24 @@ describe("开局", () => {
     expect(() => run(s, { type: "LOOK", actor: 0, idx: [0, 1] })).toThrow();
     expect(createCB(["甲", "乙", "丙"], { seed: 1, rules: { six: true } }).players[0].row.length).toBe(4);
   });
+  it.each([false, true])("开局查看位置公开、点数保密，确认后保留到开局完成（六张=%s）", (six) => {
+    let s = createCB(["甲", "乙"], { seed: 37, rules: { six } });
+    const chosen = six ? [0, 2, 5] : [1, 3];
+    expect(viewForCB(s, 1).players[0].openingLook).toEqual([]);
+    s = run(s, { type: "LOOK", actor: 0, idx: chosen });
+    for (const seat of [0, 1, -1]) {
+      const v = viewForCB(s, seat);
+      expect(v.players[0].openingLook).toEqual(chosen);
+      expect(v.players[0].row.every((x) => x.v === null)).toBe(true);
+      expect(v.peek.map((x) => x.idx)).toEqual(seat === 0 ? chosen : []);
+    }
+    s = run(s, { type: "READY", actor: 0 });
+    expect(viewForCB(s, 0).peek).toEqual([]);
+    expect(viewForCB(s, 1).players[0].openingLook).toEqual(chosen);
+    s = run(s, { type: "LOOK", actor: 1, idx: chosen }, { type: "READY", actor: 1 });
+    expect(s.phase).toBe("TURN");
+    expect(viewForCB(s, 0).players.every((p) => p.openingLook?.length === 0)).toBe(true);
+  });
   it("别人看不到我的暗牌点数", () => {
     const s = ready(createCB(["甲", "乙"], { seed: 5 }));
     expect(viewForCB(s, 1).players[0].row.every((x) => x.v === null)).toBe(true);

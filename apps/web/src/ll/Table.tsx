@@ -133,6 +133,7 @@ export function CourtTable({latest,busy:sending,send,error}:{latest:LLSnapshot;b
   const by=new Map<number,{left:number;names:string[]}>();for(const id of ids){const v=cardMeta(mode,people,id),x=by.get(v.value)??{left:0,names:[]};x.left+=Math.max(0,left.get(id)??0);x.names.push(v.name);by.set(v.value,x);}
   return [...by].sort((a,b)=>a[0]-b[0]);
  },[g,home,ids,mode,people]);
+ const showGuessCounts=s.showGuessCounts!==false;
  const leftOf=(c:number)=>unseen.find(([v])=>v===(mode==="premium"?c:value(c)))?.[1].left??0;
 
  const seatView=(i:number)=>{
@@ -169,7 +170,7 @@ export function CourtTable({latest,busy:sending,send,error}:{latest:LLSnapshot;b
     </div></div>
    <div className="ll-side">{g.exposed.length>0&&<div className="ll-exposed"><small>桌外明牌</small><span>{g.exposed.map((c,j)=><i key={j}><CardFace card={c} people={people} mode={mode} small/></i>)}</span></div>}</div>
   </div>
-  {!ended&&<div className="ll-unseen" role="img" aria-label={"还没现身的牌："+unseen.map(([v,x])=>v+" "+x.names.join("或")+" "+x.left+" 张").join("，")}><small>还没<br/>现身</small>{unseen.map(([v,x])=><span key={v} data-none={x.left===0||undefined} title={x.names.join("、")}><b>{v}</b><i>{"×"+x.left}</i></span>)}</div>}
+  {!ended&&showGuessCounts&&<div className="ll-unseen" role="img" aria-label={"还没现身的牌："+unseen.map(([v,x])=>v+" "+x.names.join("或")+" "+x.left+" 张").join("，")}><small>还没<br/>现身</small>{unseen.map(([v,x])=><span key={v} data-none={x.left===0||undefined} title={x.names.join("、")}><b>{v}</b><i>{"×"+x.left}</i></span>)}</div>}
 
   {ended?curtain&&<Result s={s} g={g} busy={busy} send={send} goal={goal} meta={meta}/>:<section className="ll-hand-area" data-testid="ll-hand" data-guessing={guessing||undefined}>
    {home&&g.seats[my]&&<div className="ll-self">{seatView(my)}<span className="ll-self-trail">{(g.seats[my]!.discard as number[]).length>0&&<><small>你出过</small>{(g.seats[my]!.discard as number[]).slice(-6).map((c,j)=><i key={j}>{value(c)}</i>)}</>}</span></div>}
@@ -184,8 +185,8 @@ export function CourtTable({latest,busy:sending,send,error}:{latest:LLSnapshot;b
    </div>:<div className="ll-observer"><span className="ll-empty-seal"/><b>{home?"你这轮已经退席":"你在旁观"}</b><span>{home?"看看谁能把信送到，下一轮再回来。":"等这局结束，请房主开下一局再入座。"}</span></div>}
    {guessing&&<div className="ll-guess-panel" role="group" aria-label={"猜"+chosen.map(i=>whom(s,i)).join("、")+"手里的牌"}>
      <header><b><Who s={s} i={chosen[0]!}/>手里是哪张？</b><button type="button" onClick={()=>{if(toPick.length>1){setTargets([]);setGuess(null);}else clear();cue("drop");}}>{toPick.length>1?"换个人":"换张牌"}</button></header>
-     <div className="ll-guesses" data-numbers={mode==="premium"||undefined}>{guesses.map(c=><button key={c} type="button" data-ll-guess={c} aria-pressed={guess===c} disabled={busy} data-none={leftOf(c)===0||undefined} onClick={()=>{setGuess(c);cue("pick");haptic("tap");}}>
-      {mode==="premium"?<><b>{c}</b><span>{unseen.find(([v])=>v===c)?.[1].names.join(" ")}</span></>:<><CourtPortrait rank={c as (typeof ranks)[number]}/><b>{value(c)}</b><span>{role(c)}</span></>}<i>{leftOf(c)?"剩 "+leftOf(c):"没了"}</i></button>)}</div>
+     <div className="ll-guesses" data-counts={showGuessCounts} data-numbers={mode==="premium"||undefined}>{guesses.map(c=><button key={c} type="button" data-ll-guess={c} aria-pressed={guess===c} disabled={busy} data-none={showGuessCounts&&leftOf(c)===0||undefined} onClick={()=>{setGuess(c);cue("pick");haptic("tap");}}>
+      {mode==="premium"?<><b>{c}</b><span>{unseen.find(([v])=>v===c)?.[1].names.join(" ")}</span></>:<><CourtPortrait rank={c as (typeof ranks)[number]}/><b>{value(c)}</b><span>{role(c)}</span></>}{showGuessCounts&&<i>{leftOf(c)?"剩 "+leftOf(c):"没了"}</i>}</button>)}</div>
     </div>}
    <div className="ll-workbench ll-controls">
     {error&&<p className="ll-inplace-error" role="alert">{error}</p>}
