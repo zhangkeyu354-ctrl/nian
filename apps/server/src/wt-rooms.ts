@@ -62,6 +62,18 @@ interface WTStoreOptions {
  * within the existing single-process Node service. No await occurs between check/write. */
 export class WTRoomStore {
   dispose = () => {};
+  /** Read-only statistics hooks, filled by attachWitchTown. Do not join IO rooms
+   * or change the existing presence/health/daily statistics semantics. */
+  statsBindingCode: (socketId: string) => string | undefined = () => undefined;
+  statsPlayingBindings: () => Array<{ code: string; socketId: string }> = () => [];
+  statsHasSeat(code: string, playerId: string, token: string) {
+    const tokenHash = hash(token);
+    return this.rooms.get(code)?.players.some(p => p.id === playerId && p.tokenHash === tokenHash) === true;
+  }
+  statsIsPlaying(code: string) {
+    const state = this.rooms.get(code)?.state;
+    return !!state && state.phase !== "over";
+  }
   private rooms = new Map<string, RoomFile>();
   private detached = new Map<string, number>();
   readonly connections = new Map<string, Map<string, number>>();
@@ -410,6 +422,14 @@ export function attachWitchTown(
     code => [...bindings.values()].some(b => b.code === code) || partyOwnsRoom(io, "wt", code),
     code => { reclaim.get(code)?.cancel(); reclaim.delete(code); },
   );
+  store.statsBindingCode = socketId => {
+    const b = bindings.get(socketId);
+    return b?.playerId && b.token && store.statsHasSeat(b.code, b.playerId, b.token) ? b.code : undefined;
+  };
+  store.statsPlayingBindings = () => [...bindings.keys()].flatMap(socketId => {
+    const code = store.statsBindingCode(socketId);
+    return code && store.statsIsPlaying(code) && io.sockets.sockets.has(socketId) ? [{ code, socketId }] : [];
+  });
   const rotate = (code: string, id: string, previous: string, saveParty?: (token: string) => void) => {
     if (!saveParty && partyOwnsRoom(io, "wt", code)) throw Error("请从房间认领座位");
     const token = store.rotateSeat(code, id, previous, saveParty);

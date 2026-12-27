@@ -56,7 +56,7 @@ export function SiteStatus() {
   // 新版服务器有 active（30 分钟内有操作的人数）和 playing（每个有人的房间）；旧版没有时退回 online
   const hasActive = typeof h?.active === "number";
   const active = hasActive ? Number(h.active) : online;
-  const live: { site: number; recent: number; playing: number } | null = h?.live ?? null;
+  const live: { site: number; recent: number; playing: number; activeTableDevices?: number } | null = h?.live ?? null;
   const people = typeof h?.people === "number" ? Number(h.people) : null;
   const games: Array<{ code: string; game: string; rooms: number; withPeople: number }> | null = Array.isArray(h?.games) ? h.games : null;
   const playing: Array<{ game: string; players: number; idleMinutes: number }> = h?.playing ?? [];
@@ -79,7 +79,8 @@ export function SiteStatus() {
           {live ? (
             <section className="status-live">
               <div><small>全站实时在线</small><b data-testid="live-site">{live.site}</b><span>正开着网站的设备，逛大厅的也算。近 5 分钟来过 {live.recent} 台</span></div>
-              <div><small>实时游戏中</small><b data-testid="live-playing">{live.playing}</b><span>坐在开了局的牌桌上，30 分钟内有人动过</span></div>
+              <div><small>实时游戏中</small><b data-testid="live-playing">{live.playing}</b><span>按设备去重：坐在开了局的牌桌上，30 分钟内有人动过</span></div>
+              {typeof live.activeTableDevices === "number" && <div className="status-live-participation"><small>活跃对局参与数（按设备×桌）</small><b data-testid="live-active-table-devices">{live.activeTableDevices}</b><span>只数进行中、30 分钟内有活动的牌桌。同设备同时玩两桌计 2 次，同桌多个页面只计 1 次；已识别的观战、等待、结算及派对房不计。缺少设备标识时为估算，部分旧游戏仅能确认牌桌连接，非实际人数。</span></div>}
             </section>
           ) : (
             <section className={`status-big ${active ? "busy" : "idle"}`}><b>{active}</b><span>{active ? "人正在玩" : "现在没人在玩"}</span></section>
