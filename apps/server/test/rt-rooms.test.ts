@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RichRoom } from "../src/rt-rooms.ts";
-import { MINIS, botAct, botMini, cleanAction, diff, isTable, patch, viewFor, waiting, leader, seatAt, teamOf, teamSeats, autoTable, tableWaits, type State } from "../../../packages/rich-town/src/index.ts";
+import { apply, MINIS, botAct, botMini, cleanAction, diff, isTable, patch, viewFor, waiting, leader, seatAt, teamOf, teamSeats, autoTable, tableWaits, type State } from "../../../packages/rich-town/src/index.ts";
 
 const dirs: string[] = [];
 afterEach(() => { vi.useRealTimers(); for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -125,4 +125,29 @@ it("随身载具商店默认关闭，房主开启后同步客人和游戏", () =
   expect(room.snap(P[1]!.token).settings.garage).toBe(true);
   expect(views[1]!.mode.garage).toBe(true);
   expect(()=>table(2,0,{garage:"yes"})).toThrow(/设置无效/);
+});
+
+it("自定义 200 轮覆盖短局预设，客人同步，第 200 轮结束才按总资产结算", () => {
+  const {room, P, views}=table(2,0,{end:"round",rounds:200});
+  expect(room.snap(P[1]!.token).settings.rounds).toBe(200);
+  expect(views[1]!.rounds).toBe(200);
+  const s=room.file.state!;
+  // 两人都跳过时，一条命令可以推进多轮，按引擎事件计数。
+  const rounds=new Set<number>([1]);
+  for (let step=0;!s.over && step<30000;step++){
+    expect(s.round).toBeLessThan(200);
+    const p=waiting(s)[0]!;
+    expect(apply(s,p,botAct(s,p))).toBeNull();
+    for(const e of s.ev) if(e.k==="round")rounds.add(Number(e.n));
+  }
+  expect(rounds.size).toBe(200);
+  expect(s.round).toBe(200);
+  expect(s.over).toBe(true);
+  expect(s.ev.find(e=>e.k==="over")?.rank).toEqual(leader(s));
+});
+it("轮数校验、预设与其他胜利模式互不干扰", () => {
+  for(const rounds of [0,-1,1.5,"200",1000])
+    expect(()=>table(2,0,{rounds})).toThrow(/轮数/);
+  for(const rounds of [1,999])expect(table(2,0,{rounds}).views[0]!.rounds).toBe(rounds);
+  for(const end of ["goal","knock"])expect(table(2,0,{end,rounds:200,len:"normal"}).views[0]!.rounds).toBe(65);
 });
