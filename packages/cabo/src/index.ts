@@ -550,7 +550,7 @@ export interface CBView {
   discard: number[];
   /** 弃牌堆顶那张的 id（动画用：从哪里飞过来） */
   topId: number | null;
-  players: { name: string; total: number; reset: boolean; ready: boolean; looked: boolean; row: ViewSlot[] }[];
+  players: { name: string; total: number; reset: boolean; ready: boolean; looked: boolean; /** 开局已查看的牌位（公开位置，不含点数） */ openingLook?: number[]; row: ViewSlot[] }[];
   /** 摸到的牌：本人看得到点数；从弃牌堆拿的所有人都看得到 */
   drawn: { id: number; from: "deck" | "discard"; v: number | null } | null;
   power: Power | null;
@@ -572,6 +572,7 @@ export function viewForCB(s: CBState, seat: number): CBView {
     deck: s.deck.length, discard: s.discard.slice(-6).map((c) => c.v), topId: s.discard.at(-1)?.id ?? null,
     players: s.players.map((p) => ({
       name: p.name, total: p.total, reset: p.reset, ready: p.ready, looked: p.looked.length > 0,
+      openingLook: s.phase === "LOOK" ? p.row.flatMap((x, idx) => p.looked.includes(x.c.id) ? [idx] : []) : [],
       row: p.row.map((x) => ({ id: x.c.id, up: x.up, v: x.up || open ? x.c.v : null })),
     })),
     drawn: s.drawn ? { id: s.drawn.c.id, from: s.drawn.from, v: s.drawn.from === "discard" || s.turn === seat ? s.drawn.c.v : null } : null,

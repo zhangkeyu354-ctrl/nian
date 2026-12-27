@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+  { id: "2026-12-27-cb-opening-eye", date: "2026-12-27", game: "卡波", title: "卡波：开局记牌也有小眼睛", text: "· 开局看牌时，其他玩家能看到你看过哪几个牌位，但看不到点数。所有人确认后标记消失。\n· 后续技能看牌的小眼睛保持不变。" },
   { id: "2026-12-27-rose", date: "2026-12-27", game: "血与刃的白蔷薇", title: "新游戏：血与刃的白蔷薇", text: "· 5–10 人的身份推理，一局 20 到 40 分钟，人不够能加电脑\n· 每人暗出一张牌，洗乱再翻开。白方要让白蔷薇平安现身，血刃要和她同一轮出牌\n· 金币交给谁，谁就发动自己的水晶，十二种水晶效果各不相同\n· 有配乐和音效，右上角能换成只留音效或静音\n分类：身份推理" },
   { id: "2026-12-27-rose-dev", dev: true, date: "2026-12-27", game: "血与刃的白蔷薇", title: "白蔷薇首版（Codex 做规则和联机，Claude 做画面、演出和声音）", text: "代号 rose。规则 packages/rose/game.ts，房间 apps/server/src/rose.ts，派对 party-adapters/rose.ts，画面 apps/web/src/rose。配乐和音效由 scripts/rose-sound.py 合成，起止点在 marks.ts。看图和整局检查用 scripts/rose-gallery.ts，说明见 docs/rose/README.md" },
   { id: "2026-12-27-jx-advanced", date: "2026-12-27", game: "JinxO", title: "JinxO：多了进阶题，想开再开", text: "· 有玩家喜欢偏门、难撞的题，之前拿掉的题里挑了 297 道回来\n· 房主开局前可以选：标准、混合（各一半）、进阶\n· 不选就是标准，和现在一样" },
