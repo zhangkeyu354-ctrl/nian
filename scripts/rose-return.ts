@@ -1,4 +1,5 @@
 import { chromium, type Page } from "playwright";
+const OUT = process.env.ROSE_SHOTS || "docs/rose/print";
 import { assertUiShot } from "./screenshot-check.ts";
 import assert from "node:assert/strict";
 const server = process.env.HALL_URL || "http://127.0.0.1:5173";
@@ -52,17 +53,17 @@ try {
         .catch(() => {});
       if (p === a) {
         await p.locator(".rose .rform .primary").waitFor();
-        await assertUiShot(p, "docs/rose/rework/party-ready.png");
+        await assertUiShot(p, OUT + "/party-ready.png");
         await p.locator(".rose .rform .primary").click();
       }
       await p.locator(".rose .rboard").waitFor();
     }),
   );
-  await assertUiShot(a, "docs/rose/rework/party-night.png");
+  await assertUiShot(a, OUT + "/party-night.png");
   await Promise.all([a, c].map(press));
   await a.locator(".rh").waitFor();
-  await assertUiShot(a, "docs/rose/rework/party-hand.png");
-  await assertUiShot(c, "docs/rose/rework/party-desktop.png");
+  await assertUiShot(a, OUT + "/party-hand.png");
+  await assertUiShot(c, OUT + "/party-desktop.png");
   for (let k = 0; k < 220; k++) {
     if (
       (await a.locator(".finished").count()) ||

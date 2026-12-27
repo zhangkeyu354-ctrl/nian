@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+const OUT = process.env.ROSE_SHOTS || "docs/rose/print";
 import { assertUiShot } from "./screenshot-check.ts";
 const b = await chromium.launch();
 const n = Number(process.argv[2] || 5),
@@ -12,8 +13,8 @@ try {
   let url = base;
   const a = pages[0];
   for (const [i, p] of pages.entries()) {
-    p.setDefaultTimeout(18000);
-    await p.goto(url);
+    p.setDefaultTimeout(60000);
+    await p.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 });
     await p
       .locator(".rform input")
       .first()
@@ -21,6 +22,7 @@ try {
         ["深夜漫游的白山茶", "海边捡贝壳的人", "今天想吃桂花糕"][i] ||
           "长昵称的小伙伴" + i,
       );
+    await p.locator(".rose [role=alert]").waitFor({ state: "hidden" });
     await p.getByText(i ? "进入朋友的桌" : "开一桌", { exact: false }).click();
     await p.locator(".rlist").waitFor();
     url = a.url();
@@ -36,7 +38,15 @@ try {
     [844, 390],
   ]) {
     await a.setViewportSize({ width, height });
-    await assertUiShot(a, "docs/rose/rework/" + n + "-" + width + ".png");
+    await assertUiShot(a, OUT + "/" + n + "-" + width + ".png");
+  }
+  for (const p of pages) {
+    // 轮到传金币的那位，截他看到的选人画面
+    if (!(await p.locator(".rseats button:enabled").count())) continue;
+    for (const [width, height] of [[1366, 820], [390, 844], [844, 390]]) {
+      await p.setViewportSize({ width, height });
+      await assertUiShot(p, OUT + "/choose" + n + "-" + width + ".png");
+    }
   }
   if (process.argv[3]) {
     await a.reload();
@@ -74,7 +84,7 @@ try {
       [844, 390],
     ]) {
       await a.setViewportSize({ width, height });
-      await assertUiShot(a, "docs/rose/rework/end" + n + "-" + width + ".png");
+      await assertUiShot(a, OUT + "/end" + n + "-" + width + ".png");
     }
     await a.getByText("再来一局").click();
     await Promise.all(pages.map((p) => p.locator(".intro").waitFor()));

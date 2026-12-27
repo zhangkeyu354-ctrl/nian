@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, type CSSProperties } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
   names,
@@ -42,7 +42,12 @@ type Room = {
   code: string;
   chat: string[];
 };
-const art = (i: number | string) => "/assets/rose/" + i + ".svg";
+const faces = ["rose", "bishop", "believer", "great", "twin", "dark", "ghost"];
+const art = (i: number | string) =>
+  "/assets/rose/" + (typeof i === "number" ? faces[i] : i) + ".webp";
+// 宾客面具只按座号发，和身份无关
+const guest = (i: number) => art("mask" + i);
+const winner = (side?: string) => art(side === "白方" ? 0 : 5);
 
 function Card({ id }: { id: number }) {
   return (
@@ -74,13 +79,13 @@ function Rules() {
         <>
           <h2>谁在等白蔷薇？</h2>
           <div className="rgoal">
-            <img src={art(7)} alt="" />
+            <img src={art(0)} alt="" />
             <p>
               <b>白方</b>　让白蔷薇安全现身，并让献祭数达标。
             </p>
           </div>
           <div className="rgoal">
-            <img src={art(8)} alt="" />
+            <img src={art(5)} alt="" />
             <p>
               <b>血刃</b>　与白蔷薇同轮出牌，或让死亡数达标。
             </p>
@@ -362,7 +367,7 @@ export default function Rose({
     </>
   );
   const hand = v && own && (
-    <div className="rh" data-can-play={!!(turn && play)}>
+    <div className="rh" data-can-play={!!(turn && play)} data-count={own.hand.length}>
       {own.hand.map((id, k) => (
         <button
           key={k}
@@ -374,7 +379,7 @@ export default function Rose({
         >
           {hidden ? (
             <>
-              <img src={art(9)} alt="" />
+              <img src={art("back")} alt="" />
               <strong>翻开</strong>
             </>
           ) : (
@@ -417,62 +422,70 @@ export default function Rose({
           : who(focus);
   const target =
     phase === "传金币" || phase === "指定换牌" || (phase === "施法" && m !== 6);
+  // 自己总在桌子下方，左手边的人排在左边，和水晶 3、4、8 说的邻座一致
   function place(i: number) {
-    const top = Math.ceil((n - 2) / 2),
-      bottom = n - 2 - top;
-    if (i === top || i === n - 1)
-      return { left: i === top ? "91%" : "9%", top: "50%" };
-    const first = i < top;
-    const x = first ? (i + 0.5) / top : 1 - (i - top - 0.5) / bottom;
-    return { left: 6 + x * 88 + "%", top: first ? "12%" : "88%" };
+    const a = Math.PI * (0.5 + (2 * (i - Math.max(me, 0) + n)) / n);
+    return { "--cx": Math.cos(a).toFixed(4), "--cy": Math.sin(a).toFixed(4) } as CSSProperties;
   }
-  function marks(value:number,goal:number){
-    return <em aria-hidden="true">{Array.from({length:goal},(_,j)=><i key={j} className={j<value?'lit':''}/>)}</em>
-  }
+  const track = (label: string, value: number, goal: number, kind: string) => (
+    <div className={"rtrack " + kind} aria-label={`${label} ${value}/${goal}`}>
+      <b>
+        {label}
+        <span>
+          {value}/{goal}
+        </span>
+      </b>
+      <em aria-hidden="true">
+        {Array.from({ length: goal }, (_, j) => (
+          <i key={j} className={j < value ? "lit" : ""} />
+        ))}
+      </em>
+    </div>
+  );
   const table = v && (
     <div className="rseats" data-size={n} data-coin={v.coin}>
-      {v.players.map((p, i) => (
-        <button
-          key={i}
-          data-holder={i === v.coin}
-          style={place(i)}
-          title={who(i)}
-          disabled={!target || !v.options.includes(i)}
-          onClick={() => select(i)}
-          className={(p.acting ? "acting " : "") + (i === me ? "my" : "")}
-        >
-          <u>{i+1}</u><b>
-            {i === me ? "我" : r?.people[i].name}
-          </b>
-          <span>
-            {!r?.people[i].connected ? (
-              "离线"
-            ) : (
-              <>
-                <i className="fan" aria-label={"手牌" + p.count + "张"}>
-                  {Array.from({ length: p.count }, (_, k) => (
-                    <i key={k} />
-                  ))}
-                  {!p.count && "空"}
-                </i>
-                {p.status === "已出" ? (
-                  <img src={art(9)} alt="已出牌" />
-                ) : (
-                  p.status ||
-                  (v.targets.includes(i)
-                    ? "指定"
-                    : p.crystal
-                      ? "◆" + p.crystal
-                      : "◇")
-                )}
-              </>
-            )}
-          </span>
-        </button>
-      ))}
+      {v.players.map((p, i) => {
+        const away = !r?.people[i].connected;
+        return (
+          <button
+            key={i}
+            data-holder={i === v.coin}
+            style={place(i)}
+            title={who(i)}
+            aria-label={`${who(i)}，手牌${p.count}张${away ? "，离线" : p.status ? "，" + p.status : ""}${p.crystal ? "，水晶" + p.crystal : ""}${i === v.coin ? "，持有金币" : ""}`}
+            disabled={!target || !v.options.includes(i)}
+            onClick={() => select(i)}
+            className={
+              (p.acting ? "acting " : "") +
+              (i === me ? "my " : "") +
+              (away ? "away " : "") +
+              (v.targets.includes(i) ? "aimed" : "")
+            }
+          >
+            <span className="crest">
+              <img src={guest(i)} alt="" />
+              <u>{i + 1}</u>
+              {p.status === "已出" && (
+                <img className="laid" src={art("back")} alt="" />
+              )}
+              {p.crystal ? <q>{p.crystal}</q> : null}
+            </span>
+            <b>{i === me ? "我" : r?.people[i].name}</b>
+            <span className="fan" aria-hidden="true">
+              {away
+                ? "离线"
+                : p.status && p.status !== "已出"
+                  ? p.status
+                  : p.count
+                    ? Array.from({ length: p.count }, (_, k) => <i key={k} />)
+                    : "空手"}
+            </span>
+          </button>
+        );
+      })}
       <img
         className="token"
-        src={art("seal")}
+        src={art("coin")}
         alt={"金币在" + who(v.coin)}
         style={place(v.coin)}
       />
@@ -548,11 +561,11 @@ export default function Rose({
   );
   const result = last && (
     <>
-      <div className="rflip">
+      <div className="rflip" data-count={last.cards.length}>
         {m !== 2 && last.cards.length > 0 && (
           <div className="rshuffle" aria-hidden="true">
             {[0, 1, 2].map((i) => (
-              <img key={i} src={art(9)} />
+              <img key={i} src={art("back")} />
             ))}
           </div>
         )}
@@ -587,20 +600,16 @@ export default function Rose({
       {scene && !skip && (
         <div key={scene} className="theatre" data-event={scene}>
           <div>
-            <img
-              src={art(
-                scene === "终幕"
-                  ? v?.win === "白方"
-                    ? 7
-                    : 8
-                  : scene === "献祭达标"
-                    ? 2
-                    : 0,
-              )}
-              alt=""
-            />
-            {scene === "白蔷薇遇刺" && (
-              <img className="knife" src={art(8)} alt="" />
+            {scene === "白蔷薇遇刺" ? (
+              <div className="slashed">
+                <img src={art(0)} alt="" />
+                <img src={art(0)} alt="" />
+              </div>
+            ) : (
+              <img
+                src={scene === "终幕" ? winner(v?.win) : art(scene === "献祭达标" ? 1 : 0)}
+                alt=""
+              />
             )}
             <strong>{scene === "终幕" ? v?.win + "获胜" : scene}</strong>
           </div>
@@ -632,9 +641,7 @@ export default function Rose({
         <section className={r ? "rentry waiting" : "rentry"}>
           <div className="rposter">
             <div className="rstage" aria-hidden="true">
-              {["sky", "left", "right", "bloom"].map((layer) => (
-                <img key={layer} className={layer} src={art(layer)} />
-              ))}
+              <img src={art("key")} />
               {[0, 1, 2, 3, 4, 5].map((i) => (
                 <i
                   key={i}
@@ -744,185 +751,158 @@ export default function Rose({
             (end ? "finished" : night ? "intro" : reveal ? "reveal" : "")
           }
         >
-          <aside>
+          {!night && (
             <div
               className="rscore"
               key={phase + String(round)}
               style={{ animationDelay: duration + "s" }}
             >
-              <b>
-                献祭 {v.given}/{boards[n - 5][0]}{marks(v.given,boards[n-5][0])}
-              </b>
-              <span>{v.safe ? "花已安全" : "花未安全"}</span>
-              <b>
-                死亡 {v.dead}/{boards[n - 5][1]}{marks(v.dead,boards[n-5][1])}
-              </b>
+              {track("献祭", v.given, boards[n - 5][0], "given")}
+              <span className={v.safe ? "rsafe on" : "rsafe"}>
+                <img src={art("bloom")} alt="" />
+                {v.safe ? "花已安全" : "花未安全"}
+              </span>
+              {track("死亡", v.dead, boards[n - 5][1], "dead")}
             </div>
-            {!end ? (
-              table
-            ) : (
-              <div className="rsummary">
-                <img src={art(v.win === "白方" ? 7 : 8)} alt="" />
-                {v.reason}
-              </div>
-            )}
-          </aside>
-          <article key={round + v.phase}>
-            <small>
-              {night
-                ? "请保持安静"
-                : end
-                  ? "终 幕"
-                  : "第 " +
-                    round +
-                    " / " +
-                    n +
-                    " 轮　·　" +
-                    (turn && !reveal ? "轮到你了" : phase)}
-            </small>
-            {night || end ? (
-              <img
-                className="rportrait"
-                src={art(
-                  night ? (hidden ? 9 : v.own.role) : v.win === "白方" ? 7 : 8,
-                )}
-              />
-            ) : (
-              !reveal && (
-                <div className={phase === "传金币" ? "rcoin" : "rgem"}>
-                  {phase === "传金币" ? (
-                    <img src={art("seal")} alt="金币" />
-                  ) : (
-                    m
-                  )}
-                </div>
-              )
-            )}
-            {phase === "暗出" && (
-              <div className="rbacks">
-                {v.players
-                  .filter((p) => p.status === "已出")
-                  .map((_, k) => (
-                    <img key={k} src={art(9)} alt="暗牌" />
-                  ))}
-              </div>
-            )}
-            <h2 aria-live="polite">{title}</h2>
-            {night ? (
-              hidden ? (
-                <button className="primary" onClick={() => hide(false)}>
-                  查看我的身份
-                </button>
-              ) : (
-                secret
-              )
-            ) : end ? (
-              <p className="rreason">{v.reason}</p>
-            ) : reveal ? (
-              result
-            ) : (
-              <p>
-                {phase === "传金币"
-                  ? "把金币交给还没用过水晶的其他人"
-                  : v.coin + 1 + " 号发动 · " + magic[m]}
-              </p>
-            )}
-            {!night && !end && !reveal && (
-              <div className="trail" aria-label="水晶使用顺序">
-                {v.players.map((_, i) => (
-                  <i key={i}>
-                    {v.history[i]?.crystal ??
-                      (i === v.history.length && m && phase !== "传金币"
-                        ? m
-                        : "·")}
-                  </i>
-                ))}
-              </div>
-            )}
-            {target && turn && <p className="rtip">点金色座位，再确认人选</p>}
-            {r.assistant === me && offline >= 0 && (
-              <button onClick={() => show("代走")}>
-                {offline + 1}号离线 · 电脑代走
-              </button>
-            )}
-            {night && hidden
-              ? null
-              : turn
-                ? options
-                : (night || reveal) && <p>等其他人确认…</p>}
-            {end && (
-              <>
-                <div className="finalRound">
-                  <b>决胜轮 · 第 {last?.round} 轮</b>
-                  <p>{v.reason}</p>
-                  <span>
-                    {last?.cards.map((c) => names[c.card]).join(" · ") ||
-                      "全员过牌"}
-                  </span>
-                  <p>
-                    献祭 +{last?.given}　死亡 +{last?.dead}
-                  </p>
-                </div>
-                <div className="rcast">
-                  {v.players.map((p, i) => (
-                    <div key={i}>
-                      <img src={art(p.role)} />
-                      <span>
-                        {i + 1} {names[p.role]}
-                      </span>
-                      <b>{i === me ? "我" : r.people[i].name}</b>
+          )}
+          <div className="rfelt">
+            {!night && !end && !reveal && table}
+            <article key={round + v.phase}>
+              {night ? (
+                <>
+                  <button
+                    className="rflipme"
+                    aria-label={hidden ? "翻开身份牌" : "扣住身份牌"}
+                    onClick={() => hide(!hidden)}
+                  >
+                    <img src={art(hidden ? "back" : v.own.role)} alt="" />
+                  </button>
+                  <div className="rsecret">
+                    <small>夜幕降临 · 请保持安静</small>
+                    {hidden ? (
+                      <button className="primary" onClick={() => hide(false)}>
+                        查看我的身份
+                      </button>
+                    ) : (
+                      <>
+                        {secret}
+                        {turn ? options : <p>等其他人确认…</p>}
+                      </>
+                    )}
+                  </div>
+                </>
+              ) : end ? (
+                <>
+                  <div className="rhero">
+                    <img src={winner(v.win)} alt="" />
+                    <div>
+                      <small>终幕 · 第 {last?.round} 轮决胜</small>
+                      <h2 aria-live="polite">{title}</h2>
+                      <p>{v.reason}</p>
                     </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </article>
-          <footer>
-            {end && <p>你的阵营 · {blood(v.own.role) ? "血刃" : "白方"}</p>}
-            {end && !partyCode && !me && (
-              <button className="primary" onClick={() => send("start")}>
-                再来一局
-              </button>
-            )}
-            {(night || end || reveal) && (
-              <div className="rledger">
-                <h3>水晶轨迹</h3>
-                {v.history.map((h) => (
-                  <p key={h.round}>
-                    {h.round}　{h.coin + 1} 号 · 水晶 {h.crystal}
-                  </p>
-                ))}
-                {!last && <p>还没有揭牌</p>}
-              </div>
-            )}
-            {!night && !end && !reveal && (
-              <>
-                <div className="rline">
-                  <button onClick={() => hide(!hidden)}>
-                    {hidden ? "翻开手牌" : "扣住手牌"}
-                  </button>
-                  <button onClick={() => show("身份")}>
-                    {own?.peek ? "身份与线索 •" : "查看身份"}
-                  </button>
-                </div>
-                {hand}
-              </>
-            )}
-            <div className="rline">
-              <button onClick={() => show("记录")}>回合记录</button>
-              {!partyCode && (
-                <button
-                  disabled={night}
-                  onClick={() => {
-                    show("讨论");
-                    read(r.chat.at(-1) || "");
-                  }}
-                >
-                  讨论{r.chat.length && seen !== r.chat.at(-1) ? " •" : ""}
+                  </div>
+                  <div className="finalRound">
+                    <div>
+                      {last?.cards.map((c, k) => (
+                        <img key={k} src={art(c.card)} alt={names[c.card]} />
+                      ))}
+                      {!last?.cards.length && "全员过牌"}
+                    </div>
+                    <p>
+                      决胜轮　献祭 +{last?.given}　死亡 +{last?.dead}
+                    </p>
+                  </div>
+                  <div className="rcast" data-size={n}>
+                    {v.players.map((p, i) => (
+                      <div
+                        key={i}
+                        className={blood(p.role) ? "blade" : ""}
+                        style={{ animationDelay: i * 0.05 + "s" }}
+                      >
+                        <img src={art(p.role)} alt="" />
+                        <span>{names[p.role]}</span>
+                        <b>
+                          {i + 1} {i === me ? "我" : r.people[i].name}
+                        </b>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <small>
+                    第 {round}/{n} 轮 · {turn && !reveal ? "轮到你了" : phase}
+                  </small>
+                  {!reveal && (
+                    <div className={phase === "传金币" ? "rcoin" : "rgem"}>
+                      <img src={art(phase === "传金币" ? "coin" : "crystal")} alt="" />
+                      {phase !== "传金币" && <b>{m}</b>}
+                    </div>
+                  )}
+                  <h2 aria-live="polite">{title}</h2>
+                  {reveal ? (
+                    result
+                  ) : (
+                    <p>
+                      {phase === "传金币"
+                        ? turn
+                          ? "点一位发光的宾客"
+                          : "正在挑选下一位"
+                        : magic[m]}
+                    </p>
+                  )}
+                  {target && turn && phase !== "传金币" && (
+                    <p className="rtip">点一位发光的宾客</p>
+                  )}
+                  {turn ? options : reveal && <p>等其他人确认…</p>}
+                </>
+              )}
+              {!end && r.assistant === me && offline >= 0 && (
+                <button onClick={() => show("代走")}>
+                  {offline + 1}号离线 · 电脑代走
                 </button>
               )}
-            </div>
-          </footer>
+            </article>
+          </div>
+          {!night && (
+            <footer>
+              {!end && hand}
+              {end && (
+                <p>
+                  你是{names[v.own.role]} ·{" "}
+                  {(blood(v.own.role) ? "血刃" : "白方") === v.win ? "你赢了" : "你输了"}
+                </p>
+              )}
+              {end && !partyCode && !me && (
+                <button className="primary" onClick={() => send("start")}>
+                  再来一局
+                </button>
+              )}
+              <div className="rline">
+                {!end && (
+                  <>
+                    <button onClick={() => hide(!hidden)}>
+                      {hidden ? "翻开" : "扣牌"}
+                    </button>
+                    <button onClick={() => show("身份")}>
+                      {own?.peek ? "线索 •" : "身份"}
+                    </button>
+                  </>
+                )}
+                <button onClick={() => show("记录")}>记录</button>
+                {!partyCode && (
+                  <button
+                    onClick={() => {
+                      show("讨论");
+                      read(r.chat.at(-1) || "");
+                    }}
+                  >
+                    讨论{r.chat.length && seen !== r.chat.at(-1) ? " •" : ""}
+                  </button>
+                )}
+              </div>
+            </footer>
+          )}
         </section>
       )}
       {(modal || pick !== null) && (
