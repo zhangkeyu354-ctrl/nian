@@ -218,7 +218,7 @@ export default function Rose({
     o.start();
     o.stop(a.currentTime + 0.25);
   }
-  function send(type: string, x?: number) {
+  function send(type: string, x?: number, again = false) {
     const s = socket.current;
     if (!s?.connected) return error("等待重新连接");
     error("");
@@ -231,11 +231,14 @@ export default function Rose({
         name,
         code: key,
         token: localStorage.getItem("rose-" + key),
-        v: r?.v,
+        v: type === "start" ? room.current?.v : r?.v,
         x,
         text: msg,
       },
       (e: unknown, res: any) => {
+        // 点开始的同时刚好有人入座，版本会差一步，等新名单到了自动再点一次
+        if (type === "start" && !again && /已更新/.test(res?.error || ""))
+          return void setTimeout(() => send("start", undefined, true), 400);
         if (e || res?.error) return error(res?.error || "连接超时");
         if (res.code) {
           localStorage.setItem("rose-name", name);
@@ -572,7 +575,13 @@ export default function Rose({
         {last.cards.map((c, j) => (
           <div
             className={
-              c.card === 0 ? "rose-card" : blood(c.card) ? "blade-card" : ""
+              c.card === 0
+                ? "rose-card"
+                : c.card === 6
+                  ? "ghost-card"
+                  : blood(c.card)
+                    ? "blade-card"
+                    : ""
             }
             style={{ animationDelay: (m === 2 ? 0 : 0.42) + j * 0.12 + "s" }}
             key={j}
@@ -659,7 +668,9 @@ export default function Rose({
             <small>BLADES　&　ROSE</small>
           </div>
           <div className="rform">
-            {!r ? (
+            {!r && partyCode ? (
+              <h2>正在入席…</h2>
+            ) : !r ? (
               <>
                 <p>
                   每个人都可能藏着刀。让白蔷薇平安现身，或猜中她出牌的那一轮。
@@ -673,7 +684,7 @@ export default function Rose({
                     onChange={(e) => setName(e.target.value)}
                   />
                 </label>
-                <button className="primary" onClick={() => send("create")}>
+                <button className="primary" disabled={!online} onClick={() => send("create")}>
                   开一桌 · 5–10 人
                 </button>
                 <div className="rline">
@@ -683,7 +694,7 @@ export default function Rose({
                     maxLength={4}
                     onChange={(e) => setCode(e.target.value.toUpperCase())}
                   />
-                  <button onClick={() => send("join")}>进入朋友的桌</button>
+                  <button disabled={!online} onClick={() => send("join")}>进入朋友的桌</button>
                 </div>
               </>
             ) : (
@@ -727,7 +738,7 @@ export default function Rose({
                       <button onClick={() => send("bot")}>＋ 加电脑陪练</button>
                     )}
                     <button
-                      disabled={n < 5}
+                      disabled={n < 5 || !online}
                       className="primary"
                       onClick={() => send("start")}
                     >

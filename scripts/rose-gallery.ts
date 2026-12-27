@@ -97,7 +97,7 @@ try {
         await p.getByText("扣牌", { exact: true }).click();
         await shots("hidden");
         await p.getByText("翻开", { exact: true }).first().click();
-        await p.getByText("身份", { exact: true }).click();
+        await p.locator("footer .rline").getByText(/^(身份|线索)/).click();
         await shots("identity");
         await p.locator(".rclose").click();
         await p.reload({ waitUntil: "domcontentloaded" });

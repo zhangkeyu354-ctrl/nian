@@ -74,7 +74,7 @@
     radial-gradient(circle at 100% 100%, #0000 var(--bite), #000 calc(var(--bite) + 0.6px)) 100% 100%/60% 60% no-repeat;
 }
 .rose button::after { inset: 1.5px; background: var(--face); }
-.rose button:enabled:active { transform: translateY(2px); }
+.rose button:enabled:active { filter: brightness(0.85); }
 .rose button:disabled { cursor: default; opacity: 1; }
 @media (hover: hover) { .rose button:enabled:hover { filter: brightness(1.14); } }
 .rose button:focus-visible { outline: 3px solid var(--lit); outline-offset: 2px; }
@@ -613,4 +613,63 @@
 @media (prefers-reduced-motion: reduce) {
   .rose *, .rose *::before, .rose *::after { animation: none !important; transition: none !important; }
   .rose .rshuffle, .rose .rush, .theatre, .rstage i { display: none; }
+}
+
+/* 手机精简版：小尺寸下花纹会糊成一片，所以只留桌布、面具、名字；颜色只给正在行动的人 */
+@media (max-width: 700px), (max-height: 600px) {
+  .rfelt::before { background: radial-gradient(#5a2030, #3a1722 78%); inset: 4px 8px; border: 1px solid #d69a5266; border-radius: 28px; }
+  .intro .rfelt::before, .finished .rfelt::before { display: none; }
+  .reveal .rfelt::before { opacity: 1; }
+
+  .rose header { background: none; border: 0; }
+  .rscore { padding-block: 0 6px; }
+  .rtrack em, .rsafe img { display: none; }
+  .rtrack b, .rtrack.dead b { font-size: 14px; }
+  .rsafe { font-size: 14px; }
+
+  .rseats { --crest: clamp(34px, min(12.4cqw, 11.4cqh), 60px); }
+  .crest > img:first-child { box-shadow: none; filter: grayscale(1) sepia(0.3) brightness(0.95) contrast(0.78); }
+  .crest u { left: -12%; top: -6%; background: var(--ink); box-shadow: none; font-size: calc(var(--crest) * 0.26); }
+  .rseats b { margin-top: 4px; padding: 0 4px; background: none; font-weight: 600; color: #ffecc8cc; }
+  .rseats .my b { background: none; color: var(--paper); }
+  .fan { min-height: 0; margin-top: 3px; gap: 3px; text-shadow: none; }
+  .rose .rseats .fan i { width: 5px; min-width: 0; height: 5px; border: 0; border-radius: 50%; margin: 0; rotate: none; background: #ffecc899; }
+  .crest .laid { right: -18%; top: -4%; width: 32%; border-width: 1px; object-position: 50% 50%; content: linear-gradient(var(--red), var(--red)); box-shadow: none; }
+  .crest q { background: #7d2434; }
+  .rose .rseats button::after { display: none; }
+  .rseats .acting .crest > img:first-child, .rseats button:enabled .crest > img:first-child { filter: none; }
+  .rseats .acting .crest > img:first-child { box-shadow: 0 0 0 3px var(--lit); }
+  .rseats .acting u { background: var(--red); }
+  .rseats .acting b { background: none; color: var(--lit); font-weight: 800; }
+  .rseats button:enabled .crest > img:first-child { box-shadow: 0 0 0 2px var(--lit); animation: none; }
+  .rseats button:enabled b { background: none; color: var(--paper); }
+  .rseats .aimed .crest > img:first-child { filter: none; box-shadow: 0 0 0 3px var(--red); }
+  .token { filter: none; margin-top: calc(var(--crest) * -0.2); }
+
+  .rcoin { display: none; }
+  .rgem img { display: none; }
+  .rgem { width: clamp(34px, 10cqh, 46px); background: var(--red); clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+  .rgem b { font-size: 21px; text-shadow: none; }
+
+  .rose .rh button { box-shadow: 0 4px 10px #0007; margin: 0 4px; filter: brightness(0.62); }
+  .rose .rh button:nth-child(n) { rotate: none; translate: none; }
+  .rh button img { border-width: 2px; }
+  .rose .rh strong { inset: auto 2px 1px; }
+  .rflip[data-count="4"] { --w: min(30cqw, 20cqh); }
+  .rose .rh[data-can-play="true"] button { filter: none; box-shadow: 0 0 0 2px var(--lit) !important; }
+  .rboard:not(.finished) footer .rline button { min-height: 40px; color: #ffecc8cc; font-size: 15px; }
+  .rboard:not(.finished) footer .rline button::before, .rboard:not(.finished) footer .rline button::after { display: none; }
+
+  /* 小牌只看脸 */
+  .rflip > div:not(.rshuffle) { overflow: hidden; border-width: 2px; box-shadow: none; }
+  .rflip > div:not(.rshuffle)::before { border-width: 0; inset: 0; }
+  .rflip > div:not(.rshuffle) > img, .rcast img { transform-origin: 50% 22%; }
+  .rflip:not([data-count="1"], [data-count="2"], [data-count="3"]) > div:not(.rshuffle) > img { transform: scale(1.75); transform-origin: 56% 14%; }
+  .rflip strong { background: var(--ink); padding: 4px 0; }
+  .rflip .ghost-card { opacity: 0.5; }
+  .rose .primary { filter: none; --edge: var(--red); --face: var(--red); }
+
+  .finalRound > div { display: none; }
+  .rcast img { border-width: 0 0 3px; }
+  .rhero { border: 0; }
 }
