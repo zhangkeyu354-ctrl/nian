@@ -1,0 +1,30 @@
+#menu{top:48px}#menu article{padding-top:10px}
+#menu article h1{font-size:29px;margin:6px 0 12px}
+#menu article p{margin:2px 0 12px;font-size:15px}
+#menu label{font-size:20px}select{max-width:65%;font-size:17px}
+#menu .row button{flex:auto;min-width:0}
+#menu .guests{gap:5px;margin:8px 0}
+.guests div{min-width:0}.guests span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.guests img{width:min(13vw,55px)}
+button{cursor:pointer}
+.plain,summary{font:18px var(--hand);min-height:44px;cursor:pointer;border:0;background:none;color:var(--ink)}
+summary{line-height:44px}
+#msg:not(:empty){position:absolute;left:50%;top:48px;transform:translateX(-50%);background:var(--ink);color:var(--paper);z-index:95;padding:6px 12px;width:max-content;max-width:92%;font-size:15px}
+#p .btn{font-size:clamp(16px,5.3vw,23px);white-space:normal;overflow-wrap:anywhere;min-height:48px}
+#p .st{font-size:clamp(17px,5.3vw,23px)}
+#p .targets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.targets button{overflow:hidden;text-overflow:ellipsis;padding:3px}
+#clock{font:15px var(--hand);position:absolute;right:12px;top:50px;z-index:60}
+.name{max-width:74px}.name,.guests span{font-family:system-ui,sans-serif}
+#say{max-width:96vw;font-size:clamp(22px,6vw,36px)}
+#t[data-set=pop]{--cloth:#ffb3cd;--cloth2:#ea93b7;--back:#12946a;--back2:#087851;--shade:131,40,60;background-color:var(--cloth)}
+#t[data-set=incognito]{--cloth:#ff8a63;--cloth2:#ef704a;--back:#3f7be8;--back2:#2961bf;--shade:128,42,16;background-color:var(--cloth)}
+.bk[data-set=pop]{--back:#12946a;--back2:#087851}.bk[data-set=incognito]{--back:#3f7be8;--back2:#2961bf}
+.bk{box-shadow:0 2px var(--back2),0 5px 5px rgba(var(--shade),.3)}
+#t[data-set=pop],#t[data-set=incognito]{background-image:url(cloth.png),repeating-linear-gradient(90deg,transparent 0 58px,#fff3dd30 58px 116px)}
+#rules a{color:inherit}
+@media(max-width:450px){.seat .name{max-width:66px}#p .targets .btn{font-size:15px}#end h1{font-size:30px}}
+@media(max-height:500px){#end.on{justify-content:flex-start}#p .targets{grid-template-columns:repeat(3,minmax(0,1fr))}#p .targets .btn{font-size:16px}}
+#menu input{width:100%;display:block;margin:10px 0}
+#p .st time{font:15px system-ui;float:right}
+#bs{display:block!important}
