@@ -71,6 +71,11 @@ try {
   for (let step = 0; step < 400; step++) {
     if (await p.locator(".finished").count()) break;
     const phase = await p.locator(".rboard article > small").first().innerText().catch(() => "");
+    // 点牌的瞬间刚好换了阶段，会变成打开看牌窗口，关掉继续
+    if ((await p.locator(".rshade").count()) && !(await p.locator(".rshade .primary").count())) {
+      await p.locator(".rclose").click({ timeout: 3000 }).catch(() => {});
+      continue;
+    }
     if (await p.locator(".reveal .ropts button").count()) {
       const cards = await p.locator(".rflip > div:not(.rshuffle)").count();
       if (await p.locator(".rflip .rose-card").count()) {

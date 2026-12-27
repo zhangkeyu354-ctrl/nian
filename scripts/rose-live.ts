@@ -55,16 +55,21 @@ try {
     await a.waitForTimeout(900);
     await pages[1].context().setOffline(false);
     await pages[1].locator(".rose [role=alert]").waitFor({ state: "hidden" });
+    // 十个网页同时在动，点的瞬间按钮可能已换掉，下一圈再点
     for (let k = 0; k < 220; k++) {
       if (await a.locator(".finished").count()) break;
       for (const p of pages) {
-        if(await p.locator('.rshade .primary').count()){await p.locator('.rshade .primary').click();continue}
+        if ((await p.locator(".rshade").count()) && !(await p.locator(".rshade .primary").count())) {
+          await p.locator(".rclose").click({ timeout: 3000 }).catch(() => {});
+          continue;
+        }
+        if(await p.locator('.rshade .primary').count()){await p.locator('.rshade .primary').click({ timeout: 3000 }).catch(() => {});continue}
 
         if (
           (await p.locator(".rh[data-can-play=true] button").count()) &&
           !(await p.locator(".rshade").count())
         ) {
-          await p.locator(".rh button").first().click();
+          await p.locator(".rh button").first().click({ timeout: 3000 }).catch(() => {});
           continue;
         }
         const el = p
@@ -72,7 +77,7 @@ try {
             ".rshade .primary, .rseats button:enabled, .rh[data-can-play=true] button, .ropts button",
           )
           .first();
-        if (await el.isVisible()) await el.click({ timeout: 3000 });
+        if (await el.isVisible()) await el.click({ timeout: 3000 }).catch(() => {});
       }
       await a.waitForTimeout(140);
     }
