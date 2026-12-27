@@ -1,0 +1,4 @@
+title.woff2 是 Noto Serif SC（思源宋体）的子集，按 SIL Open Font License 1.1 使用。
+Copyright 2017-2024 The Noto Project Authors (https://github.com/notofonts/noto-cjk)
+许可全文：https://openfontlicense.org/open-font-license-official-text/
+面具、客人和道具图片是本站原创。

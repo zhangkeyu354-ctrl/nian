@@ -78,6 +78,17 @@ export async function openTable(browser: Browser, base: string, game: string, { 
     const started = await press(); await wait(2500);
     return { game, host, guests, errors, started, before: "", at: "", press };
   }
+  if (game === "mq") { // 开始以后先亮面具，每人都点“我记住了”才轮到第一个人
+    const press = async () => {
+      for (const p of [...guests, host]) await quiet(p.getByRole("button", { name: "我看懂了" }).first().click({ timeout: 800 }));
+      await quiet(host.locator('[data-testid="mq-start"]:not([disabled])').click({ timeout: 8000 }));
+      const dealt = await quiet(guests[0].getByTestId("mq-ready").waitFor({ timeout: 10_000 }));
+      for (const p of [host, ...guests]) await quiet(p.getByTestId("mq-ready").click({ timeout: 3000 }));
+      return dealt;
+    };
+    const started = await press(); await wait(2500);
+    return { game, host, guests, errors, started, before: "", at: "", press };
+  }
   if (game === "cn") {
     for (const [idx, p] of [host, ...guests].entries()) await quiet(p.getByRole("button", { name: idx % 2 === 0 ? "加入红队" : "加入蓝队" }).click({ timeout: 3000 }));
     await wait(500);

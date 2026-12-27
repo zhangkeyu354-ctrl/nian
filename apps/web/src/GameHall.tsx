@@ -62,7 +62,7 @@ export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
  * 新游戏若支持一人开局，请核验实际模式后登记；仅支持掉线托管不算人机补位。
  */
 export const NATIVE_SOLO_GAMES = ["clever", "fn", "sp", "mi", "ag", "gh", "nm", "ca", "hm"];
-export const BOT_SOLO_GAMES = ["mz", "rose", "dy", "hg", "tg", "bb", "pq", "tt", "wl", "gc", "fv", "lv", "ab", "aw", "rt", "lc", "az", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "itb", "fl", "hd", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const BOT_SOLO_GAMES = ["mq", "mz", "rose", "dy", "hg", "tg", "bb", "pq", "tt", "wl", "gc", "fv", "lv", "ab", "aw", "rt", "lc", "az", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "itb", "fl", "hd", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 export const SOLO_GAMES = [...NATIVE_SOLO_GAMES, ...BOT_SOLO_GAMES];
 export function soloKind(id: string): "native" | "bots" | null {
   return NATIVE_SOLO_GAMES.includes(id) ? "native" : BOT_SOLO_GAMES.includes(id) ? "bots" : null;
@@ -75,8 +75,8 @@ export function groupSoloGames<T extends Pick<Game, "id">>(list: T[]) {
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
  */
 export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
-  { key: "party", label: "派对聚会", games: ["mz", "dy", "hg", "pq", "gc", "ld", "fv", "lv", "ab", "aw", "we", "rt", "lc", "avalon", "quest", "ek", "di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
-  { key: "role", label: "身份推理", games: ["rose", "gc", "ab", "aw", "we", "avalon", "quest", "ll", "di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
+  { key: "party", label: "派对聚会", games: ["mq", "mz", "dy", "hg", "pq", "gc", "ld", "fv", "lv", "ab", "aw", "we", "rt", "lc", "avalon", "quest", "ek", "di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
+  { key: "role", label: "身份推理", games: ["mq", "rose", "gc", "ab", "aw", "we", "avalon", "quest", "ll", "di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
   { key: "word", label: "文字猜词", games: ["ld", "we", "uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
   { key: "card", label: "纸牌出牌", games: ["dy", "hg", "fn", "tg", "tt", "wl", "fv", "lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
@@ -120,6 +120,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
+  { id: "mq", added: "2026-12-28", title: "化妆舞会", en: "Mascarade", min: 4, max: 12, tag: "身份推理 · 吹牛", time: "20–30 分钟", blurb: "面具换来换去，没人说得准自己是谁。说一句「我是国王」，没人反对就拿钱。先攒到 13 枚金币赢，人不够能加电脑。", art: img("/assets/hall/mq-card.webp"), bg: "#e6877f", fill: true, online: "/?game=mq", join: (c) => "/?game=mq&room=" + c.toUpperCase() },
   { id: "mz", added: "2026-12-27", title: "似帽非帽", en: "That's Not a Hat", min: 2, max: 8, tag: "记忆 · 送礼物", time: "10–15 分钟", blurb: "记住礼物，扣过来照箭头送。别人说这是牙刷，你信吗？不信就翻开，谁错谁留下。", art: img("/assets/hall/mz-card.webp"), bg: "#f6b52e", fill: true, online: "/?game=mz", join: (c) => "/?game=mz&room=" + c.toUpperCase() },
   { id: "rose", added: "2026-12-27", title: "血与刃的白蔷薇", en: "Blades & Rose", min: 5, max: 10, tag: "身份 · 暗出", time: "20–40 分钟", blurb: "金币交给谁，谁就发动水晶。暗中送出白蔷薇，别让它和血刃一起翻开。可加电脑。", art: img("/assets/rose/key.webp"), bg: "#191723", fill: true, online: "/?game=rose", join: (c) => "/?game=rose&room=" + c.toUpperCase() },
   { id: "hg", added: "2026-12-26", title: "德国心脏病", en: "Halli Galli", min: 2, max: 6, tag: "抢铃 · 比手速", time: "5–10 分钟", blurb: "轮流翻牌，桌上同一种水果正好 5 个，就抢着拍铃。抢到的拿走全桌的牌，拍错了要赔。人不够能加电脑。还有小丑、极限、音乐派对三种玩法。", art: img("/assets/hall/hg-card.webp"), bg: "#2f6f6c", fill: true, online: "/?game=hg", join: (c) => "/?game=hg&room=" + c.toUpperCase() },

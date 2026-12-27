@@ -53,6 +53,11 @@ export const catalog: Catalog = {
     { section: "house", name: "参考目标", kind: "site", note: "商量时点「参考」给出的六个数，是本站按概率算的，不是官方攻略，照着放也不保证过关。", sources: [] },
     { section: "house", name: "自动重发", kind: "site", note: "少数几关光看牌背就知道不可能完成，网上会直接重新发牌。", sources: [] },
   ],
+  mq: [
+    { section: "base", name: "2021 年新版 · 4–12 人", kind: "official", note: "17 张面具、官方 A/B 配置、13 枚金币赢，照 Repos Production 英文规则书。", sources: [{ title: "Repos Production · Mascarade 英文规则书", url: "https://cdn.svc.asmodee.net/production-rprod/storage/games/mascarade-v2/mas-en02-rules-1626341519Kzvpd.pdf", locator: "全文" }] },
+    { section: "variant", name: "玩家（Gamer）", kind: "official", note: "官方宣传卡，只在自选里出现。拿 3 枚，藏 1 到 3 枚让人猜，照出版社的单页规则。", sources: [{ title: "Repos Production · Gamer 宣传卡规则", url: "https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/mascarade-v2/mas-en02-goodie-gamer-rules-a4-1630998491lmOTj.pdf", locator: "全文" }] },
+    { section: "house", name: "本站定的", kind: "site", note: "限时、提前表态、掉线由电脑代打，公开记录默认不写亮过的面具。面具、客人和声音是本站原创。", sources: [] },
+  ],
   mz: [
     { section:"base", name:"基础版", kind:"official", note:"Kasper Lapp 设计，Ravensburger 出版。收礼、质疑和三张罚牌结束。", sources:[{title:"That's Not a Hat · 规则书",url:"https://bghub.org/r/thats-not-a-hat.pdf",locator:"英文第 2–11 页"}]},
     { section:"variant",name:"流行文化与隐姓埋名",kind:"official",note:"流行文化有 30 张万向牌，隐姓埋名用名字传递。",sources:[{title:"流行文化规则书",url:"https://product-files.ravensburger.cloud/manuals/663871.pdf"},{title:"隐姓埋名规则书",url:"https://product-files.ravensburger.cloud/manuals/664240.pdf"}]},
