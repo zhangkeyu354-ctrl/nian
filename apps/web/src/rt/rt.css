@@ -1,7 +1,8 @@
 /* 大富翁：手绘涂鸦风的外层（开桌、候场、房间）。棋盘在内嵌页里，样式见 packages/rich-town/trial/style.css。 */
 @font-face{font-family:"RT Hand";src:url("../../../../packages/rich-town/trial/stage/font.woff2") format("woff2");font-display:swap}
 .rt-app,.rt-sheet{--ink:#26222c;--paper:#fffcf3;--dim:#6f6776;--wob:13px 9px 14px 8px/9px 14px 8px 13px;--hand:"RT Hand","PingFang SC","Microsoft YaHei",sans-serif;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;font-size:15px;line-height:1.45;color:var(--ink)}
-.rt-app{position:relative;height:var(--app-h,100dvh);overflow:hidden;background:#dff1d2;isolation:isolate}
+.rt-viewport{position:relative;height:var(--app-h,100dvh);overflow:hidden;background:#dff1d2}
+.rt-app{position:relative;height:100%;overflow:hidden;background:#dff1d2;isolation:isolate}
 /* 解散、换座这些按钮只在“房间”菜单里出现 */
 .rt-app>section{display:none}
 .rt-app *,.rt-sheet *{box-sizing:border-box}
@@ -55,12 +56,12 @@
 .rt-looks em{position:absolute;right:5px;top:-9px;max-width:80%;padding:1px 6px 2px;border-radius:8px;color:#fff;font-style:normal;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(orientation:portrait) and (max-width:700px){.rt-looks>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-/* 手机竖屏进房即引导横屏；候场、对局共用，电脑和开桌页不受影响。 */
+/* 无法自动转动时的备用提示；电脑和开桌页不受影响。 */
 .rt-rotate{display:none}
-@media (orientation:portrait) and (max-width:700px) and (pointer:coarse), (orientation:portrait) and (max-width:700px) and (hover:none){
- .rt-app[data-playing] .rt-board{visibility:hidden}
- .rt-app[data-in-room] .rt-front{visibility:hidden}
- .rt-app[data-in-room] .rt-rotate{position:absolute;inset:0;z-index:4;display:grid;place-items:center;overflow:auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#dff1d2}
+
+ .rt-viewport[data-rt-fallback] .rt-app[data-playing] .rt-board{visibility:hidden}
+ .rt-viewport[data-rt-fallback] .rt-app[data-in-room] .rt-front{visibility:hidden}
+ .rt-viewport[data-rt-fallback] .rt-app[data-in-room] .rt-rotate{position:absolute;inset:0;z-index:4;display:grid;place-items:center;overflow:auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#dff1d2}
  .rt-rotate-card{width:min(100%,320px);display:grid;justify-items:center;gap:12px;background:var(--paper);border:3px solid var(--ink);border-radius:21px 15px 23px 17px/16px 22px 15px 22px;box-shadow:0 6px 0 #26222c30;padding:20px 18px 24px;text-align:center}
  .rt-rotate-art{display:block;width:min(100%,230px);height:auto;max-height:150px}
  .rt-app .rt-rotate-card h2{font:400 clamp(28px,8vw,34px)/1.2 var(--hand);background:#ffc52e;border:2.6px solid var(--ink);border-radius:var(--wob);padding:6px 15px 9px}
@@ -68,8 +69,22 @@
  .rt-rotate-card .rt-rotate-note{font-size:13px;color:var(--dim)}
  .rt-rotate-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;margin-top:4px}
  .rt-rotate-actions>*{min-width:98px}
- .rt-app[data-playing] .rt-back{z-index:5;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))}
- .rt-app[data-playing]:has(.rt-back) .rt-rotate{padding-bottom:90px}
- .rt-app[data-playing] .rt-off{z-index:5;top:max(8px,env(safe-area-inset-top));bottom:auto}
+ .rt-viewport[data-rt-fallback] .rt-app[data-playing] .rt-back{z-index:5;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))}
+ .rt-viewport[data-rt-fallback] .rt-app[data-playing]:has(.rt-back) .rt-rotate{padding-bottom:90px}
+ .rt-viewport[data-rt-fallback] .rt-app[data-playing] .rt-off{z-index:5;top:max(8px,env(safe-area-inset-top));bottom:auto}
  @media(max-height:670px){.rt-rotate-card{padding:12px 14px 17px;gap:9px}.rt-rotate-art{max-height:120px}}
-}
+/* 竖着拿手机时实际游戏视口换宽高并转 90°，不碰系统方向锁，也不改变派对栏。 */
+.rt-viewport[data-rt-turned]>.rt-app{width:var(--rt-turn-w);height:var(--rt-turn-h);transform-origin:0 0;transform:translateX(var(--rt-turn-h)) rotate(90deg)}
+.rt-viewport[data-rt-turned] .rt-board{visibility:visible}
+.rt-viewport[data-rt-turned] .rt-front{visibility:visible;flex-direction:row;justify-content:flex-end;align-items:center;gap:0;padding:10px 16px 10px 12px;overflow:hidden}
+.rt-viewport[data-rt-turned] .rt-cover,.rt-viewport[data-rt-turned] .rt-turn{display:none}
+.rt-viewport[data-rt-turned] .rt-panel{width:min(500px,max(320px,calc(var(--rt-turn-w)*.56)),calc(var(--rt-turn-w) - 24px));max-height:100%;overflow:auto;position:static;padding:6px 14px 10px}
+.rt-viewport[data-rt-turned] .rt-panel h1{font-size:25px}
+.rt-viewport[data-rt-turned] .rt-seats{grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
+.rt-viewport[data-rt-turned] .rt-pick{grid-template-columns:72px minmax(0,1fr);gap:8px}
+.rt-viewport[data-rt-turned] .rt-pick>div{gap:6px}
+.rt-viewport[data-rt-turned] .rt-set .rt-dim{margin-left:80px}
+.rt-viewport[data-rt-turned] .rt-looks>div{grid-template-columns:repeat(auto-fit,minmax(95px,1fr))}
+.rt-viewport[data-rt-turned] .rt-lobby footer{grid-template-columns:1fr minmax(150px,auto);align-items:center;bottom:-10px;margin-bottom:-10px;padding:5px 4px 9px}
+/* showModal 的顶层不继承祖先的 transform，所以房间菜单/规则/自定义目标需要单独旋转。 */
+.rt-viewport[data-rt-turned] .rt-sheet{position:fixed;inset:auto;left:50%;top:50%;margin:0;width:min(560px,calc(var(--rt-turn-w) - 20px));max-width:none;max-height:calc(var(--rt-turn-h) - 20px);transform:translate(-50%,-50%) rotate(90deg)}

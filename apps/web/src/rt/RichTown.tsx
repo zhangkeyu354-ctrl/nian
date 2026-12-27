@@ -1,6 +1,6 @@
-import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {LOOKS,MAPS,ROLE,RULES,ROUNDS,SHORT,startingWorth,targetOf,teamCount,teamSeats} from "../../../../packages/rich-town/src/index.ts";
-import type {RichAction,RichFull,RichSettings,RichSnapshot} from "../../../../packages/shared/src/rich-town-protocol.ts";
+import {MAX_RICH_ROUNDS,type RichAction,type RichFull,type RichSettings,type RichSnapshot} from "../../../../packages/shared/src/rich-town-protocol.ts";
 import type {Board} from "../../../../packages/rich-town/trial/main.ts";
 import {TokenRoomLifecycle} from "../TokenRoomLifecycle.tsx";
 import {getNickname,setNickname,NICKNAME_MAX} from "../nickname.ts";
@@ -47,6 +47,28 @@ function Invite({code,party}:{code:string;party:boolean}){
   {note&&<small role="status">{note}{note.startsWith("复制不了")&&<><br/><span className="rt-link">{link}</span></>}</small>}
  </div>
 }
+function RoundPicker({g,n,busy,set}:{g:RichSettings;n:number;busy:boolean;set:(v:Partial<RichSettings>)=>void}){
+ const [draft,edit]=useState<string|null>(null);
+ const count=Number(draft);
+ const valid=/^[0-9]+$/.test(draft??"")&&count>=1&&count<=MAX_RICH_ROUNDS;
+ const labels={short:"短局",normal:"标准",long:"长局"};
+ return <>
+  <div className="rt-pick" role="group" aria-label="多长"><span>多长</span><div>
+   {(["short","normal","long"] as const).map(len=><button key={len} type="button" disabled={busy}
+    aria-pressed={g.rounds==null&&g.len===len} onClick={()=>set({len})}>{labels[len]} {rounds(g,n,len)} 轮</button>)}
+   <button type="button" disabled={busy} aria-pressed={g.rounds!=null}
+    onClick={()=>edit(String(g.rounds??rounds(g,n)))}>自定义{g.rounds!=null?` ${g.rounds} 轮`:""}</button>
+  </div></div>
+  {draft!==null&&<Sheet title="自定义轮数" close={()=>edit(null)}>
+   <form onSubmit={e=>{e.preventDefault();if(valid&&!busy){set({rounds:count});edit(null)}}}>
+    <label>轮数<input autoFocus inputMode="numeric" value={draft} onFocus={e=>e.target.select()} onChange={e=>edit(e.target.value)} aria-invalid={!valid}/></label>
+    <p>{valid?`打完第 ${count} 轮后，按总资产结算。`:`请输入 1 到 ${MAX_RICH_ROUNDS} 之间的整数。`}</p>
+    <button type="submit" disabled={busy||!valid}>确定</button>
+   </form>
+  </Sheet>}
+ </>
+}
+
 function TargetPicker({g,busy,set}:{g:RichSettings;busy:boolean;set:(v:Partial<RichSettings>)=>void}){
  const [draft,edit]=useState<string|null>(null);
  const amount=Number(draft),min=startingWorth(g);
@@ -70,7 +92,7 @@ function Pick<T extends string|number|boolean>({label,value,options,disabled,cha
  return <div className="rt-pick" role="group" aria-label={label}><span>{label}</span><div>{options.map(([v,t])=><button key={String(v)} type="button" aria-pressed={v===value} disabled={disabled&&v!==value} onClick={()=>{if(!disabled&&v!==value)change(v)}}>{t}</button>)}</div></div>
 }
 
-/** Only the game surface is covered on touch-device portrait screens. The party bar stays usable. */
+/** Fallback for handheld browsers that cannot turn the game surface. */
 function LandscapePrompt({party,openRoom}:{party:boolean;openRoom:()=>void}){
  return <div className="rt-rotate" data-testid="rt-landscape-prompt" role="region" aria-label="横屏游玩提示">
   <div className="rt-rotate-card">
@@ -101,12 +123,29 @@ function LandscapePrompt({party,openRoom}:{party:boolean;openRoom:()=>void}){
 
 export function RichTown(credentials:{code?:string;token?:string}={}){
  const feed=useRef<RichFeed|null>(null),room=useRichRoom(credentials,feed),s=room.snapshot;
+ const viewport=useRef<HTMLDivElement>(null);
  const frame=useRef<HTMLIFrameElement>(null),[board,setBoard]=useState<Board|null>(null),opened=useRef(0);
  const snap=useRef<RichSnapshot|null>(null);snap.current=s;const api=useRef(room);api.current=room;
  const [name,changeName]=useState(getNickname()||""),[code,setCode]=useState(""),[rules,setRules]=useState(false),[menu,setMenu]=useState(false),[picked,setPicked]=useState<string|null>(null);
  const me=s&&s.mySeat!==null?s.players[s.mySeat]:undefined,host=!!me&&me.id===s?.hostId,n=s?.players.length??0;
  const faces=useMemo(()=>board?.faces()??[],[board]);
  const named=()=>{setNickname(name);return name};
+ // 和棋盘原有的“自动横屏”一致：转的是网页里的游戏区域，不需要系统解锁旋转或进入全屏。
+ // 外层先转好，iframe 直接收到横屏宽高，自己的 turn.ts 不会再转第二次。
+ useLayoutEffect(()=>{
+  const el=viewport.current;if(!el)return;
+  const ua=navigator.userAgent, handheld=!/Windows|MacWechat|CrOS/.test(ua)&&(/Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(ua)||(matchMedia("(pointer:coarse)").matches&&matchMedia("(hover:none)").matches));
+  const supported=typeof CSS!=="undefined"&&typeof CSS.supports==="function"&&CSS.supports("transform","rotate(90deg)");
+  const measure=()=>{
+   const w=el.clientWidth,h=el.clientHeight,portrait=!!s?.code&&handheld&&h>w&&w>0;
+   el.toggleAttribute("data-rt-turned",portrait&&supported);
+   el.toggleAttribute("data-rt-fallback",portrait&&!supported);
+   if(portrait&&supported){el.style.setProperty("--rt-turn-w",h+"px");el.style.setProperty("--rt-turn-h",w+"px")}
+  };
+  measure();const ro=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;ro?.observe(el);
+  addEventListener("resize",measure);return()=>{ro?.disconnect();removeEventListener("resize",measure)}
+ },[s?.code]);
+
  // 棋盘在内嵌页里，画面搭好会说一声
  useEffect(()=>{
   const ready=()=>{const b=(frame.current?.contentWindow as unknown as {RT?:Board}|null)?.RT;if(b)setBoard(b)};
@@ -116,9 +155,9 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
  // 刘海屏的安全边距，内嵌页自己量不到
  useEffect(()=>{
   const put=()=>{const d=frame.current?.contentDocument?.documentElement;if(!d)return;const p=document.createElement("div");p.style.cssText="position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";document.body.append(p);const c=getComputedStyle(p);
-   d.style.setProperty("--it",c.paddingTop);d.style.setProperty("--ir",c.paddingRight);d.style.setProperty("--ib",c.paddingBottom);d.style.setProperty("--il",c.paddingLeft);p.remove()};
+   const turned=viewport.current?.hasAttribute("data-rt-turned");d.style.setProperty("--it",turned?c.paddingRight:c.paddingTop);d.style.setProperty("--ir",turned?c.paddingBottom:c.paddingRight);d.style.setProperty("--ib",turned?c.paddingLeft:c.paddingBottom);d.style.setProperty("--il",turned?c.paddingTop:c.paddingLeft);p.remove()};
   put();addEventListener("resize",put);return()=>removeEventListener("resize",put)
- },[board]);
+ },[board,s?.code]);
  useEffect(()=>{
   if(!board)return;opened.current=0;
   feed.current={
@@ -138,7 +177,7 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
  const set=(settings:Partial<RichSettings>)=>void room.act({type:"SET",settings});
  const target=s?.players.find(p=>p.id===picked&&!p.bot&&p.id!==me?.id),busy=room.pending||!room.online,canTeam=n>=4&&n%2===0,g=s?.settings;
  const waits=!s?"":n<2?"至少两个人，可以加电脑":s.players.some(p=>!p.connected&&!p.bot)?"等大家回来":s.players.some(p=>p.id!==s.hostId&&!p.ready)?"等其他人准备":g?.team&&!canTeam?"两人一队要 4、6 或 8 个人":"";
- return <div className="rt-app" data-playing={s?.playing?"":undefined} data-in-room={s?"":undefined}>
+ return <div className="rt-viewport" ref={viewport}><div className="rt-app" data-playing={s?.playing?"":undefined} data-in-room={s?"":undefined}>
   {/* 内嵌页放在最外层：房间外壳换来换去的时候不能让棋盘重新加载 */}
   <iframe ref={frame} className="rt-board" src="/rich-town.html?v=1" title="大富翁棋盘" allow="autoplay"/>
   <TokenRoomLifecycle socket={room.socketRef.current} game="rt" code={s?.code??""} host={host&&!s?.party} party={s?.party} tokenKey={"rt-seat-"+(s?.code??"")} buttonClass="rt-btn" actionTarget="#rt-room-actions" mySeatId={me?.id??null} players={s?.players} inGame={!!s?.playing}>
@@ -165,17 +204,19 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
        </li>)}{host&&n<8&&<li className="rt-add"><button type="button" data-testid="rt-add-bot" disabled={busy} onClick={()=>void room.act({type:"ADD_BOT"})}>＋ 加电脑</button></li>}</ul>
       {g&&me&&<Looks s={s} me={me.id} busy={busy} faces={faces} act={room.act}/>}
       {g?.team&&(n<3?<p className="rt-dim">再来几个人就能选队，两人一队要 4、6 或 8 个人</p>:<Teams s={s} me={me?.id} host={host} busy={busy} act={room.act}/>)}
-      {g&&!host&&<div className="rt-sum"><b>这一局</b>{[MAPS[g.map]?.name,END[g.end][0]+"，"+winBy(g),`每人 ${yuan(g.cash??RULES.cash)} 元开局`,...(g.end==="round"?[`打 ${rounds(g,n)} 轮`]:[]),g.team?"两人一队":"各打各的",...(g.roles?["有角色技能"]:[]),...(g.exact?["神仙和宝箱要停在那格才拿到"]:[])].map(x=><span key={x}>{x}</span>)}</div>}
+      {g&&!host&&<div className="rt-sum"><b>这一局</b>{[MAPS[g.map]?.name,END[g.end][0]+"，"+winBy(g),`每人 ${yuan(g.cash??RULES.cash)} 元开局`,...(g.end==="round"?[`打 ${g.rounds??rounds(g,n)} 轮`]:[]),g.team?"两人一队":"各打各的",...(g.roles?["有角色技能"]:[]),...(g.garage?["随身载具商店"]:[]),...(g.exact?["神仙和宝箱要停在那格才拿到"]:[])].map(x=><span key={x}>{x}</span>)}</div>}
       {g&&host&&<div className="rt-set">
        <Pick label="地图" value={g.map} disabled={busy} options={MAPS.map(m=>[m.id,m.name])} change={v=>set({map:v})}/>
        <p className="rt-dim">{MAPS[g.map]?.text}</p>
        <Pick label="怎么算赢" value={g.end} disabled={busy} options={(Object.keys(END) as RichSettings["end"][]).map(k=>[k,END[k][0]])} change={v=>set({end:v,target:null})}/>
        <p className="rt-dim">{winBy(g)}</p>
        {g.end==="goal"&&<TargetPicker g={g} busy={busy} set={set}/>}
-       {g.end==="round"&&<Pick label="多长" value={g.len} disabled={busy} options={(["short","normal","long"] as const).map(k=>[k,`${{short:"短局",normal:"标准",long:"长局"}[k]} ${rounds(g,n,k)} 轮`])} change={v=>set({len:v})}/>}
+       {g.end==="round"&&<RoundPicker g={g} n={n} set={set} busy={busy}/>}
        <Pick label="初始资金" value={g.cash??RULES.cash} disabled={busy} options={RULES.cashes.map(v=>[v,v%10000?v<10000?v/1000+"千":v/10000+"万":v/10000+"万"])} change={v=>set({cash:v})}/>
        <Pick label="两人一队" value={g.team} disabled={busy} options={[[false,"不分队"],[true,"分队"]]} change={v=>set({team:v})}/>
        <Pick label="角色技能" value={g.roles} disabled={busy} options={[[false,"不要"],[true,"要"]]} change={v=>set({roles:v})}/>
+       <Pick label="载具商店" value={g.garage===true} disabled={busy} options={[[false,"关闭"],[true,"开启"]]} change={v=>set({garage:v})}/>
+       {g.garage&&<p className="rt-dim">轮到自己时，掷骰前可用点券买车或乘车一次，每回合限购一次。</p>}
        <Pick label="神仙和宝箱" value={g.exact===true} disabled={busy} options={[[false,"路过就拿到"],[true,"停下才拿到"]]} change={v=>set({exact:v})}/>
        <p className="rt-dim">{g.exact?"神仙、随从、怪人、宝箱、礼物箱，要正好停在那一格才算，好的坏的都一样":"神仙、随从、怪人、宝箱、礼物箱，走过那一格就算"}。路上的点券和目的地一直是路过就算</p>
       </div>}
@@ -205,7 +246,7 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
   </Sheet>}
   {rules&&<Rules close={()=>setRules(false)}/>}
   </TokenRoomLifecycle>
- </div>
+ </div></div>
 }
 /** 候场选人物：一人一个，没选的开局随机。 */
 function Looks({s,me,busy,faces,act}:{s:RichSnapshot;me:string;busy:boolean;faces:string[];act:(a:RichAction)=>unknown}){
