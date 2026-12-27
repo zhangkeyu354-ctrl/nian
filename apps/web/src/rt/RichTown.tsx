@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {LOOKS,MAPS,ROLE,RULES,ROUNDS,SHORT,targetOf,teamCount,teamSeats} from "../../../../packages/rich-town/src/index.ts";
+import {LOOKS,MAPS,ROLE,RULES,ROUNDS,SHORT,startingWorth,targetOf,teamCount,teamSeats} from "../../../../packages/rich-town/src/index.ts";
 import type {RichAction,RichFull,RichSettings,RichSnapshot} from "../../../../packages/shared/src/rich-town-protocol.ts";
 import type {Board} from "../../../../packages/rich-town/trial/main.ts";
 import {TokenRoomLifecycle} from "../TokenRoomLifecycle.tsx";
@@ -9,7 +9,7 @@ import "./rt.css";
 
 const END:Record<RichSettings["end"],[string,string]>={round:["比总资产","打满轮数，总资产最多的赢"],goal:["抢先达标",""],knock:["破产出局","没钱付账就出局，剩最后一个赢；打满 65 轮就比总资产"]};
 const yuan=(n:number)=>n.toLocaleString("en-US");
-const winBy=(g:RichSettings)=>g.end==="goal"?`${g.team?"两人合计":"谁的"}总资产先到 ${yuan(targetOf({cash:g.cash,team:g.team}))} 元${g.team?"就赢":"谁赢"}`:END[g.end][1];
+const winBy=(g:RichSettings)=>g.end==="goal"?`${g.team?"两人合计":"谁的"}总资产先到 ${yuan(targetOf(g))} 元${g.team?"就赢":"谁赢"}`:END[g.end][1];
 const rounds=(g:RichSettings,n:number,len=g.len)=>len==="short"?SHORT:len==="long"?Math.round((ROUNDS[n]??ROUNDS[4])*1.5):ROUNDS[n]??ROUNDS[4];
 declare const __HALL_COVER_V__:Record<string,string>;
 const WIDE="/assets/hall/rt-wide.webp"+(typeof __HALL_COVER_V__!=="undefined"&&__HALL_COVER_V__["rt-wide"]?"?v="+__HALL_COVER_V__["rt-wide"]:"");
@@ -47,8 +47,56 @@ function Invite({code,party}:{code:string;party:boolean}){
   {note&&<small role="status">{note}{note.startsWith("复制不了")&&<><br/><span className="rt-link">{link}</span></>}</small>}
  </div>
 }
+function TargetPicker({g,busy,set}:{g:RichSettings;busy:boolean;set:(v:Partial<RichSettings>)=>void}){
+ const [draft,edit]=useState<string|null>(null);
+ const amount=Number(draft),min=startingWorth(g);
+ const valid=/^[0-9]+$/.test(draft??"")&&Number.isSafeInteger(amount)&&amount>min;
+ return <div className="rt-pick" role="group" aria-label="达标金额">
+  <span>达标金额</span><div>
+   <button type="button" disabled={busy} aria-pressed={g.target==null} onClick={()=>set({target:null})}>自动</button>
+   <button type="button" disabled={busy} aria-pressed={g.target!=null} onClick={()=>edit(String(targetOf(g)))}>自定义</button>
+  </div>
+  {draft!==null&&<Sheet title={g.team?"全队达标金额":"个人达标金额"} close={()=>edit(null)}>
+   <form onSubmit={e=>{e.preventDefault();if(valid&&!busy){set({target:amount});edit(null)}}}>
+    <label>总资产（元）<input autoFocus inputMode="numeric" value={draft} onFocus={e=>e.target.select()} onChange={e=>edit(e.target.value)} aria-invalid={!valid}/></label>
+    <p>请输入大于 {yuan(min)} 元的整数。分队时按两人合计计算。</p>
+    <button type="submit" disabled={busy||!valid}>确定</button>
+   </form>
+  </Sheet>}
+ </div>
+}
+
 function Pick<T extends string|number|boolean>({label,value,options,disabled,change}:{label:string;value:T;options:[T,string][];disabled:boolean;change:(v:T)=>void}){
  return <div className="rt-pick" role="group" aria-label={label}><span>{label}</span><div>{options.map(([v,t])=><button key={String(v)} type="button" aria-pressed={v===value} disabled={disabled&&v!==value} onClick={()=>{if(!disabled&&v!==value)change(v)}}>{t}</button>)}</div></div>
+}
+
+/** Only the game surface is covered on touch-device portrait screens. The party bar stays usable. */
+function LandscapePrompt({party,openRoom}:{party:boolean;openRoom:()=>void}){
+ return <div className="rt-rotate" data-testid="rt-landscape-prompt" role="region" aria-label="横屏游玩提示">
+  <div className="rt-rotate-card">
+   <svg className="rt-rotate-art" viewBox="0 0 250 145" aria-hidden="true" fill="none" stroke="#26222c" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round">
+    <g transform="rotate(-9 54 75)">
+     <rect x="23" y="17" width="62" height="113" rx="11" fill="#fffcf3"/>
+     <rect x="30" y="29" width="48" height="80" rx="4" fill="#bade9d"/>
+     <path d="M37 92v-8l9-7 8 7v8m2 0V69l8-8 9 8v23" strokeWidth="2.6" fill="#ffca40"/>
+     <path d="M45 22h17m-15 98h13" strokeWidth="3"/>
+    </g>
+    <path d="M96 47c13-18 30-24 49-18" stroke="#e8503a" strokeWidth="6"/>
+    <path d="m136 17 13 15-18 7" stroke="#e8503a" strokeWidth="6"/>
+    <g transform="rotate(5 181 86)">
+     <rect x="113" y="51" width="123" height="72" rx="12" fill="#fffcf3"/>
+     <rect x="129" y="58" width="99" height="58" rx="5" fill="#bade9d"/>
+     <path d="M136 98c13 0 18-26 31-26s17 22 34 22 16-13 23-18" stroke="#fffcf3" strokeWidth="12"/>
+     <path d="M135 100c14-1 19-26 32-26s17 22 34 22 16-13 23-18" strokeWidth="2.5" strokeDasharray="2 5"/>
+     <path d="M151 77v-7l8-7 8 7v8m25 16v-12l9-8 8 8v12" strokeWidth="2.6" fill="#ffca40"/>
+     <path d="M121 78v17" strokeWidth="3"/>
+    </g>
+   </svg>
+   <h2>请横屏游玩</h2>
+   <p>把手机横过来，就能看到完整的小镇棋盘和操作区。</p>
+   {party?<p className="rt-rotate-note">上方的「房间」按钮仍可使用</p>:<div className="rt-rotate-actions"><button type="button" onClick={openRoom}>房间选项</button><a className="rt-btn" href="/">回大厅</a></div>}
+  </div>
+ </div>
 }
 
 export function RichTown(credentials:{code?:string;token?:string}={}){
@@ -90,11 +138,12 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
  const set=(settings:Partial<RichSettings>)=>void room.act({type:"SET",settings});
  const target=s?.players.find(p=>p.id===picked&&!p.bot&&p.id!==me?.id),busy=room.pending||!room.online,canTeam=n>=4&&n%2===0,g=s?.settings;
  const waits=!s?"":n<2?"至少两个人，可以加电脑":s.players.some(p=>!p.connected&&!p.bot)?"等大家回来":s.players.some(p=>p.id!==s.hostId&&!p.ready)?"等其他人准备":g?.team&&!canTeam?"两人一队要 4、6 或 8 个人":"";
- return <div className="rt-app" data-playing={s?.playing?"":undefined}>
+ return <div className="rt-app" data-playing={s?.playing?"":undefined} data-in-room={s?"":undefined}>
   {/* 内嵌页放在最外层：房间外壳换来换去的时候不能让棋盘重新加载 */}
   <iframe ref={frame} className="rt-board" src="/rich-town.html?v=1" title="大富翁棋盘" allow="autoplay"/>
   <TokenRoomLifecycle socket={room.socketRef.current} game="rt" code={s?.code??""} host={host&&!s?.party} party={s?.party} tokenKey={"rt-seat-"+(s?.code??"")} buttonClass="rt-btn" actionTarget="#rt-room-actions" mySeatId={me?.id??null} players={s?.players} inGame={!!s?.playing}>
   {s?.playing&&!board&&<p className="rt-loading" role="status">正在铺开地图…</p>}
+  {s&&<LandscapePrompt party={s.party} openRoom={()=>setMenu(true)}/>}
   {s?.playing&&!room.online&&<p className="rt-off" role="status">连接断了，正在重新连…</p>}
   {!s?.playing&&<div className="rt-front">
    <picture className="rt-cover"><img src={WIDE} alt=""/></picture>
@@ -120,8 +169,9 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
       {g&&host&&<div className="rt-set">
        <Pick label="地图" value={g.map} disabled={busy} options={MAPS.map(m=>[m.id,m.name])} change={v=>set({map:v})}/>
        <p className="rt-dim">{MAPS[g.map]?.text}</p>
-       <Pick label="怎么算赢" value={g.end} disabled={busy} options={(Object.keys(END) as RichSettings["end"][]).map(k=>[k,END[k][0]])} change={v=>set({end:v})}/>
+       <Pick label="怎么算赢" value={g.end} disabled={busy} options={(Object.keys(END) as RichSettings["end"][]).map(k=>[k,END[k][0]])} change={v=>set({end:v,target:null})}/>
        <p className="rt-dim">{winBy(g)}</p>
+       {g.end==="goal"&&<TargetPicker g={g} busy={busy} set={set}/>}
        {g.end==="round"&&<Pick label="多长" value={g.len} disabled={busy} options={(["short","normal","long"] as const).map(k=>[k,`${{short:"短局",normal:"标准",long:"长局"}[k]} ${rounds(g,n,k)} 轮`])} change={v=>set({len:v})}/>}
        <Pick label="初始资金" value={g.cash??RULES.cash} disabled={busy} options={RULES.cashes.map(v=>[v,v%10000?v<10000?v/1000+"千":v/10000+"万":v/10000+"万"])} change={v=>set({cash:v})}/>
        <Pick label="两人一队" value={g.team} disabled={busy} options={[[false,"不分队"],[true,"分队"]]} change={v=>set({team:v})}/>

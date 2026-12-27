@@ -47,6 +47,12 @@ export async function openTable(browser: Browser, base: string, game: string, { 
   await Promise.all([host, ...guests].map(p => p.locator(".party-game").waitFor({ state: "attached" })));
   await Promise.all([host, ...guests].map(p => quiet(p.locator(".party-game").getByText("正在进入游戏").waitFor({ state: "detached", timeout: 10_000 }))));
   if (game === "rt") {
+    // 大富翁手机竖屏进房后会要求横屏。像玩家一样旋转，再实际点准备/开始。
+    for (const p of [host, ...guests]) {
+      const size = p.viewportSize();
+      if (size && size.height > size.width) await p.setViewportSize({width: size.height, height: size.width});
+      await p.getByTestId("rt-lobby").waitFor();
+    }
     await quiet(guests[0].getByTestId("rt-ready").click({ timeout: 10_000 }));
     await quiet(host.locator('[data-testid="rt-start"]:not([disabled])').click({ timeout: 10_000 }));
     const started = await quiet(guests[0].locator(".rt-app[data-playing]").waitFor({ timeout: 10_000 }));
