@@ -116,8 +116,8 @@ import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
 import { createFeedback } from "./feedback.ts";
 import { createStats, tokyoDay } from "./stats.ts";
 import { deviceFromCookie, stranger, type Device } from "./device.ts";
-import { tableState, type TableState } from "./table-state.ts";
-import { countActiveTableDevices, isTableActivityEvent } from "./active-table-devices.ts";
+import { tableState } from "./table-state.ts";
+import { countActiveTableDevices, eligibleTableConnection, isTableActivityEvent } from "./active-table-devices.ts";
 import { createTableWatch, type TableSeen } from "./table-watch.ts";
 import { GAME_NAMES, gameCodeOfRoom, statsGameName } from "./game-names.ts";
 import { extname, join, normalize, resolve } from "node:path";
@@ -724,20 +724,30 @@ io.on("connection", (socket) => {
   socket.onAny((event: string, body?: unknown) => {
     if (/(^|:)(join|claim|create|ping|update)$/.test(event)) return;
     const now = Date.now();
+    // Witch Town authenticates via an internal binding map, not Socket.IO room membership.
+    if (isTableActivityEvent("wt", event, body)) {
+      const code = wtStore?.statsBindingCode(socket.id);
+      if (code) lastTableActivity.set("wt:" + code, now);
+    }
     for (const r of socket.rooms) if (r !== socket.id) {
       lastActive.set(r, now);
-      if (isTableActivityEvent(gameCodeOfRoom(r), event, body)) lastTableActivity.set(r, now);
+      if (isTableActivityEvent(gameCodeOfRoom(r), event, body)) {
+        const { key, code, room } = roomOfTable(r);
+        // Exclude known spectators even as activity sources. The new round's
+        // lineup may not exist yet at START, so validate only the binding here.
+        if (eligibleTableConnection(key, code, room, socket.data, false)) lastTableActivity.set(r, now);
+      }
     }
   });
 });
 // 聪明绝顶用自己的 /clever 频道，在线人数和操作时间按同样口径记
 io.of("/clever").on("connection", (socket) => {
   noteDevice(socket);
-  socket.onAny((_event: string, msg?: { op?: unknown }) => {
+  socket.onAny((event: string, msg?: { op?: unknown }) => {
     if (!["start", "play", "next", "reroll", "return"].includes(String(msg?.op))) return;
     for (const r of socket.rooms) if (r !== socket.id) {
       lastActive.set(r, Date.now());
-      if (gameCodeOfRoom(r) === "clever") lastTableActivity.set(r, Date.now());
+      if (gameCodeOfRoom(r) === "clever" && isTableActivityEvent("clever", event, msg)) lastTableActivity.set(r, Date.now());
     }
   });
 });
@@ -1479,6 +1489,18 @@ setInterval(() => {
     tables.push({ room: name, game, state, people: people.size });
     if (state !== "wait" && now - (last || STARTED_AT) < 30 * 60_000) for (const id of people) seated.add(id);
   }
+  // WT never joins tableRooms(); only the new metric observes its authenticated
+  // seat bindings. Existing health guard and daily statistics stay unchanged.
+  const wtTables = new Map<string, Set<string>>();
+  for (const { code, socketId } of wtStore?.statsPlayingBindings() ?? []) {
+    const last = lastTableActivity.get("wt:" + code);
+    if (last === undefined || now - last >= 30 * 60_000) continue;
+    let devices = wtTables.get(code);
+    if (!devices) wtTables.set(code, devices = new Set());
+    const id = deviceOf.get(socketId)?.id;
+    devices.add(id ? `device:${id}` : `socket:${socketId}`);
+  }
+  for (const devices of wtTables.values()) participation += devices.size;
   atTables = seated;
   activeTableDevices = participation;
   for (const [name, at] of lastTableActivity) if (now - at >= 30 * 60_000) lastTableActivity.delete(name);

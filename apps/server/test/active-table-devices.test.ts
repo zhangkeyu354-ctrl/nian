@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { countActiveTableDevices, isTableActivityEvent } from "../src/active-table-devices.ts";
+import { countActiveTableDevices, eligibleTableConnection, isTableActivityEvent } from "../src/active-table-devices.ts";
+import { GAME_NAMES } from "../src/game-names.ts";
+import { readFileSync } from "node:fs";
 const now = 2_000_000;
 const room = { file: { stage: "game", players: [ { playerId: "host", token: "h" }, { playerId: "guest", token: "g" }, { playerId: "observer", token: "o" }, { playerId: "bot", token: "b", bot: true } ], lineup: ["host", "guest", "bot"] } };
 const member = (deviceId: string | undefined, socketId: string, id?: string, token?: string, r: unknown = room) => ({ deviceId, socketId, code: "AAAA", data: { unRoom: r, unSeat: id, unToken: token } });
@@ -42,4 +44,76 @@ it("scopes activity to its game channel; party, voice, join, reload and passive 
   expect(isTableActivityEvent("rose", "rose", { type: "move" })).toBe(true);
   for (const e of ["party:chat", "voice:signal", "un:join", "un:claim", "un:create", "un:ping", "un:emote", "room:version:un", "cn:command"]) expect(isTableActivityEvent("un", e, {})).toBe(false);
   expect(isTableActivityEvent("rose", "rose", { type: "chat" })).toBe(false);
+});
+
+// Audited against each server adapter and its protocol. Aliases tp/fa use dp;
+// party is not a playable table. A new registered game must choose a binding and
+// real operation event here instead of silently losing this metric.
+const adapterBindings = {
+  player: "ab aw ag avalon quest bb ca cr dc di dy fn gc gh hg hw jx ld ll lv md mi mz nd pkm pq rt sc scout tg tt tw uc we wl ww",
+  seat: "bf cb cn gm kb lc lt ma nm rr sd ta un wm dbd",
+  token: "az ba cs cz dd dm dp du fl fv hd hm nn ps rk sk sp ss tc xb",
+  nested: "ek itb", closure: "clever rose", internal: "wt",
+};
+const actionGroups = {
+  command: "ma cn rr xb kb nm lt wm cb gm sd cz un lc bf ta cs itb",
+  action: "dm rk ss du tc hm az sp dd ps sk nn hd fl fv dp scout rt di nd jx tw avalon quest dc sc md hw ww ba wt",
+  act: "ll ek pkm cr gh mi gc tt wl bb tg dy fn hg mz pq lv ld ab aw ag uc we ca",
+};
+const specialActivity: Record<string, [string, object]> = { dbd: ["game:command", {}], clever: ["command", { op: "play" }], rose: ["rose", { type: "move" }] };
+const activities = Object.fromEntries(Object.entries(actionGroups).flatMap(([suffix, games]) => games.split(" ").map(g => [g, [`${g}:${suffix}`, {}] as [string, object]])));
+const bindingMode = Object.fromEntries(Object.entries(adapterBindings).flatMap(([mode, games]) => games.split(" ").map(g => [g, mode])));
+it("audited binding and activity map covers every registered game, with shared drawing aliases", () => {
+  const games = Object.keys(GAME_NAMES).filter(g => !["tp", "fa", "party"].includes(g)).sort();
+  const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8").split("function allStores() {")[1].split("function roomMaps()")[0];
+  const registered = [...main.matchAll(/\b([a-z]+):\s*\w+/g)].map(m => m[1]).filter(g => g !== "party").sort();
+  expect(Object.keys(bindingMode).sort()).toEqual(games);
+  expect([...Object.keys(activities), ...Object.keys(specialActivity)].sort()).toEqual(games);
+  expect(registered).toEqual(games);
+});
+for (const [game, mode] of Object.entries(bindingMode)) {
+  it(`${game}: audited ${mode} binding and gameplay activity`, () => {
+    const [event, body] = activities[game] ?? specialActivity[game];
+    expect(isTableActivityEvent(game, event, body)).toBe(true);
+    expect(isTableActivityEvent(game, `${game}:join`, {})).toBe(false);
+    expect(isTableActivityEvent(game, "party:launch", {})).toBe(false);
+    expect(isTableActivityEvent(game, "room:version:" + game, {})).toBe(false);
+    if (mode === "internal") return; // actual WT internal binding tested in real-server fixture
+    if (mode === "closure") {
+      expect(eligibleTableConnection(game, "AAAA", room, {})).toBe(true); return;
+    }
+    const data: Record<string, unknown> = mode === "nested" ? { [game]: { code: "AAAA", id: "host", token: "h" } }
+      : { [game === "dbd" ? "room" : game + "Room"]: room, ...(mode === "seat" ? { [game === "dbd" ? "seatId" : game + "Seat"]: "host" } : { [game + "Token"]: "h" }), ...(mode === "player" ? { [game + "PlayerId"]: "host" } : {}) };
+    expect(eligibleTableConnection(game, "AAAA", room, data)).toBe(true);
+  });
+}
+it("only rejects credentials if the roster format is actually comparable", () => {
+  const unknown = { file: { players: [1, 2, 3], lineup: [{ opaque: 1 }] } };
+  expect(eligibleTableConnection("un", "AAAA", unknown, { unRoom: "AAAA", unToken: "x" })).toBe(true);
+  expect(eligibleTableConnection("un", "AAAA", unknown, { unRoom: "BBBB", unToken: "x" })).toBe(false);
+  const partial = { file: { players: [{ playerKey: "host", auth: "hidden" }, { playerKey: "guest", auth: "hidden" }] } };
+  expect(eligibleTableConnection("un", "AAAA", partial, { unRoom: partial, unToken: "x", unPlayerId: "host" })).toBe(true);
+  expect(eligibleTableConnection("un", "AAAA", partial, { unRoom: partial, unToken: "x", unPlayerId: "gone" })).toBe(false);
+  const primitive = { file: { players: ["opaque", "strings"] } };
+  expect(eligibleTableConnection("un", "AAAA", primitive, { unRoom: primitive, unPlayerId: "host", unToken: "x" })).toBe(true);
+  const nullable = { file: { players: [{ id: "host", token: null }, { id: "guest", token: "other" }] } };
+  expect(eligibleTableConnection("un", "AAAA", nullable, { unRoom: nullable, unPlayerId: "host", unToken: "x" })).toBe(true);
+  const mixed = { file: { players: [{ token: "known" }, { unknownKey: "opaque" }] } };
+  expect(eligibleTableConnection("un", "AAAA", mixed, { unRoom: mixed, unToken: "x" })).toBe(true);
+});
+it("EK's private roster uses its authoritative seat accessor and not any inferred token shape", () => {
+  const privateRoom = { phase: "playing", seat: (t: string) => t === "human" ? 0 : -1 };
+  expect(eligibleTableConnection("ek", "AAAA", privateRoom, { ek: { code: "AAAA", token: "human" } })).toBe(true);
+  expect(eligibleTableConnection("ek", "AAAA", privateRoom, { ek: { code: "AAAA", token: "old" } })).toBe(false);
+  expect(eligibleTableConnection("ek", "AAAA", privateRoom, { ek: { code: "AAAA" } })).toBe(false);
+});
+it("special operations, camera-friendly ink batch, and alternate start events are covered without passive events", () => {
+  for (const event of ["ink", "ink:batch", "action"]) expect(isTableActivityEvent("di", "di:" + event, {})).toBe(true);
+  for (const event of ["enter", "page", "list", "replay"]) expect(isTableActivityEvent("di", "di:" + event, {})).toBe(false);
+  expect(isTableActivityEvent("itb", "itb:start", {})).toBe(true);
+  expect(isTableActivityEvent("rt", "rt:play", {})).toBe(true);
+  expect(isTableActivityEvent("rt", "rt:mini", {})).toBe(true);
+  expect(isTableActivityEvent("clever", "command", { op: "start" })).toBe(true);
+  expect(isTableActivityEvent("clever", "command", { op: "resume" })).toBe(false);
+  expect(isTableActivityEvent("di", "di:action", { action: { type: "CHAT" } })).toBe(false);
 });

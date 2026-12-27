@@ -1,5 +1,6 @@
 /** Integration: actual local server + Socket.IO + mobile Chromium status page. Run after vite build. */
 import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -47,6 +48,39 @@ try {
   b.close(); await count(3); const resumed = connect("B"); await ask(resumed, UN_EVENTS.join, { code: t1.code, token: t1.guest }); await count(4);
   observer.close(); await until("旧设备去重数 3，新牌桌设备次 4（同设备玩两局）", async () => { const h = await health(); return h.live.playing === 3 && h.live.activeTableDevices === 4; });
   console.log("✓ 房主/客人、观战、重复标签、派对语音/邀请/全站频道、另一局、无Cookie、断线重连均实测");
+  // PrivateTable-based Exploding Kittens (its seat roster is private).
+  const ekHost = connect("EK1"), ekGuest = connect("EK2"), ekObserver = connect("EK3");
+  const ek = await ask(ekHost, "ek:create", { name: "EK host", requestId: randomBytes(24).toString("hex") });
+  await ask(ekGuest, "ek:join", { code: ek.code });
+  await ask(ekGuest, "ek:claim", { code: ek.code, name: "EK guest" });
+  await ask(ekObserver, "ek:join", { code: ek.code });
+  const ekView = await ask(ekHost, "ek:join", { code: ek.code, token: ek.token });
+  await count(4);
+  await ask(ekHost, "ek:act", { code: ek.code, version: ekView.snapshot.version, command: { type: "START", options: { edition: "original" } } });
+  await count(6);
+  const ekDup = connect("EK1"); await ask(ekDup, "ek:join", { code: ek.code, token: ek.token });
+  await wait(2400); await count(6);
+  [ekHost, ekGuest, ekObserver, ekDup].forEach(s => s.close()); await count(4);
+  console.log("✓ 炸弹猫私有座位鉴权：真实房主客人+2，观战和重复连接不计");
+
+  // Witch Town uses an internal socket binding, never joins tableRooms(). Its
+  // new count must include actual seated players but leave the old count intact.
+  const wtPlayers = [1,2,3,4].map(n => connect(`WT${n}`));
+  const wtCode = (await ask(wtPlayers[0], "wt:create", { capacity: 4 })).data.code;
+  const wtTokens: string[] = [];
+  for (const [index, s] of wtPlayers.entries()) wtTokens.push((await ask(s, "wt:claim", { code: wtCode, name: `WT${index}`, claimKey: randomUUID() + randomUUID() })).data.token);
+  const wtObserver = connect("WT5"); await ask(wtObserver, "wt:join", { code: wtCode });
+  const wtAct = async (index: number, action: object) => {
+    const s = wtPlayers[index], view = (await ask(s, "wt:join", { code: wtCode, token: wtTokens[index] })).data;
+    return ask(s, "wt:action", { code: wtCode, request: { requestId: randomUUID(), version: view.version, action } });
+  };
+  for (let i=0; i<4; i++) await wtAct(i, { type: "READY", ready: true });
+  await count(4);
+  await wtAct(0, { type: "START" });
+  await until("女巫镇四名已入座玩家计入新指标（旧去重维持3，新=8）", async () => { const h = await health(); return h.live.playing === 3 && h.live.activeTableDevices === 8; });
+  const wtDup = connect("WT1"); await ask(wtDup, "wt:join", { code: wtCode, token: wtTokens[0] }); await wait(2400); await count(8);
+  [...wtPlayers, wtObserver, wtDup].forEach(s => s.close()); await count(4);
+  console.log("✓ 女巫镇内部绑定：候场0，开局4，观战与同设备同桌重连不重算，旧口径未变");
   browser = await chromium.launch({ executablePath: process.env.PW_CHROME ?? (existsSync("/opt/pw-browsers/chromium") ? "/opt/pw-browsers/chromium" : undefined), args: ["--no-sandbox"] });
   for (const [width, height] of [[360, 640], [390, 844], [844, 390], [1366, 768]]) {
     const ctx = await browser.newContext({ viewport: { width, height }, isMobile: width < 900, hasTouch: width < 900 });
