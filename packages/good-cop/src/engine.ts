@@ -1,10 +1,10 @@
 /** 无间风云的规则。纯函数加一份能存盘的状态，不碰网络、不看时间。出处和裁定见 docs/good-cop/规则.md。 */
-import { ARMS, COVER_IDS, deckOf, EQUIPS, GUNS, MAX, MEDALS, MIN, MIX, PROMO_IDS, type CoverId, type EquipId, type Kind, type Module, type PromoId, type Side } from "./data.ts";
+import { ARMS, COVER_IDS, deckOf, EQUIPS, gunSupply, MAX, MEDALS, MIN, MIX, PROMO_IDS, type CoverId, type EquipId, type Kind, type Module, type PromoId, type Side } from "./data.ts";
 export * from "./data.ts";
 
 export interface Card { id: number; k: Kind; up: boolean; wound?: true; taint?: true }
 export interface Player { cards: Card[]; hand: EquipId[]; table: EquipId[]; gun: { aim: number; hot: number } | null; arms: number | null; out: boolean; cover: { id: CoverId; at: number } | null; promos: PromoId[]; medals: number; knows: number[] }
-export interface Options { module: Module; smuggler: boolean; firstPromo: boolean }
+export interface Options { module: Module; smuggler: boolean; firstPromo: boolean; classicGuns?: boolean }
 export type Slot = [seat: number, at: number];
 /** 要挑什么：人、底细、二选一，或几个写好的选项 */
 export type Spec = { k: "seat"; seats: number[]; min: number; max: number } | { k: "slot"; slots: Slot[]; min: number; max: number; apart?: true } | { k: "pick"; picks: string[] };
@@ -46,7 +46,7 @@ const hidden = (p: Player) => p.cards.flatMap((c, i) => c.up ? [] : [i]);
 export const probe = (s: State, seat: number, skip: number[] = []) => { const p = s.players[seat]; return p.out || p.table.includes("Disguise") ? [] : hidden(p).filter(i => p.cover?.at !== i && !skip.includes(i)); };
 const probes = (s: State, me: number) => others(s, me).flatMap(i => probe(s, i).map(at => [i, at] as Slot));
 export const beside = (s: State, seat: number) => { const f = (d: number) => { let i = seat; do i = (i + d + s.n) % s.n; while (s.players[i].out && i !== seat); return i; }; return uniq([f(-1), f(1)]).filter(i => i !== seat); };
-const gunsLeft = (s: State) => GUNS - s.players.filter(p => p.gun).length;
+const gunsLeft = (s: State) => gunSupply(s.n, s.opts.classicGuns === true) - s.players.filter(p => p.gun).length;
 const canDraw = (s: State) => s.deck.length + s.discard.length > 0;
 const canHide = (c: Card) => c.up && !c.wound;
 export const shooterOf = (a: Action) => a.gun ?? a.by;
@@ -55,6 +55,7 @@ export const targetOf = (s: State, a: Action) => a.redirect ?? aimOf(s.players[s
 export const targetsOf = (s: State, a: Action) => uniq([targetOf(s, a), ...(a.extra ?? [])]).filter(i => i >= 0 && !s.players[i].out);
 const isShot = (a: Action | null) => a?.k === "shoot" || a?.k === "bite";
 const has = (s: State, seat: number, id: CoverId) => s.players[seat].cover?.id === id;
+const loanTargets = (s: State, seat: number) => has(s, seat, "LoanShark") && s.players[seat].hand.length ? others(s, seat).filter(i => s.players[i].gun) : [];
 
 // ── 记事 ──
 function ev(s: State, t: string, p: number, more: Record<string, unknown> = {}) { s.events.push({ n: ++s.seq, t, p, ...more }); if (s.events.length > 160) s.events.splice(0, s.events.length - 160); }
@@ -142,8 +143,10 @@ const OPS: Record<string, Run> = {
   show(s, o, _r, a) { const p = s.players[o.by], l = hidden(p); if (!l.length) return; let at = o.at as number | undefined; if (a?.slots) at = a.slots[0][1]; else if (at === undefined || !l.includes(at)) { if (l.length > 1) ask(s, o, o.by, "show", slots(own(o.by, l))); at = l[0]; } reveal(s, o.by, at!); },
   arm(s, o, _r, a) {
     const p = s.players[o.by]; if (p.gun || p.out || p.arms !== null) return;
-    const trade = has(s, o.by, "LoanShark") && p.hand.length ? others(s, o.by).filter(i => s.players[i].gun) : [];
-    if (trade.length && a === undefined) ask(s, o, o.by, "loan", seats(trade), { skip: true });
+    const trade = loanTargets(s, o.by);
+    if (!gunsLeft(s) && !trade.length) return;
+    if (trade.length && a === undefined) ask(s, o, o.by, "loan", seats(trade), gunsLeft(s) ? { skip: true } : {});
+    if (!gunsLeft(s) && !a?.seats?.length) return;
     if (!has(s, o.by, "Smuggler")) { const l = hidden(p); if (l.length) first(s, { op: "show", by: o.by, at: o.at }, { op: "arm2", by: o.by, from: a?.seats?.[0], hot: o.hot, act: o.act }); else first(s, { op: "arm2", by: o.by, from: a?.seats?.[0], hot: o.hot, act: o.act }); } else first(s, { op: "arm2", by: o.by, from: a?.seats?.[0], hot: o.hot, act: o.act });
   },
   arm2(s, o) { const p = s.players[o.by], from = o.from as number | undefined; if (from !== undefined && s.players[from].gun && p.hand.length) { give(s, o.by, from, p.hand[0]); takeGun(s, o.by, from, (o.hot as number) ?? -1); } else if (gunsLeft(s)) takeGun(s, o.by, null, (o.hot as number) ?? -1); else return; if (o.act && o.by === s.actor) s.used.push("aimed"); first(s, { op: "aim", by: o.by, seat: o.by }); },
@@ -174,7 +177,7 @@ const OPS: Record<string, Run> = {
   handover(s, o, _r, a) { const p = s.players[o.by]; if (!p.gun) return; const l = others(s, o.by).filter(i => !s.players[i].gun); if (p.out || !l.length) { drop(s, o.by); return; } if (!a?.seats) ask(s, o, o.by, "handover", seats(l)); takeGun(s, a!.seats![0], o.by); first(s, { op: "aim", by: a!.seats![0], seat: a!.seats![0] }); },
   // ── 装备 ──
   gear(s, o, rnd, a) { GEAR[o.card as EquipId]!.run(s, o, rnd, a); },
-  crate(s, o, _r, a) { const seat = o.by, p = s.players[seat]; if (p.out || hidden(p).length) return; if (a === undefined) ask(s, o, seat, armed(p) ? "crateAim" : "crateGun", seats(others(s, seat)), { skip: true }); if (a?.seats) { if (!armed(p)) { if (!gunsLeft(s)) return; takeGun(s, seat, null, s.turn); } point(s, seat, a.seats[0]); } },
+  crate(s, o, _r, a) { const seat = o.by, p = s.players[seat]; if (p.out || hidden(p).length || !armed(p) && !gunsLeft(s)) return; if (a === undefined) ask(s, o, seat, armed(p) ? "crateAim" : "crateGun", seats(others(s, seat)), { skip: true }); if (a?.seats) { if (!armed(p)) { if (!gunsLeft(s)) return; takeGun(s, seat, null, s.turn); } point(s, seat, a.seats[0]); } },
   wandHide(s, o, _r, a) { const l = s.players[o.by].cards.flatMap((c, i) => canHide(c) ? [i] : []); if (!l.length) return; if (a === undefined) ask(s, o, o.by, "wandHide", slots(own(o.by, l)), { skip: true }); if (a?.slots) hide(s, o.by, a.slots[0][1]); },
   sawHit(s, o, rnd, a) { const l = live(s).filter(i => !s.players[i].cards.some(c => c.wound)); if (!l.length) return; if (!a?.seats) ask(s, o, o.by, "saw", seats(l)); hit(s, a!.seats![0], o.by, "gear", rnd); },
   serumName(s, o, _r, a) { if (!a?.pick) ask(s, o, o.by, "serum", picks(["agent", "kingpin"])); s.players.forEach((p, i) => p.cards.forEach((c, at) => { if (c.k === a!.pick) { ev(s, "named", i, { k: c.k, by: o.by }); reveal(s, i, at); } })); },
@@ -245,7 +248,7 @@ export const GEAR: Partial<Record<EquipId, Gear>> = {
   Flamethrower: G(s => s.players.some(p => p.arms !== null) ? null : "场上还没有僵尸", (s, o, rnd) => s.players.forEach((p, i) => { if (p.arms !== null) hit(s, i, o.by, "gear", rnd); })),
   Machete: G((s, by) => { const l = others(s, by).filter(i => armed(s.players[i]) && !s.players[i].cards.some(c => c.up && (c.k === "agent" || c.k === "kingpin"))); return none(l, "没有拿枪又没翻出首领的人", seats(l)); }, (s, o, rnd, a) => hit(s, a!.seats![0], o.by, "gear", rnd)),
   TransfusionTube: G(s => leaders(s).length === 2 ? null : "两张首领都翻开以后才能用", (s, o) => { const [a, b] = leaders(s); if (a && b && a[0] !== b[0]) swap(s, a, b, o.by); }),
-  WeaponsCrate: G(s => live(s).some(i => !hidden(s.players[i]).length) ? null : "还没有人底细全翻开", (s, o) => first(s, ...[o.by, ...ring(s, o.by)].map(i => ({ op: "crate", by: i })))),
+  WeaponsCrate: G(s => live(s).some(i => !hidden(s.players[i]).length && (armed(s.players[i]) || gunsLeft(s) > 0)) ? null : "没有底细全翻开且能拿枪或改瞄的人", (s, o) => first(s, ...[o.by, ...ring(s, o.by)].map(i => ({ op: "crate", by: i })))),
   ZombieMask: G((s) => { const l = live(s).filter(i => s.players[i].arms !== null); return none(l, "场上还没有僵尸", seats(l)); }, (s, o, _r, a) => {
     if (o.z === undefined) { o = { ...o, z: a!.seats![0] }; a = undefined; } const z = o.z as number, l = others(s, z); if (!a?.seats) { if (l.length) ask(s, o, o.by, "maskTo", seats(l), { about: z }); return; }
     revive(s, z); const q = a.seats[0], x = s.players[z], y = s.players[q]; x.cards.forEach(c => learn(s, z, c)); y.cards.forEach(c => learn(s, q, c)); [x.cards, y.cards] = [y.cards, x.cards]; ev(s, "swap3", o.by, { a: z, b: q });
@@ -298,7 +301,7 @@ export function acts(s: State, me: number): Record<"inv" | "arm" | "equip" | "sh
   const p = s.players[me], no = (why: string): Choice => ({ ok: false, why }), hid: Spec | null = hidden(p).length ? slots(own(me, hidden(p))) : null, inv = probes(s, me), z = p.arms !== null;
   return {
     inv: z ? no("僵尸只能咬人或拿装备") : inv.length ? { ok: true, spec: slots(inv) } : no("没有能查的底细了"),
-    arm: z ? no("僵尸不能拿枪") : p.gun ? no("你已经有枪了") : gunsLeft(s) ? { ok: true, spec: has(s, me, "Smuggler") ? null : hid } : no("桌上没有枪了"),
+    arm: z ? no("僵尸不能拿枪") : p.gun ? no("你已经有枪了") : (gunsLeft(s) > 0 || loanTargets(s, me).length > 0) ? { ok: true, spec: has(s, me, "Smuggler") ? null : hid } : no("桌上没有枪了"),
     equip: canDraw(s) || has(s, me, "Looter") && others(s, me).some(i => s.players[i].hand.length) ? { ok: true, spec: hid } : no("装备牌堆空了"),
     shoot: z ? no("僵尸不能开枪") : !p.gun ? no("先拿枪才能开") : p.gun.hot === s.turn ? no("这把枪这回合不能开") : s.players[p.gun.aim].out ? no("你瞄准的人已经出局") : { ok: true, spec: null },
     bite: !z ? no("只有僵尸能咬人") : p.arms === me ? no("你的手还指着自己") : s.players[p.arms!].out ? no("你盯着的人已经出局") : { ok: true, spec: null },

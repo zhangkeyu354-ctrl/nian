@@ -33,6 +33,7 @@ export function GameLobby() {
               <p className="hall-updates-meta"><time dateTime={notice.date}>{notice.date}</time> · {notice.game}</p>
               <h3>{notice.title}</h3>
               <p>{notice.text}</p>
+              {notice.source && <p><a href={notice.source.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline", color: "inherit" }}>{notice.source.label}</a></p>}
             </article>
           ))}
         </div>

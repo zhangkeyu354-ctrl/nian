@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
-export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean }> = [
+export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean; source?: { label: string; url: string } }> = [
+  { id: "2026-12-27-gc-classic-guns", date: "2026-12-27", game: "无间风云", title: "无间风云：经典限枪可选，装备和瞄准更清楚", text: "· 默认采用官方第四版，桌上共 8 把枪。房主开局前可开启「经典限枪」：4 人 2 把、5–6 人 3 把、7–8 人 4 把；其他规则不变。\n· 装备下方新增使用按钮，只有能用时才亮起，不再每次行动都弹出装备询问。保留响应倒计时，可点继续或选普通行动快速略过。\n· 枪贴近持有者，标有与座位一致的编号和颜色，瞄准归属更清楚。感谢玩家反馈！", source: { label: "官方第四版规则（英文 PDF）", url: "https://www.pullthepingames.com/images/rules/goodcopbadcop/gcbc_4th_edition_rules_english.pdf" } },
+  { id: "2026-12-27-ld-amulet-clarify", date: "2026-12-27", game: "神秘导语", title: "神秘导语：双队对抗护身符规则说明", text: "· 本站默认采用官方规则书第 8 页：地图上有 1 枚护身符，后手队开局自带 1 枚护身符（记在队伍状态栏上），整局共 2 枚，并不是地图上放 2 枚。\n· 本次仅补充说明，玩法不变。感谢玩家反馈！", source: { label: "官方双队对抗规则（第 8 页，英文 PDF）", url: "https://static1.squarespace.com/static/591861c529687fd2ca03c3f3/t/673f5fe853c30f22603fcd67/1732206574127/Landmarks%2Brules.pdf#page=8" } },
   { id: "2026-12-27-mz", date: "2026-12-27", game: "似帽非帽", title: "新游戏：似帽非帽", text: "记住桌上的礼物，按箭头送给下一个人。听到不对劲的名字，就翻开看看。2–8 人，空位能加电脑。可选基础、流行文化、隐姓埋名和混合玩法。" },
   { id: "2026-12-27-ag-preview-dismiss", date: "2026-12-27", game: "农场主", title: "农场主：行动格说明不再挡住牌桌", text: "· 修复手机上「课堂」等行动格说明关不掉的问题。现在可点右上角关闭，或者点说明外的牌桌区域收起。\n· 轮到自己时，仍可再次点同一个可用行动格派人。感谢玩家的反馈！" },
   { id: "2026-12-27-dy", date: "2026-12-27", game: "小动物大眼萌", title: "新游戏：小动物大眼萌", text: "· 2–5 人，一局 15 分钟左右，人不够能加电脑，四个人还能两两一队\n· 翻一张大眼睛小动物，放到自己那列的左边或右边，再用它的本事叼走、挪动、换掉别人的牌\n· 四张一样的连着、有狮子又凑齐七种、有章鱼又摆出三对，凑成一种就赢一轮。先拿两枚半冠赢下全场\n· 80 只软陶小动物每只表情都不一样。谁差一张会标出来，别忘了去拦\n· 开局前能换上孔雀和螳螂\n分类：派对聚会、纸牌出牌、策略烧脑、两人也好玩" },

@@ -97,7 +97,7 @@ export function botMove(v: View, rnd: Rnd = any): Move | null {
     if (a.why === "limit" && a.k === "pick") return yes({ pick: [...a.picks].sort((x, y) => (LIKE[x as EquipId] ?? 3) - (LIKE[y as EquipId] ?? 3))[0] });
     if (a.why === "deal" || a.why === "offer") return a.why === "offer" ? yes({ pick: "yes" }) : w(a.about!) < -.5 ? yes({ pick: "yes" }) : no;
     if (["share", "steal", "cart", "wandHide"].includes(a.why) && a.skip && rnd(3)) return no; if (a.why === "show" || a.why === "cover") return yes({ slots: [[me, showing(v, rnd)!]] });
-    if (a.why === "serum") return yes({ pick: g[me].agent === 1 ? "kingpin" : g[me].king === 1 ? "agent" : p.side === "honest" ? "kingpin" : "agent" }); if (a.why === "loan" && p.hand?.length && rnd(2)) return no;
+    if (a.why === "serum") return yes({ pick: g[me].agent === 1 ? "kingpin" : g[me].king === 1 ? "agent" : p.side === "honest" ? "kingpin" : "agent" }); if (a.why === "loan" && a.skip && p.hand?.length && rnd(2)) return no;
     if (a.why === "pierce" && a.k === "seat") { const t = a.seats.find(i => w(i) > 2); return t === undefined ? no : yes({ seats: [t] }); }
     const answer = choose(v, g, a, MOOD[a.why] ?? "any", rnd); return fits(a, answer) ? yes(answer) : list[list.length - 1];
   }

@@ -13,6 +13,7 @@ import { chromium, type Page } from "playwright";
 const PORT = Number(process.env.GC_PORT ?? 5000 + Math.floor(Math.random() * 500)), base = `http://127.0.0.1:${PORT}`, only = process.env.GC_ONLY, mod = process.env.GC_MOD ?? "base";
 const [width, height] = (process.env.GC_SIZE ?? "390x844").split("x").map(Number), out = process.env.GC_OUT ?? "docs/good-cop/screens";
 mkdirSync(out, { recursive: true });
+const classic = process.env.GC_CLASSIC === "1";
 const pace = Number(process.env.GC_PACE ??= ".2"); // 演出和电脑一起调快
 let seed = Number(process.env.GC_SEED ?? 7);
 const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -31,7 +32,7 @@ const phone = async (who: string) => {
   p.on("response", r => { if (r.status() >= 400 && !r.url().endsWith("pwa-lantern-192.png")) errors.push(`${who} HTTP ${r.status()}：${r.url()}`); });
   return p;
 };
-const shot = async (p: Page, name: string) => { if (taken.has(name)) return; taken.add(name); await p.waitForTimeout(150); await p.screenshot({ path: `${out}/${name}.png` }); };
+const shot = async (p: Page, name: string) => { if (taken.has(name)) return; taken.add(name); await p.waitForTimeout(150); await p.screenshot({ path: `${out}/${name}.png`, timeout: 30000 }); };
 async function check(p: Page, where: string) {
   const bad = await p.evaluate(() => {
     const out: string[] = [], root = document.querySelector<HTMLElement>(".gc-app"); if (!root) return out;
@@ -52,6 +53,14 @@ async function check(p: Page, where: string) {
     return [...new Set(out)];
   });
   for (const b of bad) layout.add(`${where}：${b}`);
+  const ownership = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>(".gc-gun-group")].map(g => {
+    const seat = document.querySelector<HTMLElement>(`[data-seat="${g.dataset.gunOwner}"] .gc-bustbox`), a = seat?.getBoundingClientRect(), b = g.getBoundingClientRect();
+    const ratio = a ? Math.hypot(b.x - a.x - a.width/2, b.y - a.y - a.height/2) / Math.max(a.width, a.height) : Infinity;
+    return {owner: g.dataset.gunOwner, ratio, badge: g.querySelector(".gc-gun-owner")?.textContent, ok: !!a && ratio <= 1.7 && g.querySelector(".gc-gun-owner")?.textContent === String(Number(g.dataset.gunOwner)+1)};
+  }));
+  if (ownership.some(row => !row.ok)) layout.add(`${where}：枪离持有者太远或标记错误 ${JSON.stringify(ownership.filter(row => !row.ok))}`);
+  const inactive = await p.locator(".gc-gear-slot .gc-gear-use:not(:disabled)").count();
+  if (inactive && await p.locator(".gc-do [data-testid=gc-use]").count()) layout.add(`${where}：装备仍然出现重复询问按钮`);
 }
 
 /** 这一刻界面上能点的挑一个，真点下去。有枪就多开枪，早点打完。 */
@@ -83,6 +92,16 @@ async function drive(pages: [Page, string][], until: () => Promise<boolean>, tag
 }
 const myTurn = async (p: Page) => await p.locator(".gc-act:enabled").count() > 0;
 const options = async (p: Page, m = mod) => { const b = p.getByTestId("gc-mod-" + m); if (await b.getAttribute("aria-pressed") !== "true") { await b.click(); await p.locator(`[data-testid="gc-mod-${m}"][aria-pressed="true"]`).waitFor(); } if (m === "promoted" && await p.getByTestId("gc-first").getAttribute("aria-checked") !== "true") { await p.getByTestId("gc-first").click(); await p.locator('[data-testid="gc-first"][aria-checked="true"]').waitFor(); } };
+const gunOption = async (p: Page, guest?: Page) => {
+  const toggle = p.getByTestId("gc-classic-guns");
+  assert.equal(await toggle.getAttribute("aria-checked"), "false", "新房默认官方第四版");
+  if (classic) { await toggle.click(); await p.locator('[data-testid="gc-classic-guns"][aria-checked="true"]').waitFor(); }
+  if (guest) { const g = guest.getByTestId("gc-classic-guns"); await guest.locator(`[data-testid="gc-classic-guns"][aria-checked="${classic}"]`).waitFor(); assert(await g.isDisabled(), "客人不能改房主的经典限枪"); }
+};
+const initialGuns = async (p: Page, n: number) => {
+  await p.locator(".gc-guns em").waitFor();
+  assert.equal(Number(await p.locator(".gc-guns em").textContent()), classic ? Math.ceil(n / 2) : 8, "开局枪池");
+};
 const bots = async (p: Page, upTo: number) => { for (let n = await p.locator(".gc-people li:not(.add)").count(); n < upTo; n++) { await p.getByTestId("gc-add-bot").click(); await p.locator(`.gc-people li:not(.add):nth-child(${n + 1})`).waitFor(); } };
 
 async function normal() {
@@ -90,9 +109,9 @@ async function normal() {
   await a.goto(base + "/?game=gc"); await a.locator(".gc-entry").waitFor({ timeout: 20000 }); await a.waitForTimeout(900); await check(a, "入口"); await shot(a, "01-入口");
   await a.locator(".gc-form input").first().fill("房主小张"); await a.getByRole("button", { name: "开一桌" }).click(); await a.locator('.gc-people b:has-text("房主小张")').waitFor();
   await b.goto(`${base}/?game=gc&room=${await a.getByTestId("gc-code").textContent()}`); await b.locator(".gc-sit input").fill("玩家小李"); await b.locator(".gc-sit .gc-btn").click(); await a.locator('.gc-people b:has-text("玩家小李")').waitFor();
-  assert(await a.getByTestId("gc-start").isDisabled(), "人不够不能开始"); await bots(a, 2 + Number(process.env.GC_BOTS ?? 3)); await options(a); assert.equal(await b.getByTestId("gc-start").count(), 0);
+  assert(await a.getByTestId("gc-start").isDisabled(), "人不够不能开始"); await bots(a, 2 + Number(process.env.GC_BOTS ?? 3)); await options(a); await gunOption(a,b); assert.equal(await b.getByTestId("gc-start").count(), 0);
   await a.waitForTimeout(900); await check(a, "准备"); await check(b, "玩家准备"); await shot(a, "02-普通房-房主准备"); await shot(b, "03-普通房-玩家准备");
-  await a.getByTestId("gc-start").click(); for (const p of [a, b]) await p.locator(".gc-play").waitFor(); await a.getByTestId("gc-ready").waitFor(); await shot(a, "04-普通房-看底细");
+  await a.getByTestId("gc-start").click(); for (const p of [a, b]) await p.locator(".gc-play").waitFor(); await a.getByTestId("gc-ready").waitFor(); await initialGuns(a, 2+Number(process.env.GC_BOTS ?? 3)); await initialGuns(b, 2+Number(process.env.GC_BOTS ?? 3)); await shot(a, "04-普通房-看底细");
   let table = false, reloaded = false, said = false;
   await drive([[a, "房主"], [b, "玩家"]], async () => await a.locator(".gc-final").count() > 0, "普通房", async () => {
     if (!table && await myTurn(b)) { table = true; await shot(a, "05-普通房-房主牌桌"); await shot(b, "06-普通房-玩家牌桌"); }
@@ -100,19 +119,19 @@ async function normal() {
     if (table && !reloaded) { reloaded = true; await b.reload(); await b.locator(".gc-play").waitFor({ timeout: 15000 }); assert.equal(await b.locator(".gc-return").count(), 0, "刷新后应该还在自己座位"); assert.equal(await b.locator(".gc-pop").count(), 0, "刷新不重播演出"); await a.getByRole("button", { name: "规则" }).click(); for (const [i, t] of ["怎么玩", "装备", "三种扩展"].entries()) { await a.getByRole("tab", { name: t }).click(); await a.waitForTimeout(250); await check(a, "规则-" + t); await shot(a, `09-规则-${i + 1}`); } await a.locator(".gc-sheet > header button").click(); }
   });
   assert(reloaded && said, "应该刷新过、说过话"); await b.locator(".gc-final").waitFor({ timeout: 20000 }); await a.waitForTimeout(900); await check(a, "结算"); await shot(a, "11-普通房-房主结算"); await shot(b, "12-普通房-玩家结算"); assert.equal(await b.getByTestId("gc-again").count(), 0);
-  await a.getByTestId("gc-again").click(); await b.locator(".gc-lobby").waitFor(); results.push(`普通房（${mod}）：建房、加入、打完整局、中途刷新回到座位、说话、结算、再来一局`); await a.context().close(); await b.context().close();
+  await a.getByTestId("gc-again").click(); await b.locator(".gc-lobby").waitFor(); assert.equal(await a.getByTestId("gc-classic-guns").getAttribute("aria-checked"), String(classic)); results.push(`普通房（${mod}）：建房、加入、打完整局、中途刷新回到座位、说话、结算、再来一局`); await a.context().close(); await b.context().close();
 }
 const partyRoom = async (a: Page) => { await a.goto(base + "/?party=new"); await a.locator(".party-lobby").waitFor({ timeout: 20000 }); }, pickGame = async (a: Page) => { await a.locator('.party-games button[data-game="gc"]').click(); await a.waitForTimeout(300); await shot(a, "20-派对房-房主选游戏"); await a.locator(".party-detail .party-start-button").click(); };
 async function party() {
   const a = await phone("房主"), b = await phone("玩家"); await partyRoom(a); await b.goto(base + "/?party=" + new URL(a.url()).searchParams.get("party")); await b.locator(".party-lobby").waitFor(); await pickGame(a);
   for (const p of [a, b]) await p.getByRole("button", { name: "我看懂了" }).click({ timeout: 6000 }).catch(() => {});
-  for (const p of [a, b]) await p.locator(".gc-lobby").waitFor({ timeout: 20000 }); await bots(a, 2 + Number(process.env.GC_BOTS ?? 3)); await options(a); await a.waitForTimeout(400); await check(a, "派对房准备"); await shot(a, "21-派对房-房主准备"); await shot(b, "22-派对房-玩家准备");
-  await a.getByTestId("gc-start").click(); for (const p of [a, b]) await p.locator(".gc-play").waitFor(); let table = false;
+  for (const p of [a, b]) await p.locator(".gc-lobby").waitFor({ timeout: 20000 }); await bots(a, 2 + Number(process.env.GC_BOTS ?? 3)); await options(a); await gunOption(a,b); await a.waitForTimeout(400); await check(a, "派对房准备"); await shot(a, "21-派对房-房主准备"); await shot(b, "22-派对房-玩家准备");
+  await a.getByTestId("gc-start").click(); for (const p of [a, b]) { await p.locator(".gc-play").waitFor(); await initialGuns(p, 2+Number(process.env.GC_BOTS ?? 3)); } let table = false;
   await drive([[a, "房主"], [b, "玩家"]], async () => await a.locator(".party-result").count() > 0, "派对房", async () => { if (!table && await myTurn(a)) { table = true; await shot(a, "23-派对房-房主牌桌"); await shot(b, "24-派对房-玩家牌桌"); } });
   for (const p of [a, b]) await p.locator(".gc-final").waitFor({ timeout: 20000 }); await a.waitForTimeout(700); await check(a, "派对房结算"); await shot(a, "25-派对房-房主结算"); await shot(b, "26-派对房-玩家结算"); results.push(`派对房（${mod}）：选游戏、开局、打完整局、回派对房结算`); await a.context().close(); await b.context().close();
 }
 async function crowd() {
-  const m = mod, a = await phone("满座"), tag = `满座-${m}`; await partyRoom(a); await pickGame(a); await a.locator(".gc-lobby").waitFor({ timeout: 20000 }); await bots(a, 8); await options(a); await a.getByTestId("gc-start").click(); await a.locator(".gc-play").waitFor(); await a.locator(".party-brief-bar").waitFor();
+  const m = mod, a = await phone("满座"), tag = `满座-${m}`; await partyRoom(a); await pickGame(a); await a.locator(".gc-lobby").waitFor({ timeout: 20000 }); await bots(a, 8); await options(a); await gunOption(a); await a.getByTestId("gc-start").click(); await a.locator(".gc-play").waitFor(); await initialGuns(a,8); await a.locator(".party-brief-bar").waitFor();
   // 枪拿出来了、又轮到自己时最挤
   const until = Date.now() + 40_000; while (Date.now() < until && !(await myTurn(a) && await a.locator(".gc-gun").count() > 2) && !await a.locator(".party-result").count()) { try { await step(a); } catch { /* 画面在变 */ } await a.waitForTimeout(40); }
   for (const [w, h] of [[360, 640], [390, 664], [390, 844], [390, 420], [667, 375], [844, 390], [1366, 768], [1920, 1080]]) { await a.setViewportSize({ width: w, height: h }); await a.waitForTimeout(500); await check(a, `${tag} ${w}×${h}`); await shot(a, `40-${tag}-${w}x${h}`); }

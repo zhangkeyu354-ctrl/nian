@@ -107,6 +107,8 @@ export const PROMO_IDS = Object.keys(PROMOS) as PromoId[];
 /** 按人数配的底细（首领两张另算）。出处见规则文档第 2 节。 */
 export const MIX: Record<number, number> = { 4: 5, 5: 7, 6: 8, 7: 10, 8: 11 };
 export const MIN = 4, MAX = 8, GUNS = 8, ARMS = 6, MEDALS = 16;
+/** 默认按第四版；经典限枪仅替换枪池数量，不替换其他规则。 */
+export const gunSupply = (n: number, classic = false) => classic ? Math.ceil(n / 2) : GUNS;
 export type Kind = "honest" | "crooked" | "agent" | "kingpin";
 export const KINDS: Record<Kind, string> = { honest: "忠诚", crooked: "变节", agent: "探长", kingpin: "黑帮头目" };
 export type Side = "honest" | "crooked" | "zombie";

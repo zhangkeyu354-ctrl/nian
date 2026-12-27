@@ -94,7 +94,7 @@ export class GcRoom {
         if (!isHost || !lobby) fail("仅房主可以开局");
         if (f.players.length < MIN) fail(`至少要 ${MIN} 个人，可以加电脑`);
         if (f.players.some(p => !this.live(p))) fail("请等所有玩家进入房间再开局");
-        this.transact(() => { const at = f.players.findIndex(p => p.id === f.settings.starterId), { module, smuggler, firstPromo } = f.settings; f.state = setup(f.players.length, { module, smuggler: smuggler && module === "undercover", firstPromo: firstPromo && module === "promoted" }, randomInt, at >= 0 ? at : randomInt(f.players.length), module === "promoted" && f.players.some(p => f.career[p.id]) ? f.players.map(p => f.career[p.id] ?? { promos: [], medals: 1 }) : undefined); f.match++; });
+        this.transact(() => { const at = f.players.findIndex(p => p.id === f.settings.starterId), { module, smuggler, firstPromo, classicGuns } = f.settings; f.state = setup(f.players.length, { module, smuggler: smuggler && module === "undercover", firstPromo: firstPromo && module === "promoted", ...(classicGuns ? { classicGuns: true } : {}) }, randomInt, at >= 0 ? at : randomInt(f.players.length), module === "promoted" && f.players.some(p => f.career[p.id]) ? f.players.map(p => f.career[p.id] ?? { promos: [], medals: 1 }) : undefined); f.match++; });
         return;
       case "RESTART":
         if (party) fail("请回到房间开始下一局");
@@ -121,7 +121,7 @@ export class GcRoom {
         const next = { ...f.settings };
         if (raw.module !== undefined) { if (!MODULE_IDS.includes(raw.module)) fail("没有这个玩法"); next.module = raw.module; }
         if (raw.pace !== undefined) { if (!Object.hasOwn(RATE, raw.pace)) fail("没有这个节奏"); next.pace = raw.pace; }
-        for (const k of ["smuggler", "firstPromo"] as const) if (raw[k] !== undefined) { if (typeof raw[k] !== "boolean") fail("开局选项无效"); next[k] = raw[k]; }
+        for (const k of ["smuggler", "firstPromo", "classicGuns"] as const) if (raw[k] !== undefined) { if (typeof raw[k] !== "boolean") fail("开局选项无效"); next[k] = raw[k]; }
         if (raw.starterId !== undefined) { if (raw.starterId !== null && !f.players.some(p => p.id === raw.starterId)) fail("先手只能选在座的玩家"); next.starterId = raw.starterId; }
         this.transact(() => { f.settings = next; }); return;
       }
