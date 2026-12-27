@@ -44,3 +44,8 @@
 - scripts/rose-browser.ts 驱动真实十人桌，使用一个浏览器与九位电脑。截图检查使用 scripts/screenshot-check.ts。fx-shuffle 和 fx-turn 在真实揭幕上移动本地动画时间轴取样，不修改牌局。
 - scripts/rose-party.ts 使用两个独立浏览器上下文与三名电脑。手机开启减少动态效果。复跑时用 HALL_URL 指向本地站点。
 - packages/rose/test/game.test.ts 覆盖六种人数、十二枚水晶及牌数守恒。apps/server/test/rose.test.ts 检查原始 Socket.IO 视图、越权、重复操作、重连与派对房恢复。
+
+## 画风（2026-12-27 定）
+
+站长觉得木刻版线条太密、噪点高，人物、牌背、面具、封面、金币、水晶都改成大色块平涂；桌布沿用原来的玫瑰藤蔓，全屏颗粒已去掉。以后补图照这个标准：五种平涂色，少量粗线，不要排线、蕾丝和纸纹。
+原图在 `reference/rose-art/`（不入库），旧木刻版备份在其中的 `v1-woodcut/`。

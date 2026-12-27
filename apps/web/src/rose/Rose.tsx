@@ -211,6 +211,7 @@ export default function Rose({
       ...Array.from({ length: 10 }, (_, i) => guest(i)),
       art("back"),
       art("coin"),
+      art("crystal"),
     ])
       new Image().src = src;
   }, [seated]);

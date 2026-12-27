@@ -90,7 +90,3 @@ m = Image.new("L", (480, 480), 0)
 ImageDraw.Draw(m).ellipse((4, 4, 475, 475), fill=255)
 im.putalpha(m.resize((120, 120), Image.LANCZOS))
 save(im, "bloom", 84)
-
-rng = np.random.default_rng(27)
-g = np.clip(rng.normal(128, 26, (256, 256)), 0, 255).astype("uint8")
-save(Image.fromarray(g), "grain", 40)
