@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { apply, debt, frontier, open, passLead, quit, replaceNav, setup, tilesLeft, TILES, viewFor, waiting, wordError, shared, type Kind, type Mode, type State, type Team } from "../src/engine.ts";
-import { deal } from "../src/deal.ts";
+import { apply, debt, frontier, LETTER, mapAmuletsLeft, open, passLead, quit, replaceNav, setup, tilesLeft, TILES, viewFor, waiting, wordError, shared, type Kind, type Mode, type State, type Team } from "../src/engine.ts";
+import { addIslandAmulet, deal } from "../src/deal.ts";
 import { HEXES, NEAR, TURNS } from "../src/hex.ts";
 import { MAPS, SAMPLES } from "../src/maps.ts";
 import { WORDS } from "../src/words.ts";
@@ -53,6 +53,80 @@ describe("神秘导语：地图", () => {
       expect(s.got[1 - T[first]].amulet).toBe(1); for (const c of path) go(s, c);
       expect([s.reason, s.winner]).toEqual(["fourth", T[win]]); expect(tilesLeft(s)).toBeGreaterThanOrEqual(0);
     } });
+  });
+});
+describe("神秘导语：双枚在岛自定义变体", () => {
+  it("原版和自制所有对抗图、旋转翻转及空位都可加第二枚，且只改变一处空地", () => {
+    for (const original of [...MAPS.versus, ...SAMPLES.versus]) for (const turn of TURNS) {
+      const m = turn.map(i => original[i]).join(""), free = Array.from(m).flatMap((c, i) => c === "." ? [i] : []);
+      for (const [pick, cell] of free.entries()) {
+        const next = addIslandAmulet(m, n => { if (n !== free.length) throw Error("空地池有误"); return pick; });
+        if (next.length !== 37 || Array.from(next).filter(c => c === "a").length !== 2 || next[cell] !== "a" || Array.from(m).some((c, i) => i !== cell && c !== next[i])) throw Error(`地图变体误改地形：${m} ${cell}`);
+      }
+    }
+    expect(() => addIslandAmulet(blankMap, () => 0)).toThrow(/地图有误/);
+  });
+  it("发牌的默认地图和初始词不变；只在双队变体加一枚；两种先手都从零开始", () => {
+    const rng = () => { let seed = 317; return (n: number) => (seed = seed * 48271 % 2147483647) % n; };
+    for (const mode of ["easy", "standard", "versus"] as const) {
+      const a = deal(mode, [], [], rng()), b = deal(mode, [], [], rng(), "double-on-island");
+      expect([b.words, b.mapId]).toEqual([a.words, a.mapId]);
+      if (mode !== "versus") { expect(b).toEqual(a); continue; }
+      expect(Array.from(a.map).filter(c => c === "a")).toHaveLength(1); expect(Array.from(b.map).filter(c => c === "a")).toHaveLength(2);
+      for (const first of [0, 1] as Team[]) {
+        const args = { mode, words: abc, teams: [0, 1, 0, 1] as Team[], navs: [0, 1], first };
+        const official = setup({ ...args, map: a.map }), variant = setup({ ...args, map: b.map, amuletMode: "double-on-island" });
+        expect(official.got.map(g => g.amulet)).toEqual(first === 0 ? [0, 1] : [1, 0]); expect(mapAmuletsLeft(official)).toBe(1);
+        expect(variant.got.map(g => g.amulet)).toEqual([0, 0]); expect(mapAmuletsLeft(variant)).toBe(2);
+        expect(viewFor(variant, 2).cells.filter(Boolean)).toHaveLength(3);
+        expect(viewFor(variant, 0).cells.filter(c => c === "amulet")).toHaveLength(2);
+      }
+    }
+  });
+  it("54张自制图的两队四种胜局验证路线在变体中仍然成立", () => {
+    routes.versus.forEach((all, i) => {
+      const map = addIslandAmulet(MAPS.versus[i], n => i % n);
+      for (const [key, path] of Object.entries(all)) {
+        const [win, , first] = key.split("-"), T = { green: 0, blue: 1 } as Record<string, Team>;
+        const s = setup({ mode: "versus", map, words: abc, teams: [0, 1, 0, 1], navs: [0, 1], first: T[first], amuletMode: "double-on-island" });
+        for (const c of path) go(s, c);
+        expect([s.reason, s.winner]).toEqual(["fourth", T[win]]);
+      }
+    });
+  });
+  /** 先把测试路线和未翻出的两枚护身符真的摆进地图，再走引擎。 */
+  const runVariant = (list: string) => {
+    const m = Array.from(blankMap), words = m.map(c => c === "s" ? "已翻" : null as string | null), path: number[] = [];
+    for (const kind of list.split(",")) {
+      const c = frontier({ words })[0]; path.push(c); words[c] = "已翻";
+      m[c] = Object.keys(LETTER).find(k => LETTER[k] === kind)!;
+    }
+    while (m.filter(c => c === "a").length < 2) m[m.findLastIndex((c, i) => c === "." && !path.includes(i))] = "a";
+    const s = setup({ mode: "versus", map: m.join(""), words: abc, teams: [0, 1, 0, 1], navs: [0, 1], first: 0, amuletMode: "double-on-island" });
+    for (const c of path) { expect(s.phase, list).not.toBe("over"); go(s, c); }
+    expect(s.got.reduce((n, g) => n + g.amulet, 0) + mapAmuletsLeft(s)).toBe(2);
+    expect(s.charm).toBe(mapAmuletsLeft(s) > 0);
+    return s;
+  };
+  it("两枚可解两个诅咒；第三个没法解时才输", () => {
+    const twice = runVariant("curse,empty,curse"); expect([twice.phase, debt(twice.got[0]), mapAmuletsLeft(twice)]).toEqual(["write", 2, 2]);
+    const thrice = runVariant("curse,empty,curse,empty,curse"); expect([thrice.reason, thrice.winner]).toEqual(["doomed", 1]);
+  });
+  it("两枚分开拿，或者一队全拿，按剩余可解数量判死局", () => {
+    const split = runVariant("curse,curse,amulet,amulet"); expect(split.phase).toBe("write"); expect(split.got.map(debt)).toEqual([0, 0]); expect(mapAmuletsLeft(split)).toBe(0);
+    const first = runVariant("curse,empty,curse,amulet"); expect([first.reason, first.winner, mapAmuletsLeft(first)]).toEqual(["doomed", 1, 1]);
+    const both = runVariant("amulet,curse,amulet"); expect([both.reason, both.winner, mapAmuletsLeft(both)]).toEqual(["doomed", 0, 0]);
+    const safe = runVariant("amulet,empty,amulet,empty,curse,empty,curse"); expect([safe.phase, debt(safe.got[0]), mapAmuletsLeft(safe)]).toEqual(["write", 0, 0]);
+  });
+  it("拿第四份时有诅咒仍然输，不因剩余护身符改变", () => {
+    const s = runVariant("curse,green,green,green,empty,green"); expect([s.reason, s.winner, mapAmuletsLeft(s)]).toEqual(["cursed-fourth", 1, 2]);
+  });
+  it("旧存档未带数字时按原有布尔字段恢复余量", () => {
+    const s = setup({ mode: "versus", map: MAPS.versus[0], words: abc, teams: [0, 1, 0, 1], navs: [0, 1], first: 0 });
+    delete s.amuletMode; delete s.charmLeft; expect(mapAmuletsLeft(s)).toBe(1);
+    const cell = frontier(s)[0]; s.cells[cell] = "amulet"; go(s, cell);
+    expect(mapAmuletsLeft(s)).toBe(0); expect(s.charm).toBe(false); expect(s.got.map(g => g.amulet)).toEqual([1, 1]);
+    delete s.charmLeft; expect(mapAmuletsLeft(s)).toBe(0);
   });
 });
 describe("神秘导语：合作结算", () => {

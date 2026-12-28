@@ -3,6 +3,9 @@ import { HEXES, NEAR, SIZE } from "./hex.ts";
 /** easy 入门、standard 标准是一队合作；versus 是两队对抗。 */
 export type Mode = "easy" | "standard" | "versus";
 export type Team = 0 | 1;
+/** 官方规则：后手自带一枚；自定义变体：两枚都在岛上。 */
+export type AmuletMode = "official" | "double-on-island";
+export const usesDoubleAmulets = (s: { mode: Mode; amuletMode?: AmuletMode }) => s.mode === "versus" && s.amuletMode === "double-on-island";
 export type Kind = "start" | "empty" | "treasure" | "green" | "blue" | "water" | "trap" | "curse" | "amulet" | "exit";
 export const LETTER: Record<string, Kind> = { ".": "empty", s: "start", g: "treasure", j: "green", b: "blue", w: "water", t: "trap", c: "curse", a: "amulet", x: "exit" };
 export const MODES: Record<Mode, { name: string; min: number; treasures: number; line: string }> = {
@@ -15,7 +18,7 @@ export type Reason = "escape" | "dry" | "curse2" | "cursed-exit" | "empty-exit" 
 /** 翻开的一步。delta 是演出用的：陷阱弄掉几格水、水源补了几格。 */
 export interface Step { team: Team; nav: number; seat: number; word: string; cell: number; kind: Kind; water: number; /** 这份东西归哪队 */ to: Team }
 export interface State {
-  mode: Mode; cells: Kind[]; words: (string | null)[]; teams: Team[];
+  mode: Mode; amuletMode?: AmuletMode; cells: Kind[]; words: (string | null)[]; teams: Team[];
   /** 每队现在的向导；合作只有一个 */
   navs: number[];
   /** 看过地图的人：现任向导，和交出过地图的人 */
@@ -29,8 +32,10 @@ export interface State {
   objection: number | null;
   water: number; cap: number; stock: number;
   got: { gold: number; curse: number; amulet: number }[];
-  /** 地图上那枚护身符还没被翻到（只有对抗判死局时用） */
+  /** 地图上是否还有护身符；保留旧存档的布尔字段。 */
   charm: boolean;
+  /** 岛上剩余的护身符数量；旧存档缺少时按 charm 恢复为 0 或 1。 */
+  charmLeft?: number;
   steps: Step[]; winner: Team | null; reason: Reason | null;
 }
 export type Move =
@@ -50,14 +55,17 @@ export const open = (s: Pick<State, "words">, cell: number) => Number.isInteger(
 export const frontier = (s: Pick<State, "words">) => HEXES.flatMap((_, i) => open(s, i) ? [i] : []);
 /** 还没解掉的诅咒。 */
 export const debt = (g: { curse: number; amulet: number }) => Math.max(0, g.curse - g.amulet);
+export const mapAmuletsLeft = (s: Pick<State, "charm" | "charmLeft">) => s.charmLeft ?? Number(s.charm);
 export const tilesLeft = (s: Pick<State, "words" | "clue">) => TILES - s.words.filter(Boolean).length - (s.clue ? 1 : 0);
 
-export function setup(o: { mode: Mode; map: string; words: string[]; teams: Team[]; navs: number[]; first: Team }): State {
+export function setup(o: { mode: Mode; map: string; words: string[]; teams: Team[]; navs: number[]; first: Team; amuletMode?: AmuletMode }): State {
   const cells = Array.from(o.map, c => LETTER[c] ?? no("地图有误")); if (cells.length !== SIZE) no("地图有误");
   const list = [...o.words], words = cells.map(k => k === "start" ? list.shift() ?? no("起始词不够") : null);
   const versus = o.mode === "versus", blank = () => ({ gold: 0, curse: 0, amulet: 0 }), got = versus ? [blank(), blank()] : [blank()];
-  if (versus) got[other(o.first)].amulet = 1;
-  const s: State = { mode: o.mode, cells, words, teams: o.teams, navs: o.navs, knows: o.teams.map((_, i) => o.navs.includes(i)), turn: o.first, first: o.first, phase: "write", clue: null, leads: [], marks: {}, objection: null, water: WATER, cap: WATER, stock: TILES - 3 - WATER, got, charm: true, steps: [], winner: null, reason: null };
+  const double = usesDoubleAmulets(o);
+  if (double && cells.filter(k => k === "amulet").length !== 2) no("双护身符变体的地图有误");
+  if (versus && !double) got[other(o.first)].amulet = 1;
+  const s: State = { mode: o.mode, ...(versus ? { amuletMode: double ? "double-on-island" : "official" } : {}), cells, words, teams: o.teams, navs: o.navs, knows: o.teams.map((_, i) => o.navs.includes(i)), turn: o.first, first: o.first, phase: "write", clue: null, leads: [], marks: {}, objection: null, water: WATER, cap: WATER, stock: TILES - 3 - WATER, got, charm: true, charmLeft: double ? 2 : 1, steps: [], winner: null, reason: null };
   s.leads = o.navs.map((n, t) => after(s, t as Team, n)); return s;
 }
 /** 这队里从某人往后数，下一个能拍板的人。 */
@@ -126,9 +134,9 @@ function reveal(s: State, seat: number, cell: number) {
   const step: Step = { team: t, nav: s.navs[t], seat, word, cell, kind, water: 0, to }; s.steps.push(step);
   if (kind === "treasure" || kind === "green" || kind === "blue") g.gold++;
   if (kind === "curse") g.curse++;
-  if (kind === "amulet") { g.amulet++; s.charm = false; }
+  if (kind === "amulet") { g.amulet++; s.charmLeft = Math.max(0, mapAmuletsLeft(s) - 1); s.charm = s.charmLeft > 0; }
   if (versus) {
-    const left = s.charm ? 1 : 0, doomed = ([0, 1] as Team[]).find(x => debt(s.got[x]) > left);
+    const left = mapAmuletsLeft(s), doomed = ([0, 1] as Team[]).find(x => debt(s.got[x]) > left);
     if (doomed !== undefined) return end(s, other(doomed), "doomed");
     if (g.gold >= 4) return debt(g) ? end(s, other(to), "cursed-fourth") : end(s, to, "fourth");
   } else {

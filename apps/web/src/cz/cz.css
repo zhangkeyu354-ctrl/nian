@@ -1952,3 +1952,60 @@ html[data-motion="off"] .cz-world *::after {
     grid-column: 3/5;
   }
 }
+
+/* Compact tea-ticket settings: room host chooses, others see the server's values. */
+.cz-world .cz-timing {
+  display: grid;
+  gap: 5px;
+  padding: 9px 10px 11px;
+  margin: 0 0 13px;
+  border: 1px solid #baa681;
+  border-radius: 11px;
+  background: #f6eddb;
+  color: var(--ink);
+  text-align: start;
+}
+.cz-timing header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cz-timing header b { font: 800 14px/1.3 var(--song); }
+.cz-timing header small { color: #716348; font-size: 12px; }
+.cz-timing-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.cz-timing-options { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+.cz-world .cz-timing-options button {
+  padding: 0 4px;
+  min-height: 44px;
+  border-radius: 7px;
+  border: 1px solid #c4b394;
+  background: #fff9e9;
+  box-shadow: 0 2px 0 #d0bea0;
+  color: #3d5750;
+  font: 800 14px/1 system-ui,sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.cz-world .cz-timing-options button[aria-pressed="true"] {
+  background: #28524a;
+  border-color: #21433d;
+  color: #fff1cb;
+  box-shadow: 0 2px 0 #15372f;
+}
+.cz-world .cz-timing-options button:disabled { opacity: .64; }
+.cz-timing-row > strong { font-size: 14px; color: #27483f; font-variant-numeric: tabular-nums; }
+.cz-final .cz-timing { margin: 0; }
+@media (max-width:759px) and (max-height:730px) {
+  .cz-wait .cz-panel:has(.cz-timing) { margin-top: 7px; padding-block: 12px; }
+  .cz-wait .cz-panel:has(.cz-timing) .cz-print-title { padding-bottom: 8px; margin-bottom: 10px; }
+  .cz-wait .cz-panel:has(.cz-timing) .cz-lobby-seats { margin: 10px 0 !important; }
+  .cz-wait .cz-panel:has(.cz-timing) .cz-lobby-seats li { min-height: 76px; gap: 3px; }
+  .cz-wait .cz-panel:has(.cz-timing) .cz-lobby-seats :is(.cz-empty,.cz-portrait) { width: 33px; height: 33px; line-height: 33px; }
+}
