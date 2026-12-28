@@ -699,6 +699,8 @@ const lastTableActivity = new Map<string, number>();
 let siteBroadcast: { text: string; until: number } | null = null;
 /** 每条连接是哪台设备 */
 const deviceOf = new Map<string, Device>();
+// Once a connection was authenticated it cannot silently become a guest on revocation.
+const accountBound = new Set<string>();
 /** 全站在线：设备 → 有几条连接（提示频道和游戏连接都看，有的网络只通其中一种）；关掉页面或切到后台断线的，记下离开时刻 */
 const siteNow = new Map<string, number>();
 const siteLeft = new Map<string, number>();
@@ -714,11 +716,12 @@ const siteRecent = () => {
 const noteDevice = (sock: { id: string; handshake: { address: string; headers: Record<string, unknown> & { cookie?: string } }; on(ev: "disconnect", f: () => void): unknown }) => {
   const d = deviceFromCookie(sock.handshake.headers.cookie, tokyoDay()) ?? stranger(sock.handshake.headers, sock.handshake.address);
   deviceOf.set(sock.id, d);
+  try {if(accounts?.sessionAccount(sock.handshake.headers.cookie))accountBound.add(sock.id);}catch{/* guest play continues */}
   siteNow.set(d.id, (siteNow.get(d.id) ?? 0) + 1);
   siteLeft.delete(d.id);
   stats.live(siteNow.size, 0);
   sock.on("disconnect", () => {
-    deviceOf.delete(sock.id);
+    deviceOf.delete(sock.id);accountBound.delete(sock.id);
     const left = (siteNow.get(d.id) ?? 1) - 1;
     if (left > 0) siteNow.set(d.id, left);
     else { siteNow.delete(d.id); siteLeft.set(d.id, Date.now()); }
@@ -1483,6 +1486,7 @@ function updatePersonalHistory(now: number, tables: HistoryTable[]) {
       marker: historyMarker(room), state: historyTableState(tableState(key, room), room), members: new Set()});
   }
   personalHistory.sample(tables, now);
+  try {accounts?.flushHistory();}catch{console.warn("个人账号档案暂未保存");}
 }
 
 /** 牌桌现在的状态；房间表里找不到的（刚解散）当作没开局 */
@@ -1532,7 +1536,7 @@ setInterval(() => {
       if(socket && eligibleTableConnection(key,code,room,socket.data)) {
         const uid=accounts?.sessionAccount(socket.handshake.headers.cookie);
         if(uid)historyMembers.add("account:"+uid);
-        else if(d&&!isStranger(d)&&!socket.handshake.headers.cookie?.includes("__Host-zl_account="))historyMembers.add(d.id);
+        else if(d&&!isStranger(d)&&!accountBound.has(socket.id))historyMembers.add(d.id);
       }
     }
     if (room) personalTables.push({ name, game: key === "dp" ? dpStore.rooms.get(code)?.file.mode ?? key : key,
@@ -1561,7 +1565,7 @@ setInterval(() => {
     const code = wtStore?.statsBindingCode(socket.id), d = deviceOf.get(socket.id);
     if(!code)continue;
     const uid=accounts?.sessionAccount(socket.handshake.headers.cookie);
-    const member=uid?"account:"+uid:(d&&!isStranger(d)&&!socket.handshake.headers.cookie?.includes("__Host-zl_account=")?d.id:null);
+    const member=uid?"account:"+uid:(d&&!isStranger(d)&&!accountBound.has(socket.id)?d.id:null);
     if(!member)continue;
     const members=wtHistory.get(code)??new Set<string>();members.add(member);wtHistory.set(code,members);
   }
@@ -1622,6 +1626,7 @@ const shutdown = () => {
   console.log("收到 SIGTERM：已提示玩家，准备退出");
   stats.saveDisk();
   personalHistory.save();
+  try {accounts?.flushHistory();}catch{console.warn("个人账号档案暂未保存");}
   void stats.save();
   setTimeout(() => {
     stats.saveDisk();

@@ -65,11 +65,13 @@ export function createAccounts(file:string,publicUrl=""){
  function book(id:string){const row=q("SELECT book FROM progress WHERE uid=?").get(id);return row?cleanBook(JSON.parse(String(row.book)),TOKEN_IDS):emptyBook();}
  function saveBook(id:string,raw:unknown){const next=mergeBook(book(id),cleanBook(raw,TOKEN_IDS));q("INSERT INTO progress VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET book=excluded.book").run(id,JSON.stringify(next));}
  function me(id:string){const a=byId.get(id) as A|undefined;return a?{username:a.username,nickname:a.nickname,favorites:q("SELECT game FROM favorites WHERE uid=? ORDER BY game").all(id).map(x=>x.game),recent:q("SELECT game FROM recent WHERE uid=? ORDER BY at DESC,game LIMIT 4").all(id).map(x=>x.game),book:book(id)}:null;}
- const upsert=q("INSERT INTO history VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(uid,id,epoch) DO UPDATE SET game=CASE WHEN excluded.verified>verified THEN excluded.game ELSE game END,startedAt=CASE WHEN excluded.verified>verified THEN excluded.startedAt ELSE startedAt END,at=max(at,excluded.at),ms=CASE WHEN verified>excluded.verified THEN ms WHEN excluded.verified>verified THEN excluded.ms ELSE max(ms,excluded.ms) END,status=CASE WHEN verified>excluded.verified THEN status WHEN excluded.verified>verified THEN excluded.status WHEN status='finished' THEN status WHEN excluded.at>=at THEN excluded.status ELSE status END,verified=max(verified,excluded.verified)");
+ const upsert=q("INSERT INTO history VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(uid,id,epoch) DO UPDATE SET game=CASE WHEN excluded.verified>verified THEN excluded.game ELSE game END,startedAt=CASE WHEN excluded.verified>verified THEN excluded.startedAt ELSE startedAt END,at=CASE WHEN verified>excluded.verified THEN at WHEN excluded.verified>verified THEN excluded.at ELSE max(at,excluded.at) END,ms=CASE WHEN verified>excluded.verified THEN ms WHEN excluded.verified>verified THEN excluded.ms ELSE max(ms,excluded.ms) END,status=CASE WHEN verified>excluded.verified THEN status WHEN excluded.verified>verified THEN excluded.status WHEN status='finished' THEN status WHEN excluded.at>=at THEN excluded.status ELSE status END,verified=max(verified,excluded.verified)");
  const touch=q("INSERT INTO recent VALUES(?,?,?) ON CONFLICT(uid,game) DO UPDATE SET at=max(at,excluded.at)");
  const fav=q("INSERT OR IGNORE INTO favorites SELECT ?,? WHERE(SELECT count(*) FROM favorites WHERE uid=?)<250");
  const record=(id:string,p:HistoryPacket,verified:number)=>{upsert.run(id,p.id,p.epoch,p.game,p.startedAt,p.at,p.ms,p.status,verified);touch.run(id,p.game==="cs"?"crime-scene":p.game,p.startedAt);};
- function accountRecord(id:string,p:HistoryPacket){if(byId.get(id))tx(()=>record(id,p,1));}
+ const pending=new Map<string,{id:string;p:HistoryPacket}>();
+ function accountRecord(id:string,p:HistoryPacket){const key=id+":"+p.id+":"+p.epoch;if(pending.size<10000||pending.has(key))pending.set(key,{id,p});}
+ function flushHistory(){if(!pending.size)return;tx(()=>{for(const {id,p}of pending.values())if(byId.get(id))record(id,p,1);});pending.clear();}
  async function handle(req:IncomingMessage,res:ServerResponse,path:string){
  const reply=(status:number,value:unknown)=>{res.statusCode=status;res.setHeader("content-type","application/json; charset=utf-8");res.setHeader("cache-control","no-store, private");res.setHeader("vary","Cookie");res.end(JSON.stringify(value));};
  try{
@@ -123,5 +125,5 @@ export function createAccounts(file:string,publicUrl=""){
  fail(404,"没有这个操作");
  }catch(error){if(error instanceof HttpError)reply(error.status,{error:error.message});else{console.warn("账号请求未完成");reply(503,{error:"账号服务暂时不可用，游客仍可正常游玩"});}}
  }
- return {handle,sessionAccount,accountRecord,close:()=>db.close()};
+ return {handle,sessionAccount,accountRecord,flushHistory,close:()=>{flushHistory();db.close();}};
 }

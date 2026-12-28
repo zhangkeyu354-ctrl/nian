@@ -1,3 +1,4 @@
+import { getAccount, accountEdit } from "./account.ts";
 /**
  * 全站统一昵称（玩家反馈 2026-12-09）：设一次，进任何游戏、派对房都自动带出。
  *
@@ -31,11 +32,13 @@ let memory = "";
 const clean = (name: string) => [...name.trim()].slice(0, NICKNAME_MAX).join("");
 
 export function getNickname(): string {
+  const a=getAccount();if(a)return a.nickname;
   return raw.get(NICKNAME_KEY) ?? memory;
 }
 export function setNickname(name: string) {
   const n = clean(name);
   if (!n) return; // 清空输入框不等于删除昵称
+  if(getAccount()){void accountEdit("profile",{nickname:n}).catch(()=>window.dispatchEvent(new Event("account-save-failed")));return;}
   memory = n;
   raw.set(NICKNAME_KEY, n);
 }
@@ -81,7 +84,8 @@ export function installNicknameBridge() {
     return origGet.call(this, key);
   };
   proto.setItem = function (this: Storage, key: string, value: string) {
-    origSet.call(this, key, value);
-    if (this === ls && NAME_KEYS.has(key)) setNickname(String(value));
+    if(this===ls&&NAME_KEYS.has(key)&&getAccount()){setNickname(String(value));return;}
+    origSet.call(this,key,value);
+    if(this===ls&&NAME_KEYS.has(key))setNickname(String(value));
   };
 }
