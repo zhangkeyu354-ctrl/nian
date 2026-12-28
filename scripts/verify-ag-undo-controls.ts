@@ -2,7 +2,7 @@
 // 本地真实双人房间；鼠标/触控使用 Playwright 的真实坐标命中，不调用 DOM.click()。
 import { strict as assert } from "node:assert";
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, openSync } from "node:fs";
+import { mkdirSync, mkdtempSync, openSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Locator, type Page } from "playwright";
@@ -12,7 +12,10 @@ const out = process.env.AG_UNDO_OUT ?? join(data, "shots");
 mkdirSync(out, { recursive: true });
 const port = Number(process.env.AG_UNDO_PORT ?? 4336), base = `http://127.0.0.1:${port}`;
 const fd = openSync(join(data, "server.log"), "w");
-const server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], {
+// 固定本地测试开局发牌（仅拦当前游戏的 seed 调用，房号/token 仍随机）。
+const seedFile = join(data, "seed.mjs");
+writeFileSync(seedFile, `import crypto from "node:crypto"; import {syncBuiltinESMExports} from "node:module"; const randomInt=crypto.randomInt; crypto.randomInt=(...args)=>args.length===1&&args[0]===2**31?1:randomInt(...args); syncBuiltinESMExports();`);
+const server = spawn(process.execPath, ["--import", seedFile, "--import", "tsx", "apps/server/src/main.ts"], {
   env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", WT_DISABLE: "1", ASSET_CDN_BASE: "off", AG_DATA_DIR: join(data, "ag"), DBD_DATA_DIR: join(data, "dbd"), PARTY_DATA_DIR: join(data, "party") },
   stdio: ["ignore", fd, fd],
 });
@@ -54,7 +57,8 @@ async function idle(p: Page, space: string) {
 try {
   for (let i=0;i<150;i++) { try { if ((await fetch(base+"/api/health")).ok) break; } catch {} await new Promise(r=>setTimeout(r,200)); }
   assert((await fetch(base+"/api/health")).ok, "local server did not start");
-  for (const mode of ["normal","party"] as const) {
+  for (const mode of ["normal","text","voice"] as const) {
+    if (process.env.AG_UNDO_ONLY && mode !== process.env.AG_UNDO_ONLY) continue;
     const contexts = await Promise.all([0,1].map(()=>browser.newContext({viewport:{width:390,height:844},hasTouch:true,reducedMotion:"reduce"})));
     const [a,b] = await Promise.all(contexts.map(c=>c.newPage()));
     for (const p of [a,b]) { p.setDefaultTimeout(15000); p.on("pageerror",e=>errors.push(e.message)); }
@@ -63,15 +67,22 @@ try {
       await a.getByTestId("ag-code").waitFor(); const code=await a.getByTestId("ag-code").textContent();
       await b.goto(base+"/?game=ag"); await b.locator("input[autocomplete=nickname]").fill("乙"); await b.locator("input[placeholder=房号]").fill(code!); await press(b.getByText("进朋友的桌",{exact:true})); await b.getByText("等房主开始",{exact:true}).waitFor();
     } else {
-      await a.addInitScript(()=>localStorage.setItem("party:name","甲")); await b.addInitScript(()=>localStorage.setItem("party:name","乙"));
-      await a.goto(base+"/?party=new"); await a.locator(".party-lobby").waitFor();
-      await b.goto(base+"/?party="+new URL(a.url()).searchParams.get("party")); await b.locator(".party-lobby").waitFor();
+      await a.addInitScript(()=>localStorage.setItem("party-name","甲")); await b.addInitScript(()=>localStorage.setItem("party-name","乙"));
+      await a.goto(base+"/?party=new&choose=1");
+      if (mode === "voice") { await a.getByRole("radio",{name:/语音房/}).check(); await press(a.getByRole("button",{name:"闭麦加入（只听）",exact:true})); }
+      else await press(a.getByRole("button",{name:"创建文字房",exact:true}));
+      await a.locator(".party-lobby").waitFor();
+      await b.goto(base+"/?party="+new URL(a.url()).searchParams.get("party")+"&invite=1");
+      await press(b.getByRole("button",{name:mode === "voice" ? "闭麦加入（只听）" : "加入文字房",exact:true}));
+      await b.locator(".party-lobby").waitFor();
+      // 本专项只验证房型下的游戏按钮；不请求麦克风，也不宣称实测音频传输。
+      if (mode === "voice") for (const p of [a,b]) { const listen = p.getByRole("button",{name:"闭麦加入（只听）",exact:true}); if (await listen.count()) await press(listen.first()); }
       await press(a.locator('.party-games button[data-game="ag"]')); await press(a.locator(".party-detail .party-start-button")); await a.getByTestId("ag-start").waitFor(); await b.locator(".ag-app").waitFor();
     }
-    await press(a.getByTestId("ag-full")); await a.locator(".ag-first-pick select").last().selectOption({label:"甲"});
+    await press(a.getByTestId("ag-full")); await a.locator(".ag-people-list li:not(.add)").nth(1).waitFor(); await a.locator(".ag-first-pick select").last().selectOption({index:1});
     await press(a.getByTestId("ag-start")); await a.locator(".ag-play[data-idle]").waitFor(); await b.locator(".ag-play").waitFor();
     await enter(a,"lessons"); await check(a,mode+"-职业选牌");
-    const card = a.locator(".ag-hand .ag-card:not([data-off])").first();
+    const card = a.locator('.ag-hand .ag-card[data-card="E102_Acquirer"]:not([data-off])');
     await press(card); await press(a.getByTestId("ag-go")); await check(a,mode+"-职业出牌后");
     assert.equal(await b.getByTestId("ag-undo").count(),0,"非行动玩家没有撤回权限");
     await press(a.getByTestId("ag-undo"));
@@ -81,14 +92,14 @@ try {
     await enter(a,"lessons"); await press(a.getByTestId("ag-undo-all")); await idle(a,"lessons");
     // 次要改良：先派人、再点可选动作，然后用整次撤回和连续单步撤回。
     await enter(a,"meeting-place");
-    const optional=a.locator('.ag-ask button[data-value="action-improvement-1"]:enabled');
-    if(await optional.count()){
-      await press(optional); await a.locator(".ag-hand").waitFor(); await check(a,mode+"-次要改良选牌");
-      await press(a.getByTestId("ag-undo")); await press(a.getByTestId("ag-undo")); await idle(a,"meeting-place");
-    } else {
-      await press(a.getByTestId("ag-undo-all")); await idle(a,"meeting-place");
-      console.log("NOTE",mode,"随机发牌没有可打的小改良，真实整次撤回已验证；牌后撤回由确定性引擎测试覆盖");
-    }
+    await press(a.locator('.ag-ask button[data-value="action-improvement-1"]:enabled'));
+    await a.locator(".ag-hand").waitFor(); await check(a,mode+"-次要改良选牌");
+    await press(a.locator('.ag-hand .ag-card[data-card="B028_ForestryStudies"]:not([data-off])'));
+    await press(a.getByTestId("ag-go")); await check(a,mode+"-次要改良出牌后");
+    await press(a.getByTestId("ag-undo")); await a.locator(".ag-hand").waitFor();
+    assert.equal(await a.locator(".ag-hand .ag-card[data-picked]").count(),0);
+    await press(a.getByTestId("ag-undo")); await press(a.getByTestId("ag-undo")); await idle(a,"meeting-place");
+    await enter(a,"meeting-place"); await press(a.getByTestId("ag-undo-all")); await idle(a,"meeting-place");
     console.log("PASS",mode,"真实点击连续撤回与整次撤回");
     await Promise.all(contexts.map(c=>c.close()));
   }
