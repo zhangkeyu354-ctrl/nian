@@ -215,3 +215,11 @@
 .ag-app .ag-preview-close { flex: 0 0 44px; width: 44px; min-height: 44px; margin-left: auto; border-radius: 6px; color: var(--ink); background: var(--paper2); font-size: 24px; font-weight: 700; line-height: 1; }
 .ag-ask[data-kind="space"] > .ag-preview-copy { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 6px; }
 .ag-ask[data-kind="space"] > .ag-row:last-child { flex: none; position: static; }
+
+/* 撤回按钮不进入可横滚导航，也不进入会滚动或重建的提问面板。 */
+.ag-undo-controls { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 8px 5px; background: var(--paper2); border-top: 1px solid var(--line); }
+.ag-app .ag-undo-controls .ag-btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding-inline: 4px; font-size: 13px; white-space: nowrap; }
+.ag-undo-controls small { flex: none; color: var(--soft); font-size: 12px; }
+.ag-main:has(.ag-undo-controls) .ag-board { padding-bottom: 112px; }
+.ag-dock:has(.ag-undo-controls) > .ag-ask[data-high] { position: static; }
+.ag-app[data-night] .ag-undo-controls { visibility: hidden; }

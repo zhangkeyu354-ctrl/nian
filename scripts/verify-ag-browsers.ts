@@ -54,7 +54,7 @@ async function tour(p: Page, where: string) {
 const stuck = new Map<Page, number>();
 async function step(p: Page): Promise<string> {
   // 乱点一直圈不出能付得起的牧场时，像真人那样点撤销重来
-  if ((stuck.get(p) ?? 0) > 60) { stuck.set(p, 0); const undo = p.locator("[data-testid=ag-undo]:enabled"); if (await undo.count()) { await undo.evaluate((b: HTMLElement) => b.click()); return "撤销重来"; } }
+  if ((stuck.get(p) ?? 0) > 60) { stuck.set(p, 0); const undo = p.locator("[data-testid=ag-undo-all]:enabled,[data-testid=ag-undo]:enabled").last(); if (await undo.count()) { await undo.evaluate((b: HTMLElement) => b.click()); return "撤销重来"; } }
   const did = await p.evaluate(dice => {
     let k = 0; const rnd = () => dice[k++ % dice.length], q = (s: string) => [...document.querySelectorAll<HTMLButtonElement>(s)].filter(b => !b.disabled && b.offsetParent), pick = <T,>(x: T[]) => x[Math.floor(rnd() * x.length)];
     const go = document.querySelector<HTMLButtonElement>("[data-testid=ag-go]"), ask = document.querySelector<HTMLElement>("[data-testid=ag-ask],[data-testid=ag-draft],[data-testid=ag-parents]"), title = ask?.querySelector("h2")?.textContent ?? "";
@@ -64,7 +64,7 @@ async function step(p: Page): Promise<string> {
       const tiles = q(".ag-tile[data-mark=ask],button.ag-canal[data-state=can]"), cards = q(".ag-hand .ag-card:not([data-off]):not([data-picked]),.ag-parent:not([data-picked])"), options = q(".ag-ask .ag-option,.ag-ask .ag-market .ag-step button,.ag-ask .ag-seg button[aria-pressed=false]"), rest = q(".ag-ask .ag-btn").filter(b => b !== go);
       const all = [...tiles, ...cards, ...options]; if (all.length && (rnd() < .92 || !rest.length)) { const b = pick(all); b.click(); return title + " · " + (b.dataset.tile ?? b.dataset.canal ?? b.dataset.card ?? b.textContent)!.slice(0, 24); }
       if (rest.length) { const b = pick(rest); b.click(); return title + " · " + b.textContent; }
-      const undo = q("[data-testid=ag-undo]")[0]; if (undo) { undo.click(); return "撤销：" + title; } return "";
+      const undo = q("[data-testid=ag-undo-all]")[0] ?? q("[data-testid=ag-undo]")[0]; if (undo) { undo.click(); return "撤销：" + title; } return "";
     }
     const send = q("[data-testid=ag-send]")[0]; if (send) { const name = send.closest("section")!.querySelector("h2")!.textContent; send.click(); return "派人去" + name; }
     const spaces = q(".ag-space[data-open]"); if (spaces.length) { pick(spaces).click(); return "看行动格"; } return "";

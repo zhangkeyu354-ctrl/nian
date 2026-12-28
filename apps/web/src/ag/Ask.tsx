@@ -44,7 +44,10 @@ type Props = { snap: AgSnapshot; me: PlayerState; seat: number; i: Interaction; 
 export function useAsk({ snap, me, i, act, busy, net, look }: Props): Asked | null {
   const q = i.request, sel = q?.selection, id = snap.match + "/" + (i.requestKey ?? i.stateId);
   const [state, setState] = useState<{ id: string; tiles: string[]; edges: Record<string, boolean>; crops: Record<string, string>; pick: string | null; set: string[]; mate?: boolean; pens?: Map<string, Count> }>({ id, tiles: [], edges: {}, crops: {}, pick: null, set: [] });
-  const d = state.id === id ? state : { id, tiles: [], edges: {}, crops: {}, pick: null, set: [] } as typeof state, put = (x: Partial<typeof d>) => { cue("tap"); setState({ ...d, ...x }); };
+  const d = state.id === id ? state : { id, tiles: [], edges: {}, crops: {}, pick: null, set: [] } as typeof state;
+  // 撤回可能重新使用旧 requestKey；切换请求时彻底丢弃上一次尚未提交的选择。
+  if (state.id !== id) setState(d);
+  const put = (x: Partial<typeof d>) => { cue("tap"); setState({ ...d, ...x }); };
   // 组队时可以改在队友农场上弄；自己这边没地方弄，就直接看队友那边
   const own = q?.farm, stuck = !!own && (own.farmType === "plow" ? !own.selectableTiles.length : (own.farmType === "room" || own.farmType === "stable") && !own.maxSelections && !(own as { specialStablePositions?: Tile[] }).specialStablePositions?.length);
   const other = q?.partner, mate = other ? d.mate ?? stuck : false, f = mate ? other!.farm : own, land = mate ? snap.view!.players.find(p => p.id === other!.playerId) ?? me : me, extra = mate ? { partner: true } : {}, owner = mate ? land.id : undefined;
@@ -117,9 +120,9 @@ export function useAsk({ snap, me, i, act, busy, net, look }: Props): Asked | nu
     case "solo-hand-selection": return { marks: none, panel: <KeepHand key={id} i={i} busy={busy} act={act} look={look}/> };
     case "resource-quantity-select": return { marks: none, panel: wrap(<Amount key={id} have={q.availableByResource as Amounts} least={q.requireAtLeastOne ? 1 : 0} busy={busy} send={resourceCounts => commit({ resourceCounts })}/>) };
     case "resource-batch-exchange-select": return { marks: none, panel: wrap(<Batch key={id} give={q.discardAvailableByResource as Amounts} get={q.receiveResources as string[]} most={q.maxTotal as number} least={q.requireAtLeastOne ? 1 : 0} busy={busy} send={resourceBatchExchange => commit({ resourceBatchExchange })}/>) };
-    case "confirm-next-player": return { marks: none, panel: wrap(<Row>{(snap.view!.undo || snap.view!.undoAll) && <button type="button" className="ag-btn" data-testid="ag-undo" disabled={busy} onClick={() => { cue("undo"); void act({ t: "undo", whole: !snap.view!.undo }); }}>撤销</button>}<Go disabled={busy} onClick={() => choose("confirm")}>结束回合</Go></Row>, "还能撤销，也可以先用随时能用的牌") };
+    case "confirm-next-player": return { marks: none, panel: wrap(<Row><Go disabled={busy} onClick={() => choose("confirm")}>结束回合</Go></Row>, "确认结束回合前，仍可使用随时能用的牌") };
     case "confirm-player-switch": { const to = snap.view!.players[q.toPlayerIndex as number]?.name ?? "下一位"; return { marks: none, panel: wrap(<Row><Go disabled={busy} onClick={() => choose("confirm")}>交给{to}</Go></Row>, null, `接下来${to}要做选择`) }; }
-    case "engine-blocked": return { marks: none, panel: wrap(<Row>{(snap.view!.undo || snap.view!.undoAll) && <Go disabled={busy} onClick={() => { cue("undo"); void act({ t: "undo", whole: snap.view!.undoAll }); }}>退回去，重新派人</Go>}</Row>, maybe(String(q.reasonKey ?? "")) || "照这样走不下去了，换个做法", "这一步卡住了") };
+    case "engine-blocked": return { marks: none, panel: wrap(<p>请用下方的撤回按钮返回可撤回的步骤。</p>, maybe(String(q.reasonKey ?? "")) || "照这样走不下去了，换个做法", "这一步卡住了") };
   }
   // 普通选项
   const multi = q.multiSelect as { valuePrefix: string; minSelections: number; maxSelections: number } | undefined, needed = Number(i.promptParams?.needed ?? 0);
