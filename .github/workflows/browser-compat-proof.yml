@@ -1,0 +1,67 @@
+# Temporary QA for the compatibility branch only. No deployment or production credentials.
+name: browser-compat-proof
+on:
+  push:
+    branches: ['dot/browser-compat-20261228']
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: browser-compat-proof
+  cancel-in-progress: true
+jobs:
+  baseline-candidate:
+    if: github.ref == 'refs/heads/dot/browser-compat-20261228'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Compatibility unit tests
+        run: npx vitest run apps/web/test/browser-compat.test.ts && npm run typecheck
+      - name: baseline and candidate (same runner/versions/settings)
+        shell: bash
+        run: |
+          set -u
+          mkdir -p compat-proof
+          P=(apps/web/vite.config.ts apps/web/index.html apps/web/src/update-notices.ts apps/web/public/clever/index.html apps/web/public/clever/table.html apps/web/public/clever/station.html)
+          BASE=9c0a5ed5c5cda57673c4d926c5e64469cd08b7d8
+          run_one() {
+            local variant="$1"
+            if ! npx vite build --config apps/web/vite.config.ts > "compat-proof/$variant-build.log" 2>&1; then return 1; fi
+            local data="$(mktemp -d)"
+            PORT=3400 HOST=127.0.0.1 DBD_DATA_DIR="$data/rooms" ASSET_CDN_BASE=off node --import tsx apps/server/src/main.ts > "compat-proof/$variant-server.log" 2>&1 &
+            local pid=$!
+            local ready=0
+            for i in $(seq 1 60); do
+              if curl -fsS 'http://127.0.0.1:3400/api/health?lite' >/dev/null; then ready=1; break; fi
+              sleep 1
+            done
+            local result=1
+            if [ "$ready" = 1 ]; then
+              COMPAT_VARIANT="$variant" COMPAT_OUT=compat-proof node scripts/verify-browser-compat.mjs && result=0
+            fi
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            return "$result"
+          }
+          git restore --source="$BASE" --worktree -- "${P[@]}"
+          baseline=0; run_one baseline || baseline=$?
+          git restore --source=HEAD --worktree -- "${P[@]}"
+          candidate=0; run_one candidate || candidate=$?
+          echo "baseline=$baseline candidate=$candidate" | tee compat-proof/summary.txt
+          [ "$baseline" = 0 ] && [ "$candidate" = 0 ]
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compat-proof
+          path: compat-proof/
+          retention-days: 7
