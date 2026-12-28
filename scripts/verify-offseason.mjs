@@ -1,8 +1,8 @@
-// 骆驼大赛·淡季商队真浏览器验收：node scripts/verify-offseason.mjs 人数 [前缀] [最多几步]
+// 骆驼大赛·淡季商队真浏览器验收：node scripts/verify-offseason.mjs 人数 [前缀] [最多几步] [any 打开「暗牌也能换」]
 // 全部真实点击：入座、选玩法、出价、挑市场、用本事、装货、卖货、终局、再赛一场。环境变量同 verify-camel.mjs
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
-const [n = "3", tag = "off", max = "900"] = process.argv.slice(2), N = +n, URL_ = process.env.CU_URL || "http://127.0.0.1:3311", OUT = process.env.CU_OUT || "docs/camel-up/screens";
+const [n = "3", tag = "off", max = "900", any = ""] = process.argv.slice(2), N = +n, URL_ = process.env.CU_URL || "http://127.0.0.1:3311", OUT = process.env.CU_OUT || "docs/camel-up/screens";
 const VIEWS = [[390, 844], [844, 390], [360, 640], [1366, 768], [667, 375], [320, 568], [412, 915], [768, 1024], [1920, 1080], [1280, 720]], from = +(process.env.CU_FROM || 0), q = process.env.CU_SLOW ? "" : "fast=.04&";
 mkdirSync(OUT, { recursive: true });
 const NAMES = ["阿岚", "小满今天要赢大钱", "老周", "南星", "Dromedary99"], b = await chromium.launch(), errors = [], P = [], bad = new Set(), did = {}; let steps = 0;
@@ -14,7 +14,7 @@ for (let i = 0; i < N; i++) {
   await p.goto(`${URL_}/camel.html?${q}${i ? "room=" + P.code : ""}`); await p.fill("input.nick", NAMES[i]); await p.click(i ? "text=入座" : "text=开一桌"); await p.waitForSelector("#gate .seat"); if (!i) P.code = await p.evaluate(() => room.code); P.push(p);
 }
 const size = p => Object.values(p.viewportSize()).join("x"), shot = (i, name) => P[i].screenshot({ path: `${OUT}/${tag}-${name}-${size(P[i])}.png` });
-await P[0].waitForFunction(n => room.names.length === n, N); await P[0].locator(".eds button", { hasText: "淡季商队" }).click(); await P[0].waitForFunction(() => room.rules.edition === 2021); await shot(0, "lobby"); await P[0].click("#gate .go .hot"); for (const p of P) await p.waitForSelector(".st");
+await P[0].waitForFunction(n => room.names.length === n, N); await P[0].locator(".eds button", { hasText: "淡季商队" }).click(); await P[0].waitForFunction(() => room.rules.edition === 2021); if (any) { await P[0].locator(".ext button", { hasText: "暗牌也能换" }).click(); await P[0].waitForFunction(() => room.rules.anyswap === true); } await shot(0, "lobby"); await P[0].click("#gate .go .hot"); for (const p of P) await p.waitForSelector(".st");
 const layout = p => p.evaluate(() => {
   const W = innerWidth, H = innerHeight, out = [], q = s => [...document.querySelectorAll(s)], R = e => e.getBoundingClientRect(), hit = (a, b, t = 3) => a.left < b.right - t && b.left < a.right - t && a.top < b.bottom - t && b.top < a.bottom - t;
   if (busy) return out; const A = [...q("#say"), ...q("#bar"), ...q(".op"), ...q(".st"), ...q(".cv"), ...q(".ask p"), ...q(".ask .btn"), ...q(".ask .gd"), ...q(".ask .kd")], nm = e => (e.id || e.className) + ":" + e.textContent.slice(0, 10);
@@ -36,7 +36,7 @@ while (steps < +max) {
   if (st.phase === "bid") { const up = (steps + i * 2) % 4; for (let k = 0; k < up; k++) { const e = p.locator(".ask .step").nth(1); if (await e.isEnabled()) await e.click(); } await once(i, "bid"); await go(); }
   else if (!st.at && st.phase === "market") { const peek = st.legal.find(a => a.startsWith("peek")), a = peek ?? pickOf(st.legal.filter(a => a.startsWith("take"))), j = a.split(":")[1]; await p.locator(`#s${j} .do`).click(); await once(i, "take"); if (peek) { kind = "peek"; await p.click("text=先偷看"); } else await go(); }
   else if (st.at === "use") {
-    kind = "T" + st.tile; const u = st.legal.filter(a => a.startsWith("use")); if (!u.length || steps % 9 === 8) { kind = "skip"; await p.click("text=不用"); }
+    kind = "T" + st.tile; let u = st.legal.filter(a => a.startsWith("use")); if (any && st.tile === 1) { const up = await p.evaluate(() => g.stalls.map(m => m.up.length)), d = u.filter(a => +a.split(":")[3] >= up[+a.split(":")[2]]); if (d.length) { u = d; did.dark = (did.dark ?? 0) + 1; } } if (!u.length || steps % 9 === 8) { kind = "skip"; await p.click("text=不用"); }
     else { const a = pickOf(u).split(":").slice(1).map(Number); if (st.tile === 0) await p.locator(".ask .kd").nth(a[0]).click(); else if ([3, 6, 7, 11].includes(st.tile)) await go(); else if (st.tile === 4) { await p.click("#v" + a[0]); await p.locator(".ask .gd").nth(a[1]).click(); await once(i, "drop"); await go(); } else if (st.tile === 5) { await p.locator(`#s${a[0]} .do`).click(); await go(); } else { const [j, k] = st.tile === 1 ? a.slice(1) : a; if (steps % 2) await p.locator(`#s${j} .gd`).nth(k).click(); else await p.locator(`#s${j} .do`).click(); await once(i, "swap"); await go(); } }
   }
   else if (st.at === "draft") { await p.locator(".ask .gd").nth(steps % st.legal.length).click(); await once(i, "draft"); await go(); }
