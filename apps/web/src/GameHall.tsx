@@ -81,7 +81,7 @@ export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
   { key: "card", label: "纸牌出牌", games: ["dy", "hg", "fn", "tg", "tt", "wl", "fv", "lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
   { key: "strategy", label: "策略烧脑", games: ["dy", "clever", "tg", "bb", "tt", "wl", "lv", "mi", "ag", "gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
-  { key: "luck", label: "运气手速", games: ["hg", "clever", "fv", "lv", "mi", "ab", "aw", "rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
+  { key: "luck", label: "运气手速", games: ["camel", "hg", "clever", "fv", "lv", "mi", "ab", "aw", "rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
   { key: "team", label: "合作组队", games: ["tg", "bb", "pq", "tt", "ld", "rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
   { key: "duo", label: "两人也好玩", games: ["mz", "dy", "hg", "clever", "fn", "bb", "pq", "tt", "wl", "ld", "lv", "mi", "ab", "ag", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
@@ -185,6 +185,7 @@ export const GAMES: Game[] = [
   { id: "sc", added: "2026-12-05", title: "幸运四叶草", en: "So Clover!", min: 3, max: 6, tag: "文字 · 合作", time: "30 分钟", blurb: "每人写四个提示词，大家合作把卡牌拼回四叶草。旋转、摆放、猜词，一起挑战满分。", art: img("/assets/hall/sc-card.webp"), bg: "#dcebd2", fill: true, online: "/?game=sc", join: (c) => "/?game=sc&room=" + c.toUpperCase() },
   { id: "hd", added: "2026-12-04", title: "犯人在跳舞", en: "Criminal Dance", min: 3, max: 8, tag: "推理 · 隐藏身份", time: "10 分钟", blurb: "犯人就在我们之中——可犯人牌一直在大家手里换来换去。打出侦探问“你是犯人吗”，放神犬去咬，或者拿着不在场证明装无辜；犯人只要撑到最后一张打出去，就逃脱成功。", art: <img src="/assets/hall/hd-card.webp" alt="" />, bg: "#1b1118", fill: true, online: "/?game=hd", join: (c) => "/?game=hd&room=" + c.toUpperCase() },
   { id: "ps", added: "2026-12-01", title: "奥秘小队", en: "Présages", min: 4, max: 6, tag: "团队 · 出牌", time: "30 分钟", blurb: "分成小队、全程不许说话，只靠出牌互相读懂。每张牌都有独特效果：弃掉别人、交换手牌、改变谁赢。小队里有人只剩一张牌就赢下一轮。", art: <PresagesCover />, bg: "#1b1c55", fill: true, online: "/?game=ps", join: (c) => "/?game=ps&room=" + c.toUpperCase() },
+  { id: "camel", title: "骆驼大赛", en: "Camel Up", min: 2, max: 8, tag: "竞速 · 预测", blurb: "五色骆驼叠在一起，上面的搭便车。抢赛段票、铺绿洲，悄悄预测冠军和末名。", art: <span style={{fontSize:64}}>🐪</span>, bg: "#eda443", online: "/?game=camel", join: c => "/?game=camel&room="+encodeURIComponent(c) },
   { id: "tc", added: "2026-12-01", title: "巨嘴鸟", en: "Tucano", min: 2, max: 4, tag: "卡牌 · 收集", time: "15 分钟", blurb: "三列水果牌，轮到你就整列拿走。每种水果计分不同，有的越多越香，有的一张就扣分。巨嘴鸟会帮你送牌、抢牌或把水果翻面藏起来。", art: <TucanoCover />, bg: "#4dae95", fill: true, online: "/?game=tc", join: (c) => "/?game=tc&room=" + c.toUpperCase() },
   { id: "ww", added: "2026-11-30", title: "一智千金", en: "Wits & Wagers", min: 3, max: 7, tag: "派对 · 冷知识", time: "25 分钟", blurb: "7 道数字冷知识题，人人写个答案摆上下注版——不知道答案也没关系，押中最接近的那个人就能赢钱！", art: null, bg: "#1b2758", fill: true, online: "/?game=ww", join: (c) => "/?game=ww&room=" + c.toUpperCase() },
   { id: "md", added: "2026-11-30", title: "喵电感应", en: "Maudit Mot Dit", min: 3, max: 6, tag: "派对 · 猜词", time: "30 分钟", blurb: "一人给提示、大家猜词——但必须在规定的第几条提示时正好猜中！太明显被抢答，太模糊没人懂。支持打字或语音。", art: null, bg: "#2b1942", fill: true, online: "/?game=md", join: (c) => "/?game=md&room=" + c.toUpperCase() },
@@ -538,7 +539,7 @@ function useGameSheet() {
     return () => { removeEventListener("popstate", pop); window.clearTimeout(timer.current); };
   }, []);
   const openCard = (g: Game, rect?: DOMRect) => {
-    if (g.id === "clever") { location.assign(g.online); return; }
+    if (g.id === "camel" || g.id === "clever") { location.assign(g.online); return; }
     window.clearTimeout(timer.current);
     setClosing(false);
     setOpen({ g, origin: rect ? { x: Math.round(rect.left + rect.width / 2 - window.innerWidth / 2), y: Math.round(rect.top + rect.height / 2 - window.innerHeight * 0.62) } : null });

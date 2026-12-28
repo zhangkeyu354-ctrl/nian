@@ -665,7 +665,10 @@ let assetCdn: AssetCdn | null = null, assetCdnError = "";
 const GZIP_CACHE = new Map<string, { etag: string; body: Buffer }>();
 const BR_CACHE = new Map<string, { etag: string; body: Buffer }>();
 // 2026-11-28：开启 WebSocket 压缩（Render 流量里 WebSocket 占约 70%，快照是重复度很高的 JSON，压缩后通常只剩 1/5～1/10）。
+import { camelParty } from "./party-adapters/camel.ts";
+import { attachCamel } from "./camel.ts";
 const io = new Server(http, { cors: { origin: true }, perMessageDeflate: { threshold: 512 }, httpCompression: { threshold: 512 } });
+const camelStore = attachCamel(io, resolve(DATA, "../camel2014"));
 io.of('/').setMaxListeners(32);
 const cleverStore = attachClever(io, resolve(process.env.CLEVER_DATA_DIR ?? join(DATA, '../clever-rooms')), MAX_ROOMS, ROOM_IDLE_MS, code => partyOwnsRoom(io, "clever", code));
 // 流量统计：每个发出去的实时消息按事件名记字节数（压缩前）
@@ -1057,6 +1060,7 @@ const caStore = attachCascadia(io, resolve(process.env.CA_DATA_DIR ?? join(DATA,
   allowExpansionWildlife: true,
 }, BASE_CATALOG, LANDMARK_EXPANSION_CATALOG);
 const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
+  camelParty(camelStore),
   caParty(caStore),
   ekParty(ekStore),
   pkmParty(pkmStore),
@@ -1419,7 +1423,7 @@ function liveCounts() {
 /** 全部游戏的房间，按代号（新游戏上线时在这里加一项） */
 function allStores() {
   return {
-    dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, az: azStore, sp: spStore, dd: ddStore,
+    camel: camelStore, dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, az: azStore, sp: spStore, dd: ddStore,
     ps: psStore, sk: skStore, nn: nnStore, hd: hdStore, fl: flStore, fv: fvStore, rr: rrStore, xb: xbStore, dp: dpStore, ll: llStore, ek: ekStore,
     pkm: pkmStore, scout: scoutStore, rt: rtStore, di: diStore, nd: ndStore, cr: crStore, gh: ghStore, mi: miStore, gc: gcStore, tt: ttStore, wl: wlStore, bb: bbStore, tg: tgStore, dy: dyStore, fn: fnStore, hg: hgStore, mz: mzStore, mq: mqStore, clever: cleverStore, pq: pqStore, lv: lvStore, ld: ldStore, ab: abStore, aw: awStore, ag: agStore, uc: ucStore, we: weStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
     sc: scStore, md: mdStore, hw: hwStore, ww: wwStore, kb: kbStore, nm: nmStore, lt: ltStore, wm: wmStore, cb: cbStore, gm: gmStore,
