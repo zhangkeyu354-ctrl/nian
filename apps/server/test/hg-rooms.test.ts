@@ -61,7 +61,18 @@ describe("抢铃房间（假钟）", () => {
     const f = five(); f.wait(700); const board = f.state().board, ring = { type: "RING" as const, board, react: 595, id: "same" }; f.room.command(f.ids[2], ring, true); f.wait(300); const n = f.state().seats[2].deck.length, seq = f.state().seq;
     f.room.command(f.ids[2], ring, true); expect(f.bell(0, 800, board)).toEqual({ ignored: true }); expect(f.bell(0, 800)).toEqual({ ignored: true }); f.wait(400); expect(f.state().seats[2].deck.length).toBe(n); expect(f.state().seq).toBe(seq);
   });
-  it("按错马上罚，几个人都按错只罚第一个", () => { const f = offline(["甲", "乙", "丙"]); f.wait(1700 + 3010); expect(verdict(f.state()).ok).toBe(false); f.wait(300); const board = f.state().board; f.bell(1, 200); f.bell(2, 220, board); expect(f.room.file.tally.map(t => t.bad)).toEqual([0, 1, 0]); expect(f.state().locked).toBe(true); });
+  it("按错马上罚，几个人都按错只罚第一个", () => {
+    const f = offline(["甲", "乙", "丙"]), s = f.state();
+    // 只固定首张为一个香蕉，保持随机起始座位、每人的牌数和全部牌的总数；不能让随机翻出的五个水果变成合法抢铃。
+    const first = f.card("banana", 1), startingDeck = s.seats[s.turn].deck;
+    const source = s.seats.find(p => p.deck.includes(first))!.deck, index = source.indexOf(first);
+    [startingDeck[0], source[index]] = [source[index], startingDeck[0]];
+    f.wait(1700 + 3010);
+    expect(s.seats.flatMap(p => p.open)).toEqual([first]);
+    expect(verdict(f.state()).ok).toBe(false);
+    f.wait(300); const board = f.state().board; f.bell(1, 200); f.bell(2, 220, board);
+    expect(f.room.file.tally.map(t => t.bad)).toEqual([0, 1, 0]); expect(f.state().locked).toBe(true);
+  });
   it("刚被新牌盖掉：按错的铃先到，也等一下网慢的人在旧牌上按的", () => {
     const f = five([20, 20, 300]), s = f.state(), plum = f.card("plum", 1); for (const p of s.seats) p.deck = p.deck.filter(x => x !== plum); s.seats[1].deck.unshift(plum); s.turn = 1; const old = s.board;
     f.wait(1005); f.room.command(f.ids[1], { type: "FLIP", board: old }, true); f.wait(5); expect(f.state().board).toBe(old + 1); expect(verdict(f.state()).ok).toBe(false);

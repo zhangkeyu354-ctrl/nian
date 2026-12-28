@@ -105,7 +105,6 @@ const Xiabaiwang = lazy(() => import('./xb/Xiabaiwang.tsx').then(m => ({default:
 const GameLobby = lazy(() => import("./GameLobby.tsx").then(m => ({ default: m.GameLobby })));
 import { HallNav } from "./HallNav.tsx";
 import { installSiteSound } from "./feel/site-sound.ts";
-import { watchSoloRoom } from "./play-log.ts";
 import { PartyShell } from "./PartyShell.tsx";
 const FeedbackAdmin = lazy(() => import("./SiteFeedback.tsx").then(m => ({ default: m.FeedbackAdmin })));
 const SiteStatus = lazy(() => import("./SiteStatus.tsx").then(m => ({ default: m.SiteStatus })));
@@ -218,7 +217,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
  *   /?view=...         样稿与图鉴
  */
 installSiteSound();
-if (!resumeIfDropped()) { watchSoloRoom(); watchRoom(); createRoot(document.getElementById("root")!).render(
+if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root")!).render(
   <CrashGuard>
   <FeelToastHost />
   <UpdateBanner />

@@ -3,6 +3,7 @@ import type { Goods, Option, PlayerState } from "../../../../packages/agricola/e
 import type { AgSnapshot, AgView } from "../../../../packages/agricola/src/protocol.ts";
 import { DraftPanel, ParentsPanel, useAsk, type Act, type Asked } from "./Ask.tsx";
 import { Board, HARVESTS, Rounds } from "./Board.tsx";
+import { UndoControls } from "./Undo.tsx";
 import { useDrove, useSend } from "./drag.ts";
 import { Tally } from "./Final.tsx";
 import { Farm, herdTiles, key, Plan, tileOf, type Mark } from "./Farm.tsx";
@@ -103,8 +104,9 @@ export function Table({ snap, me, act, busy, net, onRef }: { snap: AgSnapshot; m
       <div className="ag-dock">
         {ask && !special ? ask.panel : special ? <section className="ag-ask"><header><h2>{maybe("moor.specialActions." + special.id)}</h2></header><p>{moorEffect(special.id, v.players.length)}。点一格{TERRAIN[special.id] === "moor" ? "沼泽" : "林地"}</p><div className="ag-row"><button type="button" className="ag-btn quiet" onClick={() => setSpecial(null)}>算了</button><button type="button" className="ag-btn main" disabled={busy || !special.tile} onClick={() => void act({ t: "special", card: special.card, id: special.id, payload: { tile: tileOf(special.tile!) } })}>就这格</button></div></section>
           : place ? <section className="ag-ask" data-kind="space" data-high={high || undefined}><header><h2>{spaceName(place.id)}</h2>{Object.keys(place.resources).length > 0 && <Pile of={place.resources}/>}<button type="button" className="ag-preview-close" aria-label="关闭行动说明" onClick={() => setSpace(null)}>×</button></header><div className="ag-preview-copy"><p><Rich text={spaceText(place.id, v)}/>{mill && `。这里有${mill.owner === mine?.id ? "你" : names[mill.owner!]}的${millName(mill.id)}`}{cider && "。已经有人了，花 1 苹果酒能一起用，货物先补一次"}</p>{reason && <p className="ag-why" role="status">{reason}</p>}</div>{idle && <div className="ag-row"><button type="button" className="ag-btn quiet" onClick={() => setSpace(null)}>算了</button><button type="button" className="ag-btn main" data-testid="ag-send" disabled={busy || !v.open.includes(place.id)} onClick={() => void act({ t: "space", id: place.id })}>{cider ? "喝酒，挤进去" : v.open.includes(place.id) ? "派人去" : place.takenBy.length ? "已经有人了" : "现在去不了"}</button></div>}</section> : null}
+        <UndoControls v={v} myTurn={myTurn} busy={busy} act={act}/>
         <nav className="ag-nav">{mine && !v.bare && <Tab k="hand" n={hand.length} on={() => open("hand")}>手牌</Tab>}<Tab k="played" on={() => open("played")}>{own ? "已打出" : shown.name + "的牌"}</Tab><Tab k="major" on={() => open("major")}>主要改良</Tab>{!!v.moor && <Tab k="moor" on={() => open("moor")}>特别行动</Tab>}<Tab k="score" n={mine && v.scores ? Math.round(v.scores.find(x => x.playerId === mine.id)?.total ?? 0) : undefined} on={() => open("score")}>得分</Tab><Tab k="log" on={() => open("log")}>记录</Tab>
-          {any.length > 0 && <Tab k="any" hot on={() => open("any")}>随时能用</Tab>}{(v.undo || v.undoAll) && i.request?.kind !== "confirm-next-player" && <Tab k="undo" id="ag-undo" off={busy} on={() => { cue("undo"); void act({ t: "undo", whole: !v.undo }); }}>撤销</Tab>}</nav>
+          {any.length > 0 && <Tab k="any" hot on={() => open("any")}>随时能用</Tab>}</nav>
       </div>{onRef}
     </div>
     {page === "hand" && mine && <Sheet title={`手牌 ${hand.length}`} wide close={() => setPage(null)}><Pack title="职业" ids={mine.occupationHand} look={setCard} can={v.playable} me={mine}/><Pack title="小改良" ids={mine.minorHand} look={setCard} can={v.playable} me={mine}/>{!hand.length && <p className="ag-tip">没有手牌</p>}</Sheet>}

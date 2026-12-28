@@ -6,7 +6,7 @@ import { Server } from "socket.io";
 import { io as connect, type Socket } from "socket.io-client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { attachCr } from "../src/cr-rooms.ts";
-import { attachAg } from "../src/ag-rooms.ts";
+import { attachAg, loadAg } from "../src/ag-rooms.ts";
 import { attachGh } from "../src/gh-rooms.ts";
 import { attachMi } from "../src/mi-rooms.ts";
 import { attachLd } from "../src/ld-rooms.ts";
@@ -64,6 +64,9 @@ type Game = (typeof games)[number];
 const emit = (s: Socket, event: string, data: object) => s.timeout(3000).emitWithAck(event, data);
 
 async function table(game: Game) {
+  // 农场主的规则模块首次在 Vitest 中转译可能超过 Socket.IO 的 3 秒应答期限。
+  // 此处只测候场离席事务，先完成规则模块加载，仍保持原有的应答期限。
+  if (game === "ag") await loadAg();
   const dir = mkdtempSync(join(tmpdir(), "party-leave-"));
   const http = createServer(), io = new Server(http), sockets: Socket[] = [];
   cleanups.push(async () => {
