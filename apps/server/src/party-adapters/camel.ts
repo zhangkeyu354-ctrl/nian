@@ -1,6 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
 import type { attachCamel, Room } from "../camel.ts";
-import { start } from "../../../../packages/camel-up/index.ts";
 import type { PartyAdapter } from "../party.ts";
 import { rankScores } from "./action.ts";
 export function camelParty(
@@ -14,29 +13,29 @@ export function camelParty(
   return {
     game: "camel",
     min: 2,
-    max: 8,
+    max: 10,
     bots: false,
     start(members, opts) {
       if (
         !members.length ||
-        members.length > 8 ||
+        members.length > 10 ||
         opts.addBots ||
         (!opts.short && members.length < 2)
       )
-        throw Error("需要 2–8 名玩家");
+        throw Error("需要 2–10 名玩家");
       let code: string;
       do {
         code = String(randomInt(100000, 1000000));
       } while (store.get(code));
       const r: Room = { party: true, names: [], tokens: [] };
       const seats = members.map((m) => add(r, m.name));
-      if (!opts.short) r.state = start(seats.length, randomInt(seats.length), randomInt);
+      // 先停在候场，让大家挑版本和扩展，再按开赛
       store.save(code, r);
       return { code, seats };
     },
     join(code, name) {
       const r = structuredClone(store.get(code));
-      if (!r?.party || r.state || r.names.length >= 8) return null;
+      if (!r?.party || r.state || r.names.length >= 10) return null;
       const seat = add(r, name);
       store.save(code, r);
       store.broadcast(code, r);
