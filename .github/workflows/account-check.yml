@@ -1,0 +1,39 @@
+name: optional-account-verification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/server/src/accounts.ts'
+      - 'apps/server/test/accounts.test.ts'
+      - 'apps/web/src/account.ts'
+      - 'apps/web/src/AccountCard.tsx'
+      - 'scripts/verify-accounts.mts'
+      - '.github/workflows/account-check.yml'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  accounts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npx vitest run apps/server/test/accounts.test.ts apps/server/test/personal-play-history.test.ts apps/web/test/personal-play-history.test.ts apps/web/test/nickname.test.ts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node --import tsx scripts/verify-accounts.mts
+      - run: node --import tsx scripts/verify-personal-play-history.mts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: accounts-browser
+          path: |
+            output/accounts
+            output/play-history
+          retention-days: 7
