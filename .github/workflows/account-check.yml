@@ -1,0 +1,67 @@
+name: optional-account-verification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/server/src/accounts.ts'
+      - 'apps/server/test/accounts.test.ts'
+      - 'apps/web/src/account.ts'
+      - 'apps/web/src/AccountCard.tsx'
+      - 'scripts/verify-accounts.mts'
+      - '.github/workflows/account-check.yml'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  accounts:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'codex/optional-accounts'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Audit actual local progression keys (read-only)
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          function crawl(dir){
+            for(const e of fs.readdirSync(dir,{withFileTypes:true})){
+              const p=path.join(dir,e.name);
+              if(e.isDirectory()){if(!/^(assets|vendor|node_modules)$/.test(e.name))crawl(p);continue;}
+              if(!/\.(ts|tsx|js|mjs|html)$/.test(e.name))continue;
+              const s=fs.readFileSync(p,'utf8');
+              const seen=new Set();
+              for(const m of s.matchAll(/(?:localStorage|sessionStorage)\b/g)){
+                const c=s.slice(Math.max(0,m.index-95),m.index+135).replace(/\s+/g,' ');
+                if(!/progress|mission|chapter|level|book|history|score|clear|unlock|campaign|save|record|best|\bdone\b|关|存档|进度|记录/i.test(c))continue;
+                if(seen.has(c))continue;seen.add(c);
+                console.log(p+': '+c.slice(0,210));
+              }
+            }
+          }
+          crawl('apps/web/src');crawl('apps/web/public');
+          JS
+      - run: npm run typecheck
+      - run: npx vitest run apps/server/test/accounts.test.ts apps/server/test/personal-play-history.test.ts apps/web/test/personal-play-history.test.ts apps/web/test/nickname.test.ts apps/web/test/account-progress.test.ts apps/web/test/play-log.test.ts apps/web/test/account-play-log.test.ts
+      - run: npm run build
+        id: built
+      - run: npx playwright install --with-deps chromium
+        id: browser
+      - run: node --import tsx scripts/verify-accounts.mts
+      - run: node --import tsx scripts/verify-personal-play-history.mts
+        if: always() && steps.built.outcome == 'success' && steps.browser.outcome == 'success'
+      - run: npm run verify:lobby
+        if: always() && steps.built.outcome == 'success'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: accounts-browser
+          path: |
+            output/accounts
+            output/play-history
+          retention-days: 7

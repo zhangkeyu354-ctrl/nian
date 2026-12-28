@@ -1,0 +1,85 @@
+# Temporary isolated branch-only joint proof; no main merge or deploy.
+name: account-network-integration-proof
+on:
+  push:
+    branches: ['dot/account-network-integration-20261228']
+permissions:
+  contents: read
+concurrency:
+  group: account-network-integration-proof
+  cancel-in-progress: true
+jobs:
+  joint:
+    if: github.ref == 'refs/heads/dot/account-network-integration-20261228'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - name: Account, history, and network regression suites
+        run: npx vitest run apps/server/test/accounts.test.ts apps/server/test/personal-play-history.test.ts apps/web/test/personal-play-history.test.ts apps/web/test/nickname.test.ts apps/web/test/account-progress.test.ts apps/web/test/play-log.test.ts apps/web/test/account-play-log.test.ts apps/web/test/browser-compat.test.ts apps/server/test/asset-policy.test.ts apps/web/test/asset-fallback-policy.test.ts
+      - run: npm run build
+        id: built
+      - run: npx playwright install --with-deps chromium webkit
+        id: browser
+      - name: All game hall and party cards
+        env:
+          ASSET_CDN_BASE: 'off'
+          DBD_DATA_DIR: ${{ runner.temp }}/integration-lobby/rooms
+        run: npm run verify:lobby
+      - name: Existing cross-device account and personal history browser proofs
+        if: always() && steps.built.outcome == 'success' && steps.browser.outcome == 'success'
+        run: |
+          status=0
+          node --import tsx scripts/verify-accounts.mts || status=1
+          node --import tsx scripts/verify-personal-play-history.mts || status=1
+          exit "$status"
+      - name: Combined same-origin, offline, guest and known-account weak-network proof
+        if: always() && steps.built.outcome == 'success' && steps.browser.outcome == 'success'
+        shell: bash
+        run: |
+          set -u
+          mkdir -p compat-proof direct-asset-proof combined-session-proof
+          PORT=3400 HOST=127.0.0.1 DBD_DATA_DIR="$RUNNER_TEMP/account-network-test/rooms" ASSET_CDN_BASE=off FEEDBACK_GITHUB_TOKEN="" FEEDBACK_GITHUB_REPO="" node --import tsx apps/server/src/main.ts > compat-proof/integration-server.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 60); do
+            if curl -fsS 'http://127.0.0.1:3400/api/health?lite' >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          [ "$ready" = 1 ] || exit 1
+          result=0
+          (
+            set -euo pipefail
+            curl -fsS http://127.0.0.1:3400/ > compat-proof/online.html
+            grep -q 'site-asset-policy' compat-proof/online.html
+            curl -fsS http://127.0.0.1:3400/offline/ > compat-proof/offline-plain.html
+            cmp compat-proof/offline-plain.html dist/web/offline/index.html
+            curl -fsS --compressed -H 'Accept-Encoding: gzip' http://127.0.0.1:3400/offline/ | cmp - dist/web/offline/index.html
+            curl -fsS --compressed -H 'Accept-Encoding: br' http://127.0.0.1:3400/offline/ | cmp - dist/web/offline/index.html
+            echo "offline uncompressed/gzip/br responses identical to built HTML" | tee compat-proof/offline-result.txt
+          ) || result=1
+          COMPAT_VARIANT=candidate COMPAT_OUT=compat-proof node scripts/verify-browser-compat.mjs || result=1
+          node scripts/verify-direct-assets.mjs || result=1
+          node scripts/verify-combined-session.mjs || result=1
+          exit "$result"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: account-network-joint-proof
+          path: |
+            compat-proof/
+            direct-asset-proof/
+            combined-session-proof/
+            docs/lobby-check/
+            output/accounts/
+            output/play-history/
+          retention-days: 7

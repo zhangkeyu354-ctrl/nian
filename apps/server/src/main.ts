@@ -122,6 +122,7 @@ import { createFeedback } from "./feedback.ts";
 import { createStats, tokyoDay } from "./stats.ts";
 import { deviceFromCookie, stranger, isStranger, type Device } from "./device.ts";
 import { tableState } from "./table-state.ts";
+import { createAccounts } from "./accounts.ts";
 import { createPersonalPlayHistory, historyMarker, historyTableState, type HistoryTable } from "./personal-play-history.ts";
 import { countActiveTableDevices, eligibleTableConnection, isTableActivityEvent } from "./active-table-devices.ts";
 import { createTableWatch, type TableSeen } from "./table-watch.ts";
@@ -216,6 +217,7 @@ const feedback = createFeedback(resolve(process.env.FEEDBACK_FILE ?? join(DATA, 
 // 每日访问统计：长期只存每天的汇总数字，不存任何个人信息（见 stats.ts）
 const stats = createStats(process.env.STATUS_KEY || process.env.FEEDBACK_KEY, KEEPS_ROOMS ? join(DATA, "../stats.json") : undefined);
 void stats.load();
+const accounts = (() => { try { return createAccounts(join(DATA, "../accounts.sqlite"), PUBLIC_URL); } catch { console.warn("账号服务暂时不可用；游客功能不受影响"); return null; } })();
 const MAX_ROOMS = Number(process.env.DBD_MAX_ROOMS ?? 200);
 const VERSION = (process.env.RENDER_GIT_COMMIT ?? "").slice(0, 7) || "local";
 
@@ -295,6 +297,11 @@ const http = createServer((req, res) => {
   }
   // 只私下分享给朋友：不让搜索引擎收录
   res.setHeader("x-robots-tag", "noindex, nofollow");
+  if (url.pathname.startsWith("/api/account/")) {
+    if(accounts) void accounts.handle(req,res,url.pathname);
+    else {res.statusCode=503;res.setHeader("cache-control","no-store");res.setHeader("content-type","application/json; charset=utf-8");res.end(JSON.stringify({error:"账号服务暂时不可用，游客仍可正常游玩"}));}
+    return;
+  }
   if (url.pathname === "/api/di/lan-invite" && req.method === "GET") {
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader("cache-control", "no-store");
@@ -703,6 +710,14 @@ const lastTableActivity = new Map<string, number>();
 let siteBroadcast: { text: string; until: number } | null = null;
 /** 每条连接是哪台设备 */
 const deviceOf = new Map<string, Device>();
+// Once a connection was authenticated it cannot silently become a guest on revocation.
+const accountBound = new Set<string>();
+function accountFromSocket(headers:Record<string,unknown>&{cookie?:string}) {
+  if(!accounts)return null;
+  const origin=headers.origin;
+  if(typeof origin==="string")try{const u=new URL(origin);if(PUBLIC_URL?u.origin!==new URL(PUBLIC_URL).origin:u.host!==headers.host)return null;}catch{return null;}
+  return accounts.sessionAccount(headers.cookie);
+}
 /** 全站在线：设备 → 有几条连接（提示频道和游戏连接都看，有的网络只通其中一种）；关掉页面或切到后台断线的，记下离开时刻 */
 const siteNow = new Map<string, number>();
 const siteLeft = new Map<string, number>();
@@ -718,11 +733,12 @@ const siteRecent = () => {
 const noteDevice = (sock: { id: string; handshake: { address: string; headers: Record<string, unknown> & { cookie?: string } }; on(ev: "disconnect", f: () => void): unknown }) => {
   const d = deviceFromCookie(sock.handshake.headers.cookie, tokyoDay()) ?? stranger(sock.handshake.headers, sock.handshake.address);
   deviceOf.set(sock.id, d);
+  try {if(accountFromSocket(sock.handshake.headers))accountBound.add(sock.id);}catch{/* guest play continues */}
   siteNow.set(d.id, (siteNow.get(d.id) ?? 0) + 1);
   siteLeft.delete(d.id);
   stats.live(siteNow.size, 0);
   sock.on("disconnect", () => {
-    deviceOf.delete(sock.id);
+    deviceOf.delete(sock.id);accountBound.delete(sock.id);
     const left = (siteNow.get(d.id) ?? 1) - 1;
     if (left > 0) siteNow.set(d.id, left);
     else { siteNow.delete(d.id); siteLeft.set(d.id, Date.now()); }
@@ -1473,6 +1489,7 @@ const watchTables = createTableWatch((game, solo) => stats.countDone(game, solo)
 // Local-only personal history travels on the already-open site connection.
 let historySinks = new Map<string, Array<{emit(event: string, packet: unknown): unknown}>>();
 const personalHistory = createPersonalPlayHistory((device, packet) => {
+  if(device.startsWith("account:")) {try {accounts?.accountRecord(device.slice(8),packet);}catch{console.warn("个人账号档案暂未保存");}return;}
   for (const sink of historySinks.get(device) ?? []) sink.emit("history:record", packet);
 }, KEEPS_ROOMS ? join(DATA, "../personal-play-rounds.json") : undefined);
 function updatePersonalHistory(now: number, tables: HistoryTable[]) {
@@ -1493,6 +1510,7 @@ function updatePersonalHistory(now: number, tables: HistoryTable[]) {
       marker: historyMarker(room), state: historyTableState(tableState(key, room), room), members: new Set()});
   }
   personalHistory.sample(tables, now);
+  try {accounts?.flushHistory();}catch{console.warn("个人账号档案暂未保存");}
 }
 
 /** 牌桌现在的状态；房间表里找不到的（刚解散）当作没开局 */
@@ -1539,8 +1557,11 @@ setInterval(() => {
     const historyMembers = new Set<string>();
     for (const id of members) {
       const d = deviceOf.get(id), socket = sockets.get(id);
-      if (d && !isStranger(d) && socket && eligibleTableConnection(key, code, room, socket.data))
-        historyMembers.add(d.id);
+      if(socket && eligibleTableConnection(key,code,room,socket.data)) {
+        const uid=accountFromSocket(socket.handshake.headers);
+        if(uid)historyMembers.add("account:"+uid);
+        else if(d&&!isStranger(d)&&!accountBound.has(socket.id))historyMembers.add(d.id);
+      }
     }
     if (room) personalTables.push({ name, game: key === "dp" ? dpStore.rooms.get(code)?.file.mode ?? key : key,
       marker: historyMarker(room), state: historyTableState(state, room), members: historyMembers,
@@ -1566,8 +1587,11 @@ setInterval(() => {
   const wtHistory = new Map<string, Set<string>>();
   for (const socket of io.sockets.sockets.values()) {
     const code = wtStore?.statsBindingCode(socket.id), d = deviceOf.get(socket.id);
-    if (!code || !d || isStranger(d)) continue;
-    const members = wtHistory.get(code) ?? new Set<string>(); members.add(d.id); wtHistory.set(code, members);
+    if(!code)continue;
+    const uid=accountFromSocket(socket.handshake.headers);
+    const member=uid?"account:"+uid:(d&&!isStranger(d)&&!accountBound.has(socket.id)?d.id:null);
+    if(!member)continue;
+    const members=wtHistory.get(code)??new Set<string>();members.add(member);wtHistory.set(code,members);
   }
   for (const [code, members] of wtHistory) {
     const name = "wt:" + code, {room} = roomOfTable(name);
@@ -1626,6 +1650,7 @@ const shutdown = () => {
   console.log("收到 SIGTERM：已提示玩家，准备退出");
   stats.saveDisk();
   personalHistory.save();
+  try {accounts?.flushHistory();}catch{console.warn("个人账号档案暂未保存");}
   void stats.save();
   setTimeout(() => {
     stats.saveDisk();

@@ -1,3 +1,4 @@
+import { getAccount, accountPending } from "./account.ts";
 /**
  * 「我的」页的游玩记录，只存在这台设备上，不上传。
  * - 房间里玩：结算时记一局。
@@ -16,6 +17,8 @@ export function readPlays(): PlayLog {
 }
 /** 记一局；同一个 round 只记一次。返回这次有没有记上。 */
 export function recordPlay(game: string, round: string): boolean {
+  // This legacy guest estimate is not a cloud record; don't leave signed-in activity on a shared browser.
+  if (getAccount() || accountPending()) return false;
   const id = game === "cs" ? "crime-scene" : game;
   const log = readPlays(), key = id + ":" + round;
   if (log.seen.includes(key)) return false;

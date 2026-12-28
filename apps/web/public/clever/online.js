@@ -9,6 +9,7 @@ export async function connectRoom(titles, apply, report) {
   const party = params.has("party");
   const creating = params.has("create") && !code;
   const storage = "clever.seat.";
+  let account = null, accountHint = null;
   let name = "",
     token = "",
     socket,
@@ -208,9 +209,9 @@ export async function connectRoom(titles, apply, report) {
     else form.elements.code.value = code;
     form.onsubmit = (e) => {
       e.preventDefault();
-      name = form.elements.nickname.value.trim();
+      const previousName=name;name = form.elements.nickname.value.trim();
       if (!name) return tell("请填写昵称");
-      localStorage.setItem("zl:nickname", name);
+      if(account&&name!==previousName){void fetch("/api/account/profile",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedAccount:account.accountId,nickname:name})}).then(r=>{if(!r.ok)tell("账号昵称暂未同步，房间仍可正常游玩");}).catch(()=>tell("账号昵称暂未同步，房间仍可正常游玩"));}else if(!account&&!accountHint)localStorage.setItem("zl:nickname",name);
       if (!creating) {
         code = form.elements.code.value.trim().toUpperCase();
         if (!/^[A-Z2-9]{6}$/.test(code)) return tell("请输入六位房号");
@@ -281,7 +282,9 @@ export async function connectRoom(titles, apply, report) {
     socket.connect();
   }
   try {
-    name = localStorage.getItem("zl:nickname") || "";
+    accountHint=localStorage.getItem("zl:account-presence");
+    if(accountHint){try{const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),1200);const r=await fetch("/api/account/me",{cache:"no-store",credentials:"same-origin",signal:ctl.signal});clearTimeout(timer);if(r.ok){account=(await r.json()).account??null;if(!account)accountHint=null;}}catch{/* account unresolved; never copy guest nickname */}}
+    name = account?[...account.nickname].slice(0,10).join(""):accountHint?"":localStorage.getItem("zl:nickname")||"";
     token = code && localStorage.getItem(storage + code);
     if (token) await open(0);
     else if (party) stop("座位没接上，请回房间重新进入");

@@ -21,6 +21,8 @@ import { dialogDrag, sheetDrag } from "./feel/sheet-drag.ts";
 import { getSiteSound, setSiteSound } from "./feel/site-sound.ts";
 import { HomeScreenRow } from "./HomeScreen.tsx";
 import { favoriteGame, readPlays } from "./play-log.ts";
+import { AccountCard } from "./AccountCard.tsx";
+import { getAccount, accountEdit, subscribeAccount, accountPending } from "./account.ts";
 import { PersonalPlayHistory } from "./PersonalPlayHistory.tsx";
 
 /** 新大厅（方案 A：游戏机桌面）。每个游戏一张「卡带」，点开从底部升起详情。 */
@@ -230,6 +232,7 @@ const store = {
   },
 };
 const recentIds = (): string[] => {
+  const a=getAccount();if(a)return a.recent;if(accountPending())return [];
   try {
     return JSON.parse(store.get("hall:recent") ?? "[]");
   } catch {
@@ -242,10 +245,11 @@ const announceGame = (id: string) => {
   if (!g) return;
   try { sessionStorage.setItem("boot-game", JSON.stringify({ title: g.title, cover: coverSrcAt(coverUrl(id + "-card"), savedCoverRoute()), at: Date.now() })); } catch { /* 没有就用站标 */ }
 };
-const remember = (id: string) => store.set("hall:recent", JSON.stringify([id, ...recentIds().filter((x) => x !== id)].slice(0, 4)));
+const remember=(id:string)=>{if(accountPending())return;if(getAccount()){void accountEdit("profile",{game:id,recent:true}).catch(()=>window.dispatchEvent(new Event("account-save-failed")));return;}store.set("hall:recent",JSON.stringify([id,...recentIds().filter(x=>x!==id)].slice(0,4)));};
 
 const FAV_KEY = "hall:favs";
 const favIds = (): string[] => {
+  const a=getAccount();if(a)return a.favorites;if(accountPending())return [];
   try {
     const v = JSON.parse(store.get(FAV_KEY) ?? "[]");
     return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
@@ -256,6 +260,8 @@ const favIds = (): string[] => {
 const favListeners = new Set<() => void>();
 export function toggleFavorite(id: string) {
   const cur = favIds();
+  if(accountPending()){window.dispatchEvent(new Event("account-save-failed"));return;}
+  if(getAccount()){void accountEdit("profile",{game:id,favorite:!cur.includes(id)}).catch(()=>window.dispatchEvent(new Event("account-save-failed")));return;}
   store.set(FAV_KEY, JSON.stringify(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   favListeners.forEach((f) => f());
 }
@@ -263,8 +269,8 @@ export function useFavorites() {
   const [ids, setIds] = useState(favIds);
   useEffect(() => {
     const f = () => setIds(favIds());
-    favListeners.add(f);
-    return () => { favListeners.delete(f); };
+    favListeners.add(f);const unsub=subscribeAccount(f);f();
+    return()=>{favListeners.delete(f);unsub();};
   }, []);
   return ids;
 }
@@ -912,7 +918,8 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
 export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const favs = useFavorites();
   const favGames = favs.map((id) => GAMES.find((g) => g.id === id)).filter(Boolean) as Game[];
-  const recent = useMemo(() => recentIds().map((id) => GAMES.find((g) => g.id === id)).filter(Boolean) as Game[], []);
+  const [currentAccount,setCurrentAccount]=useState(getAccount);const [recentList,setRecentList]=useState(recentIds);
+  const recent=useMemo(()=>recentList.map(id=>GAMES.find(g=>g.id===id)).filter(Boolean) as Game[],[recentList]);
   const [nick, setNick] = useState(getNickname);
   const [editing, setEditing] = useState(!getNickname());
   const [draft, setDraft] = useState(getNickname);
@@ -927,11 +934,11 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const latest = UPDATE_NOTICES[0]?.id ?? "";
   const [unread, setUnread] = useState(() => store.get("hall:seen") !== latest);
   const [hapticOn, setHapticOn] = useHapticSetting();
-  useEffect(() => { document.title = "我的 · 再来一局"; }, []);
-  const save = (e: React.FormEvent) => {
+  useEffect(()=>{document.title="我的 · 再来一局";const update=()=>{setCurrentAccount(getAccount());setRecentList(recentIds());setNick(getNickname());setDraft(getNickname());setEditing(!getNickname());};const unsub=subscribeAccount(update);update();return unsub;},[]);
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) return;
-    setNickname(draft);
+    if(getAccount()){try{await accountEdit("profile",{nickname:draft});}catch{window.dispatchEvent(new Event("account-save-failed"));return;}}else setNickname(draft);
     setNick(getNickname());
     setEditing(false);
     setSaved(true);
@@ -941,6 +948,7 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
   return (
     <main className="hall2 me-page" data-testid="me-page">
       <header className="me-head"><h1>我的</h1></header>
+      <AccountCard />
       <section className="me-card" aria-label="我的昵称">
         <span className="me-avatar" aria-hidden="true">{[...(nick || "?")][0]}</span>
         {editing ? (
@@ -965,7 +973,7 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
         return game ? <Cover g={game} kind="card" /> : <span>♟</span>;
       }} />
 
-      {plays.total > 0 && top && (
+      {!currentAccount && plays.total > 0 && top && (
         <details className="personal-history-legacy" data-testid="me-stats">
           <summary>旧版游玩记录 <b>{plays.total} 次</b><span>仅旧口径，不与新档案相加</span></summary>
           <section className="me-stats" aria-label="旧版粗略记录">
