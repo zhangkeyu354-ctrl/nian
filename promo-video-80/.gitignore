@@ -1,0 +1,18 @@
+# 公开仓库：原始录屏、成片、关键帧、音乐只留本机
+node_modules/
+.tmp/
+raw/
+frames/
+keyframes/
+out/
+site/
+music/*
+!music/*.txt
+!music/*.md
+*.mp4
+*.webm
+*.mov
+*.wav
+*.mp3
+*.ogg
+*.m4a
