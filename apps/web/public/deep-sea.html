@@ -73,6 +73,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 @media(max-width:560px){#gate .choices.log{grid-template-columns:repeat(2,1fr)}#gate .choices.log button{font-size:14px;margin:3px}}
 #gate .options{display:flex;align-items:center;gap:22px;font-size:15px}
 #gate .options button{min-height:40px}
+#gate .swap{min-height:44px;padding:0 18px;border:2px solid var(--pap);font-size:16px}#gate .swap[aria-pressed=true]{background:#ffc02e;border-color:#ffc02e;color:var(--ink)}
 #guide{margin:auto;border:none;max-height:88dvh;max-width:min(540px,94vw);background:var(--pap);color:var(--ink);padding:0 20px 20px;font-size:16px;line-height:1.55}
 #guide::backdrop{background:#08222ce6}
 #guide .actions{display:flex;position:sticky;top:0;justify-content:space-between;align-items:center;background:var(--pap);padding:8px 0}
@@ -220,7 +221,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
  <p>每人每次尝试可在任意一墩首出前发一次声纳，公开一张手里的彩色牌，标明它是该花色最高、最低或唯一的一张。标记不会随手牌变化，打出这张牌后消失。</p>
  <h3>出牌和收墩</h3><p>船长先出。其余人依次出一张同花色牌，有就必须跟。没有才可打别的颜色或潜艇。潜艇也是一种花色。有潜艇时最大潜艇获胜，否则首出花色中数字最大的获胜。赢家先出下一墩。三人局最后剩一张牌不打。</p>
  <p>点手牌抬起，再点一次或按“打出”确认。深度尺从左到右记录每墩赢家。任务全部达成立即成功，已经无法完成则失败。</p>
- <h3>双人下潜</h3><p>两人各拿 13 张。第三席托诺娅有七列牌，每列上明下暗。船长替她选任务和出牌，只能从明牌跟牌。打掉上层牌，收墩后才翻开下层。点“看明牌”随时查看。双人求救换牌尚未开放。</p>
+ <h3>双人下潜</h3><p>两人各拿 13 张。第三席托诺娅有七列牌，每列上明下暗。船长替她选任务和出牌，只能从明牌跟牌。打掉上层牌，收墩后才翻开下层。点“看明牌”随时查看。</p><p>开房时可以打开“求救换牌”，默认关。规则书没写双人怎么换，这是本站补的规则：两人同意后，船长替托诺娅从明牌里挑一张彩色牌传出，传来的牌明着放回空出的那一列。</p>
  <h3>航海日志</h3><p>共 32 关。每关按难度翻出任务，正好凑满为止。过关后房主接着开下一关，没过可以用原任务再试，或换一批任务。点左上方的关卡号，随时看这一关的规则和已经打过的记录。</p>
  <p>14、15、16、26 关可以选限时：分完任务由船长开始计时，时间到了还没完成就算失败。</p>
  <h3>看懂任务图</h3><p>一排小格是整局的每一墩：橙色要赢，叉不能赢，点随意。柱子比的是赢墩数，橙色是你。划掉的牌不能收。点任务看完整说明和现在的进度。</p>
@@ -403,7 +404,8 @@ function strip(){
  $('#strip')?.remove()
  const node=el('div','x strip');node.id='strip';ui.append(node)
  const adjust=()=>{
-   const bottom=L.handTop-(L.low?2:10)
+   const own=['vote','exchange'].includes(g.phase)&&!L.wide?[...ui.querySelectorAll(':scope>.task')].map(e=>e.offsetTop-4):[]
+   const bottom=Math.min(L.handTop-(L.low?2:10),...own)
    const upper=L.y0+L.hd+(L.wide?0:24)
    node.style.top=Math.max(L.bar+5,Math.min(bottom-node.offsetHeight,(upper+bottom-node.offsetHeight)/2))+'px'
  }
@@ -520,6 +522,7 @@ function draftUI(){
   }else{
    line('交牌 '+g.given.filter(Boolean).length+' / '+g.n+' · 你传给'+target+waitFor(g.given))
    if(sel&&!g.ownGift)btn('确认传给'+target,()=>send('give',sel))
+   if(g.partner?.controls)btn('替托诺娅挑牌',partnerCards)
   }
  }
  adjust()
@@ -596,11 +599,11 @@ function restoreSeat(){
  ;[code,recover]=value.split('.')
  enter()
 }
-let picked=4;
+let picked=4,swapOn=false;
 // 关掉网页再打开也能坐回原位
 function savedKey(){try{return sessionStorage.getItem('ds:'+code)||localStorage.getItem('ds:'+code)||undefined}catch{}}
 function enter(n,practice=false,mission,timed=false){
- entry={n,practice,mission,timed};socket.connect()
+ entry={n,practice,mission,timed,swap:n===2&&swapOn};socket.connect()
 }
 socket.on('connect',()=>{
  socket.emit('enter',{...entry,code,recover,key:partyKey||(code?savedKey():undefined)},r=>{
@@ -613,8 +616,8 @@ socket.on('connect',()=>{
 socket.on('disconnect',why=>notice(why==='io server disconnect'?'座位已在另一个页面打开':'连接中断，正在重连'))
 socket.on('connect_error',()=>notice('暂时无法连接服务器，正在重试'))
 function partnerCards(){
- const box=$('#partner'),m=g.partner,active=m.controls&&g.phase==='play'&&!g.held
- box.innerHTML='<div>'+(active?'船长，替托诺娅'+(g.trick.length?'出牌 · 首出'+SUIT[g.trick[0][1][0]].name+g.trick[0][1][1]:'先出'):'托诺娅的明牌')+'</div><div class="rack"></div><p>下方有白边的牌打出后，收墩再翻开暗牌。</p>'
+ const box=$('#partner'),m=g.partner,swap=g.phase==='exchange',to=names[(2+g.direction+3)%3],active=m.controls&&(swap||g.phase==='play'&&!g.held)
+ box.innerHTML='<div>'+(active?'船长，替托诺娅'+(swap?'挑一张彩色牌传给'+to:g.trick.length?'出牌 · 首出'+SUIT[g.trick[0][1][0]].name+g.trick[0][1][1]:'先出'):'托诺娅的明牌')+'</div><div class="rack"></div><p>'+(swap&&active?'换来的牌明着放回空出的那一列。':'下方有白边的牌打出后，收墩再翻开暗牌。')+'</p>'
  const close=el('button','btn','看牌桌');close.onclick=()=>box.close();box.append(close)
  const play=el('button','btn','确认出牌');play.hidden=true;box.append(play)
  m.up.forEach((c,i)=>{
@@ -623,8 +626,8 @@ function partnerCards(){
   b.onclick=()=>{
    if(!active)return
    box.querySelector('.pick')?.classList.remove('pick');b.classList.add('pick')
-   play.textContent='打出'+SUIT[c[0]].name+c[1];play.hidden=false
-   play.onclick=()=>{box.close();send('play',c,true)}
+   play.textContent=(swap?'传出':'打出')+SUIT[c[0]].name+c[1];play.hidden=false
+   play.onclick=()=>{box.close();send(swap?'give':'play',c,true)}
   }
   box.querySelector('.rack').append(b)
  })
@@ -676,7 +679,7 @@ socket.on('table',data=>{
  if(data.n===2)names[2]='托诺娅'
  if(data.names)names.splice(0,data.n,...data.names)
  if(!data.game){
-  gate('深海任务 · '+names[seat],(data.mission?'日志第 '+data.mission+' 关':data.practice?'多任务':'单任务')+' · '+data.online.filter(Boolean).length+' / '+data.n+' 人已就位，满员后开局',[['复制邀请链接',invite]],data)
+  gate('深海任务 · '+names[seat],(data.mission?'日志第 '+data.mission+' 关':data.practice?'多任务':'单任务')+' · '+data.online.filter(Boolean).length+' / '+data.n+' 人已就位，满员后开局'+(data.swap?'。可以求救换牌':''),[['复制邀请链接',invite]],data)
   return
  }
  if(version===data.version&&g){if(!over()&&g.phase!=='take')draw();return}
@@ -712,6 +715,8 @@ socket.on('table',data=>{
  draw()
  $('#partner').close()
  if(g.partner?.controls&&g.phase==='play'&&!g.held)partnerCards()
+ const mateGot=prev?.phase==='exchange'&&g.phase==='play'&&g.partner?.up.find((c,i)=>c!==prev.partner.up[i])
+ if(mateGot)tip(ui.querySelector('.mate')??$('#bar'),'托诺娅换来'+SUIT[mateGot[0]].name+mateGot[1])
  if(received){
   const card=cardEl(received)
   card.animate([{opacity:.3,translate:'0 -45px'},{opacity:1,translate:'0 0'}],{duration:CALM?1:550})
@@ -738,11 +743,16 @@ if(party){
 else if(code)gate('深海任务','加入这张牌桌',[['入座',()=>enter()]])
 else gate('深海任务','选择联机人数',[2,3,4,5].map(n=>[n+' 人',()=>{
  picked=n;const {at,done}=progress(n)
- gate(n+' 人联机',n===2?'船长代管第三席托诺娅。双人局暂不能求救换牌。':done.length?'航海日志已过 '+done.length+' / 32 关':'一起打通 32 关航海日志，或先练一局',[
+ gate(n+' 人联机',n===2?'船长代管第三席托诺娅。':done.length?'航海日志已过 '+done.length+' / 32 关':'一起打通 32 关航海日志，或先练一局',[
   [at>1?'继续第 '+at+' 关':'从第 1 关开始',()=>timedOption(at)?pickMission(at,(m,t)=>enter(n,false,m,t)):enter(n,false,at)],
   ['选关',()=>pickMission(at,(m,t)=>enter(n,false,m,t))],
   ['练习',()=>gate('练习','任务固定，不计进度',[['一项任务',()=>enter(n)],['多项任务',()=>enter(n,true)],['返回',()=>location.reload()]])],
   ['返回',()=>location.reload()]])
+ if(n===2){
+  const b=el('button','swap'),line=$('#gate p')
+  const show=()=>{b.textContent='求救换牌：'+(swapOn?'开':'关');b.setAttribute('aria-pressed',swapOn);line.textContent=swapOn?'可以求救换牌。规则书没写双人怎么换，这是本站补的规则。':'船长代管第三席托诺娅。'}
+  b.onclick=()=>{swapOn=!swapOn;show()};show();$('.choices').before(b)
+ }
 }]))
 if(!party&&!socket.active&&$('#gate .options')){
  const b=el('button','','找回座位');b.onclick=restoreSeat;$('#gate .options').append(b)

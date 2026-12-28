@@ -10,6 +10,8 @@ type Entry={mission:number;attempts:number;rescue:boolean;won:boolean};
 export type Room={mission?:Table["mission"];code:string;names?:string[];recovery?:string[];n:Count|2;practice:boolean;keys:string[];connections:string[];game?:Table;version:number;seen:number;
   /** 大家同时表态的这一步从哪个版本开始；同一步里别人先点了不算过期 */
   step?:number;
+  /** 双人局开房时选的：能不能求救换牌 */
+  swap?:boolean;
   timed?:boolean; log?:Entry[]; ids?:number[]; used?:number[]; deadline?:number; host?:number};
 /** 几个人会同时点的步骤 */
 const TOGETHER:Record<string,string[]>={vote:["agree","cancel"],exchange:["give"],share:["ready"]};
@@ -35,7 +37,7 @@ function startRound(r:Room,keep=false){
   const rank=randomInt(1,10);
   for(;;){
     const t=r.n===2?duo(shuffled(),randomInt(26),r.practice,r.mission,rank,setup):deal(r.n,shuffled(),r.practice,r.mission,rank,setup);
-    if(!setup||!redeal(t,setup.ids))return t;
+    if(!setup||!redeal(t,setup.ids)){if(r.n===2&&r.swap)t.swap=true;return t}
   }
 }
 /** 一局结束时记进航海日志；同一关只留一行 */
@@ -84,7 +86,7 @@ export function attachDeepSea(io:Server,limit:number,ttl:number,dir:string,activ
   }
   const publish=(r:Room)=>{
     r.connections.forEach((id,i)=>ns.sockets.get(id)?.emit("table",{
-      names:r.names,host:r.host??0,mission:r.mission,timed:!!r.timed,log:r.log??[],left:r.deadline?Math.max(0,r.deadline-Date.now()):null,version:r.version,step:r.step,n:r.n,online:r.connections.map(Boolean),seat:i,practice:r.practice,
+      names:r.names,host:r.host??0,mission:r.mission,timed:!!r.timed,log:r.log??[],left:r.deadline?Math.max(0,r.deadline-Date.now()):null,version:r.version,step:r.step,n:r.n,online:r.connections.map(Boolean),seat:i,practice:r.practice,swap:!!r.swap,
       game:r.game?view(r.game,i):null
     }));
   };
@@ -101,7 +103,7 @@ export function attachDeepSea(io:Server,limit:number,ttl:number,dir:string,activ
       if(!code){
         if(![2,3,4,5].includes(msg.n)||rooms.size>=limit)return reply({error:"无法创建房间"});
         code=randomBytes(12).toString("hex");
-        r={code,mission:isMission(msg.mission)?msg.mission:undefined,timed:msg.timed===true,n:msg.n,practice:msg.practice===true,keys:[],connections:[],version:0,seen:Date.now()};
+        r={code,mission:isMission(msg.mission)?msg.mission:undefined,timed:msg.timed===true,swap:msg.n===2&&msg.swap===true||undefined,n:msg.n,practice:msg.practice===true,keys:[],connections:[],version:0,seen:Date.now()};
         rooms.set(code,r);
       }else r=rooms.get(code);
       if(!r)return reply({error:"房间已失效"});
@@ -146,7 +148,7 @@ export function attachDeepSea(io:Server,limit:number,ttl:number,dir:string,activ
         if(seat!==(r.host??0)||!isMission(msg.mission)||!(over&&!r.names||fresh&&!over))return reply(false);
         r.mission=msg.mission;r.timed=msg.timed===true;r.practice=false;r.ids=undefined;r.game=startRound(r);
       }else if(msg.partner===true){
-        if(!r.game.partner||seat!==r.game.cap||!view(r.game,seat).partner?.controls||!["play","pass","accept","yes","no","take","back","forecast"].includes(msg.action)
+        if(!r.game.partner||seat!==r.game.cap||!view(r.game,seat).partner?.controls||!["play","pass","accept","yes","no","take","back","forecast","give"].includes(msg.action)
            ||!move(r.game,2,msg.action,typeof msg.card==="string"?msg.card:""))return reply(false);
       }else if(!move(r.game,seat,msg.action,typeof msg.card==="string"?msg.card:""))return reply(false);
       if(msg.action==="clock")r.deadline=Date.now()+r.game.seconds!*1000;

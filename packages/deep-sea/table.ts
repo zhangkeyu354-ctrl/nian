@@ -6,6 +6,8 @@ export type Play = [number,string];
 type Mark = [string,"hi"|"lo"|"on"];
 export type Table = {
   partner?:{up:string[];down:string[]};
+  /** 双人局可以求救换牌。规则书没写怎么换，站长 2026-12-28 定为开房可选 */
+  swap?:boolean;
   mission?:number; counts?:number[];
   terrain?:number; remaining?:number; extra?:Mark[][]; lastCard?:string;
   hands: string[][]; n: Count; cap: number; turn: number;
@@ -119,18 +121,21 @@ export function move(t:Table,p:number,action:string,c:string){
     if(action!=="give"||t.outgoing[p]||c[0]==="s"||!t.hands[p].includes(c))return false;
     t.outgoing[p]=c;
     if(t.outgoing.every(Boolean)){
+      // 托诺娅传出哪一列，换来的牌就明着放回哪一列
+      if(t.partner)t.partner.up[t.partner.up.indexOf(t.outgoing[2])]=t.outgoing[(2-t.direction+t.n)%t.n];
       t.hands=t.hands.map((h,i)=>{
         const incoming=t.outgoing[(i-t.direction+t.n)%t.n];
         return deck.filter(x=>x===incoming||(x!==t.outgoing[i]&&h.includes(x)));
       });
+      if(t.partner)t.hands[2]=t.partner.up.filter(Boolean);
       t.outgoing.fill("");t.direction=0;t.phase="play";
       if(!t.clock)t.forecasts=undefined; // 手牌变了，预测重写
     }
     return true;
   }
-  if(action==="rescue"&&!t.partner&&t.phase==="play"&&!t.clock&&!t.history.length&&!t.trick.length&&!t.used.some(Boolean)&&!t.agreed.some(Boolean)){
+  if(action==="rescue"&&(!t.partner||t.swap)&&t.phase==="play"&&!t.clock&&!t.history.length&&!t.trick.length&&!t.used.some(Boolean)&&!t.agreed.some(Boolean)){
     if(c!=="left"&&c!=="right")return false;
-    t.direction=c==="left"?1:-1;t.agreed[p]=true;t.phase="vote";return true;
+    t.direction=c==="left"?1:-1;t.agreed[p]=true;if(t.partner)t.agreed[2]=true;t.phase="vote";return true;
   }
   if(t.phase==="claim")return claim(t,p,action);
   if(t.phase==="share")return share(t,p,action,c);
@@ -251,7 +256,7 @@ export function collect(t:Table){
 // Whitelist public state. Neither the shuffled deck nor any other hand is included.
 export function view(t:Table,p:number){
   const partner=t.partner?{up:t.partner.up.slice(),covered:t.partner.down.map(Boolean),
-    controls:p===t.cap&&(t.phase==="share"?!t.owners||t.owners.includes(2):t.phase==="claim"&&t.alloc==="captain"?!!t.offered:t.turn===2),legal:p===t.cap?available(t,2):[]}:undefined;
+    controls:p===t.cap&&(t.phase==="exchange"?!t.outgoing[2]:t.phase==="share"?!t.owners||t.owners.includes(2):t.phase==="claim"&&t.alloc==="captain"?!!t.offered:t.turn===2),legal:p!==t.cap?[]:t.phase==="exchange"?t.outgoing[2]?[]:t.hands[2].filter(c=>c[0]!=="s"):available(t,2),gift:p===t.cap?t.outgoing[2]:""}:undefined;
   const currents=comm(t)==="cur",over=t.phase==="won"||t.phase==="lost";
   const mine=(q:number)=>q===p||q===2&&!!t.partner&&p===t.cap;
   return {partner,alloc:t.alloc,comm:comm(t),need:t.need,seconds:t.seconds,clock:!!t.clock,timeout:!!t.timeout,owners:t.owners,offered:!!t.offered,early:!!t.early,
@@ -263,7 +268,7 @@ export function view(t:Table,p:number){
     notes:t.objectives.map(o=>o[1]===91&&!over&&!mine(o[0])?(t.forecasts?.[91]===undefined?"还没写预测":"预测已经写好"):state(t,o)[1]),
     terrain:t.terrain,remaining:t.remaining,extra:t.extra,lastCard:t.lastCard,counts:t.counts?.slice(),mission:t.mission,n:t.n,seat:p,cap:t.cap,turn:t.turn,phase:t.phase,canPass:t.phase==="draft"&&passable(t,t.turn),
     pool:t.pool.slice(),rescue:t.rescue,attempt:t.attempt,direction:t.direction,
-    canRescue:!t.partner&&!t.clock&&t.phase==="play"&&!t.history.length&&!t.trick.length&&!t.used.some(Boolean)&&!t.agreed.some(Boolean),
+    canRescue:(!t.partner||!!t.swap)&&!t.clock&&t.phase==="play"&&!t.history.length&&!t.trick.length&&!t.used.some(Boolean)&&!t.agreed.some(Boolean),
     agreed:t.agreed.slice(),given:t.outgoing.map(Boolean),ownGift:t.outgoing[p],
     hand:t.hands[p].slice(),legal:available(t,p).slice(),
     marks:t.hands[p].flatMap(c=>{const m=signal(t,p,c);return m?[m]:[]}),
