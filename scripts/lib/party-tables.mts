@@ -71,6 +71,15 @@ export async function openTable(browser: Browser, base: string, game: string, { 
     await wait(1500);
     return { game, host, guests, errors, started, before: "", at: "" };
   }
+  if (game === "camel") { // 牌桌是内嵌网页
+    const table = (p: Page) => p.frameLocator('iframe[title="骆驼大赛"]');
+    const press = async () => {
+      await quiet(table(host).getByRole("button", { name: "开赛" }).click({ timeout: 10_000 }));
+      return quiet(table(guests[0]).locator("#py").waitFor({ timeout: 10_000 }));
+    };
+    const started = await press(); await wait(2500);
+    return { game, host, guests, errors, started, before: "", at: "", press };
+  }
   if (game === "mz") { // 牌桌是内嵌网页：房主发牌，每人看完点“记住了”
     const table = (p: Page) => p.frameLocator('iframe[title="似帽非帽"]');
     const press = async () => {
