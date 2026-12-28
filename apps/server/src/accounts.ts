@@ -54,7 +54,7 @@ export function createAccounts(file:string,publicUrl=""){
  "CREATE TABLE IF NOT EXISTS favorites(uid TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,game TEXT NOT NULL,PRIMARY KEY(uid,game));"+
  "CREATE TABLE IF NOT EXISTS recent(uid TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,game TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(uid,game));"+
  "CREATE TABLE IF NOT EXISTS history(uid TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,id TEXT NOT NULL,epoch TEXT NOT NULL,game TEXT NOT NULL,startedAt INTEGER NOT NULL,at INTEGER NOT NULL,ms INTEGER NOT NULL,status TEXT NOT NULL,verified INTEGER NOT NULL,PRIMARY KEY(uid,id,epoch));"+
- "CREATE INDEX IF NOT EXISTS history_page ON history(uid,startedAt DESC,id,epoch);CREATE TABLE IF NOT EXISTS history_revision(uid TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, rev INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS progress(uid TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,book TEXT NOT NULL);");
+ "CREATE INDEX IF NOT EXISTS history_page ON history(uid,startedAt DESC,id,epoch);CREATE TABLE IF NOT EXISTS history_revision(uid TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, rev INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS progress(uid TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,book TEXT NOT NULL);CREATE TABLE IF NOT EXISTS deep_sea_progress(uid TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,n INTEGER NOT NULL CHECK(n BETWEEN 2 AND 5),at INTEGER NOT NULL CHECK(at BETWEEN 1 AND 32),done TEXT NOT NULL,updated_at INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(uid,n));");
  const q=(sql:string)=>db.prepare(sql), byName=q("SELECT * FROM accounts WHERE username=?"),byId=q("SELECT * FROM accounts WHERE id=?"),sess=q("SELECT uid FROM sessions WHERE token=? AND expires>?");
  const sessionAccount=(header:string|undefined):string|null=>{const k=cookieToken(header);return k?(sess.get(k,Date.now()) as {uid:string}|undefined)?.uid??null:null;};
  const tx=(f:()=>void)=>{db.exec("BEGIN IMMEDIATE");try{f();db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}};
@@ -64,7 +64,16 @@ export function createAccounts(file:string,publicUrl=""){
  function signIn(res:ServerResponse,id:string){const t=token(),now=Date.now();q("DELETE FROM sessions WHERE expires<=?").run(now);q("INSERT INTO sessions VALUES(?,?,?)").run(sha(t),id,now+AGE);q("DELETE FROM sessions WHERE uid=? AND token NOT IN(SELECT token FROM sessions WHERE uid=? ORDER BY expires DESC LIMIT 12)").run(id,id);res.setHeader("set-cookie",cookie(t));}
  function book(id:string){const row=q("SELECT book FROM progress WHERE uid=?").get(id);return row?cleanBook(JSON.parse(String(row.book)),TOKEN_IDS):emptyBook();}
  function saveBook(id:string,raw:unknown){const next=mergeBook(book(id),cleanBook(raw,TOKEN_IDS));q("INSERT INTO progress VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET book=excluded.book").run(id,JSON.stringify(next));}
- function me(id:string){const a=byId.get(id) as A|undefined;return a?{accountId:a.id,username:a.username,nickname:a.nickname,favorites:q("SELECT game FROM favorites WHERE uid=? ORDER BY game").all(id).map(x=>x.game),recent:q("SELECT game FROM recent WHERE uid=? ORDER BY at DESC,game LIMIT 4").all(id).map(x=>x.game),book:book(id)}:null;}
+
+ type DsLog={at:number;done:number[]};
+ function cleanDeepSea(v:unknown):DsLog|null{const r=object(v);if(typeof r.at!=="number"||!Number.isInteger(r.at)||r.at<1||r.at>32||!Array.isArray(r.done))return null;return {at:r.at,done:[...new Set(r.done.filter((x):x is number=>typeof x==="number"&&Number.isInteger(x)&&x>=1&&x<=32))].sort((a,b)=>a-b)};}
+ function deepSea(id:string){return Object.fromEntries(q("SELECT n,at,done FROM deep_sea_progress WHERE uid=?").all(id).map(r=>[String(r.n),{at:Number(r.at),done:JSON.parse(String(r.done)) as number[]}]));}
+ function dsRow(id:string,n:number){return q("SELECT at,done,updated_at FROM deep_sea_progress WHERE uid=? AND n=?").get(id,n);}
+ function putDs(id:string,n:number,log:DsLog,changed:number){q("INSERT INTO deep_sea_progress VALUES(?,?,?,?,?) ON CONFLICT(uid,n) DO UPDATE SET at=excluded.at,done=excluded.done,updated_at=excluded.updated_at").run(id,n,log.at,JSON.stringify(log.done),changed);}
+ const unionDone=(a:number[],b:number[])=>[...new Set([...a,...b])].sort((x,y)=>x-y);
+ function importDs(id:string,raw:unknown){const logs=object(raw),old=deepSea(id);for(const n of [2,3,4,5]){const v=cleanDeepSea(logs[String(n)]);if(v)putDs(id,n,{at:old[String(n)]?.at??v.at,done:unionDone(old[String(n)]?.done??[],v.done)},Number(dsRow(id,n)?.updated_at??0));}}
+ function recordDs(id:string,v:unknown){const r=object(v),n=r.n,m=r.mission;if(typeof n!=="number"||![2,3,4,5].includes(n)||typeof m!=="number"||!Number.isInteger(m)||m<1||m>32||typeof r.won!=="boolean")fail(400,"航海日志进度格式错误");const old=dsRow(id,n),now=Date.now(),played=typeof r.playedAt==="number"&&Number.isSafeInteger(r.playedAt)&&r.playedAt>0?Math.min(now,r.playedAt):now,previous=Number(old?.updated_at??0);putDs(id,n,{at:played>=previous||!old?(r.won?Math.min(32,m+1):m):Number(old.at),done:unionDone(old?JSON.parse(String(old.done)):[],r.won?[m]:[])},Math.max(previous,played));}
+ function me(id:string){const a=byId.get(id) as A|undefined;return a?{accountId:a.id,username:a.username,nickname:a.nickname,favorites:q("SELECT game FROM favorites WHERE uid=? ORDER BY game").all(id).map(x=>x.game),recent:q("SELECT game FROM recent WHERE uid=? ORDER BY at DESC,game LIMIT 4").all(id).map(x=>x.game),book:book(id),deepSea:deepSea(id)}:null;}
  const upsert=q("INSERT INTO history VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(uid,id,epoch) DO UPDATE SET game=CASE WHEN excluded.verified>verified THEN excluded.game ELSE game END,startedAt=CASE WHEN excluded.verified>verified THEN excluded.startedAt ELSE startedAt END,at=CASE WHEN verified>excluded.verified THEN at WHEN excluded.verified>verified THEN excluded.at ELSE max(at,excluded.at) END,ms=CASE WHEN verified>excluded.verified THEN ms WHEN excluded.verified>verified THEN excluded.ms ELSE max(ms,excluded.ms) END,status=CASE WHEN verified>excluded.verified THEN status WHEN excluded.verified>verified THEN excluded.status WHEN status='finished' THEN status WHEN excluded.at>=at THEN excluded.status ELSE status END,verified=max(verified,excluded.verified)");
  const touch=q("INSERT INTO recent VALUES(?,?,?) ON CONFLICT(uid,game) DO UPDATE SET at=max(at,excluded.at)");
  const fav=q("INSERT OR IGNORE INTO favorites SELECT ?,? WHERE(SELECT count(*) FROM favorites WHERE uid=?)<250");
@@ -116,12 +125,12 @@ export function createAccounts(file:string,publicUrl=""){
  if(typeof data.game==="string"&&GAME.test(data.game)){if(data.favorite===true)fav.run(uid,data.game,uid);if(data.favorite===false)q("DELETE FROM favorites WHERE uid=? AND game=?").run(uid,data.game);if(data.recent===true)touch.run(uid,data.game,Date.now());}
  reply(200,{account:me(uid)});return;
  }
- if(path==="/api/account/progress"){saveBook(uid,data.book);reply(200,{account:me(uid)});return;}
+ if(path==="/api/account/progress"){tx(()=>{if(data.book!==undefined)saveBook(uid,data.book);if(data.deepSea!==undefined)recordDs(uid,data.deepSea);});reply(200,{account:me(uid)});return;}
  if(path==="/api/account/import"){
  const packets=Array.isArray(data.history)?data.history.filter(validPacket).slice(0,1500):[],favs=Array.isArray(data.favorites)?data.favorites.filter((g):g is string=>typeof g==="string"&&GAME.test(g)).slice(0,200):[];
  const n=Number(q("SELECT count(*) AS n FROM history WHERE uid=? AND verified=0").get(uid)?.n??0);
  // Untrusted browser history never overrides authenticated server slices, except by presenting a separate private estimate.
- tx(()=>{for(const p of packets.slice(0,Math.max(0,5000-n)))record(uid,p,0);for(const g of favs)fav.run(uid,g,uid);if(data.book)saveBook(uid,data.book);});
+ tx(()=>{for(const p of packets.slice(0,Math.max(0,5000-n)))record(uid,p,0);for(const g of favs)fav.run(uid,g,uid);if(data.book)saveBook(uid,data.book);if(data.deepSea)importDs(uid,data.deepSea);});
  reply(200,{account:me(uid)});return;
  }
  fail(404,"没有这个操作");

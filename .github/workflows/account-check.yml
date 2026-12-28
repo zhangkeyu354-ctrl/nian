@@ -24,6 +24,28 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Audit actual local progression keys (read-only)
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          function crawl(dir){
+            for(const e of fs.readdirSync(dir,{withFileTypes:true})){
+              const p=path.join(dir,e.name);
+              if(e.isDirectory()){if(!/^(assets|vendor|node_modules)$/.test(e.name))crawl(p);continue;}
+              if(!/\.(ts|tsx|js|mjs|html)$/.test(e.name))continue;
+              const s=fs.readFileSync(p,'utf8');
+              const seen=new Set();
+              for(const m of s.matchAll(/(?:localStorage|sessionStorage)\b/g)){
+                const c=s.slice(Math.max(0,m.index-95),m.index+135).replace(/\s+/g,' ');
+                if(!/progress|mission|chapter|level|book|history|score|clear|unlock|campaign|save|record|best|\bdone\b|关|存档|进度|记录/i.test(c))continue;
+                if(seen.has(c))continue;seen.add(c);
+                console.log(p+': '+c.slice(0,210));
+              }
+            }
+          }
+          crawl('apps/web/src');crawl('apps/web/public');
+          JS
       - run: npm run typecheck
       - run: npx vitest run apps/server/test/accounts.test.ts apps/server/test/personal-play-history.test.ts apps/web/test/personal-play-history.test.ts apps/web/test/nickname.test.ts apps/web/test/account-progress.test.ts
       - run: npm run build

@@ -1,6 +1,7 @@
 import { describe,it,expect } from "vitest";
 import { createServer } from "node:http";
-import { mkdtempSync,rmSync } from "node:fs";
+import { mkdtempSync,rmSync,statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -48,13 +49,25 @@ describe("optional authenticated accounts",()=>{
  await call("import",{history:[guest,guest],book:{tried:{"1-1":2,"fake":99},done:{"1-1":{n:2,tokens:[]}}}},a.cookie);
  expect((await call("history",undefined,second.cookie)).body.history.filter((x:any)=>x.id===guest.id)).toHaveLength(1);expect((await call("history/revision",undefined,second.cookie)).body.revision).toBeGreaterThan(rev1);
  expect((await call("me",undefined,second.cookie)).body.account.book).toMatchObject({tried:{"1-1":2},done:{"1-1":{n:2,tokens:[]}}});
+ await call("import",{deepSea:{"2":{at:2,done:[1]},"3":{at:3,done:[1,2,2,99]},"7":{at:1,done:[1]}}},a.cookie);
+ expect((await call("progress",{deepSea:{n:3,mission:4,won:true}},a.cookie)).body.account.deepSea).toMatchObject({"2":{at:2,done:[1]},"3":{at:5,done:[1,2,4]}});
+ await call("import",{deepSea:{"3":{at:2,done:[3]}}},second.cookie);expect((await call("me",undefined,a.cookie)).body.account.deepSea["3"]).toEqual({at:5,done:[1,2,3,4]});
+ expect((await call("progress",{deepSea:{n:3,mission:2,won:false}},a.cookie)).body.account.deepSea["3"]).toEqual({at:2,done:[1,2,3,4]});
+ expect((await call("progress",{deepSea:{n:3,mission:6,won:true,playedAt:1}},a.cookie)).body.account.deepSea["3"]).toEqual({at:2,done:[1,2,3,4,6]});
+ expect((await call("progress",{deepSea:{n:6,mission:33,won:true}},a.cookie)).status).toBe(400);expect((await call("me",undefined,b.cookie)).body.account.deepSea).toEqual({});
  for(let i=0;i<1002;i++)accounts.accountRecord(id,{...slice,id:randomUUID()});accounts.flushHistory();accounts.flushHistory();accounts.flushHistory();
  const page1=(await call("history",undefined,second.cookie)).body;expect(page1.history).toHaveLength(1000);expect(page1.nextCursor).toBeTruthy();const page2=(await call("history?cursor="+encodeURIComponent(page1.nextCursor),undefined,second.cookie)).body;expect(page2.history.length).toBeGreaterThan(0);expect(page2.nextCursor).toBeNull();expect(new Set([...page1.history,...page2.history].map((p:any)=>p.id+":"+p.epoch)).size).toBe(page1.history.length+page2.history.length);
- const db=new DatabaseSync(file,{readOnly:true});await backup(db,join(data,"copy.sqlite"));db.close();
+ const db=new DatabaseSync(file,{readOnly:true});await backup(db,join(data,"native-copy.sqlite"));db.close();
+ const script="scripts/backup-account-db.mts",copy=join(data,"copy.sqlite"),prepared=join(data,"prepared.sqlite");
+ execFileSync(process.execPath,["--import","tsx",script,file,copy]);execFileSync(process.execPath,["--import","tsx",script,"--check",copy]);execFileSync(process.execPath,["--import","tsx",script,"--restore-copy",copy,prepared]);
+ if(process.platform!=="win32"){expect(statSync(copy).mode&0o777).toBe(0o600);expect(statSync(prepared).mode&0o777).toBe(0o600);}
+ const sanitized=createAccounts(prepared);expect(sanitized.sessionAccount(second.cookie)).toBeNull();sanitized.close();
+ const preserved=new DatabaseSync(prepared,{readOnly:true});expect(preserved.prepare("SELECT at FROM deep_sea_progress WHERE uid=? AND n=3").get(id)).toMatchObject({at:2});preserved.close();
+ expect(()=>execFileSync(process.execPath,["--import","tsx",script,"--restore-copy",copy,prepared],{stdio:"ignore"})).toThrow();
  accounts.close();accounts=createAccounts(file);
  expect((await call("me",undefined,second.cookie)).body.account.nickname).toBe("新昵称");
  const check=new DatabaseSync(join(data,"copy.sqlite"),{readOnly:true});expect(check.prepare("PRAGMA integrity_check").get()).toMatchObject({integrity_check:"ok"});check.close();
- const restored=createAccounts(join(data,"copy.sqlite"));expect(restored.sessionAccount(second.cookie)).toBe(id);restored.close();
+ const restored=createAccounts(copy);expect(restored.sessionAccount(second.cookie)).toBe(id);restored.close();
  await call("logout",{},a.cookie);expect(accounts.sessionAccount(a.cookie)).toBeNull();expect(accounts.sessionAccount(second.cookie)).toBe(id);
  const reset=await call("recover",{username:"test_alpha",password:"synthetic-new-password",recovery:a.body.recovery});expect(reset.status).toBe(200);expect(accounts.sessionAccount(second.cookie)).toBeNull();
  const old=await call("recover",{username:"test_alpha",password:"synthetic-new-password",recovery:a.body.recovery});expect(old.status).toBe(401);
