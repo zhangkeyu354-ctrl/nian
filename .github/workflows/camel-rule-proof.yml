@@ -1,0 +1,82 @@
+# Isolated proof for the Camel Up 2023 rule-correction PR. Never deploys.
+name: camel-rule-proof
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/camel-up/**"
+      - "apps/web/public/camel/**"
+      - "scripts/verify-camel-finish.mjs"
+      - ".github/workflows/camel-rule-proof.yml"
+permissions:
+  contents: read
+jobs:
+  engine:
+    if: github.head_ref == 'dot/camel-rule-fix-20261228'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Record exact candidate
+        run: git rev-parse HEAD
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - name: All Camel Up rules (including 135 card and 240 Off Season random games)
+        run: npm test -- packages/camel-up/test --testTimeout=180000
+  browsers:
+    if: github.head_ref == 'dot/camel-rule-fix-20261228'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Record exact candidate
+        run: git rev-parse HEAD
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Deterministic finish edge, four real browsers
+        id: finish
+        env:
+          CU_OUT: camel-browser-proof
+        run: node --import tsx scripts/verify-camel-finish.mjs
+      - name: Whole 2023 four-player room, actual clicks and reconnect
+        id: full
+        if: success() || steps.finish.conclusion == 'failure'
+        shell: bash
+        env:
+          CU_URL: http://127.0.0.1:3311
+          CU_OUT: camel-browser-proof
+          CU_MUTE: "1"
+        run: |
+          set -euo pipefail
+          mkdir -p "$CU_OUT"
+          export PORT=3311 HOST=127.0.0.1 ASSET_CDN_BASE=off DBD_DATA_DIR="$RUNNER_TEMP/camel-full/rooms" CU_DATA_DIR="$RUNNER_TEMP/camel-full/camel"
+          node --import tsx apps/server/src/main.ts >"$CU_OUT/full-server.log" 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS "$CU_URL/camel.html" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS "$CU_URL/camel.html" >/dev/null
+          node scripts/verify-camel.mjs 4 full-2023 400 2023 | tee "$CU_OUT/full-2023.log"
+          grep -q '冲线并再开一局' "$CU_OUT/full-2023.log"
+      - name: Save browser screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: camel-rule-proof
+          path: camel-browser-proof
+          retention-days: 14
