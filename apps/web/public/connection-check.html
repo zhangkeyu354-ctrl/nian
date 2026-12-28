@@ -3,13 +3,42 @@
 <h1>网站连接检查</h1><p>不用加载游戏资源，先看看浏览器和网站能否连接。不会读取账户、房间号、昵称，也不会上传检查结果。</p>
 <section><b>静态网页</b>已成功打开</section>
 <section><b>JavaScript 与基础能力</b><span id="js">正在检查；如果一直显示本行，请开启 JavaScript。</span><small id="apis"></small></section>
+<section><b>模块脚本</b><span id="module-test">尚未执行（若一直如此，可能不支持或拦截了模块脚本）</span></section>
+<section><b>大厅主程序文件</b><span id="bundle">正在检查…</span><small>只检查文件能否读取，不下载整份程序。</small></section>
 <section><b>网站接口</b><span id="api">正在连接…</span><small id="build"></small></section>
-<section><b>结果说明</b><p>网页已打开、接口成功，但大厅仍打不开：可能是浏览器或资源加载问题。接口失败则可能是当前网络连接异常。这里只能检查部分原因，无法确认所有网络和游戏功能。</p><p>请把本页结果、手机型号、浏览器名称，以及电信、联通或移动（Wi-Fi / 流量）发给站长。</p></section>
+<section><b>结果说明</b><p>网页和接口正常、主程序文件可读取，但模块脚本未执行：可能是浏览器版本或脚本设置问题。接口正常但主程序不可读取：可能是资源请求异常。如果本检查页都打不开，请记录浏览器实际显示的错误，可能与 DNS、证书或网络线路有关。这里只能检查部分原因，无法确认所有网络和游戏功能。</p><p>请把本页结果、手机型号、浏览器名称，以及电信、联通或移动（Wi-Fi / 流量）发给站长。</p></section>
 <button id="retry" type="button">重新检查</button><a class="btn" href="/">返回大厅</a><noscript><p>当前浏览器未运行 JavaScript。开启后再尝试进入大厅。</p></noscript>
 </main><script>
 (function(){
 function put(id,s){document.getElementById(id).textContent=s}
 var run=0;
+function checkBundle(token){
+ put("bundle","正在检查…");
+ var page=new XMLHttpRequest(),t=Date.now();
+ function no(msg){if(token===run)put("bundle",msg)}
+ try{page.open("GET","/",true);page.timeout=15000;
+ page.onload=function(){
+  if(token!==run)return;
+  if(page.status<200||page.status>=300)return no("大厅页面无法读取 · HTTP "+page.status);
+  var tags=page.responseText.match(/<script\b[^>]*>/ig)||[],source="";
+  for(var i=0;i<tags.length;i++){
+   if(!/\btype\s*=\s*["']module["']/i.test(tags[i]))continue;
+   var match=tags[i].match(/\bsrc\s*=\s*["']([^"']+)["']/i);
+   if(match&&/^\/assets\/[a-z0-9_-]+\.js$/i.test(match[1])){source=match[1];break}
+  }
+  if(!source)return no("大厅页面已读取，未识别主程序地址");
+  var head=new XMLHttpRequest();
+  try{head.open("HEAD",source,true);head.timeout=15000;
+  head.onload=function(){
+   if(token!==run)return;
+   var mime=head.getResponseHeader("content-type")||"";
+   if(head.status>=200&&head.status<300&&/javascript|ecmascript/i.test(mime))put("bundle","可读取 · HTTP "+head.status+" · "+(Date.now()-t)+" ms");
+   else no("主程序文件无法读取或类型异常 · HTTP "+head.status);
+  };
+  head.onerror=function(){no("主程序文件连接失败")};head.ontimeout=function(){no("主程序文件超过 15 秒无响应")};head.send()}catch(e){no("浏览器无法发起主程序检查")}
+ };
+ page.onerror=function(){no("大厅页面连接失败")};page.ontimeout=function(){no("大厅页面超过 15 秒无响应")};page.send()}catch(e){no("浏览器无法发起大厅检查")}
+}
 function check(){
 var token=++run,missing=[],s=document.createElement("script");
 if(!("noModule" in s))missing.push("ES modules");
@@ -25,7 +54,7 @@ if(typeof Array.prototype.at!=="function")extra.push("Array.at");
 if(typeof window.structuredClone!=="function")extra.push("structuredClone");
 if(!window.crypto||typeof window.crypto.randomUUID!=="function")extra.push("randomUUID");
 put("apis",extra.length?"旧版 API（大厅会尝试兼容）："+extra.join("、"):"较新 API 可用");
-put("api","正在连接…");put("build","");
+put("api","正在连接…");put("build","");checkBundle(token);
 var x=new XMLHttpRequest(),at=Date.now();
 try{x.open("GET","/api/health?lite&probe="+at,true);x.timeout=15000;x.onload=function(){if(token!==run)return;var elapsed=Date.now()-at;
 try{var body=JSON.parse(x.responseText);if(x.status>=200&&x.status<300&&body.ok){put("api","成功 · "+elapsed+" ms");put("build","版本："+(body.version||"未知"));return}}catch(e){}
@@ -35,4 +64,4 @@ x.ontimeout=function(){if(token===run)put("api","连接超过 15 秒未完成，
 }
 document.getElementById("retry").onclick=check;check();
 })();
-</script></body></html>
+</script><script type="module">document.getElementById("module-test").textContent="模块脚本执行正常";</script></body></html>

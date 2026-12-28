@@ -1,0 +1,119 @@
+# Temporary extra startup optimization proof against exact independently green joint base.
+name: network-startup-pass2-proof
+on:
+  push:
+    branches: ['dot/network-startup-pass2-20261228']
+permissions:
+  contents: read
+concurrency:
+  group: network-startup-pass2-proof
+  cancel-in-progress: true
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/dot/network-startup-pass2-20261228'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - name: Account, history, and network regression suites
+        run: npx vitest run apps/server/test/accounts.test.ts apps/server/test/personal-play-history.test.ts apps/web/test/personal-play-history.test.ts apps/web/test/nickname.test.ts apps/web/test/account-progress.test.ts apps/web/test/play-log.test.ts apps/web/test/account-play-log.test.ts apps/web/test/browser-compat.test.ts apps/server/test/asset-policy.test.ts apps/web/test/asset-fallback-policy.test.ts
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Exact joint baseline and additional candidate
+        shell: bash
+        run: |
+          set -u
+          mkdir -p compat-proof party-cold-proof direct-asset-proof combined-session-proof diagnostic-v2-proof
+          P=(apps/web/src/main.tsx apps/web/public/connection-check.html apps/web/src/update-notices.ts)
+          BASE=37e69ff69a5ba4be2e1932e0992de98d2d216d7c
+          run_one() {
+            local variant="$1"
+            local result=0
+            if [ "$variant" = baseline ]; then
+              npx vite build --config apps/web/vite.config.ts > "compat-proof/$variant-build.log" 2>&1 || return 1
+            else
+              npm run build > "compat-proof/$variant-build.log" 2>&1 || return 1
+              ASSET_CDN_BASE=off DBD_DATA_DIR="$RUNNER_TEMP/lobby-proof/rooms" npm run verify:lobby > compat-proof/lobby.log 2>&1 || result=1
+              node --import tsx scripts/verify-accounts.mts || result=1
+              node --import tsx scripts/verify-personal-play-history.mts || result=1
+            fi
+            local data="$(mktemp -d)"
+            PORT=3400 HOST=127.0.0.1 DBD_DATA_DIR="$data/rooms" ASSET_CDN_BASE=off FEEDBACK_GITHUB_TOKEN="" FEEDBACK_GITHUB_REPO="" node --import tsx apps/server/src/main.ts > "compat-proof/$variant-server.log" 2>&1 &
+            local pid=$!
+            local ready=0
+            for i in $(seq 1 60); do
+              if curl -fsS 'http://127.0.0.1:3400/api/health?lite' >/dev/null; then ready=1; break; fi
+              sleep 1
+            done
+            if [ "$ready" = 1 ]; then
+              COMPAT_VARIANT="$variant" COMPAT_OUT=compat-proof node scripts/verify-browser-compat.mjs || result=1
+              COMPAT_VARIANT="$variant" node scripts/verify-party-cold.mjs || result=1
+              if [ "$variant" = candidate ]; then
+                (
+                  set -euo pipefail
+                  curl -fsS http://127.0.0.1:3400/ > compat-proof/online.html
+                  grep -q 'site-asset-policy' compat-proof/online.html
+                  curl -fsS http://127.0.0.1:3400/offline/ > compat-proof/offline-plain.html
+                  cmp compat-proof/offline-plain.html dist/web/offline/index.html
+                  curl -fsS --compressed -H 'Accept-Encoding: gzip' http://127.0.0.1:3400/offline/ | cmp - dist/web/offline/index.html
+                  curl -fsS --compressed -H 'Accept-Encoding: br' http://127.0.0.1:3400/offline/ | cmp - dist/web/offline/index.html
+                  echo "offline HTML identical to built file for plain/gzip/br" | tee compat-proof/offline-result.txt
+                ) || result=1
+                node scripts/verify-direct-assets.mjs || result=1
+                node scripts/verify-combined-session.mjs || result=1
+                node scripts/verify-diagnostic-v2.mjs || result=1
+              fi
+            else result=1; fi
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            return "$result"
+          }
+          git restore --source="$BASE" --worktree -- "${P[@]}"
+          baseline=0; run_one baseline || baseline=$?
+          git restore --source=HEAD --worktree -- "${P[@]}"
+          candidate=0; run_one candidate || candidate=$?
+          # Enforce meaningful homepage gain and no substantial direct-party slowdown.
+          timing=0
+          node --input-type=module <<'JS' || timing=1
+          import fs from "node:fs";
+          const load=p=>JSON.parse(fs.readFileSync(p,"utf8"));
+          const before=load("compat-proof/baseline.json"),after=load("compat-proof/candidate.json");
+          const pb=load("party-cold-proof/baseline.json"),pa=load("party-cold-proof/candidate.json");
+          let failures=[],metrics=[];
+          for(const kb of [0,64,16,8]){
+            const name="chromium cold "+(kb||"full")+" KB/s",b=before.find(x=>x.name===name),a=after.find(x=>x.name===name);
+            const p=pb.find(x=>x.kb===kb),q=pa.find(x=>x.kb===kb);
+            if(!a?.passed||!b?.passed||!p?.passed||!q?.passed){failures.push("missing passing measure "+kb);continue}
+            metrics.push({kb,homeBefore:b.hallReadyMs,homeAfter:a.hallReadyMs,homeBytesBefore:b.finishedBytesBeforeHall,homeBytesAfter:a.finishedBytesBeforeHall,coverBefore:b.firstCoverMs,coverAfter:a.firstCoverMs,gateBefore:p.gateReadyMs,gateAfter:q.gateReadyMs,roomBefore:p.roomReadyMs,roomAfter:q.roomReadyMs,partyBytesBefore:p.bytesBeforeGate,partyBytesAfter:q.bytesBeforeGate,blankMs:q.maxBlankMs});
+            if(kb&&a.hallReadyMs>b.hallReadyMs*.90)failures.push("homepage gain <10% at "+kb);
+            if(!kb&&a.hallReadyMs>b.hallReadyMs+Math.max(500,b.hallReadyMs*.2))failures.push("full speed homepage slower");
+            if(a.firstCoverMs>b.firstCoverMs+Math.max(1000,b.firstCoverMs*.10))failures.push("first cover slower at "+kb);
+            if(q.gateReadyMs>p.gateReadyMs+Math.max(1500,p.gateReadyMs*.10))failures.push("voice gate slower at "+kb);
+            if(q.roomReadyMs>p.roomReadyMs+Math.max(1500,p.roomReadyMs*.12))failures.push("voice room slower at "+kb);
+          }
+          fs.writeFileSync("compat-proof/comparison-pass2.json",JSON.stringify({metrics,failures},null,2));console.log(JSON.stringify({metrics,failures}));if(failures.length)process.exitCode=1;
+          JS
+          echo "baseline=$baseline candidate=$candidate timing=$timing" | tee compat-proof/summary.txt
+          [ "$baseline" = 0 ] && [ "$candidate" = 0 ] && [ "$timing" = 0 ]
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: startup-pass2-proof
+          path: |
+            compat-proof/
+            party-cold-proof/
+            direct-asset-proof/
+            combined-session-proof/
+            diagnostic-v2-proof/
+            docs/lobby-check/
+            output/accounts/
+            output/play-history/
+          retention-days: 7

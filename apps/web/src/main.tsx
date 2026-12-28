@@ -108,7 +108,10 @@ const Xiabaiwang = lazy(() => import('./xb/Xiabaiwang.tsx').then(m => ({default:
 const GameLobby = lazy(() => import("./GameLobby.tsx").then(m => ({ default: m.GameLobby })));
 import { HallNav } from "./HallNav.tsx";
 import { installSiteSound } from "./feel/site-sound.ts";
-import { PartyShell } from "./PartyShell.tsx";
+const PartyShell = lazy(() => import("./PartyShell.tsx").then(m => ({ default: m.PartyShell })));
+function PartyRouteLoading() {
+  return <main data-testid="party-route-loading" role="status" aria-live="polite" aria-busy="true" style={{minHeight:"100vh",display:"grid",placeContent:"center",gap:10,textAlign:"center",background:"#17110d",color:"#f4ede0",padding:24}}><strong style={{fontSize:18}}>正在进入房间…</strong><span style={{fontSize:14,color:"#d9cbbd"}}>网络较慢时，请稍等。</span></main>;
+}
 const FeedbackAdmin = lazy(() => import("./SiteFeedback.tsx").then(m => ({ default: m.FeedbackAdmin })));
 const SiteStatus = lazy(() => import("./SiteStatus.tsx").then(m => ({ default: m.SiteStatus })));
 const FxPreview = lazy(() => import("./BoardFx.tsx").then(m => ({ default: m.FxPreview })));
@@ -227,7 +230,7 @@ function mountSite(){if (!resumeIfDropped()) { watchRoom(); createRoot(document.
   <SettingsProvider>
     <Suspense fallback={null}>
     {q.has("party") ? (
-      <PartyShell renderGame={renderPartyGame} />
+      <Suspense fallback={<PartyRouteLoading />}><PartyShell renderGame={renderPartyGame} /></Suspense>
     ) : q.get("view") === "un-art" ? (
       <UnoArtPreview />
     ) : q.get("view") === "mobile-preview" ? (
