@@ -21,6 +21,7 @@ import { dialogDrag, sheetDrag } from "./feel/sheet-drag.ts";
 import { getSiteSound, setSiteSound } from "./feel/site-sound.ts";
 import { HomeScreenRow } from "./HomeScreen.tsx";
 import { favoriteGame, readPlays } from "./play-log.ts";
+import { PersonalPlayHistory } from "./PersonalPlayHistory.tsx";
 
 /** 新大厅（方案 A：游戏机桌面）。每个游戏一张「卡带」，点开从底部升起详情。 */
 
@@ -956,12 +957,20 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
         {!editing && <button className="me-edit tap" onClick={() => { setDraft(nick); setEditing(true); }} data-testid="me-name-edit">修改</button>}
       </section>
 
+      <PersonalPlayHistory games={GAMES} cover={(id) => {
+        const game = GAMES.find(g => g.id === id);
+        return game ? <Cover g={game} kind="card" /> : <span>♟</span>;
+      }} />
+
       {plays.total > 0 && top && (
-        <section className="me-stats" aria-label="玩过的记录" data-testid="me-stats">
-          <div><b>{plays.total}</b><small>玩过的局</small></div>
-          <div><b>{Object.keys(plays.games).length}</b><small>玩过的游戏</small></div>
-          <button type="button" className="tap" onClick={(e) => { haptic("tap"); openCard(top, e.currentTarget.getBoundingClientRect()); }}><b>{top.title}</b><small>最常玩</small></button>
-        </section>
+        <details className="personal-history-legacy" data-testid="me-stats">
+          <summary>旧版游玩记录 <b>{plays.total} 次</b><span>仅旧口径，不与新档案相加</span></summary>
+          <section className="me-stats" aria-label="旧版粗略记录">
+            <div><b>{plays.total}</b><small>旧口径次数</small></div>
+            <div><b>{Object.keys(plays.games).length}</b><small>旧口径游戏数</small></div>
+            <button type="button" className="tap" onClick={(e) => { haptic("tap"); openCard(top, e.currentTarget.getBoundingClientRect()); }}><b>{top.title}</b><small>旧口径最常玩</small></button>
+          </section>
+        </details>
       )}
 
       <section className="hall2-sec">
