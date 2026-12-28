@@ -1,0 +1,44 @@
+# Temporary branch-only direct assets proof: no deploy, no credentials.
+name: direct-assets-proof
+on:
+  push:
+    branches: ['dot/direct-assets-20261228']
+permissions:
+  contents: read
+concurrency:
+  group: direct-assets-proof
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/dot/direct-assets-20261228'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx vitest run apps/server/test/asset-policy.test.ts apps/web/test/asset-fallback-policy.test.ts && npm run typecheck
+      - run: npx vite build --config apps/web/vite.config.ts
+      - name: Verify direct-only runtime using real browsers
+        run: |
+          mkdir -p direct-asset-proof
+          PORT=3400 HOST=127.0.0.1 DBD_DATA_DIR="$RUNNER_TEMP/direct-asset-test/rooms" ASSET_CDN_BASE=off node --import tsx apps/server/src/main.ts > direct-asset-proof/server.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            curl -fsS 'http://127.0.0.1:3400/api/health?lite' >/dev/null && break
+            sleep 1
+          done
+          node scripts/verify-direct-assets.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: direct-asset-proof
+          path: direct-asset-proof/
+          retention-days: 7
