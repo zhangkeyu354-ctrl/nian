@@ -152,7 +152,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 @media(prefers-reduced-motion:reduce){*,*::after{animation-duration:1ms!important;transition-duration:1ms!important}}
 </style>
 <dialog id="guide">
- <div class="actions"><button id="mute"></button><button onclick="this.closest('dialog').close()">回到牌桌</button></div>
+ <div class="actions"><button id="backup" hidden>座位找回码</button><button id="mute"></button><button onclick="this.closest('dialog').close()">回到牌桌</button></div>
  <h2>深海任务 · 联机练习</h2>
  <p>你们一起完成所有任务。练习桌使用固定任务，不抽取正式剧情难度。不要直接告诉队友你有什么牌。</p>
  <h3>先领任务</h3><p>拿到潜艇 4 的船员是船长。船长先选，随后顺时针轮选。任务比人数少才能跳过，且必须留足人手。点任务纸条看具体条件。</p>
@@ -321,7 +321,7 @@ function end(ok){
   recap.map(({p,id,info})=>'<div class="resultrow">'+head((seat+p)%g.n)+'<span>'+NAME[p]+' · '+TASK[id][1]+'</span><span class="'+(info[0]?'hit':'unfinished')+'">'+(info[0]?'完成':info[2]?'失败':'未完成')+'　'+info[1]+'</span></div>').join('')+
   '<p class="stamp">'+stamp+(g.rescue?'　求救已记 +1':'')+'</p></div>'+cover(true)
  const b=el('button','btn',ok?'再下潜一次':'再试一次')
- if(seat){b.textContent='等房主再开';b.disabled=true}else b.onclick=()=>send('again')
+ if(party){b.textContent='请从派对再开';b.disabled=true}else if(seat){b.textContent='等房主再开';b.disabled=true}else b.onclick=()=>send('again')
  e.append(b);ui.append(e)
 }
 function strip(){
@@ -441,15 +441,25 @@ function gate(title,line,buttons,places){
  }
  for(const [label,fn] of buttons){const b=el('button','btn',label);b.onclick=fn;$('.choices').append(b)}
 }
-let entry
+let entry,recovery,recover,partyKey
+const party=Q.has('party')
+$('#backup').onclick=()=>prompt('换设备时在封面输入。仅自己保存，使用后自动换码。',code+'.'+recovery)
+function restoreSeat(){
+ const value=prompt('粘贴座位找回码')?.trim()
+ if(!value)return
+ if(!/^[a-f0-9]{24}\.[a-f0-9]{32}$/.test(value))return notice('找回码格式不正确')
+ ;[code,recover]=value.split('.')
+ enter()
+}
 function enter(n,practice=false){
  entry={n,practice};socket.connect()
 }
 socket.on('connect',()=>{
- socket.emit('enter',{...entry,code,key:code?sessionStorage.getItem('ds:'+code):undefined},r=>{
+ socket.emit('enter',{...entry,code,recover,key:partyKey||(code?sessionStorage.getItem('ds:'+code):undefined)},r=>{
   if(r.error){notice('');gate(r.error,'',[['返回',()=>location.assign(location.pathname)]]);return}
   code=r.code;seat=r.seat;sessionStorage.setItem('ds:'+code,r.key)
-  history.replaceState(null,'','?room='+code);notice('');pending=false
+  recover=undefined;recovery=r.recovery;$('#backup').hidden=!recovery
+  if(!party)history.replaceState(null,'','?room='+code);notice('');pending=false
  })
 })
 socket.on('disconnect',why=>notice(why==='io server disconnect'?'座位已在另一个页面打开':'连接中断，正在重连'))
@@ -496,6 +506,7 @@ async function gather(id){
 }
 socket.on('table',data=>{
  snapshot=data
+ if(data.names)names.splice(0,data.n,...data.names)
  if(!data.game){
   gate('深海任务 · '+names[seat],(data.practice?'多任务':'单任务')+' · '+data.online.filter(Boolean).length+' / '+data.n+' 人已就位，满员后开局',[['复制邀请链接',invite]],data)
   return
@@ -544,7 +555,15 @@ socket.on('table',data=>{
  })
 })
 addEventListener('resize',()=>{if(g){draw();if(over())end(g.phase==='won')}})
-if(code&&sessionStorage.getItem('ds:'+code))enter()
+if(party){
+ window.addEventListener('message',e=>{
+  if(e.origin!==location.origin||e.source!==parent||!e.data?.ds||partyKey)return
+  code=e.data.ds.code;partyKey=e.data.ds.token;enter()
+ })
+}else if(code&&sessionStorage.getItem('ds:'+code))enter()
 else if(code)gate('深海任务','加入这张牌桌',[['入座',()=>enter()]])
 else gate('深海任务','选择联机人数',[3,4,5].map(n=>[n+' 人',()=>gate(n+' 人联机','练习桌使用固定任务，不计入剧情进度',[['单任务练习',()=>enter(n)],['多任务联调',()=>enter(n,true)],['返回',()=>location.reload()]])]))
+if(!party&&!socket.active&&$('#gate .options')){
+ const b=el('button','','找回座位');b.onclick=restoreSeat;$('#gate .options').append(b)
+}
 </script></body></html>

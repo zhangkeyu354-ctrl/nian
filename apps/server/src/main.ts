@@ -854,7 +854,7 @@ const miStore = attachMi(io, resolve(process.env.MI_DATA_DIR ?? join(DATA, "../m
 const ldStore = attachLd(io, resolve(process.env.LD_DATA_DIR ?? join(DATA, "../ld-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const pqStore = attachPq(io, resolve(process.env.PQ_DATA_DIR ?? join(DATA, "../pq-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const wlStore = attachWl(io, resolve(process.env.WL_DATA_DIR ?? join(DATA, "../wl-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
-attachDeepSea(io, MAX_ROOMS, ROOM_IDLE_MS);
+const deepSeaParty = attachDeepSea(io, MAX_ROOMS, ROOM_IDLE_MS, resolve(process.env.DS_DATA_DIR ?? join(DATA, "../deep-sea-rooms")));
 const bbStore = attachBb(io, resolve(process.env.BB_DATA_DIR ?? join(DATA, "../bb-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const tgStore = attachTg(io, resolve(process.env.TG_DATA_DIR ?? join(DATA, "../tg-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const dyStore = attachDy(io, resolve(process.env.DY_DATA_DIR ?? join(DATA, "../dy-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
@@ -1088,6 +1088,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   takeTimeParty(ttStore),
   woodlandParty(wlStore),
   bombBustersParty(bbStore),
+  deepSeaParty,
   theGangParty(tgStore),
   collectParty(dyStore),
   cubirdsParty(fnStore),
