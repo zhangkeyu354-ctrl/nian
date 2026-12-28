@@ -4,7 +4,7 @@ import {join} from "node:path";
 import { randomBytes, randomInt } from "node:crypto";
 import type { Server } from "socket.io";
 import { collect, duo, deal, deck, expire as timeUp, move, redeal, view, type Count, type Setup, type Table } from "../../../packages/deep-sea/table.ts";
-import { draw, rule, LAST } from "../../../packages/deep-sea/missions.ts";
+import { draw, drawTutorial, rule, LAST } from "../../../packages/deep-sea/missions.ts";
 /** 航海日志的一行：第几关、试了几次（求救另加一次） */
 type Entry={mission:number;attempts:number;rescue:boolean;won:boolean};
 export type Room={mission?:Table["mission"];code:string;names?:string[];recovery?:string[];n:Count|2;practice:boolean;keys:string[];connections:string[];game?:Table;version:number;seen:number;
@@ -31,6 +31,9 @@ function startRound(r:Room,keep=false){
       r.used=[...(r.used??[]),...r.ids].slice(-40);
     }
     setup={ids:r.ids,alloc:x.alloc,comm:x.comm,need:x.need,seconds:x.seconds};
+  }else if(!r.practice){
+    if(!keep||!r.ids)r.ids=drawTutorial(n,k=>randomInt(k));
+    setup={ids:r.ids,alloc:"turns"};
   }
   r.deadline=undefined;
   // manual_EN p20: independent uniform color rank, return it before shuffling.

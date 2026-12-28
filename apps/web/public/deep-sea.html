@@ -435,12 +435,13 @@ function taskSheet(p){
 }
 function missionSheet(){
  const m=g.mission,body=[]
- if(!m)body.push(el('p','',snapshot.practice?'固定任务，用来熟悉怎么分任务和配合。':'只有一项任务：连赢两墩。'))
+ if(!m)body.push(el('p','',snapshot.practice?'固定任务，用来熟悉怎么分任务和配合。':'随机抽取一项本人数难度为 1 的任务。'))
  else{
   missionText(m,snapshot.timed).forEach(t=>body.push(el('p','',t)))
   if(g.terrain)body.push(el('p','','本局抽到 '+g.terrain+'：'+ocean()))
   if(snapshot.log.length)body.push(el('div','log',snapshot.log.map(x=>'<span class="'+(x.won?'won':'')+'"><b>'+x.mission+'</b>'+(x.attempts+Number(x.rescue))+' 次'+(x.won?'':' · 未过')+'</span>').join('')))
  }
+ if(g.lastTrick?.length)body.push(el('p','','上一墩（只可回顾这一墩）：'+g.lastTrick.map(([p,c])=>names[p]+' · '+cardZh(c)).join('、')))
  const fresh=!g.history.length&&!g.trick.length&&!clockEnd
  sheet(m?'第 '+m+' 关':'练习',body,seat===snapshot.host&&fresh?[['换一关',()=>pickMission(g.mission||1,(x,t)=>send('mission','',false,{mission:x,timed:t}))]]:[])
 }
@@ -521,13 +522,13 @@ function draftUI(){
   }
  }else if(g.phase==='claim'){
   node.classList.add('draft','observe')
-  const captain=g.alloc==='captain',mine=captain?!g.cap||g.offered:!g.turn
-  title(captain?(g.offered?(g.cap?'船长问谁愿意接下全部任务':'问问谁愿意，没人接就自己拿'):g.cap?'等船长决定谁拿全部任务':'船长，全部任务由你拿吗？')
+  const captain=g.alloc==='captain',mine=captain?!g.cap||g.offered:!g.turn,canCaptain=!(g.banned[(seat+g.cap)%g.n]||[]).length
+  title(captain?(g.offered?(g.cap?'船长问谁愿意接下全部任务':canCaptain?'问问谁愿意，没人接就自己拿':'有船长比较任务，必须由队友接下'):g.cap?'等船长决定谁拿全部任务':canCaptain?'船长，全部任务由你拿吗？':'船长不能拿比较自己的任务，请转给队友')
    :mine||mate?(mate&&g.turn?'托诺娅':'你')+(g.forced?'必须接下':g.need===2?'愿意来分担吗？':'愿意拿下全部任务吗？'):'船长在问'+NAME[g.turn])
   g.pool.forEach(id=>tile(id,()=>{choice=choice===id?null:id;draftUI()}))
   if(choice)line(TASK[choice][2]);else if(!captain)line('只能答愿意或不愿意，别说自己有什么牌'+(g.owners.length?' · '+g.owners.map(i=>names[i]).join('、')+'已答应':''))
   if(captain){
-   if(!g.cap){btn('我来拿',()=>send('yes'));if(!g.offered)btn('转给队友',()=>send('offer'));else if(g.partner)btn('给托诺娅',()=>send('yes','',true))}
+   if(!g.cap){if(canCaptain)btn('我来拿',()=>send('yes'));if(!g.offered)btn('转给队友',()=>send('offer'));else if(g.partner)btn('给托诺娅',()=>send('yes','',true))}
    else if(g.offered)btn('我来拿',()=>send('yes'))
   }else if(mine||mate){btn(g.forced?'接下':'愿意',()=>send('yes','',mate));if(!g.forced)btn('不愿意',()=>send('no','',mate))}
  }else if(g.phase==='share'){
@@ -536,11 +537,12 @@ function draftUI(){
   const part=p=>p!==0
   const idle=!g.pool.length&&g.owners?.find(i=>!tasks.some(([p])=>(seat+p)%g.n===i))
   title(typeof idle==='number'?(idle===seat?'你':names[idle])+'还没有任务，每人至少一项':g.pool.length?one?'商量一下，谁来拿下全部任务':g.owners?g.owners.map(i=>i===seat?'你':names[i]).join('和')+'来分这些任务':'商量着分，谁都可以拿':'分好了，确认就开始')
-  g.pool.forEach(id=>tile(id,able||mate?()=>{if(both){choice=choice===id?null:id;draftUI()}else send('take',String(id),!able)}:()=>{choice=id;draftUI()}))
+  const canOwn=(p,id)=>!(one?g.pool:[id]).some(x=>g.banned[p]?.includes(x));
+  g.pool.forEach(id=>tile(id,able||mate?()=>{if(both){choice=choice===id?null:id;draftUI()}else if(canOwn(able?seat:2,id))send('take',String(id),!able);else tip($('[data-objective="'+id+'"]'),'船长不能领取比较自己的任务')}:()=>{choice=id;draftUI()}))
   tasks.forEach(([p,id])=>tile(id,mineOrMate(p)?()=>send('back',String(id),part(p)):null,p).classList.add('held'))
   if(choice&&g.pool.includes(choice)){
    line(TASK[choice][2])
-   if(both){btn(one?'我全拿':'我拿',()=>send('take',String(choice)));btn(one?'托诺娅全拿':'给托诺娅',()=>send('take',String(choice),true))}
+   if(both){if(canOwn(seat,choice))btn(one?'我全拿':'我拿',()=>send('take',String(choice)));else line('船长不能领取比较自己的任务');if(canOwn(2,choice))btn(one?'托诺娅全拿':'给托诺娅',()=>send('take',String(choice),true))}
   }else line(g.pool.length?both?'点一项，再决定给谁':able||mate?'点一下就拿走，再点放回':'只有答应的人能拿':'要改就点自己的任务放回。'+(g.ready.some(Boolean)?'还等'+names.slice(0,snapshot.n).filter((_,i)=>!g.ready[i]&&(!g.owners||g.owners.includes(i)||g.owners.includes(2)&&g.partner&&i===(seat+g.cap)%g.n)).join('、'):''))
   if(g.mayReady)btn('就这样分',()=>send('ready'))
  }else if(g.phase==='play'){
@@ -791,7 +793,7 @@ else gate('深海任务','选择联机人数',[2,3,4,5].map(n=>[n+' 人',async()
  gate(n+' 人联机',n===2?'船长代管第三席托诺娅。':done.length?'航海日志已过 '+done.length+' / 32 关':'一起打通 32 关航海日志，或先练一局',[
   [at>1?'继续第 '+at+' 关':'从第 1 关开始',()=>timedOption(at)?pickMission(at,(m,t)=>enter(n,false,m,t)):enter(n,false,at)],
   ['选关',()=>pickMission(at,(m,t)=>enter(n,false,m,t))],
-  ['练习',()=>gate('练习','任务固定，不计进度',[['一项任务',()=>enter(n)],['多项任务',()=>enter(n,true)],['返回',()=>location.reload()]])],
+  ['练习',()=>gate('练习','单任务随机抽取本人数难度 1；多任务为练习组合，不计主线进度',[['一项任务',()=>enter(n)],['多项任务',()=>enter(n,true)],['返回',()=>location.reload()]])],
   ['返回',()=>location.reload()]])
  if(n===2){
   const b=el('button','swap'),line=$('#gate p')

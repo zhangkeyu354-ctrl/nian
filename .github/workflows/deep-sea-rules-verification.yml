@@ -1,0 +1,64 @@
+name: Deep Sea rules verification
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: ds-rules-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  ds-rules:
+    if: startsWith(github.head_ref, 'codex/deep-sea-rules-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test -- packages/deep-sea
+      - name: Deterministic 9696-case feasibility and latency stress
+        run: node scripts/verify-deep-feasibility.mjs
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Start isolated server
+        run: |
+          mkdir -p test-results/deep-sea-rules
+          PORT=3311 HOST=127.0.0.1 ASSET_CDN_BASE=off DBD_DATA_DIR="$RUNNER_TEMP/ds-rules/rooms" npx tsx apps/server/src/main.ts >test-results/deep-sea-rules/server.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:3311/deep-sea.html >/dev/null && exit 0
+            sleep 2
+          done
+          cat test-results/deep-sea-rules/server.log
+          exit 1
+      - name: Real browser full rounds and seat reconnection
+        run: |
+          set -o pipefail
+          node scripts/verify-deep-rule-fix.mjs | tee test-results/deep-sea-rules/browser.log
+      - name: Two-player existing game and rescue
+        run: |
+          DS_URL=http://127.0.0.1:3311/deep-sea.html npx tsx scripts/verify-deep-duo.mts
+          DS_URL=http://127.0.0.1:3311 DS_OUT=test-results/deep-sea-rules/duo/ node scripts/verify-deep-duo-rescue.mjs
+      - name: Protocol and restart recovery
+        run: |
+          DS_URL=http://127.0.0.1:3311 npx tsx scripts/verify-deep-protocol.mts
+          DS_URL=http://127.0.0.1:3311 npx tsx scripts/verify-deep-together.mts
+          npx tsx scripts/verify-deep-recovery.mts
+      - name: Hall entry
+        run: DS_HOME=http://127.0.0.1:3311/ npx tsx scripts/verify-deep-hall.mts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deep-sea-rules-${{ github.event.pull_request.head.sha }}
+          path: |
+            test-results/deep-sea-rules
+            docs/deep-sea/打磨联机/duo-*.png
+            docs/deep-sea/打磨联机/hall-*.png
+          if-no-files-found: warn

@@ -177,9 +177,23 @@ export function move(t:Table,p:number,action:string,c:string){
   else t.turn=(p+1)%t.n;
   return true;
 }
+/** 船长不能自己领取比较船长的任务（manual p18）；特殊关可由别的志愿者领取。 */
+function claimEligible(t: Table, p: number) {
+  if (p !== t.cap) return true;
+  return t.need === 2 ? t.pool.some(id => allowed(t, p, id)) : t.pool.every(id => allowed(t, p, id));
+}
+/** 只统计还可以接受任务的席位，最后一个合法人选必须接受，避免问到不能领取的船长。 */
+function mustAccept(t: Table) {
+  const remaining = Array.from({ length: t.n - t.asked! }, (_, i) => (t.cap + 1 + t.asked! + i) % t.n)
+    .filter(p => claimEligible(t, p));
+  return remaining.length <= t.need! - t.owners!.length;
+}
 /** 10、13 关船长全拿或转交；14–16、26 关从船长左手挨个问，问完一圈必须有人接 */
 function claim(t:Table,p:number,action:string){
-  const give=(q:number)=>{t.objectives=t.pool.map(id=>[q,id]);t.pool=[];begin(t);return true};
+  const give=(q:number)=>{
+    if(t.pool.some(id=>!allowed(t,q,id)))return false;
+    t.objectives=t.pool.map(id=>[q,id]);t.pool=[];begin(t);return true;
+  };
   if(t.alloc==="captain"){
     if(p===t.cap){
       if(action==="yes")return give(p);
@@ -187,13 +201,20 @@ function claim(t:Table,p:number,action:string){
       return false;
     }
     if(action!=="yes"||!t.offered)return false;
-    t.early=true;return give(p); // 转交后，通信只能在第一墩之前
+    if(!give(p))return false;
+    t.early=true;return true; // 转交后，通信只能在第一墩之前
   }
-  if(p!==t.turn)return false;
-  const need=t.need!-t.owners!.length,forced=t.n-t.asked!<=need;
-  if(action!=="yes"&&!(action==="no"&&!forced))return false;
+  if(p!==t.turn||!claimEligible(t,p))return false;
+  if(action!=="yes"&&!(action==="no"&&!mustAccept(t)))return false;
   t.asked!++;if(action==="yes")t.owners!.push(p);
-  if(t.owners!.length<t.need!){t.turn=(p+1)%t.n;return true}
+  if(t.owners!.length<t.need!){
+    while(t.asked!<t.n){
+      t.turn=(t.cap+1+t.asked!)%t.n;
+      if(claimEligible(t,t.turn))return true;
+      t.asked!++;
+    }
+    throw Error("no eligible volunteer");
+  }
   if(t.need===1)return give(t.owners![0]);
   t.phase="share";t.ready=t.hands.map(()=>false);return true;
 }
@@ -263,7 +284,7 @@ export function view(t:Table,p:number){
   const mine=(q:number)=>q===p||q===2&&!!t.partner&&p===t.cap;
   return {partner,alloc:t.alloc,comm:comm(t),need:t.need,seconds:t.seconds,clock:!!t.clock,timeout:!!t.timeout,owners:t.owners,offered:!!t.offered,early:!!t.early,
     ready:t.ready?.slice(),mayReady:t.phase==="share"&&!t.pool.length&&voters(t).includes(p)&&!t.ready![p]&&!t.owners?.some(q=>!t.objectives.some(([o])=>o===q)),
-    forced:t.phase==="claim"&&t.alloc==="ask"&&t.n-t.asked!<=t.need!-t.owners!.length,
+    forced:t.phase==="claim"&&t.alloc==="ask"&&mustAccept(t),
     held:t.phase==="play"&&held(t),due:t.phase==="play"&&!t.history.length&&!t.trick.length?forecastsDue(t):[],
     forecasts:Object.fromEntries(Object.entries(t.forecasts??{}).map(([id,k])=>[id,id==="91"&&!over&&!mine(t.objectives.find(o=>o[1]===91)?.[0]??-1)?null:k])),
     levels:t.alloc?[...t.pool,...t.objectives.map(o=>o[1])].map(id=>[id,difficulty(id,t.n)]):[],banned:[0,1,2,3,4].slice(0,t.n).map(q=>t.pool.filter(id=>!allowed(t,q,id))),
@@ -275,5 +296,5 @@ export function view(t:Table,p:number){
     hand:t.hands[p].slice(),legal:available(t,p).slice(),
     marks:t.hands[p].flatMap(c=>{const m=signal(t,p,c);return m?[m]:[]}),
     tasks:t.objectives,status:results(t),trick:t.trick,top:t.trick.length?largest(t.trick):null,
-    history:t.history,done:t.history.map(h=>h.winner),signals:currents?t.signals.map(m=>m?[m[0],"?"]:null):t.signals};
+    history:t.history.map(h=>({winner:h.winner})),lastTrick:t.tricks?.at(-1)?.map(x=>[...x]),done:t.history.map(h=>h.winner),signals:currents?t.signals.map(m=>m?[m[0],"?"]:null):t.signals};
 }
