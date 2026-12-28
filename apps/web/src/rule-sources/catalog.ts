@@ -1273,11 +1273,54 @@ export const catalog: Catalog = {
       sources: [],
     },
   ],
-  camel: [{
-    section: "base", name: "骆驼大赛 · 2014 初版", kind: "official",
-    note: "初版五色竞赛骆驼，赛段票为 5、3、2。不含扩展。",
-    sources: [{title:"Camel Up 英文初版规则书（1jour-1jeu 存档）",url:"https://cdn.1j1ju.com/medias/33/c8/d5-camel-up-rulebook.pdf", locator:"第 1–4 页，组件、设置、行动与计分"}],
-  }],
+  camel: [
+    {
+      section: "base", name: "骆驼大赛 · 第二版", kind: "official",
+      note: "默认玩法，3–8 人。多了两只倒着走的骆驼和观众牌，六颗骰子掷出五颗算一段。",
+      sources: [
+        { title: "Camel Up 第二版英文规则书（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/8b/c6/82-camel-up-rulebook.pdf", locator: "全部" },
+      ],
+    },
+    {
+      section: "variant", name: "2014 初版", kind: "official",
+      note: "2–8 人。初版五色竞赛骆驼，赛段票为 5、3、2。",
+      sources: [
+        { title: "Camel Up 英文初版规则书（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/33/c8/d5-camel-up-rulebook.pdf", locator: "第 1–4 页" },
+      ],
+    },
+    {
+      section: "variant", name: "超级杯、裁判骆驼、撒哈拉大奖赛", kind: "official",
+      note: "都加在 2014 初版上，由房主打开。超级杯四项全开时可以 9、10 人玩。",
+      sources: [
+        { title: "Camel Up: Supercup 英文规则书（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/9d/e1/9b-camel-up-supercup-rulebook.pdf", locator: "全部" },
+        { title: "Referee Camel 规则页", url: "https://www.rulespal.com/rulebooks/camel-up-referee-camel.pdf", locator: "全部" },
+        { title: "Grand Prix of the Sahara 规则文字稿", url: "https://www.rulespal.com/camel-up-grand-prix-of-the-sahara/rulebook", locator: "全部" },
+      ],
+    },
+    {
+      section: "variant", name: "2016 纸牌版和追赶奖杯", kind: "official",
+      note: "2–6 人。用手牌左右比赛，跑道会变短也会变长。",
+      sources: [
+        { title: "Camel Up Cards 英文规则书（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/ea/45/54-camel-up-cards-rulebook.pdf", locator: "全部" },
+        { title: "Catch-Up Trophies 规则文字稿", url: "https://www.rulespal.com/camel-up-cards-catchup-trophies/rulebook", locator: "全部" },
+      ],
+    },
+    {
+      section: "variant", name: "2023 纸牌版", kind: "secondary",
+      note: "只开放 4 人，其他人数的设置卡没有找到。",
+      sources: [
+        { title: "Camel Up: The Card Game 玩法整理（Geeky Hobbies）", url: "https://www.geekyhobbies.com/camel-up-the-card-game-rules/", locator: "玩法和 4 人设置卡照片" },
+      ],
+    },
+    {
+      section: "variant", name: "淡季商队", kind: "official",
+      note: "3–5 人，抢市场进货再卖掉，和赛跑无关。原版各种拍卖条件有几张牌没有查到，这里八种机会均等。",
+      sources: [
+        { title: "Camel Up: Off Season 英文规则书（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/2b/a8/de-camel-up-off-season-rulebook.pdf", locator: "第 1–6 页" },
+        { title: "乌克兰语规则书", url: "https://bville.com.ua/userfiles/files/Manual/UA-Off_Season_Rulebook.pdf", locator: "第 7–8 页，特殊拍卖和市场能力" },
+      ],
+    },
+  ],
   tc: [
     {
       section: "base", name: "巨嘴鸟 · 2–4 人", kind: "official",

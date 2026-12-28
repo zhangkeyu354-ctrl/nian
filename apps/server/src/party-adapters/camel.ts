@@ -28,6 +28,8 @@ export function camelParty(
         code = String(randomInt(100000, 1000000));
       } while (store.get(code));
       const r: Room = { party: true, names: [], tokens: [] };
+      // 第二版至少 3 个人，两个人先摆好初版
+      if (members.length < 3) r.rules = { edition: 1 };
       const seats = members.map((m) => add(r, m.name));
       // 先停在候场，让大家挑版本和扩展，再按开赛
       store.save(code, r);

@@ -457,4 +457,81 @@ if hop('vista'):  # 纸牌版牌桌最上面的远景：沙丘、金字塔、几
     for x, y, h in ((-11.5, 5, 3.4), (-10.4, 6, 2.7), (11.4, 5, 3.6), (3.2, 9, 2.2)): palm(x, y * SI, h, .95, int(h * 9))
     sk = N('sky'); e = sk.n('ShaderNodeEmission'); sp = sk.n('ShaderNodeSeparateXYZ'); sk.l(sk.co(), sp.inputs[0]); sk.l(sk.ramp(sp.outputs[2], [(.15, '#ffe9bb'), (.42, '#a9d8d0'), (.8, '#4fb0bf')]), e.inputs[0]); sk.l(e.outputs[0], next(n for n in sk.t.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0]); o = mesh('sky', [(-40, 0, 0), (40, 0, 0), (40, 0, 1.4), (-40, 0, 1.4)], [(0, 1, 2, 3)], sk.m); o.location = (0, 40, -5); o.scale = (1, 1, 5.6); o.visible_shadow = False; o.visible_diffuse = False
     a = math.radians(9); cam.rotation_euler = (math.pi / 2 - a, 0, 0); cam.location = Vector((0, 0, 2.2)) + Vector((0, -math.cos(a), math.sin(a))) * 40; sc.render.resolution_x = 1600; sc.render.resolution_y = 400; cd.ortho_scale = 26; sc.render.film_transparent = False; sc.render.filepath = OUT + '/vista.png'; bpy.ops.render.render(write_still=True); cam.rotation_euler = (math.pi / 2 - EL, 0, 0); print('OK vista', flush=True)
+# ---------- 淡季商队：货物、摊位、终局 ----------
+RUG = [('#c8321f', '#f3c13a'), ('#f07a16', '#fff0cf'), ('#f5c21c', '#a8391c'), ('#2f9449', '#f7ead0'), ('#1f73c4', '#f3c13a'), ('#7f3fae', '#8fe0c8')]
+def date_(x, y, z, rz, s=1):
+    b = lacquer('#7a2f14', '#4a1908'); o = ball((x, y, z + .25 * s), .5 * s, b, (1, .5, .5)); o.rotation_euler = (0, .06, rz); e = ball((x - .47 * s * math.cos(rz), y - .47 * s * math.sin(rz), z + .28 * s), .11 * s, flat('#e2b868', .6), (.7, 1, 1)); e.rotation_euler = (0, 0, rz); return [o, e]
+def rug(c, d, L_=1.7, r=.36):
+    A_, B_ = flat(c, .8), flat(d, .8); out = []
+    for x, w, m in ((0, L_, A_), (-L_ * .33, .12, B_), (L_ * .33, .12, B_), (-L_ * .22, .05, B_), (L_ * .22, .05, B_), (0, .22, B_), (0, .1, A_)):
+        o = lathe([(.001, -w / 2), (r + (0 if m is A_ and w == L_ else .012 + (.008 if w < .11 and x == 0 else 0)), -w / 2), (r + (0 if m is A_ and w == L_ else .012 + (.008 if w < .11 and x == 0 else 0)), w / 2), (.001, w / 2)], m, n=48); o.rotation_euler = (0, math.pi / 2, 0); o.location = (x, 0, r); out.append(o)
+    for k in (.26, .16, .06):
+        for q in (-1, 1): bpy.ops.mesh.primitive_torus_add(major_radius=k, minor_radius=.026, location=(q * L_ / 2, 0, r), rotation=(0, math.pi / 2, 0)); o = bpy.context.object; o.data.materials.append(B_); out.append(o)
+    out.append(box(0, -r - .2, 0, L_, .62, .05, A_, .02)); out.append(box(0, -r - .3, .02, L_, .07, .045, B_, .01))
+    for i in range(13): out.append(box(-L_ / 2 + .07 + i * (L_ - .14) / 12, -r - .58, 0, .05, .18, .03, flat('#fbeed0', .8), .01))
+    return out
+def pot(k):
+    if k == 0:  # 圆罐
+        a, b = lacquer('#c4391f', '#8a1f0f'), flat('#f7e3b4', .5); return [lathe([(.001, 0), (.3, 0), (.34, .05), (.66, .4), (.7, .62), (.58, .9), (.32, 1.04), (.3, 1.12), (.42, 1.2), (.4, 1.24), (.26, 1.18), (.001, 1.1)], a, n=56), lathe([(.69, .5), (.712, .55), (.712, .68), (.69, .73)], b, n=56)] + [ball((.72 * math.cos(q), .72 * math.sin(q), .82 - .02), .055, b) for q in [TAU * i / 14 for i in range(14)] if False]
+    if k == 1:  # 高罐，两只耳朵
+        a, b = lacquer('#efb21d', '#b87d08'), flat('#7b2a14', .5); o = [lathe([(.001, 0), (.24, 0), (.26, .06), (.2, .14), (.46, .62), (.5, .95), (.4, 1.22), (.2, 1.4), (.18, 1.62), (.32, 1.74), (.3, 1.78), (.16, 1.72), (.001, 1.6)], a, n=56), lathe([(.485, .78), (.508, .82), (.512, .96), (.49, 1.02)], b, n=56)]
+        for q in (-1, 1): o.append(tube([(q * .2, 0, 1.58), (q * .44, 0, 1.64), (q * .6, 0, 1.4), (q * .44, 0, 1.12)], .06, a))
+        return o
+    a, b = lacquer('#2f9a53', '#17602f'), flat('#fdf0cf', .5)  # 花瓶
+    return [lathe([(.001, 0), (.34, 0), (.36, .06), (.26, .16), (.38, .46), (.42, .66), (.3, .94), (.2, 1.14), (.24, 1.34), (.5, 1.52), (.48, 1.56), (.2, 1.38), (.001, 1.3)], a, n=56), lathe([(.4, .5), (.428, .54), (.432, .66), (.405, .74)], b, n=56), lathe([(.215, 1.08), (.235, 1.1), (.235, 1.17), (.22, 1.2)], b, n=56)]
+def bowl():
+    w = wood('#c07a3c', '#8a4d20', (1, 5, 5)); return [lathe([(.001, 0), (.44, 0), (.46, .08), (.8, .34), (.92, .56), (.86, .57), (.72, .36), (.001, .2)], w, n=60)]
+def fruit(k):
+    o = bowl(); R = random.Random(k)
+    if k == 0:
+        for x, y, z in ((-.4, -.12, .55), (.36, -.2, .56), (0, .34, .58), (-.02, -.06, .92)): m = lacquer('#c02a2a', '#7d1020'); o += [ball((x, y, z), .37, m), lathe([(.07, 0), (.1, .1), (.13, .16), (.08, .1), (.001, .05)], flat('#d9822b', .6), (x, y, z + .33), n=6)]
+    elif k == 1:
+        for x, y, z in ((-.4, -.14, .55), (.38, -.18, .56), (0, .34, .58), (0, -.06, .94)): o += [ball((x, y, z), .37, flat('#ff8a14', .45, .3)), ball((x + .04, y - .06, z + .36), .05, flat('#3f7f2a', .6), (1, 1, .5))]
+    elif k == 2:
+        m = flat('#ffd21f', .45, .3); e = flat('#5a3514', .6)
+        for i in range(4):
+            y = -.34 + i * .2; z = .52 + i * .14; pts = [(-.78, y, z + .42), (-.42, y - .04, z + .06), (.05, y - .06, z - .02), (.5, y - .04, z + .12), (.8, y, z + .5)]; o.append(tube(pts, .15, m)); o += [ball(pts[0], .1, e), ball(pts[-1], .11, e, (.8, .8, 1.3))]
+    else:
+        m = lacquer('#e59a1c', '#a85f0a'); o.append(ball((0, 0, .98), .5, m, (1, 1, 1.25)))
+        for r_ in range(6):
+            for i in range(9): an = TAU * (i + r_ % 2 * .5) / 9; h = -.75 + r_ * .3; q = .5 * math.sqrt(max(0, 1 - h * h)); o.append(ball((q * math.cos(an), q * math.sin(an), .98 + .62 * h), .075, flat('#7a4a12', .6)))
+        for ring_, (n_, tl, up_) in enumerate(((7, .62, .28), (6, .42, .5), (4, .2, .68))):
+            for i in range(n_): an = TAU * i / n_ + ring_ * .4; o.append(tube([(0, 0, 1.52), (.5 * tl * math.cos(an), .5 * tl * math.sin(an), 1.6 + up_ * .7), (tl * math.cos(an), tl * math.sin(an), 1.6 + up_)], .055, flat('#3f8f3a' if i % 2 else '#5aa83f', .55)))
+    return o
+def stall(c, d):
+    w = wood('#b9743a', '#84491f', (1, 5, 5)); A_, B_ = flat(c, .7), flat('#fff3d8', .7); o = []
+    for x in (-1.7, 1.7):
+        o += [box(x, -.62, 0, .16, .16, 1.75, w, .03), box(x, .7, 0, .16, .16, 2.35, w, .03)]
+    o += [box(0, -.2, 0, 3.3, .95, .7, w, .05), box(0, -.2, .7, 3.6, 1.15, .1, flat('#e0a862', .6), .04), box(0, -.72, .16, 3.0, .03, .4, flat(d, .7), .02)]
+    n = 8; W_ = 4.0 / n  # 斜棚，一条布一条白，前沿剪成圆边
+    for i in range(n):
+        x = -2 + (i + .5) * W_; m = B_ if i % 2 else A_; q = mesh('aw', [(x - W_ / 2, -1.0, 1.68), (x + W_ / 2, -1.0, 1.68), (x + W_ / 2, 1.0, 2.5), (x - W_ / 2, 1.0, 2.5), (x - W_ / 2, -1.0, 1.76), (x + W_ / 2, -1.0, 1.76), (x + W_ / 2, 1.0, 2.58), (x - W_ / 2, 1.0, 2.58)], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], m, .01, 2, False); o.append(q)
+        f = lathe([(.001, 0), (W_ / 2, 0), (W_ / 2, .05), (.001, .05)], m, n=32); f.rotation_euler = (math.pi / 2, 0, 0); f.location = (x, -.99, 1.7); o.append(f)
+    return o
+for v in range(1, 5):
+    if hop(f'o0{v}'):
+        clear(); catcher(); q = []
+        for x, y, z, r in {1: [(0, 0, 0, .35)], 2: [(-.12, .28, 0, .3), (.12, -.3, 0, .5)], 3: [(-.42, .28, 0, .7), (.45, .2, 0, -.5), (0, -.45, 0, .2)], 4: [(-.45, .3, 0, .6), (.48, .28, 0, -.5), (0, -.42, 0, .15), (.02, .02, .4, -.25)]}[v]: q += date_(x, y, z, r, 1.25 if v == 1 else 1.05 if v == 2 else .95)
+        group(q); shoot(f'o0{v}', 2.4, 2.1, 84, .06, .12)
+for v, (c, d) in enumerate(RUG):
+    if hop(f'o1{v}'): clear(); catcher(); group(rug(c, d), rz=math.radians(14)); shoot(f'o1{v}', 2.4, 2.1, 84, .06, .14)
+for v in range(3):
+    if hop(f'o2{v}'): clear(); catcher(); group(pot(v), rz=math.radians(20), s=(1.15, .95, 1.05)[v]); shoot(f'o2{v}', 2.4, 2.1, 84, .06, (.5, .68, .6)[v])
+for v in range(4):
+    if hop(f'o3{v}'): clear(); catcher(); group(fruit(v), rz=math.radians(12), s=.95); shoot(f'o3{v}', 2.4, 2.1, 84, .06, (.42, .42, .42, .8)[v])
+for n, c, d in (('sta', '#1f8fae', '#b23a5e'), ('stb', '#d4527e', '#1d5f8a')):
+    if hop(n): clear(); catcher(); group(stall(c, d)); shoot(n, 4.8, 3.5, 88, .1, 1.05)
+if hop('wm'):  # 淡季终局：驮满货的骆驼
+    clear(); sm = sandmat(); R = random.Random(3); g = group(camel(3), (0, 0, 0), math.radians(-24))
+    def on(objs, loc, rz=0, s=1): q = group(objs, loc, rz, s); q.parent = g; return q
+    on(rug(*RUG[0], 1.5, .24), (.0, -.62, .62), 0); on(rug(*RUG[4], 1.5, .24), (.0, .75, .62), 0); on(rug(*RUG[5], 1.3, .22), (.0, -.05, 1.2), .1); on(pot(1), (-.42, -.05, 1.58), 0, .52); on(pot(0), (.28, -.05, 1.58), 0, .6)
+    group(fruit(0), (-1.75, -1.5, .02), 0, .62); group(fruit(3), (-2.35, .1, .02), 0, .6); group(pot(2), (1.9, .5, .02), 0, .95); group(rug(*RUG[2]), (1.8, -1.35, .02), -.4, .8)
+    cg_ = flat('#f0b429', .3, 0, .85)
+    for i in range(26): a_ = R.random() * TAU; r_ = R.random() ** .6 * .75; h_ = max(0, .42 - r_ * .5) * R.random(); o = lathe([(.001, 0), (.15, 0), (.15, .045), (.001, .045)], cg_, (.1 + r_ * math.cos(a_), -2.05 + r_ * math.sin(a_) * .7, .02 + h_), n=24); o.rotation_euler = (R.uniform(-.4, .4), R.uniform(-.4, .4), 0)
+    bpy.ops.mesh.primitive_plane_add(size=40, location=(0, -6, 0)); bpy.context.object.data.materials.append(sm)
+    for x, y, r in ((-5, 13.5, 3), (4.5, 14, 4), (0, 15, 2.5)): ball((x, y, -r * .72), r, sm, (2.2, 1, 1))
+    py = mesh('py', [(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0), (0, 0, 1.35)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], bricks(), 0, 3, False); py.location = (-1.9, 13, -.2); py.rotation_euler[2] = .5; py.scale = (1.5,) * 3
+    for x, y, h in ((-3.7, 3, 3.4), (3.8, 4, 3.0)): palm(x, y * SI, h, 1.05, int(h * 9))
+    sk = N('sky'); e = sk.n('ShaderNodeEmission'); sp = sk.n('ShaderNodeSeparateXYZ'); sk.l(sk.co(), sp.inputs[0]); sk.l(sk.ramp(sp.outputs[2], [(.15, '#ffe0a8'), (.42, '#f3b98a'), (.8, '#c9789a')]), e.inputs[0]); sk.l(e.outputs[0], next(n for n in sk.t.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0]); o = mesh('sky', [(-40, 0, 0), (40, 0, 0), (40, 0, 1.4), (-40, 0, 1.4)], [(0, 1, 2, 3)], sk.m); o.location = (0, 40, -5); o.scale = (1, 1, 5); o.visible_shadow = False; o.visible_diffuse = False
+    a = math.radians(14); cam.rotation_euler = (math.pi / 2 - a, 0, 0); cam.location = Vector((0, 0, 1.2)) + Vector((0, -math.cos(a), math.sin(a))) * 40; sc.render.resolution_x = 960; sc.render.resolution_y = 720; cd.ortho_scale = 6.2; sc.render.film_transparent = False; sc.render.filepath = OUT + '/wm.png'; bpy.ops.render.render(write_still=True); cam.rotation_euler = (math.pi / 2 - EL, 0, 0); print('OK wm', flush=True)
 if hop('coin'): clear(); g = flat('#f0b429', .3, 0, .85); group([lathe([(.001, 0), (.95, 0), (1, .05), (1, .13), (.94, .18), (.82, .18), (.78, .13), (.001, .13)], g, n=64)]); cam.rotation_euler = (.25, 0, 0); cam.location = (0, -100 * math.sin(.25), 100 * math.cos(.25)); sc.render.resolution_x = sc.render.resolution_y = 128; cd.ortho_scale = 2.1; sc.render.film_transparent = True; stylize(4); sc.render.filepath = OUT + '/coin.png'; bpy.ops.render.render(write_still=True); cam.rotation_euler = (math.pi / 2 - EL, 0, 0)
