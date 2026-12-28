@@ -24,8 +24,8 @@ it("ends immediately, nets leg first, then applies cards individually", () => {
   s.track[16] = s.track[1].splice(0);
   s.players[0].money = 0;
   s.players[0].bets = [
-    [0, 5],
-    [1, 5],
+    { color: 0, value: 5 },
+    { color: 1, value: 5 },
   ];
   s.win = [
     { owner: 0, color: 2 },

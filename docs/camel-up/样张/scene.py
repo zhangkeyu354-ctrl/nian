@@ -129,10 +129,14 @@ def clear():
 def catcher(): bpy.ops.mesh.primitive_plane_add(size=60); o = bpy.context.object; o.is_shadow_catcher = True; return o
 # ---------- 骆驼：厚木片，驼峰正好卡进上一只的肚子 ----------
 BODY = [(-1.0, 0), (-.7, 0), (-.6, .12), (-.52, .38), (-.34, .58), (-.13, .65), (.08, .58), (.26, .38), (.34, .12), (.44, 0), (.72, 0), (.82, .12), (.86, .4), (.98, .5), (1.15, .53), (1.28, .66), (1.36, .85), (1.5, .9), (1.78, .85), (1.91, .96), (1.87, 1.13), (1.66, 1.24), (1.48, 1.4), (1.3, 1.42), (1.17, 1.28), (1.1, 1.05), (1.0, .93), (.88, .98), (.72, 1.1), (.44, 1.1), (.34, 1.22), (.26, 1.48), (.08, 1.68), (-.13, 1.75), (-.34, 1.68), (-.52, 1.48), (-.6, 1.22), (-.7, 1.1), (-1.0, 1.09), (-1.13, .94), (-1.11, .45), (-1.1, .12)]
-CAMELS = [('#fbf3e2', '#e9dbbf', '#c0392b', '#f1c453', '#7b1f1a', .30), ('#1f7fd0', '#155a9a', '#f3c13a', '#c8391f', '#7a2a12', .62), ('#2f9e4f', '#1c6d35', '#f7ead0', '#7a3f9d', '#e08a1e', .0), ('#ffcb1f', '#e0a010', '#6b3fa0', '#59c2b0', '#f7ead0', .12), ('#f7861a', '#cf5f0c', '#1f5f8f', '#f7ead0', '#f1c453', .45)]
+CAMELS = [('#fbf3e2', '#e9dbbf', '#c0392b', '#f1c453', '#7b1f1a', .30), ('#1f7fd0', '#155a9a', '#f3c13a', '#c8391f', '#7a2a12', .62), ('#2f9e4f', '#1c6d35', '#f7ead0', '#7a3f9d', '#e08a1e', .0), ('#ffcb1f', '#e0a010', '#6b3fa0', '#59c2b0', '#f7ead0', .12), ('#f7861a', '#cf5f0c', '#1f5f8f', '#f7ead0', '#f1c453', .45),
+    # 5 红、6 紫：第二版的参赛骆驼；7 白、8 黑：倒着走的两只；9：裁判
+    ('#dc3a33', '#9c1f1e', '#f7ead0', '#1f5f8f', '#f1b52c', 0), ('#8a4bb4', '#5d2c80', '#ffcb1f', '#2f7f86', '#f7ead0', .5), ('#fbf3e2', '#e9dbbf', '#2b2326', '#e0452f', '#fbf3e2', 0), ('#40383c', '#1f1a1c', '#e0452f', '#f1b52c', '#fbf3e2', 0), ('#40383c', '#1f1a1c', '#fbf3e2', '#2b2326', '#2b2326', 0)]
+KIND = [0, 1, 2, 3, 4, 2, 0, 3, 4, 1]  # 鞍毯用哪种花纹
 TH = .36
 def inter(o, b, op='INTERSECT'): m = o.modifiers.new('x', 'BOOLEAN'); m.operation = op; m.object = b; m.solver = 'EXACT'
 def cloth(a, b, c, i):  # 鞍毯花纹各不相同
+    i = KIND[i]
     m = N('cl' + str(i)); s = m.n('ShaderNodeSeparateXYZ'); m.l(m.co(), s.inputs[0]); M = lambda op, x, y=0: (lambda q: ([m.l(v, q.inputs[k]) if hasattr(v, 'links') else setattr(q.inputs[k], 'default_value', v) for k, v in enumerate((x, y))], q.outputs[0])[1])(m.n('ShaderNodeMath', operation=op))
     x, z = s.outputs[0], s.outputs[1]; tri = M('PINGPONG', M('ADD', x, 5), .13); f = {0: M('ADD', z, tri), 1: z, 2: M('ADD', z, M('MULTIPLY', tri, 1.6)), 3: M('SUBTRACT', z, tri), 4: z}[i]
     pat = m.ramp(M('PINGPONG', M('ADD', f, .03), [.2, .13, .24, .17, .22][i]), [(0, b), (.045, c), (.075, a)] if i != 1 else [(0, b), (.06, a), (.11, c), (.125, a)], 'CONSTANT'); m.col(m.mix(M('LESS_THAN', z, .82), pat, b)); w = m.n('ShaderNodeTexWave', i_Scale=16.0); m.l(m.co(), w.inputs['Vector']); m.bump(w.outputs[1], .25, .02); m.p.inputs['Roughness'].default_value = .9; return m.m
@@ -187,11 +191,12 @@ def camel(i, eye=True):
     import bmesh; bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
     for co_, no in (((-.5, 0, 0), (1, 0, 0)), ((.24, 0, 0), (-1, 0, 0)), ((0, .74, 0), (0, 1, 0))): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co_, plane_no=no, clear_inner=True)
     bm.to_mesh(me); bm.free(); sol = q.modifiers.new('s', 'SOLIDIFY'); sol.thickness = .03; sol.offset = -1; o.append(q)
-    gold = flat('#d9a02b', .35, 0, .8)
+    gold = flat('#d9a02b', .35, 0, .8); mad = i in (7, 8)
+    if i == 9: o += [tube([(1.13, -.3, 1.0), (1.02, -.44, .82), (1.0, -.46, .74)], .02, flat('#c0392b', .7)), ball((1.0, -.47, .66), .12, gold, (1.25, .7, .85)), box(1.16, -.47, .64, .2, .12, .09, gold, .02)]
     for s in (-1, 1):
         y = s * TH
         for k in range(6): o.append(ball((-.45 + k * .127, y + s * .035, .7), .038, flat(b, .8), (1, .8, 1.5)))
-        o.append(ball((1.45, y - s * .005, 1.17), .115, flat('#fffaf0', .2, 1), (1, .45, 1))); o.append(ball((1.48, y + s * .044, 1.155), .06, flat('#1d1411', .15, 1), (1, .35, 1.1)))
+        o.append(ball((1.45, y - s * .005, 1.17), .15 if mad else .115, flat('#fffaf0', .2, 1), (1, .45, 1))); o.append(ball((1.47, y + s * (.06 if mad else .044), 1.17 if mad else 1.155), .045 if mad else .06, flat('#1d1411', .15, 1), (1, .35, 1.1)))
         if lid: 
             k = ball((1.45, y - s * .002, 1.175), .13, L, (1, .52, 1)); cut = k.modifiers.new('m', 'BOOLEAN'); bx = box(1.45, y, 1.175 + .11 - lid * .24, .6, .6, -1, None, 0); bx.rotation_euler[1] = -.25 if i == 4 else .12; bx.hide_render = True; cut.operation = 'DIFFERENCE'; cut.object = bx; cut.solver = 'EXACT'; o += [k, bx]
         o.append(ball((1.8, y - s * .035, 1.04), .026, flat(d, .6), (1.3, .6, 1))); o.append(tube([(1.52, y - s * .012, 1.0), (1.66, y - s * .012, .965), (1.8, y - s * .05, .985)], .013, flat(d, .6)))
@@ -213,7 +218,7 @@ def ring(w, h, r):  # 屏幕坐标里的圆角长方形，顺时针，从上边�
     return at
 def g2(x, y, z=0): return (x, y / SI, z)   # 屏幕位置 → 地面
 TW = 1.36  # 石板半宽
-BOARD = dict(p=(10.2, 13.4, 4.2), w=(17.6, 11.6, 4.6))
+BOARD = dict(p=(10.2, 13.4, 4.2), w=(17.6, 11.6, 4.6), pl=(10.2, 17.0, 4.2), wl=(17.6, 11.6, 4.6)); CNT = dict(p=16, w=16, pl=20, wl=20)
 def palm(x, y, h=3.2, s=1, seed=0):
     R = random.Random(seed); o = []; tr = wood('#a9764a', '#6d4526', (3, 3, 9)); lean = R.uniform(-.5, .5); n = 11; P0 = lambda k: (lean * k * k, .15 * k, h * k)
     for i in range(n): c = lathe([(.17 - .006 * i, 0), (.2 - .006 * i, h / n * .8), (.13, h / n * 1.05)], tr, P0(i / n), 14); o.append(c)
@@ -235,7 +240,7 @@ def sandmat():
         return m.m
     m = N('sand'); v = m.co((1, 1, 1)); big = m.noise(v, .16, 4, .5); m.col(m.mix(.35, m.ramp(big, [(.32, '#dfae69'), (.52, '#ebc27d'), (.7, '#f4d69a')]), m.ramp(m.noise(v, 5, 8, .7), [(.35, '#d3a05e'), (.6, '#f5d79a')]))); w = m.n('ShaderNodeTexWave', i_Scale=.55, i_Distortion=5.0, i_Detail=3.0); m.l(m.co((.5, 1.3, 1)), w.inputs['Vector']); m.bump(w.outputs[1], .16, .12); m.p.inputs['Roughness'].default_value = .95; return m.m
 def board(k):
-    w, h, r = BOARD[k]; at = ring(w, h, r); R = random.Random(4); bpy.ops.mesh.primitive_plane_add(size=160); bpy.context.object.data.materials.append(sandmat())
+    C_ = CNT[k]; w, h, r = BOARD[k]; at = ring(w, h, r); R = random.Random(4); bpy.ops.mesh.primitive_plane_add(size=160); bpy.context.object.data.materials.append(sandmat())
     st = stone('#f4e2bd', '#e6cb98', '#c9a56c'); cb = stone('#c99a68', '#b07f50', '#8a5c36', 2.5); dark = flat('#3b2414', .6); yel = flat('#ffd35a', .5); out = {}
     def band(t0, t1, a, b, z0, z1, mat, bev, n=8):
         v = []; f = []
@@ -244,8 +249,8 @@ def board(k):
             if i: c = i * 4; f += [(c - 4 + j, c - 4 + (j + 1) % 4, c + (j + 1) % 4, c + j) for j in range(4)]
         f += [(0, 3, 2, 1), (n * 4, n * 4 + 1, n * 4 + 2, n * 4 + 3)]; o = mesh('bd', v, f, mat, bev); import bmesh; bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); return o
     band(0, .99999, -TW - .12, TW + .12, 0, .03, flat('#b9864b', .95), 0, 160)
-    for i in range(16):
-        t0, t1 = i / 16, (i + 1) / 16; e = .0016; band(t0 + e, t1 - e, -TW, TW, 0, .15 + R.uniform(-.015, .02), st, .06, 14); x, y, a = at((t0 + t1) / 2); out[i + 1] = [round(x, 3), round(y, 3), round(a, 1)]
+    for i in range(C_):
+        t0, t1 = i / C_, (i + 1) / C_; e = .0016; band(t0 + e, t1 - e, -TW, TW, 0, .15 + R.uniform(-.015, .02), st, .06, 14); x, y, a = at((t0 + t1) / 2); out[i + 1] = [round(x, 3), round(y, 3), round(a, 1)]
         nx, ny, _ = at((t0 + t1) / 2, -TW - .3); box(nx, ny / SI, 0, .84, .84, .34, dark, .06); text(str(i + 1), .74, yel, (nx, ny / SI, .345), 0, .01, 1.15)
     N_ = 80
     for i in range(N_): t = i / N_; band(t + .0012, t + 1 / N_ - .0012, -TW - .5, -TW - .12, 0, .24 + R.uniform(-.03, .03), cb, .06, 3)
@@ -266,10 +271,12 @@ def board(k):
         fl = mesh('flag', fv, ff, flat('#fff4de', .8)); fl.data.materials.append(flat('#2b1d18', .8))
         for q in fl.data.polygons: a_, b_ = divmod(q.index, ny_); q.material_index = (a_ // 2 + b_ // 2) % 2 if b_ < 6 else (a_ // 2 + 1) % 2
     # 石台：骰子的毯子、押注的木盘
-    if k == 'p': dice = [(-2.44 + i * 1.22, -1.55) for i in range(5)]; bets = [(-1.55, -3.55), (1.55, -3.55)]; pyr = (0, 1.0)
+    if k[0] == 'p': dice = [(-2.44 + i * 1.22, -1.55) for i in range(5)]; bets = [(-1.55, -3.55), (1.55, -3.55)]; pyr = (0, 1.0)
     else: dice = [(1.0 + i * 1.18, 1.55) for i in range(5)]; bets = [(1.95, -.95), (4.75, -.95)]; pyr = (-3.1, -.9)
     cl = [flat('#a5352a', .9), flat('#f0d9a8', .9)]
-    for x, y in dice: X, Y, _ = g2(x, y); box(X, Y, 0, 1.08, 1.5, .05, cl[0], .02); box(X, Y, .012, .92, 1.3, .05, cl[1], .02); box(X, Y, .024, .82, 1.16, .05, cl[0], .02)
+    a_, b_ = dice[0][0] - .82, dice[-1][0] + .82; X, Y, _ = g2((a_ + b_) / 2, dice[0][1]); L_ = b_ - a_; box(X, Y, 0, L_, 1.7, .05, cl[0], .02); box(X, Y, .012, L_ - .2, 1.44, .05, cl[1], .02); box(X, Y, .024, L_ - .34, 1.26, .05, cl[0], .02)
+    for e_ in (a_, b_):
+        for q in range(9): X, Y, _ = g2(e_ + (-.1 if e_ == a_ else .1), dice[0][1]); box(X, Y - .72 + q * .18, 0, .22, .06, .035, cl[1], .01)
     tray = wood('#8a5a32', '#5a361a')
     for x, y in bets:
         X, Y, _ = g2(x, y); box(X, Y, 0, 2.4, 2.5, .1, tray, .05)
@@ -305,14 +312,14 @@ def pyramid():
     return o, .16 + n * H, B * (1 - n / (n + 1.6))
 def cap(z, w):
     g = flat('#f0b429', .28, 0, .85); t = w * .5 + .02; o = [box(0, 0, z, w + .1, w + .1, .1, g, .03), mesh('cap', [(-t, -t, z + .1), (t, -t, z + .1), (t, t, z + .1), (-t, t, z + .1), (0, 0, z + .1 + t * 1.7)], [(3, 2, 1, 0), (0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], g, .04, 3, False)]; return o
-def die(i, k):
-    c, d = CAMELS[i][:2]; o = [box(0, 0, 0, .95, .95, .95, lacquer(c, d), .13)]; pip = flat('#2a1a12' if i in (0, 3) else '#fff6e0', .5); P_ = {0: [], 1: [(0, 0)], 2: [(-.2, .2), (.2, -.2)], 3: [(-.24, .24), (0, 0), (.24, -.24)]}
+def die(i, k, extra=False):  # extra：支援骰，圆一圈、银点；i 为 'w' 'b' 是灰骰的白字、黑字面
+    grey = isinstance(i, str); c, d = ('#a39c96', '#7d766f') if grey else CAMELS[i][:2]; o = [box(0, 0, 0, .95, .95, .95, lacquer(c, d), .3 if extra else .13)]; pip = flat('#fffaf0', .4) if i == 'w' else flat('#241a16', .5) if i == 'b' else flat('#8f949e', .3, 0, .8) if extra else flat('#2a1a12' if i in (0, 3) else '#fff6e0', .5); P_ = {0: [], 1: [(0, 0)], 2: [(-.2, .2), (.2, -.2)], 3: [(-.24, .24), (0, 0), (.24, -.24)]}
     for x, y in P_[k]: o.append(ball((x, y, .945), .1, pip, (1, 1, .16)))
     for x, y in P_[{0: 0, 1: 2, 2: 3, 3: 1}[k]]: o.append(ball((x, -.47, .475 + y), .1, pip, (1, .16, 1)))
     for x, y in P_[{0: 0, 1: 3, 2: 1, 3: 2}[k]]: o.append(ball((.47, x, .475 + y), .1, pip, (.16, 1, 1)))
     return o
 def pawn(p):  # 看台上的八个人：木头小人，靠帽子和身上的布认
-    coat, trim, skin = [('#b23a2e', '#f1c453', '#e8b184'), ('#2f6f73', '#f3e2bd', '#c98a5b'), ('#6b3f7d', '#f1c453', '#f0c49a'), ('#8a5a2b', '#f3e2bd', '#a5683e'), ('#d08a1f', '#7b1f1a', '#e8b184'), ('#3e6b3a', '#f1c453', '#7a4a2c'), ('#c45b7a', '#fff1d6', '#f0c49a'), ('#2d4a7c', '#e9e2d0', '#c98a5b')][p]; C, T, K = flat(coat, .5, .3), flat(trim, .55, .2), flat(skin, .5, .3); g = flat('#e0a92e', .3, 0, .9); hair = flat('#2b1a12', .7)
+    coat, trim, skin = [('#b23a2e', '#f1c453', '#e8b184'), ('#2f6f73', '#f3e2bd', '#c98a5b'), ('#6b3f7d', '#f1c453', '#f0c49a'), ('#8a5a2b', '#f3e2bd', '#a5683e'), ('#d08a1f', '#7b1f1a', '#e8b184'), ('#3e6b3a', '#f1c453', '#7a4a2c'), ('#c45b7a', '#fff1d6', '#f0c49a'), ('#2d4a7c', '#e9e2d0', '#c98a5b'), ('#59a3a0', '#7b1f1a', '#a5683e'), ('#3a3440', '#f1c453', '#e8b184')][p]; C, T, K = flat(coat, .5, .3), flat(trim, .55, .2), flat(skin, .5, .3); g = flat('#e0a92e', .3, 0, .9); hair = flat('#2b1a12', .7)
     o = [lathe([(.001, 0), (.5, 0), (.52, .06), (.44, .35), (.3, .85), (.22, 1.02), (.001, 1.05)], C), lathe([(.525, .02), (.545, .06), (.52, .16), (.49, .16)], T), lathe([(.2, .9), (.33, .92), (.31, 1.04), (.18, 1.08)], T), ball((0, 0, 1.36), .4, K)]
     for s in (-1, 1): o.append(ball((s * .15, -.365, 1.4), .05, hair, (1, .5, 1.25)))
     o.append(ball((0, -.41, 1.29), .06, K)); z = 1.36
@@ -323,6 +330,8 @@ def pawn(p):  # 看台上的八个人：木头小人，靠帽子和身上的布�
     if p == 4: o += [ball((0, .06, z + .06), .45, hair, (1, .95, 1)), ball((0, .1, z + .56), .2, hair), lathe([(.42, z + .2), (.44, z + .25), (.4, z + .3)], g)]; o[3].location.y = -.1; [setattr(q.location, 'y', q.location.y - .1) for q in o[4:7]]
     if p == 5: o += [lathe([(.3, z + .24), (.31, z + .5), (.27, z + .56), (.001, z + .57)], T), tube([(-.24, -.3, 1.18), (0, -.42, 1.1), (.24, -.3, 1.18)], .1, flat('#e9e2d0', .9))]
     if p == 6: o += [ball((0, .07, z + .02), .46, flat('#7a3415', .6), (1.05, .95, 1.05)), lathe([(.4, z + .14), (.42, z + .32), (.3, z + .5), (.001, z + .56)], flat('#fff1d6', .85), (.1, .05, 0))]; o[3].location.y = -.12; [setattr(q.location, 'y', q.location.y - .12) for q in o[4:7]]
+    if p == 8: o += [lathe([(.44, z + .02), (.47, z + .14), (.42, z + .34), (.22, z + .5), (.001, z + .52)], flat('#7b1f1a', .8), (0, .05, 0)), tube([(-.42, -.1, z + .16), (0, -.42, z + .26), (.42, -.1, z + .16)], .035, g)] + [ball((s * .41, -.12, z - .12), .07, g) for s in (-1, 1)]
+    if p == 9: o += [lathe([(.56, z + .24), (.56, z + .29), (.33, z + .3), (.31, z + .84), (.001, z + .85)], flat('#2b2326', .5)), lathe([(.335, z + .31), (.33, z + .42), (.3, z + .42)], flat('#c0392b', .7)), tube([(.15 + .11 * math.cos(t / 12 * TAU), -.42, 1.4 + .11 * math.sin(t / 12 * TAU)) for t in range(13)], .018, g), tube([(-.18, -.4, 1.24), (0, -.44, 1.22), (.18, -.4, 1.24)], .04, hair)]
     if p == 7: o += [lathe([(.47, z - .32), (.5, z - .1), (.46, z + .24), (.26, z + .46), (.001, z + .5)], flat('#e9e2d0', .9), (0, .09, 0)), lathe([(.45, z + .16), (.47, z + .22), (.44, z + .28)], flat('#b23a2e', .8), (0, .03, 0))]; o[3].location.y = -.12; [setattr(q.location, 'y', q.location.y - .12) for q in o[4:7]]
     return o
 def tile(good):
@@ -336,9 +345,9 @@ def tile(good):
         for q in g.children_recursive: q.data.materials.clear(); q.data.materials.append(gh.m)
     return o
 def hop(name): return any(name.startswith(w) for w in WANT)
-for k, (w, h, ox, oy) in dict(p=(21, 41, 0, -5.5), w=(46, 24, 11, 0)).items():
-    if hop('bg-' + k): clear(); board(k); shoot('bg-' + k, w, h, 52 if SPP > 40 else 26, ox, oy, False)
-for i in range(5):
+for k, (w, h, ox, oy) in dict(p=(21, 41, 0, -5.5), w=(46, 24, 11, 0), pl=(21, 41, 0, -5.5), wl=(46, 24, 11, 0)).items():
+    if any(x in ('bg', 'bg-' + k) for x in WANT): clear(); board(k); shoot('bg-' + k, w, h, 52 if SPP > 40 else 26, ox, oy, False)
+for i in range(len(CAMELS)):
     for y, a in YAW.items():
         if hop(f'c{i}{y}'): clear(); group(camel(i), (0, 0, 0), math.radians(a)); shoot(f'c{i}{y}', 4.4, 2.8, 72, 0, .7)
 for y, a in YAW.items():
@@ -348,14 +357,68 @@ if hop('pyr'):
     clear(); catcher(); o, z, w = pyramid(); group(o, rz=math.radians(33)); shoot('pyr', 8, 6, 60, .3, .9)
     clear(); group(cap(z, w), rz=math.radians(33)); shoot('pyrcap', 2, 2, 60, 0, z * CO + .4)
     json.dump(dict(z=z, w=w), open(OUT + '/pyr.json', 'w'))
-for i in range(5):
+for i in (0, 1, 2, 3, 4, 5, 6):
     for k in range(4):
         if hop(f'd{i}{k}'): clear(); group(die(i, k), rz=math.radians(24)); shoot(f'd{i}{k}', 1.6, 1.6, 80, 0, .38)
-for p in range(8):
+for i in 'wb':
+    for k in range(4):
+        if hop(f'g{i}{k}'): clear(); group(die(i, k), rz=math.radians(24)); shoot(f'g{i}{k}', 1.6, 1.6, 80, 0, .38)
+for i in range(5):
+    for k in range(3):
+        if hop(f'e{i}{k}'): clear(); group(die(i, k, True), rz=math.radians(24)); shoot(f'e{i}{k}', 1.6, 1.6, 80, 0, .38)
+def crowd(good):  # 第二版的观众牌：喝彩的举旗撒花，嘘声的扔番茄
+    c = ('#f1c453', '#2f7f86') if good else ('#d9a08c', '#8c3b52'); o = [box(0, 0, 0, 2.25, 2.6, .1, flat('#d8c3a0', .9), .04), box(0, 0, .09, 2.2, 2.55, .03, flat(c[1], .6), .02), box(0, 0, .105, 1.98, 2.3, .03, flat(c[0], .85), .02)]
+    for q, (p, x, y) in enumerate(zip((4, 1, 6) if good else (3, 5, 7), (-.1, .62, .3), (.55, .4, -.4))):
+        o.append(group(pawn(p), (x, y, .13), math.radians((-12, 14, 4)[q]), .62)); A_ = flat(('#f0c49a', '#c98a5b', '#e8b184')[q], .5)
+        for s in (-1, 1): o.append(tube([(x + s * .2, y - .05, .62), (x + s * .36, y - .1, .78), (x + s * .34, y - .1, 1.12 if good else .95)], .055, A_))
+    if good:
+        for x, y, k in ((.96, .3, '#c0392b'), (-.44, .45, '#1f7fd0')): o += [tube([(x, y, .9), (x, y, 1.75)], .025, flat('#6d4526', .7)), mesh('f', [(x, y, 1.72), (x + .42, y, 1.58), (x, y, 1.4), (x, y + .02, 1.72), (x + .42, y + .02, 1.58), (x, y + .02, 1.4)], [(0, 1, 2), (5, 4, 3)], flat(k, .8), 0, 3, False)]
+        R_ = random.Random(3)
+        for _ in range(26): b_ = box(R_.uniform(-.9, .95), R_.uniform(-1.1, 1), R_.choice((.14, .14, .9, 1.5)), .09, .06, .02, flat(R_.choice(['#c0392b', '#1f7fd0', '#2f9e4f', '#fffaf0']), .6), 0, R_.random() * 6); o.append(b_)
+    else:
+        for x, y, r_ in ((-.55, -.75, .17), (-.05, -.95, .12), (.8, -.8, .14)): o += [ball((x, y, .15), r_ * 1.7, flat('#a32018', .3, .6), (1.2, .9, .12)), ball((x + .04, y, .2), r_, flat('#d8341f', .25, .8)), ball((x + .04, y, .2 + r_ * .9), r_ * .35, flat('#3f8f3a', .6), (1.3, 1.3, .3))]
+        o += [ball((.28, .55, 1.38), .13, flat('#d8341f', .25, .8)), ball((.96, .3, 1.12), .13, flat('#d8341f', .25, .8))]
+    return o
+def camera():  # 老式木头相机，三脚架
+    wd = wood('#a4703c', '#6d4526'); bl_ = flat('#3a2a2c', .7); g = flat('#e0a92e', .3, 0, .9); o = [box(0, 0, 1.0, .95, .7, .75, wd, .05), box(0, -.42, 1.08, .6, .3, .58, bl_, .03), box(0, -.62, 1.03, .72, .1, .68, wd, .03)]
+    for x, y in ((-.42, -.3), (.42, -.3), (0, .48)): o.append(tube([(x * .5, y * .4, 1.02), (x * 1.35, y * 1.35, 0)], .05, wd))
+    for r_, y, m in ((.24, -.68, g), (.19, -.74, bl_)): q = lathe([(.001, 0), (r_, 0), (r_, .12), (.001, .12)], m); q.rotation_euler[0] = math.pi / 2; q.location = (0, y, 1.38); o.append(q)
+    q = lathe([(.001, 0), (.14, 0), (.1, .05), (.001, .06)], flat('#7fd0d8', .05, 1)); q.rotation_euler[0] = math.pi / 2; q.location = (0, -.86, 1.38); o += [q, box(0, .1, 1.75, 1.02, .72, .1, flat('#8e1f1c', .8), .03)]; return o
+def fox():  # 耳廓狐：大耳朵，趴着坏笑
+    c, d, w_, k_ = flat('#d8472c', .4, .4), flat('#8f2418', .5), flat('#fff1d6', .6), flat('#1d1411', .2, 1); o = [ball((-.15, 0, .42), .42, c, (1.35, .85, .9)), ball((.55, 0, .78), .36, c, (1.05, 1, .92)), ball((.86, 0, .68), .17, w_, (1.3, .9, .8)), ball((1.06, 0, .74), .06, k_)]
+    for s in (-1, 1):
+        e = lathe([(.001, 0), (.16, .05), (.19, .25), (.1, .55), (.001, .72)], c, (.45, s * .22, .98), 20, .5, 1); e.rotation_euler = (s * -.32, -.1, 0); f_ = lathe([(.001, 0), (.1, .05), (.12, .22), (.06, .42), (.001, .52)], w_, (.52, s * .24, 1.03), 20, .4, 1); f_.rotation_euler = (s * -.32, -.1, 0)
+        o += [e, f_, ball((.82, s * .17, .86), .065, w_, (.6, 1, 1.1)), ball((.865, s * .175, .86), .04, k_, (.6, 1, 1.1)), ball((.3, s * .26, .1), .13, d, (1.5, 1, .8)), ball((-.5, s * .3, .12), .14, d, (1.5, 1, .8))]
+    o += [tube([(-.6, 0, .4), (-1.0, .12, .5), (-1.15, .1, .85)], .15, c), ball((-1.17, .1, 1.0), .19, w_, (1, 1, 1.35))]; return o
+def slab(kind):  # 纸牌版的跑道：一格石板、沙暴后的一格、起点、终点
+    st = stone('#f4e2bd', '#e6cb98', '#c9a56c'); o = [box(0, 0, 0, 2.9, 3.4, .08, flat('#b9864b', .95), .03)]
+    if kind == 'storm':
+        o.append(box(0, 0, .02, 2.7, 3.2, .1, flat('#e0a862', .95), .05))
+        for j in range(5): o.append(tube([(-1.2 + q * .2, -1.25 + j * .6 + .13 * math.sin(q * .9 + j * 1.3), .13) for q in range(13)], .07, flat(('#f4d69a', '#c98a4b')[j % 2], .95))); [o.append(ball((e_, -1.25 + j * .6 + .13 * math.sin(q_ * .9 + j * 1.3), .13), .07, flat(('#f4d69a', '#c98a4b')[j % 2], .95))) for e_, q_ in ((-1.2, 0), (1.2, 12))]
+        return o
+    o.append(box(0, 0, .02, 2.7, 3.2, .16, st, .07))
+    if kind == 'finish':
+        for a_ in range(3):
+            for b_ in range(8): o.append(box(-.4 + a_ * .4, -1.4 + b_ * .4, .15, .4, .4, .06, flat('#2b1d18' if (a_ + b_) % 2 else '#fff4de', .6), 0))
+    if kind == 'start': o += [box(.9, 0, .15, .16, 3.0, .07, flat('#a5352a', .8), .02), box(.62, 0, .15, .08, 3.0, .07, flat('#a5352a', .8), .02)]
+    return o
+for n, f in (('cam', camera), ('fox', fox)):
+    if hop(n): clear(); catcher(); group(f(), rz=math.radians(-28)); shoot(n, 3.6, 3.0, 72, .2, .65)
+if hop('palm'): clear(); catcher(); group([palm(0, 0, 2.1, .8, 5)]); shoot('palm', 3.6, 3.6, 72, .3, 1.1)
+for n in ('slab', 'storm', 'start', 'finish'):
+    if hop(n): clear(); group(slab(n)); shoot(n, 3.0, 2.4, 72, 0, .06)
+if hop('swirl'):  # 旋风：正上方拍，页面里压扁后慢慢转
+    clear(); o = []
+    for q, (c_, r_) in enumerate((('#c9803a', 0), ('#f7dfae', .5))):
+        o += [mesh('sw', [((1.2 - t * .0095 + w_ * (.5 - abs(t / 120 - .5)) ) * math.cos(t * .14 + r_ * TAU), (1.2 - t * .0095 + w_ * (.5 - abs(t / 120 - .5))) * math.sin(t * .14 + r_ * TAU), .1) for t in range(121) for w_ in (-.17, .17)], [(k * 2, k * 2 + 1, k * 2 + 3, k * 2 + 2) for k in range(120)], flat(c_, 1))]
+    cam.rotation_euler = (0, 0, 0); cam.location = (0, 0, 100); sc.render.resolution_x = sc.render.resolution_y = 256; cd.ortho_scale = 2.8; sc.render.film_transparent = True; sc.render.filepath = OUT + '/swirl.png'; bpy.ops.render.render(write_still=True); cam.rotation_euler = (math.pi / 2 - EL, 0, 0); print('OK swirl', flush=True)
+for n, q in (('cg', True), ('cb', False)):
+    if hop(n): clear(); catcher(); group(crowd(q), rz=math.radians(6)); shoot(n, 5, 3.2, 72, .7, .45)
+for p in range(10):
     if hop(f'p{p}'): clear(); group(pawn(p)); shoot(f'p{p}', 2.1, 2.9, 64, 0, 1.0)
 for n, q in (('tg', True), ('tb', False)):
     if hop(n): clear(); catcher(); group(tile(q), rz=math.radians(6)); shoot(n, 5, 3.2, 72, .7, .45)
-for i in range(5):
+for i in range(9):
     if hop(f'k{i}'):  # 票面：同一只骆驼在沙丘上跑
         clear(); g = group(camel(i), (0, 0, .28), math.radians(-24)); g.rotation_euler[1] = -.16; sm = sandmat(); R = random.Random(i)
         for x, y, z, r in ((0, 0, -4.05, 4), (-4, 6, -4.6, 4.6), (4, 9, -6.4, 6)): ball((x, y, z), r, sm, (1.8, 1, 1))
@@ -363,7 +426,7 @@ for i in range(5):
         sk = N('sky'); e = sk.n('ShaderNodeEmission'); sp = sk.n('ShaderNodeSeparateXYZ'); sk.l(sk.co(), sp.inputs[0]); sk.l(sk.ramp(sp.outputs[2], [(.5, '#ffe9bb'), (.72, '#a9d8d0'), (1, '#4fb0bf')]), e.inputs[0]); sk.l(e.outputs[0], next(n for n in sk.t.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0]); mesh('sky', [(-9, 0, -.4), (9, 0, -.4), (9, 0, 1.4), (-9, 0, 1.4)], [(0, 1, 2, 3)], sk.m).matrix_world = __import__('mathutils').Matrix.Translation((0, 16, -4.5)) @ __import__('mathutils').Matrix.Diagonal((1, 1, 4.6, 1))
         a = math.radians(9); cam.rotation_euler = (math.pi / 2 - a, 0, 0); cam.location = Vector((.18, 0, 1.12)) + Vector((0, -math.cos(a), math.sin(a))) * 40; sc.render.resolution_x = 360; sc.render.resolution_y = 300; cd.ortho_scale = 3.7; sc.render.film_transparent = False; stylize(4); sc.render.filepath = OUT + f'/k{i}.png'; bpy.ops.render.render(write_still=True); cam.rotation_euler = (math.pi / 2 - EL, 0, 0); print('OK k', i, flush=True)
 if hop('sand'): clear(); bpy.ops.mesh.primitive_plane_add(size=160); bpy.context.object.data.materials.append(sandmat()); shoot('sand', 22, 22, 40, 60, 40, False)
-for i in range(5):
+for i in range(7):
     if hop(f'w{i}'):  # 终局：冠军脖子上挂花环，站在台上
         clear(); g = group(camel(i), (0, 0, .5), math.radians(-24)); sm = sandmat(); R = random.Random(i); lathe([(1.95, 0), (1.95, .42), (1.88, .5), (.001, .5)], stone('#f4e2bd', '#e6cb98', '#c9a56c'), n=80); lathe([(2.4, 0), (2.4, .2), (2.34, .26), (.001, .26)], stone('#c99a68', '#b07f50', '#8a5c36', 2.5), n=80)
         lv = [flat('#3f8f3a', .55), flat('#5aa83f', .5)]; fl = [flat('#e0452f', .5), flat('#f7ead0', .5), flat('#f1b52c', .5)]
@@ -389,5 +452,15 @@ for nm, rw, rh, osc in (('hc', 1080, 810, 9.5), ('hw', 1400, 788, 10.6)):
         palm(4.2 if nm == 'hc' else 5.2, 6 * SI, 3.6, 1.05, 30)
         sk = N('sky'); e = sk.n('ShaderNodeEmission'); sp = sk.n('ShaderNodeSeparateXYZ'); sk.l(sk.co(), sp.inputs[0]); sk.l(sk.ramp(sp.outputs[2], [(.15, '#ffe9bb'), (.42, '#a9d8d0'), (.8, '#4fb0bf')]), e.inputs[0]); sk.l(e.outputs[0], next(n for n in sk.t.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0]); o = mesh('sky', [(-40, 0, 0), (40, 0, 0), (40, 0, 1.4), (-40, 0, 1.4)], [(0, 1, 2, 3)], sk.m); o.location = (0, 40, -5); o.scale = (1, 1, 5.6); o.visible_shadow = False; o.visible_diffuse = False
         a = math.radians(9); cam.rotation_euler = (math.pi / 2 - a, 0, 0); cam.location = Vector((.3, 0, 2.05)) + Vector((0, -math.cos(a), math.sin(a))) * 40; sc.render.resolution_x = rw; sc.render.resolution_y = rh; cd.ortho_scale = osc; sc.render.film_transparent = False; stylize(4.5); sc.render.filepath = OUT + f'/{nm}.png'; bpy.ops.render.render(write_still=True); cam.rotation_euler = (math.pi / 2 - EL, 0, 0); print('OK', nm, flush=True)
+<<<<<<< claude/project-thread-lg66aj
+>>>>>>> HEAD
+=======
+if hop('vista'):  # 纸牌版牌桌最上面的远景：沙丘、金字塔、几棵树
+    clear(); sm = sandmat(); bpy.ops.mesh.primitive_plane_add(size=80, location=(0, -6, 0)); bpy.context.object.data.materials.append(sm)
+    for x, y, r in ((-9, 15, 4), (8, 14, 5), (0, 17, 3), (17, 16, 4), (-17, 14, 3.5)): ball((x, y, -r * .72), r, sm, (2.4, 1, 1))
+    for x, y, z_ in ((-5.5, 14, 2.1), (-9.3, 17, 1.4), (6.8, 18, 1.7)): py = mesh('py', [(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0), (0, 0, 1.35)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], bricks(), 0, 3, False); py.location = (x, y, -.2); py.rotation_euler[2] = .5; py.scale = (z_,) * 3
+    for x, y, h in ((-11.5, 5, 3.4), (-10.4, 6, 2.7), (11.4, 5, 3.6), (3.2, 9, 2.2)): palm(x, y * SI, h, .95, int(h * 9))
+    sk = N('sky'); e = sk.n('ShaderNodeEmission'); sp = sk.n('ShaderNodeSeparateXYZ'); sk.l(sk.co(), sp.inputs[0]); sk.l(sk.ramp(sp.outputs[2], [(.15, '#ffe9bb'), (.42, '#a9d8d0'), (.8, '#4fb0bf')]), e.inputs[0]); sk.l(e.outputs[0], next(n for n in sk.t.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0]); o = mesh('sky', [(-40, 0, 0), (40, 0, 0), (40, 0, 1.4), (-40, 0, 1.4)], [(0, 1, 2, 3)], sk.m); o.location = (0, 40, -5); o.scale = (1, 1, 5.6); o.visible_shadow = False; o.visible_diffuse = False
+    a = math.radians(9); cam.rotation_euler = (math.pi / 2 - a, 0, 0); cam.location = Vector((0, 0, 2.2)) + Vector((0, -math.cos(a), math.sin(a))) * 40; sc.render.resolution_x = 1600; sc.render.resolution_y = 400; cd.ortho_scale = 26; sc.render.film_transparent = False; sc.render.filepath = OUT + '/vista.png'; bpy.ops.render.render(write_still=True); cam.rotation_euler = (math.pi / 2 - EL, 0, 0); print('OK vista', flush=True)
 >>>>>>> HEAD
 if hop('coin'): clear(); g = flat('#f0b429', .3, 0, .85); group([lathe([(.001, 0), (.95, 0), (1, .05), (1, .13), (.94, .18), (.82, .18), (.78, .13), (.001, .13)], g, n=64)]); cam.rotation_euler = (.25, 0, 0); cam.location = (0, -100 * math.sin(.25), 100 * math.cos(.25)); sc.render.resolution_x = sc.render.resolution_y = 128; cd.ortho_scale = 2.1; sc.render.film_transparent = True; stylize(4); sc.render.filepath = OUT + '/coin.png'; bpy.ops.render.render(write_still=True); cam.rotation_euler = (math.pi / 2 - EL, 0, 0)

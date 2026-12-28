@@ -11,18 +11,32 @@ import {
   statSync,
 } from "node:fs";
 import { join } from "node:path";
-import {
-  play,
-  start,
-  view,
-  type State,
-} from "../../../packages/camel-up/index.ts";
+import * as board from "../../../packages/camel-up/index.ts";
+import * as cards from "../../../packages/camel-up/cards.ts";
+type Rules = Partial<board.Rules> | cards.Rules;
 export type Room = {
   party?: boolean;
   names: string[];
   tokens: string[];
-  state?: State;
+  /** 开局选的版本和扩展；不写就是第二版 */
+  rules?: Rules;
+  state?: board.State | cards.State;
 };
+export const DEFAULT_RULES: Rules = { edition: 2 };
+const isCards = (r: Rules): r is cards.Rules => r.edition === 2016 || r.edition === 2023;
+const cardState = (s: board.State | cards.State): s is cards.State => isCards(s.rules);
+const view = (s: board.State | cards.State, i: number) =>
+  cardState(s) ? cards.view(s, i) : board.view(s, i);
+/** 只收认识的版本和扩展，其余字段丢掉 */
+function clean(m: Record<string, unknown> | undefined): Rules | null {
+  if (m?.edition === 2 || m?.edition === 2023) return { edition: m.edition };
+  if (m?.edition === 2016) return { edition: 2016, trophies: m.trophies === true };
+  if (m?.edition !== 1) return null;
+  const r: Partial<board.Rules> = { edition: 1 };
+  for (const k of FLAGS) r[k] = m[k] === true;
+  return r;
+}
+const FLAGS = ["long", "spicy", "camera", "spots", "pals", "referee", "whirl"] as const;
 export function attachCamel(
   io: Server,
   dir: string,
@@ -63,6 +77,7 @@ export function attachCamel(
         names: r.names,
         online,
         party: !!r.party,
+        rules: r.rules ?? DEFAULT_RULES,
         state: r.state && view(r.state, me),
       });
     }
@@ -108,7 +123,7 @@ export function attachCamel(
         if (enter) {
           i = r.tokens.indexOf(m.token);
           if (i < 0) {
-            if (r.party || r.state || r.names.length >= 8)
+            if (r.party || r.state || r.names.length >= 10)
               return socket.emit(
                 "camel:notice",
                 "这桌已经开赛或坐满了。原来的玩家请用原来的浏览器回来",
@@ -119,18 +134,40 @@ export function attachCamel(
             r.tokens.push(randomUUID());
           }
         } else if (
+          m.kind === "rules" &&
+          (r.party || i === 0) &&
+          (!r.state || r.state.done) &&
+          clean(m.rules)
+        ) {
+          r.rules = clean(m.rules)!;
+          // 上一局打完了换版本，就回到候场
+          if (!r.party) delete r.state;
+        } else if (
           m.kind === "start" &&
           // 派对里房主会换人，谁在座都能开；自己开的桌由开桌的人开
           (r.party ? !r.state : i === 0 && (!r.state || r.state.done)) &&
           m.count === r.names.length
         ) {
-          r.state = start(r.names.length, m.first, randomInt);
+          const rules = r.rules ?? DEFAULT_RULES;
+          try {
+            if (isCards(rules)) cards.settle(rules, r.names.length);
+            else board.settle(rules, r.names.length);
+          } catch (e) {
+            return socket.emit("camel:notice", (e as Error).message);
+          }
+          r.state = isCards(rules)
+            ? cards.start(r.names.length, m.first, randomInt, rules)
+            : board.start(r.names.length, m.first, randomInt, rules);
         } else if (
           m.kind === "play" &&
           r.state &&
-          m.version === r.state.version
+          // 分牌时大家同时挑，别人先挑完不算过期；只看自己是不是还在这一步
+          (m.version === r.state.version ||
+            (cardState(r.state) && m.step && cards.pick(r.state, i)?.step === m.step))
         ) {
-          r.state = play(r.state, i, m.action, randomInt);
+          r.state = cardState(r.state)
+            ? cards.play(r.state, i, String(m.action), randomInt)
+            : board.play(r.state, i, String(m.action), randomInt);
         } else throw Error();
         save(id, r);
         code = id;
