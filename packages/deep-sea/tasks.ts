@@ -9,6 +9,9 @@ export type Trick = {
 export function achieved(task: number, seat: number, crew: 3 | 4 | 5, history: readonly Trick[]): boolean {
   const won = history.filter(t => t.winner === seat);
   switch (task) {
+    // B · logbook_EN.pdf p21, mission 32. The first/last task allows other wins.
+    case 74: return history.length===Math.floor(40/crew)&&!won.length;
+    case 80: return history.length===Math.floor(40/crew)&&history[0].winner===seat&&history.at(-1)?.winner===seat;
     case 10: return won.some(t => !t.hasSubmarine && t.winningRank === 5);
     case 48: return won.some(t => !t.hasSubmarine && t.colorTotal > ({3: 23, 4: 28, 5: 31})[crew]);
     case 49: return won.some(t => !t.hasSubmarine && t.colorTotal < ({3: 8, 4: 12, 5: 16})[crew]);

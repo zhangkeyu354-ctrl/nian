@@ -38,7 +38,7 @@ async function room(n:number,practice:boolean){
   await h.getByText('回到牌桌').click()
  }
  await h.getByText(n+' 人',{exact:true}).click()
- await h.getByText(practice?'多任务联调':'单任务练习',{exact:true}).click()
+ await h.getByText(practice?'多任务练习':'单任务练习',{exact:true}).click()
  await h.waitForURL(/room=/)
  if(n===5)await assertUiShot(h,out+'waiting.png')
  for(const p of pages.slice(1)){

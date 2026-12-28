@@ -169,6 +169,9 @@ let choice=null;let NAME=[],snapshot,version,seat,code=Q.get('room'),pending=fal
 const suit=c=>c[0],rank=c=>Number(c[1]);
 const over=()=>['won','lost'].includes(g.phase);
 const TASK={
+ 74:[['>','*0'],'零墩','从开始到结束，一墩都不能赢'],
+ 80:[['first','|'],'赢首尾','赢下第一墩和最后一墩，中间也可以赢'],
+ 88:[['only','*3'],'只连赢三墩','全局只赢三墩，且三墩必须连续'],
  85:[['2x'],'连赢两墩','至少连续赢两墩，允许再赢其他墩'],
  86:[['*1','*2','*3'],'连赢三墩','至少连续赢三墩，允许再赢其他墩'],
  49:[['sum'],'小点数','不含潜艇'],
@@ -179,7 +182,7 @@ const DEEP = [['#d3ebe2', '#bfdfd6', '#e6f6ef'], ['#b0dad5', '#99ccc8', '#c5e8e2
 let g, tasks, state, sel, sonar, W, H, L, seen;
 const wait = ms => new Promise(ok => setTimeout(ok, CALM ? Math.min(ms, 250) : ms)), el = (t, c, h = '') => { const e = document.createElement(t); if (c) e.className = c; e.innerHTML = h; return e; };
 document.body.insertAdjacentHTML('afterbegin', defs());
-const pic = a => a.map(x => x === '>' ? '<q>赢</q>' : x === '<' ? '<q>收</q>' : x === '|' ? '<q>末墩</q>' : x[0] === '+' ? `<q>＞${x.slice(1)}</q>` : x === '-' ? '<q>最少</q>' : x[0]==='~'?'<q>＜'+x.slice(1)+'</q>': x === 'sum' ? '<q>22 / 23</q>' : x === '2x' ? '<q>赢</q><u class="any">1</u><u class="any">2</u>' : x[0] === '*' ? `<u class="any">${x[1]}</u>` : `<u style="--c:${SUIT[x[0]].bg};${x[0] === 'y' ? 'color:#1b1410' : ''}">${x[1] || ''}</u>`).join('');
+const pic = a => a.map(x => x==='first'?'<q>首墩</q>':x==='only'?'<q>恰好</q>':x === '>' ? '<q>赢</q>' : x === '<' ? '<q>收</q>' : x === '|' ? '<q>末墩</q>' : x[0] === '+' ? `<q>＞${x.slice(1)}</q>` : x === '-' ? '<q>最少</q>' : x[0]==='~'?'<q>＜'+x.slice(1)+'</q>': x === 'sum' ? '<q>22 / 23</q>' : x === '2x' ? '<q>赢</q><u class="any">1</u><u class="any">2</u>' : x[0] === '*' ? `<u class="any">${x[1]}</u>` : `<u style="--c:${SUIT[x[0]].bg};${x[0] === 'y' ? 'color:#1b1410' : ''}">${x[1] || ''}</u>`).join('');
 // ---------- 排版：只看容器大小 ----------
 function layout() {
   W = innerWidth; H = innerHeight; const wide = W > H * 1.1, low = H < 460, n = g.n, k = n - 1, cols = wide ? n : k, side = wide ? Math.max(8, (W - 1500) / 2) : 6, cw = (W - side * 2) / cols, mid = Math.floor(n / 2), rich = tasks.length > n;
@@ -224,8 +227,8 @@ function draw() {
   const add = (t, c, h, s = {}) => { const e = el(t, 'x ' + c, h); Object.assign(e.style, s); ui.append(e); return e; }, px = v => v + 'px';
 
   const bar=add('div','','<b>深海任务</b>');bar.id='bar';
-  const badge=el('button','',g.n+' 人 · '+names[seat]+(g.cap===0&&!L.wide?' 船长':''));
-  badge.onclick=()=>tip(badge,snapshot.practice?'多任务联调局 · 固定分配':'单任务练习 · 连赢两墩');
+  const badge=el('button','',(g.mission?'第'+g.mission+'关':g.n+' 人')+' · '+(g.nines?'9×'+g.nines[seat]:names[seat])+(g.cap===0&&!L.wide?' 船长':''));
+  badge.onclick=()=>tip(badge,g.mission===8?'任何两人收取的 9 最多相差一张':g.mission===12?'禁止粉色或潜艇首出':g.mission===32?'四张指定任务，顺时针领取':snapshot.practice?'多任务练习 · 固定任务池':'单任务练习 · 连赢两墩');
   bar.append(badge);
   if(g.canRescue){
     const help=el('button','',g.rescue?'再换牌':'求救')
@@ -241,7 +244,7 @@ function draw() {
   if (!inBar) { $('#rule').style.height = '7px'; }
   const vs = g.status;
   const taskEl = (i, w) => { const [p, k] = tasks[i], T = TASK[k], v = vs[i], b = el('button', 'task' + (v > 0 ? ' ok' : v < 0 ? ' no' : '') + (v && seen[i] !== v ? ' pop' : ''), `<div class="pic">${pic(T[0])}</div><span>${L.big?missionWords(k):L.slim?T[1]:shortGoal(k)}</span>`); if (v) seen[i] = v; if (L.slim) b.classList.add('line'); if (w) b.style.width = w + 'px'; b.onclick = e => tip(b, T[2] + (v > 0 ? '。已完成' : v < 0 ? '。没完成' : '。')); return b; };
-  for (let p = 1; p < g.n; p++) { const s = L.seat(p), e = add('div', 'seat' + (g.turn === p && !over(g) ? ' turn' : ''), `<div class="who">${head((seat+p)%g.n)}</div>`, { left: px(s.x), top: px(s.y), width: px(s.w) }), w = $('.who', e), nm = `<div class="nm">${NAME[p]}${g.cap === p ? '<em>船长</em>' : ''}</div>`, sn = sonar[p] ? `<div class="son">${face(sonar[p][0])}<div class="tok">${word[sonar[p][1]]}</div></div>` : '';
+  for (let p = 1; p < g.n; p++) { const s = L.seat(p), e = add('div', 'seat' + (g.turn === p && !over(g) ? ' turn' : ''), `<div class="who">${head((seat+p)%g.n)}</div>`, { left: px(s.x), top: px(s.y), width: px(s.w) }), w = $('.who', e), nm = `<div class="nm">${NAME[p]}${g.nines?' 9×'+g.nines[(seat+p)%g.n]:''}${g.cap === p ? '<em>船长</em>' : ''}</div>`, sn = sonar[p] ? `<div class="son">${face(sonar[p][0])}<div class="tok">${word[sonar[p][1]]}</div></div>` : '';
     const mineT = tasks.map((_, i) => i).filter(i => tasks[i][0] === p);
     if (L.wide) { const bx = el('div', '', nm); bx.style.flex = '1'; bx.style.minWidth = 0; mineT.forEach(i => bx.append(taskEl(i))); if (L.low) bx.querySelectorAll('.task').forEach(t => { t.style.marginTop = '2px'; }); w.append(bx); if (!L.low) w.insertAdjacentHTML('beforeend', sn); else if (sonar[p]) { const [c, q] = sonar[p]; $('.nm', w).innerHTML = NAME[p] + `<em style="opacity:1"><i class="chip" style="font-style:normal;background:${SUIT[c[0]].bg};color:${SUIT[c[0]].num}">${c[1]}</i>${word[q]}</em>`; } } else { w.insertAdjacentHTML('beforeend', sn); w.style.minHeight = L.hd + 'px'; w.style.gap = '10px'; e.insertAdjacentHTML('beforeend', nm); mineT.forEach(i => e.append(taskEl(i, s.w))); } }
   { const my = tasks.map((_, i) => i).filter(i => tasks[i][0] === 0); if (L.wide) { const s = L.seat(0), e = add('div', 'seat', `<div class="nm">我的任务${g.cap === 0 ? '<em>船长</em>' : ''}</div>`, { left: px(s.x), top: px(s.y), width: px(s.w) }), row = el('div'); row.style.cssText = 'display:flex;gap:6px'; my.forEach(i => { const t = taskEl(i); t.style.flex = 1; if (L.low) { t.style.marginTop = '2px'; t.classList.add('line'); } row.append(t); }); e.append(row); } else my.forEach((i, j) => { const t = taskEl(i, 104); t.classList.add('x'); Object.assign(t.style, { position: 'absolute', left: px(W / 2 - (my.length * 112 - 8) / 2 + j * 112), top: px(L.myY), margin: 0, zIndex: 2 }); ui.append(t); }); }
@@ -265,7 +268,8 @@ function draw() {
   const s0 = lead && lead[1], suitName = s0 ? glyph(s0[0], 18, s0[0] === 's' && !document.body.classList.contains('dark') ? SUIT.s.bg : s0[0] === 's' ? '#fffaf0' : null) + (s0[0] === 's' ? '潜艇' : SUIT[s0[0]].name + '色') : '';
   const need = s0 && ok.length && suit(ok[0]) === suit(s0) && ok.every(c => suit(c) === suit(s0));
   const text = g.phase==='draft' ? '' : g.phase==='vote'?'求救表决中':g.phase==='exchange'?(g.ownGift?'已交牌，等待队友':'选一张彩色牌交给队友') : state === 'sonar' ? '点一张牌，让大家知道它是最高、最低还是唯一' : over(g) ? '' : my ? (s0 ? need ? `轮到你，要跟${suitName}` : `轮到你，没有${suitName}，出什么都行` : '轮到你先出') : state === 'take' ? `${NAME[g.turn]}赢下这一墩` : `等${NAME[g.turn]}出牌`;
-  const say = add('div', '', text); say.id = 'say'; Object.assign(say.style, { top: px(L.sayY), zIndex: 3, ...(L.wide ? { left: 0, right: 0, textAlign: 'center' } : { left: 0, right: 0, textAlign: 'center' }) }); if (L.low || W < 380) say.style.fontSize = '16px'; if (L.low) Object.assign(say.style, { top: 'auto', bottom: '46px', left: '12px', right: 'auto', width: '106px', textAlign: 'left' });
+  const objective=g.mission===8?'各家 9 相差须小于 2':g.mission===12?'粉色和潜艇不能首出':''
+  const say = add('div', '', objective&&!s0&&state!=='sonar'&&g.phase==='play'?(my?'你先出':NAME[g.turn]+'先出')+' · '+objective:text); say.id = 'say'; Object.assign(say.style, { top: px(L.sayY), zIndex: 3, ...(L.wide ? { left: 0, right: 0, textAlign: 'center' } : { left: 0, right: 0, textAlign: 'center' }) }); if (L.low || W < 380) say.style.fontSize = '16px'; if (L.low) Object.assign(say.style, { top: 'auto', bottom: '46px', left: '12px', right: 'auto', width: '106px', textAlign: 'left' });
   const nameOf = c => suit(c) === 's' ? '潜艇 ' + rank(c) : SUIT[c[0]].name + ' ' + rank(c), B = []; if (my && sel) B.push(['打出' + nameOf(sel), () => go(sel), 'lt']); if (!sel && state!=='sonar' && g.marks.length) B.push(['发声纳', () => { state = 'sonar'; draw(); }, '']); if (state === 'sonar') B.push(['不发了', () => { state = g.turn===0?'me':'wait'; draw(); }, '']);
   if(g.phase==='draft'||g.phase==='vote'||g.phase==='exchange'){
     draftUI()
@@ -283,6 +287,15 @@ function tip(at, t) { $('#tip')?.remove(); const e = el('div', '', t); e.id = 't
 function ping(x, y) { const R = Math.max(W, H) * .62, e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('class', 'ping'); e.style.zIndex = 400; e.innerHTML = `<g transform="translate(${x} ${y})">${'<circle r="' + R + '"/>'.repeat(1)}<circle r="${R}"/><circle r="${R}"/></g>`; ui.append(e); setTimeout(() => e.remove(), 1700); }
 function explanation(p,id){
  const last=g.history.length, own=g.history.map((h,i)=>({...h,i:i+1})).filter(h=>h.winner===(seat+p)%g.n)
+ if(id===74)return [!own.length&&last===g.total,own.length?'第 '+own[0].i+' 墩赢了':'未赢墩',!!own.length]
+ if(id===80){
+  const first=own[0]?.i===1,final=own.at(-1)?.i===g.total
+  return [first&&final,!first?'未赢首墩':final?'首尾均赢':last===g.total?'未赢末墩':'已赢首墩',!first||last===g.total&&!final]
+ }
+ if(id===88){
+  const count=own.length,broken=count>0&&own.at(-1).i-own[0].i+1!==count
+  return [last===g.total&&count===3&&!broken,'赢了 '+count+' 墩'+(broken?'，不连续':''),count>3||broken||count+g.total-last<3||count>0&&count<3&&own.at(-1).i<last]
+ }
  if(id===85||id===86){
   const target=id===85?2:3
   let longest=0,now=0,start=0
@@ -313,7 +326,10 @@ function end(ok){
  const recap=tasks.map(([p,id])=>({p,id,info:explanation(p,id)}))
  const fail=recap.find(r=>r.info[2])
  const k=g.history.length,last=g.history.at(-1),winner=names[last.winner]
- const summary=ok?'第 '+k+' 墩由'+winner+'赢下，所有任务达成。':
+ const summary=g.mission===8?(ok?'成功平分。':'差距达到两张。')+'各家收取的 9 · '+g.nines.map((v,i)=>names[i]+' '+v).join('，'):g.mission===12?(ok?'所有墩均遵守首出限制。':winner+'只剩粉色或潜艇，无法合法首出。'):ok?'第 '+k+' 墩由'+winner+'赢下，所有任务达成。':
+  fail?.id===74?NAME[fail.p]+'赢了第 '+k+' 墩，没能保持零墩。':
+  fail?.id===80?NAME[fail.p]+(k===1?'没赢下首墩。':'没赢下末墩。'):
+  fail?.id===88?NAME[fail.p]+'已无法只赢连续的三墩。':
   k===g.total?'第 '+k+' 墩打完，仍有未完成的任务。':
   '第 '+k+' 墩由'+winner+'赢下。只剩 '+(g.total-k)+' 墩，'+(fail?NAME[fail.p]+'无法再'+TASK[fail.id][1]:'已无法完成所有任务')+'。'
  const stamp=ok?'计入 '+(g.attempt+Number(g.rescue))+' 次':'第 '+g.attempt+' 次尝试'
@@ -343,11 +359,15 @@ function openHelp(){
  btn('取消',()=>node.remove());adjust()
 }
 function shortGoal(k){
+ if([74,80,88].includes(k))return TASK[k][1]
  if(k===85||k===86)return missionWords(k)
  return k===50?'赢一墩指定和':k===48?'赢一墩高于此数':'赢一墩低于此数'
 }
 function missionWords(id){
  if(id===85||id===86)return id===85?'连续赢下两墩':'连续赢下三墩'
+ if(id===74)return '一墩也不能赢'
+ if(id===80)return '赢下第一墩和末墩'
+ if(id===88)return '只赢三墩，必须连续'
  if(id===50)return '赢一墩，合计22或23点'
  if(id===48)return '赢一墩，点数和大于 '+[23,28,31][g.n-3]
  if(id===49)return '赢一墩，点数和小于 '+[8,12,16][g.n-3]
@@ -451,8 +471,8 @@ function restoreSeat(){
  ;[code,recover]=value.split('.')
  enter()
 }
-function enter(n,practice=false){
- entry={n,practice};socket.connect()
+function enter(n,practice=false,mission){
+ entry={n,practice,mission};socket.connect()
 }
 socket.on('connect',()=>{
  socket.emit('enter',{...entry,code,recover,key:partyKey||(code?sessionStorage.getItem('ds:'+code):undefined)},r=>{
@@ -488,6 +508,7 @@ function tap(c){
  if(state!=='me')return
  if(!g.legal.includes(c)){
   const e=cardEl(c);e.classList.remove('shake');void e.offsetWidth;e.classList.add('shake')
+  if(!g.trick.length)return tip(e,'不能用粉色或潜艇首出')
   return tip(e,'这一墩要跟'+SUIT[g.trick[0][1][0]].name)
  }
  if(sel===c)return go(c)
@@ -508,7 +529,7 @@ socket.on('table',data=>{
  snapshot=data
  if(data.names)names.splice(0,data.n,...data.names)
  if(!data.game){
-  gate('深海任务 · '+names[seat],(data.practice?'多任务':'单任务')+' · '+data.online.filter(Boolean).length+' / '+data.n+' 人已就位，满员后开局',[['复制邀请链接',invite]],data)
+  gate('深海任务 · '+names[seat],(data.mission?'日志第 '+data.mission+' 关':data.practice?'多任务':'单任务')+' · '+data.online.filter(Boolean).length+' / '+data.n+' 人已就位，满员后开局',[['复制邀请链接',invite]],data)
   return
  }
  if(version===data.version&&g){if(!over()&&g.phase!=='take')draw();return}
@@ -562,7 +583,7 @@ if(party){
  })
 }else if(code&&sessionStorage.getItem('ds:'+code))enter()
 else if(code)gate('深海任务','加入这张牌桌',[['入座',()=>enter()]])
-else gate('深海任务','选择联机人数',[3,4,5].map(n=>[n+' 人',()=>gate(n+' 人联机','练习桌使用固定任务，不计入剧情进度',[['单任务练习',()=>enter(n)],['多任务联调',()=>enter(n,true)],['返回',()=>location.reload()]])]))
+else gate('深海任务','选择联机人数',[3,4,5].map(n=>[n+' 人',()=>gate(n+' 人联机','练习桌使用固定任务，不计入剧情进度',[['单任务练习',()=>enter(n)],['多任务练习',()=>enter(n,true)],['航海日志',()=>gate('航海日志','选一个独立关卡',[[8,'平分 9'],[12,'首出限制'],[32,'四项任务']].map(([id,title])=>['第 '+id+' 关 · '+title,()=>enter(n,false,id)]).concat([['返回',()=>location.reload()]]))],['返回',()=>location.reload()]])]))
 if(!party&&!socket.active&&$('#gate .options')){
  const b=el('button','','找回座位');b.onclick=restoreSeat;$('#gate .options').append(b)
 }
