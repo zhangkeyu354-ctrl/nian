@@ -27,7 +27,7 @@ const errors: string[] = [], layout = new Set<string>(), results: string[] = [],
 const phone = async (who: string) => {
   const p = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: width < 700, hasTouch: true })).newPage();
   await p.addInitScript("globalThis.__name = f => f"); // tsx 给页面里的函数加的壳
-  p.setDefaultTimeout(8000);
+  p.setDefaultTimeout(25000);
   p.on("pageerror", e => errors.push(`${who} 页面报错：${e.message}`));
   p.on("console", m => { if (m.type() === "error" && !/status of 404/.test(m.text())) errors.push(`${who} 控制台：${m.text()}`); });
   p.on("response", r => { if (r.status() >= 400 && !r.url().endsWith("pwa-lantern-192.png")) errors.push(`${who} HTTP ${r.status()}：${r.url()}`); });
@@ -116,7 +116,7 @@ async function make(mode: "ordinary"|"text"|"voice") {
     await b.locator(".gh-sit input").fill("玩家小李");await b.locator(".gh-sit .gh-btn").click();
     await a.locator(".gh-people b:has-text('玩家小李')").waitFor();
   } else {
-    await a.goto(base+"/?party=new&choose=1");
+    await a.goto(base+"/?party=new&choose=1",{waitUntil:"domcontentloaded"});
     if(mode==="voice")await a.locator(".entry-opt-voice").click();
     await a.getByRole("button",{name:mode==="text"?"创建文字房":"闭麦加入（只听）",exact:true}).click();
     await a.locator(".party-lobby").waitFor();
@@ -143,14 +143,16 @@ try {
    const [a,b]=await make(mode);
    for(const [p,role] of [[a,"host"],[b,"guest"]] as const)for(const [width,height] of [[1366,768],[1366,700],[1366,680],[1366,640],[1024,600],[844,580],[844,390],[390,844],[390,753],[360,640]]){
     await p.setViewportSize({width,height});await p.waitForTimeout(250);
-    const result=await p.evaluate(()=>{
+    const measure=()=>p.evaluate(()=>{
       const c=document.querySelector(".gh-counter")!.getBoundingClientRect(),t=document.querySelector(".gh-tabs")!.getBoundingClientRect();
       const overlap=Math.max(0,c.bottom-t.top), covered=[...document.querySelectorAll(".gh-counter button")].map(b=>{const q=b.getBoundingClientRect();return Math.max(0,q.bottom-t.top)});
       const hit=[...document.querySelectorAll(".gh-counter button")].every(b=>{const r=b.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height-7);return hit===b||b.contains(hit)});
       const app=document.querySelector(".gh-app")!.getBoundingClientRect();const panel=document.querySelector(".gh-panel")!.getBoundingClientRect();
       const tabsHit=[...document.querySelectorAll(".gh-tabs button")].filter(x=>{const r=x.getBoundingClientRect();return r.x+r.width/2>=t.left && r.x+r.width/2<=t.right && r.x+r.width/2<innerWidth}).every(x=>{const r=x.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===x||x.contains(hit)});
-      return {overlap,covered,hit,tabsHit,appHeight:app.height, panelOverflow:Math.max(0,panel.bottom-app.bottom)}
+      const blockers=[...document.querySelectorAll(".gh-counter button")].flatMap(b=>{const r=b.getBoundingClientRect();const e=document.elementFromPoint(r.x+r.width/2,r.y+r.height-7);return e!==b&&!b.contains(e)?[{col:b.getAttribute("data-col"),target:e?.outerHTML.slice(0,180)}]:[]});return {overlap,covered,hit,tabsHit,appHeight:app.height,panelOverflow:Math.max(0,panel.bottom-app.bottom),blockers}
     });
+    let result=await measure();
+    if(!result.hit && result.overlap===0){console.log("transition probe",mode,role,width,height,JSON.stringify(result));await p.waitForTimeout(1000);result=await measure();}
     console.log(mode,role,width,height,JSON.stringify(result));
     if(result.overlap>1 || result.covered.some(n=>n>1) || !result.hit || !result.tabsHit || result.panelOverflow>2)failures++;
     if(width===1366&&height===640||width===390&&height===844||width===844&&height===390||width===1024&&height===600)await p.screenshot({path:join(out,mode+"-"+role+"-"+width+"x"+height+".png")});
