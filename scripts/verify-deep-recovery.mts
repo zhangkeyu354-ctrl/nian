@@ -1,3 +1,4 @@
+import {deepSeaParty} from "../apps/server/src/party-adapters/ds.ts";
 import assert from "node:assert/strict";
 import {mkdtempSync} from "node:fs";
 import {tmpdir} from "node:os";
@@ -9,7 +10,7 @@ import {once} from "node:events";
 const dir=mkdtempSync(join(tmpdir(),"ds-check-"));
 async function launch(){
  const server=new Server(0);
- const party=attachDeepSea(server,20,60000,dir);
+ const party=deepSeaParty(attachDeepSea(server,20,60000,dir));
  const port=server.httpServer.address().port;
  async function enter(msg:object){
   const s=io("http://127.0.0.1:"+port+"/deep-sea",{reconnection:false});

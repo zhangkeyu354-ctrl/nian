@@ -93,6 +93,10 @@ export const catalog: Catalog = {
     { section: "house", name: "规则书没写清的地方", kind: "site", note: "打到一半牌堆和弃牌加起来不够两张，就不能摸牌。该补的那一排先空着，等有弃牌了再补。抢收藏时手牌一样多，由抢的人选。", sources: [] },
     { section: "house", name: "网上加的地方", kind: "site", note: "每一步有时间，到点由电脑代走。放之前会先告诉你能带走几只。聊天换成几句短话。", sources: [] },
   ],
+  ds: [
+    {section:"base",name:"深海任务",kind:"physical",note:"合作方提供的英文规则书第 3–22 页及航海日志第 8、10、15、16、18、21 页。",sources:[]},
+    {section:"house",name:"本站开放范围",kind:"site",note:"派对使用固定多任务练习。独立桌可选单任务、多任务及六个日志关卡。双人由船长操作托诺娅，暂不开放求救。",sources:[]},
+  ],
   tg: [
     { section: "base", name: "基础规则、挑战牌、专家牌 · 3–6 人", kind: "official", note: "筹码、亮牌、金库、警报、10 张挑战和 10 位专家，照出版社英文规则书。中文牌名是本站译的。", sources: [{ title: "KOSMOS · The Gang 英文规则书", url: "https://cdn.shopify.com/s/files/1/0104/6331/3977/files/683887_TheGang_Manual-Web_051624.pdf?v=1780594213", locator: "全文" }] },
     { section: "base", name: "7–10 人和撤退筹码", kind: "official", note: "0 星筹码、撤退筹码的枚数和放法，照出版社多人扩充的规则书。", sources: [{ title: "KOSMOS · The Gang 7–10 人规则书", url: "https://cdn.shopify.com/s/files/1/0104/6331/3977/files/683891-TheGang710-Manual.pdf?v=1780594137", locator: "全文" }] },

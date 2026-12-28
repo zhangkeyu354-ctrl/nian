@@ -3,7 +3,7 @@
  * 名字要和大厅 GameHall.tsx 的 GAMES 标题一致；新游戏漏写时 apps/server/test/game-names.test.ts 会失败。
  */
 export const GAME_NAMES: Record<string, string> = {
-  dbd: "黎明杀机", ma: "魔法运动员", cn: "行动代号", dm: "请留遗言", rk: "拉密", ss: "汽水走私犯", du: "反转王牌", tc: "巨嘴鸟",
+  ds: "深海任务", dbd: "黎明杀机", ma: "魔法运动员", cn: "行动代号", dm: "请留遗言", rk: "拉密", ss: "汽水走私犯", du: "反转王牌", tc: "巨嘴鸟",
   hm: "自然和弦", az: "花砖物语", sp: "狗运当骰", dd: "秒懂", ps: "奥秘小队", sk: "骷髅王", nn: "忍者之夜", hd: "犯人在跳舞",
   fl: "Flip 7", fv: "Flip 7 复仇版", rr: "眼疾手快", xb: "瞎掰王", ll: "情书", ek: "炸弹猫", pkm: "璀璨宝石：宝可梦", scout: "马戏星探", rt: "大富翁",
   rose: "血与刃的白蔷薇",

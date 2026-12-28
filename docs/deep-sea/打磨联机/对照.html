@@ -19,7 +19,7 @@ for(const n of [5,3])for(const w of [390,360,667,1366])scenes[n+'-'+w+'-table']=
 for(const n of [3,4,5])scenes[n+'-end']=[n+'人结算','第一版只列达成情况，第二版增加每墩赢家、未完成原因和尝试记录。']
 for(const [id,t] of Object.entries({cover:'封面',waiting:'候场',rules:'规则与声音',draft:'轮选任务',vote:'求救表决',exchange:'秘密传牌','lead-0':'电脑先出','lead-15':'第四墩','lead-25':'第六墩',won:'成功',lost:'失败'}))scenes[id]=[t,'联机练习桌实拍']
 const sel=document.querySelector('#scene'),cmp=document.querySelector('#compare')
-for(const [key,name] of Object.entries({'duo-draft':'双人选任务','duo-choice':'船长代打','duo-end':'双人结算','log32-draft':'日志 32 选任务','log32-end':'日志 32 结算'}))scenes[key]=[name,'360 × 640 · 联机实局']
+for(const [key,name] of Object.entries({'log23-start':'日志 23 首出','log23-end':'日志 23 结算','duo-draft':'双人选任务','duo-choice':'船长代打','duo-end':'双人结算','log32-draft':'日志 32 选任务','log32-end':'日志 32 结算'}))scenes[key]=[name,'360 × 640 · 联机实局']
 for(const [key,[name]] of Object.entries(scenes))sel.add(new Option(name,key))
 function update(){
  const key=sel.value,m=document.querySelector('main')

@@ -65,8 +65,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #gate .cover{width:min(1090px,101vw);height:min(33vh,310px);display:block;overflow:visible}
 #gate .cover .whale{animation:surface 3s cubic-bezier(.17,.58,.29,1)}
 @keyframes surface{from{transform:translate(-270px,44px)}}
-#gate .choices{display:flex;flex-wrap:wrap;justify-content:center}
+#gate .choices{max-height:42dvh;overflow:auto;display:flex;flex-wrap:wrap;justify-content:center}
 @media(max-width:390px){#gate .choices.people .btn{min-width:clamp(58px,19vw,74px);padding-inline:8px}}
+#gate .choices.log{display:grid;grid-template-columns:repeat(3,1fr);width:min(720px,96vw);max-height:none}
+#gate .choices.log button{padding-inline:4px;font-size:16px}
+#gate .choices.log button:last-child{grid-column:1/-1;justify-self:center;background:none;color:var(--pap);margin:0}
+@media(max-width:560px){#gate .choices.log{grid-template-columns:repeat(2,1fr)}#gate .choices.log button{font-size:14px;margin:3px}}
 #gate .options{display:flex;align-items:center;gap:22px;font-size:15px}
 #gate .options button{min-height:40px}
 #guide{margin:auto;border:none;max-height:88dvh;max-width:min(540px,94vw);background:var(--pap);color:var(--ink);padding:0 20px 20px;font-size:16px;line-height:1.55}
@@ -172,8 +176,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
  <h3>出牌和收墩</h3><p>船长先出。其余人依次出一张同花色牌，有就必须跟。没有才可打别的颜色或潜艇。潜艇也是一种花色。有潜艇时最大潜艇获胜，否则首出花色中数字最大的获胜。赢家先出下一墩。三人局最后剩一张牌不打。</p>
  <p>点手牌抬起，再点一次或按“打出”确认。深度尺从左到右记录每墩赢家。任务全部达成立即成功，已经无法完成则失败。</p>
  <h3>双人下潜</h3><p>两人各拿 13 张。第三席托诺娅有七列牌，每列上明下暗。船长替她选任务和出牌，只能从明牌跟牌。打掉上层牌，收墩后才翻开下层。点“看明牌”随时查看。双人求救换牌尚未开放。</p>
- <h3>航海日志</h3><p>第 8 关，每墩后比较大家收取的 9，最多相差一张。第 12 关，粉色和潜艇不能首出。第 32 关，按顺序领取四张指定任务。独立开局，不累计通关进度。</p>
- <p>依据英文规则书第 3–12、14–18、21–22 页和日志第 8、10、21 页。</p>
+ <h3>航海日志</h3><p>第 8 关，每墩后比较大家收取的 9，最多相差一张。第 12 关，粉色和潜艇不能首出。第 21 关限制各家收取的 1 最多相差一张。第 23 关要求首墩赢家始终严格领先，第二墩前才可开始通信。第 27 关要求黄 5 在最后一墩最后打出。第 32 关，按顺序领取四张指定任务。独立开局，不累计通关进度。</p>
+ <p>第 21、23、27 关开局随机抽取海域点数，点左上方关卡号可查。1–3 正常通信，4–6 遇到洋流，只能展示符合条件的牌，不能告诉队友高低。7–9 全队共享人数减二枚声纳，一人可以用多枚。</p>
+ <p>依据英文规则书第 3–12、14–22 页和日志第 8、10、15、16、18、21 页。</p>
 </dialog><aside hidden id="status"></aside><script src="/socket.io/socket.io.js"></script><script src="/deep-sea-art.js"></script><script>
 const Q = new URLSearchParams(location.search), $ = (s, r = document) => r.querySelector(s), ui = $('#ui'), CALM = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
@@ -234,14 +239,16 @@ function sea() {
 function cardEl(c) { let e = document.getElementById('c-' + c); if (!e) { e = el('button', 'card', `<span class="in">${face(c)}</span>`); e.id = 'c-' + c; e.setAttribute('aria-label', suit(c) === 's' ? '潜艇' + rank(c) : SUIT[c[0]].name + rank(c)); e.onclick = () => tap(c); ui.append(e); } return e; }
 
 const sonOf = (_, c) => g.marks.find(m=>m[0]===c)?.[1];
-const word = { hi: '最高', on: '唯一', lo: '最低' };
+const ocean=()=>g.terrain<4?'正常通信':g.terrain<7?'洋流 · 只展示牌':'共享声纳余 '+g.remaining
+const word = { '?':'洋流', hi: '最高', on: '唯一', lo: '最低' };
 function draw() {
   layout(); sea(); ui.querySelectorAll('.x').forEach(e => e.remove());
   const add = (t, c, h, s = {}) => { const e = el(t, 'x ' + c, h); Object.assign(e.style, s); ui.append(e); return e; }, px = v => v + 'px';
 
   const bar=add('div','','<b>深海任务</b>');bar.id='bar';
-  const badge=el('button','',(g.mission?'第'+g.mission+'关':snapshot.n+' 人')+' · '+(g.nines?'9×'+g.nines[seat]:names[seat])+(g.cap===0&&!L.wide?' 船长':''));
-  badge.onclick=()=>tip(badge,g.mission===8?'任何两人收取的 9 最多相差一张':g.mission===12?'禁止粉色或潜艇首出':g.mission===32?'四张指定任务，顺时针领取':snapshot.practice?'多任务练习 · 固定任务池':'单任务练习 · 连赢两墩');
+  const scoreLabel=i=>g.done.filter(t=>t.w===(i-seat+g.n)%g.n).length+'墩'
+  const badge=el('button','',(g.mission?'第'+g.mission+'关':snapshot.n+' 人')+' · '+(g.counts?(g.mission===8?'9':'1')+'×'+g.counts[seat]:g.mission===23?scoreLabel(seat):names[seat])+(g.cap===0&&!L.wide?' 船长':''));
+  badge.onclick=()=>tip(badge,g.terrain?'海域 '+g.terrain+' · '+ocean():g.mission===8?'任何两人收取的 9 最多相差一张':g.mission===12?'禁止粉色或潜艇首出':g.mission===32?'四张指定任务，顺时针领取':snapshot.practice?'多任务练习 · 固定任务池':'单任务练习 · 连赢两墩');
   bar.append(badge);
   if(g.partner){
    const mate=el('button','mate','看明牌')
@@ -261,10 +268,16 @@ function draw() {
   if (!inBar) { $('#rule').style.height = '7px'; }
   const vs = g.status;
   const taskEl = (i, w) => { const [p, k] = tasks[i], T = TASK[k], v = vs[i], b = el('button', 'task' + (v > 0 ? ' ok' : v < 0 ? ' no' : '') + (v && seen[i] !== v ? ' pop' : ''), `<div class="pic">${pic(T[0])}</div><span>${L.big?missionWords(k):L.slim?T[1]:shortGoal(k)}</span>`); if (v) seen[i] = v; if (L.slim) b.classList.add('line'); if (w) b.style.width = w + 'px'; b.onclick = e => tip(b, T[2] + (v > 0 ? '。已完成' : v < 0 ? '。没完成' : '。')); return b; };
-  for (let p = 1; p < g.n; p++) { const s = L.seat(p), e = add('div', 'seat' + (g.turn === p && !over(g) ? ' turn' : ''), `<div class="who">${head((seat+p)%g.n)}</div>`, { left: px(s.x), top: px(s.y), width: px(s.w) }), w = $('.who', e), nm = `<div class="nm">${NAME[p]}${g.nines?' 9×'+g.nines[(seat+p)%g.n]:''}${g.cap === p ? '<em>船长</em>' : ''}</div>`, sn = sonar[p] ? `<div class="son">${face(sonar[p][0])}<div class="tok">${word[sonar[p][1]]}</div></div>` : '';
+  for (let p = 1; p < g.n; p++) { const s = L.seat(p), e = add('div', 'seat' + (g.turn === p && !over(g) ? ' turn' : ''), `<div class="who">${head((seat+p)%g.n)}</div>`, { left: px(s.x), top: px(s.y), width: px(s.w) }), w = $('.who', e), nm = `<div class="nm">${NAME[p]}${g.counts?(g.mission===8?' 9':' 1')+'×'+g.counts[(seat+p)%g.n]:g.mission===23?' '+scoreLabel((seat+p)%g.n):''}${g.cap === p ? '<em>船长</em>' : ''}</div>`, sn = sonar[p] ? `<div class="son">${face(sonar[p][0])}<div class="tok">${word[sonar[p][1]]}</div></div>` : '';
     const mineT = tasks.map((_, i) => i).filter(i => tasks[i][0] === p);
     if (L.wide) { const bx = el('div', '', nm); bx.style.flex = '1'; bx.style.minWidth = 0; mineT.forEach(i => bx.append(taskEl(i))); if (L.low) bx.querySelectorAll('.task').forEach(t => { t.style.marginTop = '2px'; }); w.append(bx); if (!L.low) w.insertAdjacentHTML('beforeend', sn); else if (sonar[p]) { const [c, q] = sonar[p]; $('.nm', w).innerHTML = NAME[p] + `<em style="opacity:1"><i class="chip" style="font-style:normal;background:${SUIT[c[0]].bg};color:${SUIT[c[0]].num}">${c[1]}</i>${word[q]}</em>`; } } else { w.insertAdjacentHTML('beforeend', sn); w.style.minHeight = L.hd + 'px'; w.style.gap = '10px'; e.insertAdjacentHTML('beforeend', nm); mineT.forEach(i => e.append(taskEl(i, s.w))); } }
   { const my = tasks.map((_, i) => i).filter(i => tasks[i][0] === 0); if (L.wide) { const s = L.seat(0), e = add('div', 'seat', `<div class="nm">我的任务${g.cap === 0 ? '<em>船长</em>' : ''}</div>`, { left: px(s.x), top: px(s.y), width: px(s.w) }), row = el('div'); row.style.cssText = 'display:flex;gap:6px'; my.forEach(i => { const t = taskEl(i); t.style.flex = 1; if (L.low) { t.style.marginTop = '2px'; t.classList.add('line'); } row.append(t); }); e.append(row); } else my.forEach((i, j) => { const t = taskEl(i, 104); t.classList.add('x'); Object.assign(t.style, { position: 'absolute', left: px(W / 2 - (my.length * 112 - 8) / 2 + j * 112), top: px(L.myY), margin: 0, zIndex: 2 }); ui.append(t); }); }
+  if(g.extra)for(let p=1;p<g.n;p++){
+    const marks=g.extra[(seat+p)%g.n]
+    if(!marks.length)continue
+    const other=ui.querySelectorAll('.seat')[p-1]
+    for(const [c,q] of marks)other.append(el('div','',SUIT[c[0]].name+c[1]+' · '+word[q]))
+  }
   // 桌上的牌
   const lead = g.trick[0], bst = g.trick.length ? g.top : null, my = state === 'me' && g.turn === 0, ok = my ? g.legal : [];
   if (g.phase==='play' && !g.trick.find(q => q[0] === 0) && !over(g) && state !== 'take') { const s = L.spot(0); add('div', 'slot', my&&!lead&&L.wide?'<div class="leadmark">'+head(seat)+'先出</div>':'', { left: px(s.x), top: px(s.y), width: px(s.s * 100), height: px(s.s * 140) }); }
@@ -280,14 +293,14 @@ function draw() {
   }
   // 手牌
   const hd = g.hand; hd.forEach((c, i) => { const e = cardEl(c), so = state === 'sonar' ? sonOf(hd, c) : null; e.disabled = false; e.classList.toggle('off', (g.phase==='exchange'&&c[0]==='s') || (my && !ok.includes(c)) || (state === 'sonar' && !so)); e.classList.toggle('sel', sel === c || !!so); const q = L.hand(i, hd.length);
-    e.classList.toggle('upper',!L.wide && g.total>8 && hd.length>Math.ceil(g.total/2) && i<Math.ceil(hd.length/2)); place(e, q); $('.lab', e)?.remove(); $('.tok', e)?.remove(); if (so) $('.in', e).append(el('span', 'lab', word[so])); if (sonar[0]?.[0] === c) $('.in', e).append(el('i', 'tok', word[sonar[0][1]])); });
+    e.classList.toggle('upper',!L.wide && g.total>8 && hd.length>Math.ceil(g.total/2) && i<Math.ceil(hd.length/2)); place(e, q); $('.lab', e)?.remove(); $('.tok', e)?.remove(); if (so) $('.in', e).append(el('span', 'lab', word[so])); const extra=g.extra?.[seat].find(m=>m[0]===c);if(extra)$('.in',e).append(el('i','tok',word[extra[1]]));if (sonar[0]?.[0] === c) $('.in', e).append(el('i', 'tok', word[sonar[0][1]])); });
   // 一句话 + 按钮
   const s0 = lead && lead[1], suitName = s0 ? glyph(s0[0], 18, s0[0] === 's' && !document.body.classList.contains('dark') ? SUIT.s.bg : s0[0] === 's' ? '#fffaf0' : null) + (s0[0] === 's' ? '潜艇' : SUIT[s0[0]].name + '色') : '';
   const need = s0 && ok.length && suit(ok[0]) === suit(s0) && ok.every(c => suit(c) === suit(s0));
   const text = g.phase==='draft' ? '' : g.phase==='vote'?'求救表决中':g.phase==='exchange'?(g.ownGift?'已交牌，等待队友':'选一张彩色牌交给队友') : state === 'sonar' ? '点一张牌，让大家知道它是最高、最低还是唯一' : over(g) ? '' : my ? (s0 ? need ? `轮到你，要跟${suitName}` : `轮到你，没有${suitName}，出什么都行` : '轮到你先出') : state === 'take' ? `${NAME[g.turn]}赢下这一墩` : `等${NAME[g.turn]}出牌`;
-  const objective=g.mission===8?'各家 9 相差须小于 2':g.mission===12?'粉色和潜艇不能首出':''
+  const objective=g.mission===21?'各家 1 最多差一张':g.mission===23?'首墩赢家须始终领先':g.mission===27?'最后一张须为黄 5':g.mission===8?'各家 9 相差须小于 2':g.mission===12?'粉色和潜艇不能首出':''
   const say = add('div', '', objective&&!s0&&state!=='sonar'&&g.phase==='play'?(my?'你先出':NAME[g.turn]+'先出')+' · '+objective:text); say.id = 'say'; Object.assign(say.style, { top: px(L.sayY), zIndex: 3, ...(L.wide ? { left: 0, right: 0, textAlign: 'center' } : { left: 0, right: 0, textAlign: 'center' }) }); if (L.low || W < 380) say.style.fontSize = '16px'; if (L.low) Object.assign(say.style, { top: 'auto', bottom: '46px', left: '12px', right: 'auto', width: '106px', textAlign: 'left' });
-  const nameOf = c => suit(c) === 's' ? '潜艇 ' + rank(c) : SUIT[c[0]].name + ' ' + rank(c), B = []; if (my && sel) B.push(['打出' + nameOf(sel), () => go(sel), 'lt']); if (!sel && state!=='sonar' && g.marks.length) B.push(['发声纳', () => { state = 'sonar'; draw(); }, '']); if (state === 'sonar') B.push(['不发了', () => { state = g.turn===0?'me':'wait'; draw(); }, '']);
+  const nameOf = c => suit(c) === 's' ? '潜艇 ' + rank(c) : SUIT[c[0]].name + ' ' + rank(c), B = []; if (my && sel) B.push(['打出' + nameOf(sel), () => go(sel), 'lt']); if (!sel && state!=='sonar' && g.marks.length) B.push([g.terrain?(g.terrain<4?'发声纳':g.terrain<7?'洋流声纳':'共享声纳 × '+g.remaining):'发声纳', () => { state = 'sonar'; draw(); }, '']); if (state === 'sonar') B.push(['不发了', () => { state = g.turn===0?'me':'wait'; draw(); }, '']);
   if(g.phase==='draft'||g.phase==='vote'||g.phase==='exchange'){
     draftUI()
   }
@@ -343,7 +356,7 @@ function end(ok){
  const recap=tasks.map(([p,id])=>({p,id,info:explanation(p,id)}))
  const fail=recap.find(r=>r.info[2])
  const k=g.history.length,last=g.history.at(-1),winner=names[last.winner]
- const summary=g.mission===8?(ok?'成功平分。':'差距达到两张。')+'各家收取的 9 · '+g.nines.map((v,i)=>names[i]+' '+v).join('，'):g.mission===12?(ok?'所有墩均遵守首出限制。':winner+'只剩粉色或潜艇，无法合法首出。'):ok?'第 '+k+' 墩由'+winner+'赢下，所有任务达成。':
+ const summary=g.mission===27?(ok?'黄 5 是最后一张。':k<g.total?'黄 5 在第 '+k+' 墩就打出了。':'最后一张是'+SUIT[g.lastCard[0]].name+g.lastCard[1]+'，不是黄 5。'):g.mission===23?names[g.history[0].winner]+(ok?'始终领先。':'在第 '+k+' 墩被'+winner+'追平，各赢 '+g.history.filter(h=>h.winner===last.winner).length+' 墩。'):g.counts?(ok?'各家最多相差一张。':'差距达到两张。')+'各家收取的 '+(g.mission===8?'9':'1')+' · '+g.counts.map((v,i)=>names[i]+' '+v).join('，'):g.mission===12?(ok?'所有墩均遵守首出限制。':winner+'只剩粉色或潜艇，无法合法首出。'):ok?'第 '+k+' 墩由'+winner+'赢下，所有任务达成。':
   fail?.id===74?NAME[fail.p]+'赢了第 '+k+' 墩，没能保持零墩。':
   fail?.id===80?NAME[fail.p]+(k===1?'没赢下首墩。':'没赢下末墩。'):
   fail?.id===88?NAME[fail.p]+'已无法只赢连续的三墩。':
@@ -423,8 +436,10 @@ function draftUI(){
 const socket=io('/deep-sea',{autoConnect:false})
 const notice=text=>{const e=$('#status');e.hidden=!text;e.textContent=text}
 async function invite(){
- try{await navigator.clipboard.writeText(location.href);notice('已复制邀请链接');setTimeout(()=>notice(''),1800)}
- catch{prompt('复制邀请链接',location.href)}
+ const room=party?new URLSearchParams(parent.location.search).get('party'):null
+ const target=room?location.origin+'/?party='+encodeURIComponent(room):location.href
+ try{await navigator.clipboard.writeText(target);notice('已复制邀请链接');setTimeout(()=>notice(''),1800)}
+ catch{prompt('复制邀请链接',target)}
 }
 
 let ac,muted=localStorage.getItem('ds-muted')==='1'
@@ -476,6 +491,7 @@ function gate(title,line,buttons,places){
    const label=places.online[i]?i===seat?'你':names[i]:i<places.online.length?'离线':'空位'
    $('.fleet').append(el('span',places.online[i]?'':'away',head(i)+label))
  }
+ if(title==='航海日志')$('.choices').classList.add('log')
  if(buttons[0]?.[0]==='2 人')$('.choices').classList.add('people')
  for(const [label,fn] of buttons){const b=el('button','btn',label);b.onclick=fn;$('.choices').append(b)}
 }
@@ -622,7 +638,7 @@ if(party){
  })
 }else if(code&&sessionStorage.getItem('ds:'+code))enter()
 else if(code)gate('深海任务','加入这张牌桌',[['入座',()=>enter()]])
-else gate('深海任务','选择联机人数',[2,3,4,5].map(n=>[n+' 人',()=>gate(n+' 人联机',n===2?'船长代管托诺娅。双人暂不开放求救换牌。':'练习桌使用固定任务，不计入剧情进度',[['单任务练习',()=>enter(n)],['多任务练习',()=>enter(n,true)],['航海日志',()=>gate('航海日志','选一个独立关卡',[[8,'平分 9'],[12,'首出限制'],[32,'四项任务']].map(([id,title])=>['第 '+id+' 关 · '+title,()=>enter(n,false,id)]).concat([['返回',()=>location.reload()]]))],['返回',()=>location.reload()]])]))
+else gate('深海任务','选择联机人数',[2,3,4,5].map(n=>[n+' 人',()=>gate(n+' 人联机',n===2?'船长代管托诺娅。双人暂不开放求救换牌。':'练习桌使用固定任务，不计入剧情进度',[['单任务练习',()=>enter(n)],['多任务练习',()=>enter(n,true)],['航海日志',()=>gate('航海日志','选一个独立关卡',[[8,'平分 9'],[12,'首出限制'],[21,'平分 1'],[23,'首墩领先'],[27,'压轴黄 5'],[32,'四项任务']].map(([id,title])=>['第 '+id+' 关 · '+title,()=>enter(n,false,id)]).concat([['返回',()=>location.reload()]]))],['返回',()=>location.reload()]])]))
 if(!party&&!socket.active&&$('#gate .options')){
  const b=el('button','','找回座位');b.onclick=restoreSeat;$('#gate .options').append(b)
 }
