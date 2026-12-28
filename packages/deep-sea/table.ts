@@ -1,0 +1,83 @@
+import { achieved, type Trick } from "./tasks.ts";
+export type Count = 3 | 4 | 5;
+export type Play = [number,string];
+type Mark = [string,"hi"|"lo"|"on"];
+export type Table = {
+  hands: string[][]; n: Count; cap: number; turn: number;
+  phase: "draft"|"play"|"take"|"won"|"lost";
+  objectives: [number,number][]; trick: Play[]; history: Trick[];
+  signals: (Mark|null)[]; used: boolean[]; passes: number;
+};
+export const deck = [..."pygbs"].flatMap(s=>Array.from({length:s==="s"?4:9},(_,i)=>s+(i+1)));
+export const score = (card:string, first:string) =>
+  card[0]==="s" ? 10+Number(card[1]) : card[0]===first[0]? Number(card[1]):0;
+function largest(t:Play[]){
+  return t.reduce((a,b)=>score(b[1],t[0][1])>score(a[1],t[0][1])?b:a);
+}
+// English manual pp. 7, 9–12. Fixed task exercise, no draw from unverified difficulty data.
+export function deal(n:Count, cards:string[], practice=false):Table {
+  if(cards.length!==40||new Set(cards).size!==40||cards.some(c=>!deck.includes(c))) throw Error("invalid deck");
+  const hands=Array.from({length:n},(_,i)=>deck.filter(c=>cards.indexOf(c)%n===i));
+  const cap=hands.findIndex(h=>h.includes("s4"));
+  return {hands,n,cap,turn:cap,phase:practice?"play":"draft",passes:0,
+    objectives:practice?[85,49,50,48,86].slice(0,n).map((id,i)=>[(cap+i)%n,id]):[],
+    trick:[],history:[],signals:hands.map(()=>null),used:hands.map(()=>false)};
+}
+function available(t:Table,p:number){
+  if(t.phase!=="play"||p!==t.turn)return [];
+  const h=t.hands[p], follow=h.filter(c=>c[0]===t.trick[0]?.[1][0]);
+  return follow.length?follow:h;
+}
+function signal(t:Table,p:number,c:string):Mark|null {
+  if(t.phase!=="play"||t.trick.length||t.used[p]||c[0]==="s"||!t.hands[p].includes(c))return null;
+  const suit=t.hands[p].filter(x=>x[0]===c[0]);
+  return suit.length===1?[c,"on"]:suit[0]===c?[c,"lo"]:suit.at(-1)===c?[c,"hi"]:null;
+}
+export function move(t:Table,p:number,action:string,c:string){
+  if(!t.hands[p])return false;
+  if(t.phase==="draft"&&p===t.turn){
+    if(action==="pass"&&t.passes<t.n-1){t.passes++;t.turn=(p+1)%t.n;return true}
+    if(action!=="accept")return false;
+    t.objectives.push([p,85]);t.turn=t.cap;t.phase="play";return true;
+  }
+  if(action==="signal"){
+    const mark=signal(t,p,c);
+    if(!mark)return false;
+    t.signals[p]=mark;t.used[p]=true;return true;
+  }
+  if(action!=="play"||!available(t,p).includes(c))return false;
+  t.hands[p].splice(t.hands[p].indexOf(c),1);
+  if(t.signals[p]?.[0]===c)t.signals[p]=null;
+  t.trick.push([p,c]);
+  if(t.trick.length===t.n){t.phase="take";t.turn=largest(t.trick)[0]}
+  else t.turn=(p+1)%t.n;
+  return true;
+}
+function results(t:Table){
+  return t.objectives.map(([p,id])=>achieved(id,p,t.n,t.history)?1:t.phase==="lost"?-1:0);
+}
+export function collect(t:Table){
+  if(t.phase!=="take")throw Error("no trick");
+  const [winner,card]=largest(t.trick);
+  t.history.push({winner,winningRank:Number(card[1]),hasSubmarine:card[0]==="s",
+    colorTotal:t.trick.reduce((a,[,c])=>a+(c[0]==="s"?0:Number(c[1])),0)});
+  t.trick=[];
+  const left=Math.floor(40/t.n)-t.history.length;
+  const status=results(t);
+  const impossible=t.objectives.some(([p,id],i)=>{
+    if(status[i])return false;
+    if(id!==85&&id!==86)return false;
+    let streak=0;
+    for(let j=t.history.length-1;j>=0&&t.history[j].winner===p;j--)streak++;
+    return left+streak<(id===85?2:3);
+  });
+  t.phase=status.every(Boolean)?"won":!left||impossible?"lost":"play";
+}
+// Whitelist public state. Neither the shuffled deck nor any other hand is included.
+export function view(t:Table,p:number){
+  return {n:t.n,seat:p,cap:t.cap,turn:t.turn,phase:t.phase,canPass:t.passes<t.n-1,
+    hand:t.hands[p].slice(),legal:available(t,p).slice(),
+    marks:t.hands[p].flatMap(c=>{const m=signal(t,p,c);return m?[m]:[]}),
+    tasks:t.objectives,status:results(t),trick:t.trick,top:t.trick.length?largest(t.trick):null,
+    done:t.history.map(h=>h.winner),signals:t.signals};
+}

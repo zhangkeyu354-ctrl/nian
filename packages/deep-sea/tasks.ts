@@ -11,6 +11,7 @@ export function achieved(task: number, seat: number, crew: 3 | 4 | 5, history: r
   switch (task) {
     case 10: return won.some(t => !t.hasSubmarine && t.winningRank === 5);
     case 48: return won.some(t => !t.hasSubmarine && t.colorTotal > ({3: 23, 4: 28, 5: 31})[crew]);
+    case 49: return won.some(t => !t.hasSubmarine && t.colorTotal < ({3: 8, 4: 12, 5: 16})[crew]);
     case 50: return won.some(t => !t.hasSubmarine && [22, 23].includes(t.colorTotal));
     case 85: case 86: case 88: case 89: {
       const length = task === 85 || task === 89 ? 2 : 3;

@@ -1,3 +1,4 @@
+import { attachDeepSea } from "./deep-sea-rooms.ts";
 import { cutName } from "./name.ts";
 import { coffeeParty } from "./party-adapters/cr.ts";
 import { attachCr } from "./cr-rooms.ts";
@@ -853,6 +854,7 @@ const miStore = attachMi(io, resolve(process.env.MI_DATA_DIR ?? join(DATA, "../m
 const ldStore = attachLd(io, resolve(process.env.LD_DATA_DIR ?? join(DATA, "../ld-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const pqStore = attachPq(io, resolve(process.env.PQ_DATA_DIR ?? join(DATA, "../pq-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const wlStore = attachWl(io, resolve(process.env.WL_DATA_DIR ?? join(DATA, "../wl-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
+attachDeepSea(io, MAX_ROOMS, ROOM_IDLE_MS);
 const bbStore = attachBb(io, resolve(process.env.BB_DATA_DIR ?? join(DATA, "../bb-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const tgStore = attachTg(io, resolve(process.env.TG_DATA_DIR ?? join(DATA, "../tg-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const dyStore = attachDy(io, resolve(process.env.DY_DATA_DIR ?? join(DATA, "../dy-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
