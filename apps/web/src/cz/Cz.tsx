@@ -11,6 +11,9 @@ import {
   CZ_MAX,
   CZ_ROUNDS,
   CZ_EMOTES,
+  CZ_DEFAULT_TIMING,
+  CZ_TIME_CHOICES,
+  type CzTiming,
   isCzHan,
   type CzCommand,
   type CzRoundLog,
@@ -41,7 +44,7 @@ function Rules() {
         </li>
         <li>本轮结算时公布所有隐藏字。五轮总分最高者获胜，同分并列。</li>
         <li>
-          线上防卡住：提示 90 秒、猜字 120 秒，超时按未提交处理；结算 30
+          开局前房主可分别设置提示、猜字的限时，默认提示 90 秒、猜字 120 秒。超时按未提交处理；结算 30
           秒后自动继续。
         </li>
       </ol>
@@ -197,6 +200,7 @@ function Room({ code, token }: { code: string; token?: string }) {
     net.connected &&
     !busy;
   const start = () => void run(() => net.lobby({ type: "START" }));
+  const setTiming = (timing:CzTiming) => void run(() => net.lobby({ type: "SET_TIMING", timing }));
   return (
     <TokenRoomLifecycle
       socket={net.socket}
@@ -333,6 +337,8 @@ function Room({ code, token }: { code: string; token?: string }) {
                 );
               })}
             </ul>
+            <TimingPicker timing={snap.timing ?? CZ_DEFAULT_TIMING} host={host}
+              disabled={busy || !net.connected} onChange={setTiming} />
             <div className="cz-lobby-actions">
               {!party && (
                 <button
@@ -399,6 +405,7 @@ function Room({ code, token }: { code: string; token?: string }) {
             party={party}
             host={host}
             start={start}
+            setTiming={setTiming}
             send={(c) => void run(() => net.send(c))}
             busy={busy}
             error={err}
@@ -411,6 +418,29 @@ function Room({ code, token }: { code: string; token?: string }) {
       </main>
     </TokenRoomLifecycle>
   );
+}
+
+/** Room settings use the confirmed server snapshot, never a separate client-side timer. */
+function TimingPicker({timing,host,disabled,onChange,next=false}: {
+  timing:Readonly<CzTiming>;host:boolean;disabled:boolean;onChange:(value:CzTiming)=>void;next?:boolean;
+}) {
+  return <section className="cz-timing" data-testid="cz-timing" aria-label={next?"下一场限时":"每轮限时"}>
+    <header><b>{next?"下一场限时":"每轮限时"}</b><small>{host?"房主可选 · 单位秒":"由房主设置"}</small></header>
+    {(["clueSeconds","guessSeconds"] as const).map(key=>{
+      const label=key==="clueSeconds"?"提示字":"猜字";
+      return <div className="cz-timing-row" role="group" aria-label={label+"时间"} key={key}>
+        <span>{label}</span>
+        {host ? <div className="cz-timing-options">
+          {CZ_TIME_CHOICES.map(seconds=><button type="button" key={seconds}
+            data-testid={"cz-time-"+key+"-"+seconds} aria-label={label+" "+seconds+" 秒"}
+            aria-pressed={timing[key]===seconds} disabled={disabled}
+            onClick={()=>{if(timing[key]!==seconds)onChange({...timing,[key]:seconds});}}>
+            {seconds}
+          </button>)}
+        </div> : <strong data-testid={"cz-time-readonly-"+key}>{timing[key]} 秒</strong>}
+      </div>;
+    })}
+  </section>;
 }
 
 // Tiny linocut-style player marks belong to seats, not to the user's nickname.
@@ -745,6 +775,7 @@ function Board({
   party,
   host,
   start,
+  setTiming,
   send,
   busy,
   error,
@@ -755,6 +786,7 @@ function Board({
   party: boolean;
   host: boolean;
   start: () => void;
+  setTiming:(value:CzTiming)=>void;
   send: (c: CzCommand) => void;
   busy: boolean;
   error: string;
@@ -886,6 +918,8 @@ function Board({
             {error}
           </p>
         )}
+        {!party && <TimingPicker next timing={snap.timing ?? CZ_DEFAULT_TIMING} host={host}
+          disabled={busy || !net.connected} onChange={setTiming} />}
         {party ? (
           <p>在上方房间顶栏查看积分或选择下一局。</p>
         ) : host ? (
