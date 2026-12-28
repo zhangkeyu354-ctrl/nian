@@ -42,11 +42,11 @@ describe("optional authenticated accounts",()=>{
  const history=(await call("history",undefined,second.cookie)).body.history,ours=history.find((x:any)=>x.id===round);
  expect(ours).toMatchObject({ms:5000,at:now,verified:1,status:"finished"});
  expect((await call("history",undefined,b.cookie)).body.history).toEqual([]);
- expect((await call("history")).status).toBe(401);
+ expect((await call("history")).status).toBe(401);const rev1=(await call("history/revision",undefined,a.cookie)).body.revision;expect(rev1).toBeGreaterThan(0);expect((await call("history/revision",undefined,b.cookie)).body.revision).toBe(0);
  const guest={...slice,id:randomUUID(),ms:2000};
  await call("import",{history:[guest,guest]},a.cookie);
  await call("import",{history:[guest,guest],book:{tried:{"1-1":2,"fake":99},done:{"1-1":{n:2,tokens:[]}}}},a.cookie);
- expect((await call("history",undefined,second.cookie)).body.history.filter((x:any)=>x.id===guest.id)).toHaveLength(1);
+ expect((await call("history",undefined,second.cookie)).body.history.filter((x:any)=>x.id===guest.id)).toHaveLength(1);expect((await call("history/revision",undefined,second.cookie)).body.revision).toBeGreaterThan(rev1);
  expect((await call("me",undefined,second.cookie)).body.account.book).toMatchObject({tried:{"1-1":2},done:{"1-1":{n:2,tokens:[]}}});
  for(let i=0;i<1002;i++)accounts.accountRecord(id,{...slice,id:randomUUID()});accounts.flushHistory();accounts.flushHistory();accounts.flushHistory();
  const page1=(await call("history",undefined,second.cookie)).body;expect(page1.history).toHaveLength(1000);expect(page1.nextCursor).toBeTruthy();const page2=(await call("history?cursor="+encodeURIComponent(page1.nextCursor),undefined,second.cookie)).body;expect(page2.history.length).toBeGreaterThan(0);expect(page2.nextCursor).toBeNull();expect(new Set([...page1.history,...page2.history].map((p:any)=>p.id+":"+p.epoch)).size).toBe(page1.history.length+page2.history.length);

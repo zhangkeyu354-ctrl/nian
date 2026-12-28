@@ -27,10 +27,14 @@ jobs:
       - run: npm run typecheck
       - run: npx vitest run apps/server/test/accounts.test.ts apps/server/test/personal-play-history.test.ts apps/web/test/personal-play-history.test.ts apps/web/test/nickname.test.ts apps/web/test/account-progress.test.ts
       - run: npm run build
+        id: built
       - run: npx playwright install --with-deps chromium
+        id: browser
       - run: node --import tsx scripts/verify-accounts.mts
       - run: node --import tsx scripts/verify-personal-play-history.mts
+        if: always() && steps.built.outcome == 'success' && steps.browser.outcome == 'success'
       - run: npm run verify:lobby
+        if: always() && steps.built.outcome == 'success'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

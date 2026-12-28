@@ -29,6 +29,7 @@ export function PersonalPlayHistory({ games, cover }: { games: GameInfo[]; cover
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   useEffect(() => {
     let version=0,lastUser=getAccount()?.accountId??null;const reload=()=>{const a=getAccount(),user=a?.accountId??null;const now=++version;setAccount(a);if(user!==lastUser){setRecords([]);setCloudLoading(!!a||accountPending());lastUser=user;}if(!a){setRecords(accountPending()?[]:readMatchHistory());setCloudError(false);setCloudLoading(accountPending());return;}
+    if(document.hidden)return;
     void accountHistory().then(values=>{if(now===version&&getAccount()?.accountId===user){setRecords(readAccountMatches(values));setCloudError(false);setCloudLoading(false);}}).catch(()=>{if(now===version&&getAccount()?.accountId===user){setCloudError(true);setCloudLoading(false);}});};const unsubscribe=subscribeAccount(reload);reload();
     window.addEventListener("storage", reload);
     window.addEventListener("personal-history-changed", reload);
