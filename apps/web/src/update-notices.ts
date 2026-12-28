@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean; source?: { label: string; url: string } }> = [
+  { id: "2026-12-28-ds-rule-fix", date: "2026-12-28", game: "深海任务", title: "深海任务：任务组合与船长分配规则修正", text: "· 依照官方规则，同一难度下自动替换已经证明无法同时完成的任务组合，不再抽到已知必败搭配。\n· 可转交、询问志愿者的关卡重新包含船长比较任务，船长不能领取比较自己的任务；必要时由最后一位合法志愿者接下。\n· 单任务教学按当前人数随机抽取难度 1 的任务，多任务练习保留。\n· 既有航海日志、房间与二人玩法不变。" },
   { id: "2026-12-28-camel", date: "2026-12-28", game: "骆驼大赛", title: "新游戏：骆驼大赛", text: "· 2–10 人，一局 20 到 30 分钟，规则简单，适合人多\n· 木头骆驼自己跑，叠在一起时上面的搭便车，你来猜谁领先\n· 开局前可以选玩法：第二版（多两只倒着走的骆驼）、2014 初版、两种纸牌版、淡季商队\n· 初版还能加扩展：加长跑道、摄影师、名次牌、搭档、裁判骆驼、撒哈拉旋风\n· 淡季商队不赛跑，抢市场进货，装上骆驼卖钱，小心超重全掉光；开房时可以选「暗牌也能换」" },
   { id: "2026-12-28-ds", date: "2026-12-28", game: "深海任务", title: "新游戏：深海任务", text: "· 3–5 人合作吃墩，2 人可以走独立桌，一关 5 到 20 分钟；2 人开房时可以选要不要「求救换牌」\n· 不能说手牌，每人一局用一次声纳，亮一张牌给队友提示\n· 96 种任务，航海日志 32 关一路闯，有的关还限时\n· 派对里从第 1 关开始，再开一局就接着打\n· 不小心关了网页，用同一个浏览器打开原来的链接就能坐回去" },
   { id: "2026-12-28-camel-ds-dev", dev: true, date: "2026-12-28", game: "骆驼大赛", title: "骆驼大赛、深海任务首版（Codex 开头，Claude 接手做完）", text: "骆驼代号 camel：规则 packages/camel-up，房间 apps/server/src/camel.ts，牌桌 apps/web/public/camel.html，图由 docs/camel-up/样张/scene.py 渲染，验收 scripts/verify-camel.mjs 和 verify-offseason.mjs。深海代号 ds：规则 packages/deep-sea，房间 deep-sea-rooms.ts，牌桌 deep-sea.html，验收 scripts/verify-deep-*.mjs。96 项任务文字和难度来自网友整理（D 级，站长同意采用），与官方资料冲突时以官方为准" },
