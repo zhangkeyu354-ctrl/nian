@@ -33,6 +33,14 @@ async function smoke(browser,engine,forced=false,viewport=mobile.viewport) {
  await p.getByPlaceholder("你叫什么").fill("兼容主机");
  await p.getByRole("button",{name:"开一桌",exact:true}).click();
  await p.locator(".hg-lobby").waitFor({timeout:30000});
+ const hgCode=(await p.getByTestId("hg-code").innerText()).trim();
+ await p.waitForFunction(code=>!!localStorage.getItem("hg-seat-"+code),hgCode,{timeout:15000});
+ const hgSeat=await p.evaluate(code=>localStorage.getItem("hg-seat-"+code),hgCode);
+ await p.getByTestId("hg-try").click();
+ await p.getByText("就是这个手感",{exact:true}).waitFor({timeout:10000});
+ await p.reload({waitUntil:"domcontentloaded"});
+ await p.locator(".hg-lobby").waitFor({timeout:30000});
+ if((await p.getByTestId("hg-code").innerText()).trim()!==hgCode || await p.evaluate(code=>localStorage.getItem("hg-seat-"+code),hgCode)!==hgSeat)throw Error("direct room refresh lost seat");
  await p.screenshot({path:out+"/"+version+"-"+label+"-direct.png"});
  await p.goto(base+"/?party=new",{waitUntil:"domcontentloaded"});
  await p.locator(".party-lobby").waitFor({timeout:30000});
@@ -40,15 +48,48 @@ async function smoke(browser,engine,forced=false,viewport=mobile.viewport) {
  const code=new URL(p.url()).searchParams.get("party");if(!code||code==="new")throw Error("missing party room code");
  const guest=await browser.newContext(options);if(forced)await guest.addInitScript(oldApis);
  const gp=await guest.newPage();gp.on("pageerror",e=>errors.push(e.message));
- try {await gp.goto(base+"/?party="+code+"&invite=1",{waitUntil:"domcontentloaded"});await gp.locator(".party-lobby").waitFor({timeout:30000});await gp.screenshot({path:out+"/"+version+"-"+label+"-invite.png"});}finally{await guest.close()}
+ try {
+   await gp.goto(base+"/?party="+code+"&invite=1",{waitUntil:"domcontentloaded"});
+   const gate=gp.locator(".party-entry-gate>button");
+   await gate.waitFor({timeout:30000});
+   await gp.screenshot({path:out+"/"+version+"-"+label+"-invite-gate.png"});
+   await gate.click();
+   await gp.locator(".party-lobby").waitFor({timeout:30000});
+   await gp.waitForFunction(code=>!!localStorage.getItem("party:"+code),code,{timeout:15000});
+   const guestSeat=await gp.evaluate(code=>localStorage.getItem("party:"+code),code);
+   await gp.reload({waitUntil:"domcontentloaded"});
+   await gp.locator(".party-lobby, .party-entry-gate>button").first().waitFor({timeout:30000});
+   if(await gp.locator(".party-entry-gate>button").isVisible())await gp.locator(".party-entry-gate>button").click();
+   await gp.locator(".party-lobby").waitFor({timeout:30000});
+   if(await gp.evaluate(code=>localStorage.getItem("party:"+code),code)!==guestSeat)throw Error("guest refresh lost seat");
+   await gp.screenshot({path:out+"/"+version+"-"+label+"-invite.png"});
+ } catch(e){
+   await gp.screenshot({path:out+"/"+version+"-"+label+"-invite-failure.png"}).catch(()=>{});
+   throw Error(String(e)+" guest screen: "+(await gp.locator("body").innerText().catch(()=>"")).slice(0,300));
+ } finally{await guest.close()}
  if(version==="candidate"){
   await p.goto(base+"/connection-check.html",{waitUntil:"domcontentloaded"});
   await p.locator("#api").filter({hasText:/^成功 ·/}).waitFor({timeout:20000});
   await p.screenshot({path:out+"/"+version+"-"+label+"-diagnostic.png"});
  }
  if(errors.length)throw Error(errors.join(" | "));
- return {roomCodePresent:true,pageErrors:errors};
+ return {roomCodePresent:true,directRefreshSeatPreserved:true,guestRefreshSeatPreserved:true,bellControl:true,pageErrors:errors};
  }finally{await c.close();}
+}
+async function voiceSmoke(browser,engine) {
+ const c=await browser.newContext(mobile);
+ try{
+  await c.addInitScript(()=>{window.__compatMicCalls=0;if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){const original=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=(...args)=>{window.__compatMicCalls++;return original(...args)}}});
+  const p=await c.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));
+  await p.goto(base+"/?party=new&choose=1",{waitUntil:"domcontentloaded"});
+  await p.locator(".entry-opt-voice input").check();
+  await p.getByRole("button",{name:"闭麦加入（只听）",exact:true}).click();
+  await p.locator(".party-lobby").waitFor({timeout:30000});
+  const micCalls=await p.evaluate(()=>window.__compatMicCalls);
+  if(micCalls!==0||errors.length)throw Error("muted room mic calls="+micCalls+" / "+errors.join("|"));
+  await p.screenshot({path:out+"/"+version+"-"+engine+"-voice-muted.png"});
+  return {mutedVoiceLobby:true,micCalls,pageErrors:errors};
+ }finally{await c.close()}
 }
 const ch=await chromium.launch();
 try{
@@ -82,8 +123,9 @@ try{
   })
  }
  await test("chromium hall/direct/invite",()=>smoke(ch,"chromium"));
+ if(version==="candidate")await test("chromium muted voice lobby",()=>voiceSmoke(ch,"chromium"));
  if(version==="candidate"){await test("chromium forced old API hall/direct/invite",()=>smoke(ch,"chromium",true));await test("chromium 360 portrait hall/direct/invite",()=>smoke(ch,"chromium-360",false,{width:360,height:640}));await test("chromium landscape hall/direct/invite",()=>smoke(ch,"chromium-landscape",false,{width:844,height:390}));}
 }finally{await ch.close()}
 const wk=await webkit.launch();
-try {await test("webkit hall/direct/invite",()=>smoke(wk,"webkit")); if(version==="candidate")await test("webkit forced old API hall/direct/invite",()=>smoke(wk,"webkit",true));}finally{await wk.close()}
+try {await test("webkit hall/direct/invite",()=>smoke(wk,"webkit"));if(version==="candidate")await test("webkit muted voice lobby",()=>voiceSmoke(wk,"webkit")); if(version==="candidate")await test("webkit forced old API hall/direct/invite",()=>smoke(wk,"webkit",true));}finally{await wk.close()}
 if(failed)process.exitCode=1;

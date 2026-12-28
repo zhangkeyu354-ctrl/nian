@@ -1,4 +1,4 @@
-# Temporary proof for the combined networking branch only. No deploy/production credentials.
+# Final exact-head candidate proof. Baseline cold metrics are in the previous combined run.
 name: network-combined-proof
 on:
   push:
@@ -9,10 +9,10 @@ concurrency:
   group: network-combined-proof
   cancel-in-progress: true
 jobs:
-  baseline-candidate:
+  final-proof:
     if: github.ref == 'refs/heads/dot/network-combined-20261228'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,9 +24,9 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx playwright install --with-deps chromium webkit
-      - name: Regression tests and typecheck
+      - name: Exact SHA regression tests and typecheck
         run: npx vitest run apps/web/test/browser-compat.test.ts apps/server/test/asset-policy.test.ts apps/web/test/asset-fallback-policy.test.ts && npm run typecheck
-      - name: Exact baseline and combined candidate
+      - name: Exact baseline room/invite smoke, then final candidate online/offline + throttled
         shell: bash
         run: |
           set -u
@@ -35,7 +35,11 @@ jobs:
           BASE=9c0a5ed5c5cda57673c4d926c5e64469cd08b7d8
           run_one() {
             local variant="$1"
-            if ! npx vite build --config apps/web/vite.config.ts > "compat-proof/$variant-build.log" 2>&1; then return 1; fi
+            if [ "$variant" = baseline ]; then
+              npx vite build --config apps/web/vite.config.ts > "compat-proof/$variant-build.log" 2>&1 || return 1
+            else
+              npm run build > "compat-proof/$variant-build.log" 2>&1 || return 1
+            fi
             local data="$(mktemp -d)"
             PORT=3400 HOST=127.0.0.1 DBD_DATA_DIR="$data/rooms" ASSET_CDN_BASE=off node --import tsx apps/server/src/main.ts > "compat-proof/$variant-server.log" 2>&1 &
             local pid=$!
@@ -46,8 +50,23 @@ jobs:
             done
             local result=1
             if [ "$ready" = 1 ]; then
-              COMPAT_VARIANT="$variant" COMPAT_OUT=compat-proof node scripts/verify-browser-compat.mjs && result=0
-              if [ "$variant" = candidate ]; then node scripts/verify-direct-assets.mjs || result=1; fi
+              if [ "$variant" = baseline ]; then
+                COMPAT_RATES="" COMPAT_VARIANT=baseline COMPAT_OUT=compat-proof node scripts/verify-browser-compat.mjs && result=0
+              else
+                result=0
+                (
+                  set -euo pipefail
+                  curl -fsS http://127.0.0.1:3400/ > compat-proof/online.html
+                  grep -q 'site-asset-policy' compat-proof/online.html
+                  curl -fsS http://127.0.0.1:3400/offline/ > compat-proof/offline-plain.html
+                  cmp compat-proof/offline-plain.html dist/web/offline/index.html
+                  curl -fsS --compressed -H 'Accept-Encoding: gzip' http://127.0.0.1:3400/offline/ | cmp - dist/web/offline/index.html
+                  curl -fsS --compressed -H 'Accept-Encoding: br' http://127.0.0.1:3400/offline/ | cmp - dist/web/offline/index.html
+                  echo "offline uncompressed/gzip/br responses identical to built HTML" | tee compat-proof/offline-result.txt
+                ) || result=1
+                COMPAT_VARIANT=candidate COMPAT_OUT=compat-proof node scripts/verify-browser-compat.mjs || result=1
+                node scripts/verify-direct-assets.mjs || result=1
+              fi
             fi
             kill "$pid" 2>/dev/null || true
             wait "$pid" 2>/dev/null || true
@@ -62,7 +81,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: combined-network-proof
+          name: final-network-proof
           path: |
             compat-proof/
             direct-asset-proof/
