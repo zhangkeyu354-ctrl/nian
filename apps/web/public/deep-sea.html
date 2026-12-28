@@ -328,7 +328,7 @@ function draw() {
   // 桌上的牌
   const lead = g.trick[0], bst = g.trick.length ? g.top : null, my = state === 'me' && g.turn === 0, ok = my ? g.legal : [];
   if (g.phase==='play' && !g.held && !g.trick.find(q => q[0] === 0) && !over(g) && state !== 'take') { const s = L.spot(0); add('div', 'slot', my&&!lead&&L.wide?'<div class="leadmark">'+head(seat)+'先出</div>':L.tight?'<span class="you">你</span>':'', { left: px(s.x), top: px(s.y), width: px(s.s * 100), height: px(s.s * 140) }); }
-  g.trick.forEach(([p, c], i) => { const e = cardEl(c), s = L.spot(p); e.classList.remove('off', 'sel','upper'); e.disabled = true; $('.lab', e)?.remove(); $('.tok', e)?.remove(); place(e, { ...s, z: 20 + i }, [0, -2, 1.5, -1, 2][p]); if (g.trick.length > 1 && bst[1] === c || i === 0 && g.trick.length === 1) add('div', 'tag', i === 0 ? (g.trick.length===1?'首出':'首出最大') : '现在最大', { left: px(s.x + s.s * 50), top: px(s.y + s.s * 140 - 6), zIndex: 60 }); else if (i === 0) add('div', 'tag', '首出', { left: px(s.x + s.s * 50), top: px(s.y + s.s * 140 - 6), zIndex: 60 }); });
+  g.trick.forEach(([p, c], i) => { const e = cardEl(c), s = L.spot(p); e.classList.remove('off', 'sel','upper'); e.disabled = true; $('.lab', e)?.remove(); $('.tok', e)?.remove(); place(e, { ...s, z: 20 + i }, [0, -2, 1.5, -1, 2][p]); if (g.trick.length > 1 && bst[1] === c || i === 0 && g.trick.length === 1) add('div', 'tag', i === 0 ? (g.trick.length===1?'首出':'首出最大') : '现在最大', { left: px(s.x + s.s * 50), top: px(s.y + s.s * 140 - (innerHeight<=460?22:6)), zIndex: 60 }); else if (i === 0) add('div', 'tag', '首出', { left: px(s.x + s.s * 50), top: px(s.y + s.s * 140 - (innerHeight<=460?22:6)), zIndex: 60 }); });
   if(g.n===4&&!L.wide&&W<=380&&!L.tight){
     const me=L.spot(0)
     for(const tag of ui.querySelectorAll('.tag')){
@@ -597,13 +597,15 @@ function restoreSeat(){
  enter()
 }
 let picked=4;
+// 关掉网页再打开也能坐回原位
+function savedKey(){try{return sessionStorage.getItem('ds:'+code)||localStorage.getItem('ds:'+code)||undefined}catch{}}
 function enter(n,practice=false,mission,timed=false){
  entry={n,practice,mission,timed};socket.connect()
 }
 socket.on('connect',()=>{
- socket.emit('enter',{...entry,code,recover,key:partyKey||(code?sessionStorage.getItem('ds:'+code):undefined)},r=>{
+ socket.emit('enter',{...entry,code,recover,key:partyKey||(code?savedKey():undefined)},r=>{
   if(r.error){notice('');gate(r.error,'',[['返回',()=>location.assign(location.pathname)]]);return}
-  code=r.code;seat=r.seat;sessionStorage.setItem('ds:'+code,r.key)
+  code=r.code;seat=r.seat;if(!party)try{sessionStorage.setItem('ds:'+code,r.key);localStorage.setItem('ds:'+code,r.key)}catch{}
   recover=undefined;recovery=r.recovery;$('#backup').hidden=!recovery
   if(!party)history.replaceState(null,'','?room='+code);notice('');pending=false
  })
@@ -631,7 +633,7 @@ function partnerCards(){
 function send(action,card,partner=false,more={}){
  if(!socket.connected||pending)return
  pending=true
- socket.timeout(6000).emit('act',{action,card,partner,version,...more},(err,accepted)=>{
+ socket.timeout(6000).emit('act',{action,card,partner,version,step:snapshot.step,...more},(err,accepted)=>{
   pending=false
   if(err){socket.disconnect().connect();return}
   if(!accepted){if(g.phase!=='exchange')sel=null;draw();tip($('#bar'),'桌面已更新，请重选')}
@@ -732,7 +734,7 @@ if(party){
   if(e.origin!==location.origin||e.source!==parent||!e.data?.ds||partyKey)return
   code=e.data.ds.code;partyKey=e.data.ds.token;enter()
  })
-}else if(code&&sessionStorage.getItem('ds:'+code))enter()
+}else if(code&&savedKey())enter()
 else if(code)gate('深海任务','加入这张牌桌',[['入座',()=>enter()]])
 else gate('深海任务','选择联机人数',[2,3,4,5].map(n=>[n+' 人',()=>{
  picked=n;const {at,done}=progress(n)

@@ -13,23 +13,28 @@ import {
 import { join } from "node:path";
 import * as board from "../../../packages/camel-up/index.ts";
 import * as cards from "../../../packages/camel-up/cards.ts";
-type Rules = Partial<board.Rules> | cards.Rules;
+import * as off from "../../../packages/camel-up/offseason.ts";
+type Rules = Partial<board.Rules> | cards.Rules | off.Rules;
+type State = board.State | cards.State | off.State;
 export type Room = {
   party?: boolean;
   names: string[];
   tokens: string[];
   /** 开局选的版本和扩展；不写就是第二版 */
   rules?: Rules;
-  state?: board.State | cards.State;
+  state?: State;
 };
 export const DEFAULT_RULES: Rules = { edition: 2 };
 const isCards = (r: Rules): r is cards.Rules => r.edition === 2016 || r.edition === 2023;
-const cardState = (s: board.State | cards.State): s is cards.State => isCards(s.rules);
-const view = (s: board.State | cards.State, i: number) =>
-  cardState(s) ? cards.view(s, i) : board.view(s, i);
+const isOff = (r: Rules): r is off.Rules => r.edition === 2021;
+const cardState = (s: State): s is cards.State => isCards(s.rules);
+const offState = (s: State): s is off.State => isOff(s.rules);
+const view = (s: State, i: number) =>
+  offState(s) ? off.view(s, i) : cardState(s) ? cards.view(s, i) : board.view(s, i);
 /** 只收认识的版本和扩展，其余字段丢掉 */
 function clean(m: Record<string, unknown> | undefined): Rules | null {
-  if (m?.edition === 2 || m?.edition === 2023) return { edition: m.edition };
+  if (m?.edition === 2 || m?.edition === 2021 || m?.edition === 2023)
+    return { edition: m.edition };
   if (m?.edition === 2016) return { edition: 2016, trophies: m.trophies === true };
   if (m?.edition !== 1) return null;
   const r: Partial<board.Rules> = { edition: 1 };
@@ -150,22 +155,31 @@ export function attachCamel(
         ) {
           const rules = r.rules ?? DEFAULT_RULES;
           try {
-            if (isCards(rules)) cards.settle(rules, r.names.length);
+            if (isOff(rules)) off.settle(rules, r.names.length);
+            else if (isCards(rules)) cards.settle(rules, r.names.length);
             else board.settle(rules, r.names.length);
           } catch (e) {
             return socket.emit("camel:notice", (e as Error).message);
           }
-          r.state = isCards(rules)
+          r.state = isOff(rules)
+            ? off.start(r.names.length, m.first, randomInt, rules)
+            : isCards(rules)
             ? cards.start(r.names.length, m.first, randomInt, rules)
             : board.start(r.names.length, m.first, randomInt, rules);
         } else if (
           m.kind === "play" &&
           r.state &&
-          // 分牌时大家同时挑，别人先挑完不算过期；只看自己是不是还在这一步
+          // 分牌、出价时大家同时挑，别人先挑完不算过期；只看自己是不是还在这一步
           (m.version === r.state.version ||
+            (offState(r.state) &&
+              m.step &&
+              String(m.action).startsWith("bid:") &&
+              off.bidKey(r.state) === m.step) ||
             (cardState(r.state) && m.step && cards.pick(r.state, i)?.step === m.step))
         ) {
-          r.state = cardState(r.state)
+          r.state = offState(r.state)
+            ? off.play(r.state, i, String(m.action), randomInt)
+            : cardState(r.state)
             ? cards.play(r.state, i, String(m.action), randomInt)
             : board.play(r.state, i, String(m.action), randomInt);
         } else throw Error();
