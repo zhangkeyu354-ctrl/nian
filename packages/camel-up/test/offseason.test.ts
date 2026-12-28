@@ -15,7 +15,7 @@ const cards = (s: o.State) => [
   ...s.held,
   ...s.stalls.flatMap((m) => [...m.up, ...m.down]),
   ...s.players.flatMap((p) => p.camels.flat()),
-  ...(s.step?.at === "draft" ? s.step.cards : []),
+  ...(s.step?.at === "draft" || s.step?.at === "want" ? s.step.cards : []),
   ...(s.step?.at === "load" ? [...s.step.cards, ...(s.step.draft?.cards ?? [])] : []),
 ];
 const bidding = (auction: o.Auction, bids: number[], round = 2) => {
@@ -108,4 +108,56 @@ test("随机打完：3 到 5 人，牌不多不少，别人的钱和暗牌不外
   }
   for (let t = 0; t < 12; t++) expect(seen).toContain("T" + t);
   for (const a of o.AUCTIONS) expect(seen).toContain(a);
+});
+test("点名抽货翻到不一样的同类货，自己挑一张；一样的直接拿", () => {
+  const at = (top: o.Good[]) => {
+    const s = o.start(3, 0, rng(3));
+    s.phase = "market";
+    s.turn = 0;
+    s.stalls[0] = { tile: 0, up: [D(1)], down: [], coins: 0, by: 0 };
+    s.step = { at: "use", stall: 0 };
+    s.tower = [...top, ...s.tower];
+    return o.play(s, 0, "use:3", rng(1));
+  };
+  let s = at([F(0), F(3), D(1)]);
+  if (s.step?.at !== "want") {
+    s = at([]); // 牌堆从另一头翻
+    const t = o.start(3, 0, rng(3));
+    t.phase = "market";
+    t.turn = 0;
+    t.stalls[0] = { tile: 0, up: [D(1)], down: [], coins: 0, by: 0 };
+    t.step = { at: "use", stall: 0 };
+    t.tower = [...t.tower, D(1), F(3), F(0)];
+    s = o.play(t, 0, "use:3", rng(1));
+  }
+  expect(s.step?.at).toBe("want");
+  const n = cards(s).length,
+    pick = o.actions(s, 0);
+  expect(pick).toHaveLength(2);
+  const shown = (s.step as { cards: o.Good[] }).cards,
+    best = shown.findIndex((c) => c.k === 3 && c.v === 3);
+  expect(() => o.play(s, 0, `want:${shown.findIndex((c) => c.k === 0)}`, rng(1))).toThrow();
+  const after = o.play(s, 0, `want:${best}`, rng(1));
+  expect(cards(after)).toHaveLength(n);
+  expect(after.event!.got).toContainEqual(F(3));
+  expect(after.discard).toContainEqual(F(0));
+});
+test("加卖和偷看标记能攒，公用的一共 5 个", () => {
+  const s = o.start(3, 0, rng(3));
+  s.phase = "market";
+  s.turn = 0;
+  for (const [tile, key] of [
+    [6, "extra"],
+    [11, "peek"],
+  ] as const) {
+    s.stalls[0] = { tile, up: [D(1)], down: [], coins: 0, by: 0 };
+    s.step = { at: "use", stall: 0 };
+    s.players[0][key] = 2;
+    s.players[1][key] = 2;
+    expect(o.actions(s, 0)).toContain("use");
+    const t = o.play(s, 0, "use", rng(1));
+    expect(t.players[0].extra + t.players[0].peek + t.players[0].fresh).toBe(tile === 6 ? 3 : 5);
+    s.players[2][key] = 1;
+    expect(o.actions(s, 0)).toEqual(["skip"]);
+  }
 });

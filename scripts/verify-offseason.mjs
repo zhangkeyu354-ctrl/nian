@@ -40,6 +40,7 @@ while (steps < +max) {
     else { const a = pickOf(u).split(":").slice(1).map(Number); if (st.tile === 0) await p.locator(".ask .kd").nth(a[0]).click(); else if ([3, 6, 7, 11].includes(st.tile)) await go(); else if (st.tile === 4) { await p.click("#v" + a[0]); await p.locator(".ask .gd").nth(a[1]).click(); await once(i, "drop"); await go(); } else if (st.tile === 5) { await p.locator(`#s${a[0]} .do`).click(); await go(); } else { const [j, k] = st.tile === 1 ? a.slice(1) : a; if (steps % 2) await p.locator(`#s${j} .gd`).nth(k).click(); else await p.locator(`#s${j} .do`).click(); await once(i, "swap"); await go(); } }
   }
   else if (st.at === "draft") { await p.locator(".ask .gd").nth(steps % st.legal.length).click(); await once(i, "draft"); await go(); }
+  else if (st.at === "want") { await p.locator(".ask .gd").nth(+st.legal[steps % st.legal.length].slice(5)).click(); await once(i, "want"); await go(); }
   else if (st.at === "load") { await once(i, "load"); const l = st.legal[steps % st.legal.length].slice(5); for (const a of l ? l.split(",") : []) await p.click("#v" + a); await go(); }
   else { const a = st.legal.find(a => a.startsWith("sell")); if (a && steps % 11 !== 10) { kind = "sell"; await p.click("#v" + a.split(":")[1]); await once(i, "sell"); await go(); } else { kind = "done"; await p.click("text=不卖了"); } }
   did[kind] = (did[kind] ?? 0) + 1; steps++; await P[0].waitForFunction(v => room.state.version > v, s.v).catch(() => die(`${kind} 点了没反应`));

@@ -205,3 +205,26 @@ it("各种组合、各种人数都能打完，押注不外泄，钱不为负", (
         expect(s.done).toBe(true);
       }
 });
+describe("裁判下场以后", () => {
+  it("只剩一只就是普通骆驼，从它底下钻进去的能驮着它走", () => {
+    let s = start(3, 0, zero, { edition: 1, referee: true });
+    put(s, { 4: [0], 5: [1], 9: [2, 3, 4] });
+    Object.assign(s, { phase: null, turn: 0, referee: 5, loose: [], dice: [0, 1, 1] });
+    s.track[5] = [];
+    s.track[4] = [1, 0];
+    s = play(s, 0, "roll", zero);
+    expect(s.track[5]).toEqual([0]);
+    expect(s.loose).toEqual([]);
+    // 有人把拆开的一排走到只剩一只，再从底下钻进来
+    s.loose = [0];
+    s.players[2].tile = { space: 6, step: -1 };
+    s.track[4] = [];
+    s.track[5] = [0];
+    s.track[3] = [1];
+    s = play(s, 1, "roll", (n) => (n === 3 ? 2 : 0));
+    expect(s.track[5]).toEqual([1, 0]);
+    s.players[2].tile = null;
+    s = play(s, 2, "roll", zero);
+    expect(s.track[6]).toEqual([1, 0]);
+  });
+});
