@@ -105,7 +105,6 @@ const Xiabaiwang = lazy(() => import('./xb/Xiabaiwang.tsx').then(m => ({default:
 const GameLobby = lazy(() => import("./GameLobby.tsx").then(m => ({ default: m.GameLobby })));
 import { HallNav } from "./HallNav.tsx";
 import { installSiteSound } from "./feel/site-sound.ts";
-import { watchSoloRoom } from "./play-log.ts";
 import { PartyShell } from "./PartyShell.tsx";
 const FeedbackAdmin = lazy(() => import("./SiteFeedback.tsx").then(m => ({ default: m.FeedbackAdmin })));
 const SiteStatus = lazy(() => import("./SiteStatus.tsx").then(m => ({ default: m.SiteStatus })));
@@ -168,7 +167,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "mq": return <Mascarade {...credentials} />;
     case "mz": return <Mz {...credentials} />;
     case "hg": return <HalliGalli {...credentials} />;
-    case "ds": return <iframe title="深海任务" key={credentials.code} src="/deep-sea.html?party=1" style={{width:"100%",height:"100dvh",display:"block",border:0}} onLoad={e=>e.currentTarget.contentWindow?.postMessage({ds:credentials},location.origin)} />;
+    case "ds": return <iframe title="深海任务" key={credentials.code} src="/deep-sea.html?party=1" style={{width:"100%",height:"100%",display:"block",border:0}} onLoad={e=>e.currentTarget.contentWindow?.postMessage({ds:credentials},location.origin)} />;
     case "tg": return <TheGang {...credentials} />;
     case "lv": return <LasVegas {...credentials} />;
     case "mi": return <Miams {...credentials} />;
@@ -179,6 +178,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "md": return <MiaoDian {...credentials} />;
     case "hw": return <HuaWuYu {...credentials} />;
     case "ww": return <WitsWagers {...credentials} />;
+    case "camel": return <iframe title="骆驼大赛" key={credentials.code} src="/camel.html?party=1" style={{width:"100%",height:"100%",display:"block",border:0}} onLoad={e=>e.currentTarget.contentWindow?.postMessage({camel:credentials},location.origin)} />;
     case "tc": return <Tucano {...credentials} />;
     case "hm": return <Suspense fallback={null}><Harmonies {...credentials} /></Suspense>;
     case "az": return <Suspense fallback={null}><Azul {...credentials} /></Suspense>;
@@ -217,7 +217,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
  *   /?view=...         样稿与图鉴
  */
 installSiteSound();
-if (!resumeIfDropped()) { watchSoloRoom(); watchRoom(); createRoot(document.getElementById("root")!).render(
+if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root")!).render(
   <CrashGuard>
   <FeelToastHost />
   <UpdateBanner />

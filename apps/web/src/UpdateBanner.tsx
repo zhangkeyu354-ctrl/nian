@@ -1,6 +1,7 @@
 import "./update-banner.css";
 import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
+import { receiveHistoryPacket } from "./personal-play-history.ts";
 import { inDirectRoom, usePlaying } from "./update-gate.ts";
 declare const __APP_VERSION__: string;
 
@@ -37,6 +38,7 @@ export function UpdateBanner() {
     const t = setInterval(check, 60000);
     // /site 频道：服务器要重启时会推送提示（这条连接不算进在线人数）
     const site = io("/site", { transports: ["websocket"] });
+    site.on("history:record", receiveHistoryPacket);
     let slow: ReturnType<typeof setTimeout> | undefined;
     site.on("notice", (text: string) => {
       setNotice(text);

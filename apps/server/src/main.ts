@@ -119,8 +119,9 @@ import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zc } from "node:zlib";
 import { createFeedback } from "./feedback.ts";
 import { createStats, tokyoDay } from "./stats.ts";
-import { deviceFromCookie, stranger, type Device } from "./device.ts";
+import { deviceFromCookie, stranger, isStranger, type Device } from "./device.ts";
 import { tableState } from "./table-state.ts";
+import { createPersonalPlayHistory, historyMarker, historyTableState, type HistoryTable } from "./personal-play-history.ts";
 import { countActiveTableDevices, eligibleTableConnection, isTableActivityEvent } from "./active-table-devices.ts";
 import { createTableWatch, type TableSeen } from "./table-watch.ts";
 import { GAME_NAMES, gameCodeOfRoom, statsGameName } from "./game-names.ts";
@@ -667,7 +668,10 @@ let assetCdn: AssetCdn | null = null, assetCdnError = "";
 const GZIP_CACHE = new Map<string, { etag: string; body: Buffer }>();
 const BR_CACHE = new Map<string, { etag: string; body: Buffer }>();
 // 2026-11-28：开启 WebSocket 压缩（Render 流量里 WebSocket 占约 70%，快照是重复度很高的 JSON，压缩后通常只剩 1/5～1/10）。
+import { camelParty } from "./party-adapters/camel.ts";
+import { attachCamel } from "./camel.ts";
 const io = new Server(http, { cors: { origin: true }, perMessageDeflate: { threshold: 512 }, httpCompression: { threshold: 512 } });
+const camelStore = attachCamel(io, resolve(process.env.CU_DATA_DIR ?? join(DATA, "../camel2014")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 io.of('/').setMaxListeners(32);
 const cleverStore = attachClever(io, resolve(process.env.CLEVER_DATA_DIR ?? join(DATA, '../clever-rooms')), MAX_ROOMS, ROOM_IDLE_MS, code => partyOwnsRoom(io, "clever", code));
 // 流量统计：每个发出去的实时消息按事件名记字节数（压缩前）
@@ -1064,6 +1068,7 @@ const caStore = attachCascadia(io, resolve(process.env.CA_DATA_DIR ?? join(DATA,
   allowExpansionWildlife: true,
 }, BASE_CATALOG, LANDMARK_EXPANSION_CATALOG);
 const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
+  camelParty(camelStore),
   caParty(caStore),
   ekParty(ekStore),
   pkmParty(pkmStore),
@@ -1427,7 +1432,7 @@ function liveCounts() {
 /** 全部游戏的房间，按代号（新游戏上线时在这里加一项） */
 function allStores() {
   return {
-    ds: dsStore, dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, az: azStore, sp: spStore, dd: ddStore,
+    ds: dsStore, camel: camelStore, dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, az: azStore, sp: spStore, dd: ddStore,
     ps: psStore, sk: skStore, nn: nnStore, hd: hdStore, fl: flStore, fv: fvStore, rr: rrStore, xb: xbStore, dp: dpStore, ll: llStore, ek: ekStore,
     pkm: pkmStore, scout: scoutStore, rt: rtStore, di: diStore, nd: ndStore, cr: crStore, gh: ghStore, mi: miStore, gc: gcStore, tt: ttStore, wl: wlStore, bb: bbStore, tg: tgStore, dy: dyStore, fn: fnStore, hg: hgStore, mz: mzStore, mq: mqStore, clever: cleverStore, pq: pqStore, lv: lvStore, ld: ldStore, ab: abStore, aw: awStore, ag: agStore, uc: ucStore, we: weStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
     sc: scStore, md: mdStore, hw: hwStore, ww: wwStore, kb: kbStore, nm: nmStore, lt: ltStore, wm: wmStore, cb: cbStore, gm: gmStore,
@@ -1459,6 +1464,31 @@ function roomStats() {
 
 // 每日统计：每 2 秒看一遍有人连着的牌桌，数打完几局、哪些设备真的在玩
 const watchTables = createTableWatch((game, solo) => stats.countDone(game, solo));
+// Local-only personal history travels on the already-open site connection.
+let historySinks = new Map<string, Array<{emit(event: string, packet: unknown): unknown}>>();
+const personalHistory = createPersonalPlayHistory((device, packet) => {
+  for (const sink of historySinks.get(device) ?? []) sink.emit("history:record", packet);
+}, KEEPS_ROOMS ? join(DATA, "../personal-play-rounds.json") : undefined);
+function updatePersonalHistory(now: number, tables: HistoryTable[]) {
+  historySinks = new Map();
+  for (const socket of [...io.of("/site").sockets.values(), ...io.of("/clever").sockets.values()]) {
+    const d = deviceOf.get(socket.id);
+    if (!d || isStranger(d)) continue;
+    const sinks = historySinks.get(d.id) ?? []; sinks.push(socket); historySinks.set(d.id, sinks);
+  }
+  const seen = new Set(tables.map(t => t.name));
+  // Empty rooms may still exist. Preserve their round ID across a reconnect;
+  // an abandoned/deleted table must not create a new match on the next sample.
+  for (const name of personalHistory.trackedRooms()) {
+    if (seen.has(name)) continue;
+    const {key, code, room} = roomOfTable(name);
+    if (!room) continue;
+    tables.push({name, game: key === "dp" ? dpStore.rooms.get(code)?.file.mode ?? key : key,
+      marker: historyMarker(room), state: historyTableState(tableState(key, room), room), members: new Set()});
+  }
+  personalHistory.sample(tables, now);
+}
+
 /** 牌桌现在的状态；房间表里找不到的（刚解散）当作没开局 */
 function roomOfTable(name: string) {
   const at = name.indexOf(":"), key = at < 0 ? "dbd" : name.slice(0, at), code = name.slice(at + 1);
@@ -1475,7 +1505,7 @@ function playCheck(code: string) {
   return { state: "none" };
 }
 setInterval(() => {
-  const now = Date.now(), tables: TableSeen[] = [], seated = new Set<string>();
+  const now = Date.now(), tables: TableSeen[] = [], seated = new Set<string>(), personalTables: HistoryTable[] = [];
   let participation = 0;
   for (const [name, members] of tableRooms()) {
     if (!gameCodeOf(name)) continue;
@@ -1499,6 +1529,18 @@ setInterval(() => {
       }),
     });
     tables.push({ room: name, game, state, people: people.size });
+    try {
+    const historyMembers = new Set<string>();
+    for (const id of members) {
+      const d = deviceOf.get(id), socket = sockets.get(id);
+      if (d && !isStranger(d) && socket && eligibleTableConnection(key, code, room, socket.data))
+        historyMembers.add(d.id);
+    }
+    if (room) personalTables.push({ name, game: key === "dp" ? dpStore.rooms.get(code)?.file.mode ?? key : key,
+      marker: historyMarker(room), state: historyTableState(state, room), members: historyMembers,
+      lastActivity: lastTableActivity.get(name) });
+    } catch (error) { console.warn("个人牌桌记录暂未更新", String(error)); }
+
     if (state !== "wait" && now - (last || STARTED_AT) < 30 * 60_000) for (const id of people) seated.add(id);
   }
   // WT never joins tableRooms(); only the new metric observes its authenticated
@@ -1513,6 +1555,23 @@ setInterval(() => {
     devices.add(id ? `device:${id}` : `socket:${socketId}`);
   }
   for (const devices of wtTables.values()) participation += devices.size;
+  // Witch Town has authenticated bindings rather than Socket.IO game rooms.
+  try {
+  const wtHistory = new Map<string, Set<string>>();
+  for (const socket of io.sockets.sockets.values()) {
+    const code = wtStore?.statsBindingCode(socket.id), d = deviceOf.get(socket.id);
+    if (!code || !d || isStranger(d)) continue;
+    const members = wtHistory.get(code) ?? new Set<string>(); members.add(d.id); wtHistory.set(code, members);
+  }
+  for (const [code, members] of wtHistory) {
+    const name = "wt:" + code, {room} = roomOfTable(name);
+    if (room) personalTables.push({name, game: "wt", marker: historyMarker(room), state: historyTableState(tableState("wt", room), room),
+      members, lastActivity: lastTableActivity.get(name)});
+  }
+  // Never let optional personal history affect game processing or site metrics.
+  updatePersonalHistory(now, personalTables);
+  } catch (error) { console.warn("个人游玩记录暂未更新", String(error)); }
+
   atTables = seated;
   activeTableDevices = participation;
   for (const [name, at] of lastTableActivity) if (now - at >= 30 * 60_000) lastTableActivity.delete(name);
@@ -1560,6 +1619,7 @@ const shutdown = () => {
     : "网站正在更新新版本，马上会断开，当前对局会中断；稍等 1 分钟后刷新页面即可");
   console.log("收到 SIGTERM：已提示玩家，准备退出");
   stats.saveDisk();
+  personalHistory.save();
   void stats.save();
   setTimeout(() => {
     stats.saveDisk();

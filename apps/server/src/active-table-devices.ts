@@ -81,6 +81,7 @@ export function isTableActivityEvent(game: string | null, event: string, body: u
   if (!game || game === "party" || game === "voice") return false;
   const payload = obj(body);
   if (game === "ds") return event === "act";
+  if (game === "camel") return event === "camel:command" && ["start", "play"].includes(String(payload?.kind));
   if (game === "clever") return event === "command" && ["start", "play", "next", "reroll", "return"].includes(String(payload?.op));
   if (game === "rose") return event === "rose" && !["create", "join", "chat", "ping", "resume"].includes(String(payload?.type ?? "")) && !!payload?.type;
   const [prefix, action] = event.split(":");

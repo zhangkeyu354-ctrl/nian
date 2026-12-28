@@ -1273,6 +1273,11 @@ export const catalog: Catalog = {
       sources: [],
     },
   ],
+  camel: [{
+    section: "base", name: "骆驼大赛 · 2014 初版", kind: "official",
+    note: "初版五色竞赛骆驼，赛段票为 5、3、2。不含扩展。",
+    sources: [{title:"Camel Up 英文初版规则书（1jour-1jeu 存档）",url:"https://cdn.1j1ju.com/medias/33/c8/d5-camel-up-rulebook.pdf", locator:"第 1–4 页，组件、设置、行动与计分"}],
+  }],
   tc: [
     {
       section: "base", name: "巨嘴鸟 · 2–4 人", kind: "official",
