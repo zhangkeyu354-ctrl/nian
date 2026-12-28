@@ -23,7 +23,7 @@ async function newPage(name:string,width=390,height=844) {
   await ctx.addInitScript((n)=>{localStorage.setItem("zl:nickname",n);localStorage.setItem("party-name",n);},name);
   const p=await ctx.newPage(); p.on("pageerror",e=>errors.push(e.message)); p.setDefaultTimeout(20_000); return p;
 }
-type Packet={id:string;game:string;ms:number;status:string};
+type Packet={id:string;game:string;ms:number;status:string;startedAt:number;at:number;verified?:number};
 const records=(p:Page)=>p.evaluate(async()=>{const profile=await(await fetch("/api/account/me")).json();const r=await fetch("/api/account/history",{headers:{"X-Account-Id":profile.account?.accountId??""}});if(r.ok)return(await r.json()).history;return Object.keys(localStorage).filter(k=>k.startsWith("hall:history:v1:")).map(k=>JSON.parse(localStorage.getItem(k)!));}) as Promise<Packet[]>;
 const awaitRecord=async(p:Page,status:string)=>{for(let i=0;i<50;i++){if((await records(p)).some(x=>x.status===status))return;await wait(1000);}throw Error("Missing server record "+status);};
 async function login(p:Page,name:string,register=true){await p.goto(base+"/?view=me");await p.getByTestId(register?"account-register":"account-login").click();await p.getByTestId("account-username").fill(name);await p.getByTestId("account-password").fill("synthetic-test-password");await p.getByRole("dialog").getByRole("button",{name:register?"创建并登录":"登录",exact:true}).click();if(register){await p.getByTestId("account-recovery").waitFor();await p.getByRole("button",{name:"已安全保存"}).click();}await p.getByText("已登录 · "+name,{exact:true}).waitFor();}
@@ -84,7 +84,7 @@ async function run(mode:"ordinary"|"text"|"voice") {
   assert.equal(new Set(h.map(p=>p.id)).size,1);
   assert.equal(new Set(g.map(p=>p.id)).size,1);assert.equal(g[0].id,id);
   assert.equal(g[0].game,"rr");assert.ok(g[0].ms>0);
-  if(mode==="ordinary"){assert.equal(h[0].ms,g[0].ms,"同一账号双设备同桌应只有同一份时长");assert.ok(g[0].ms<=Date.now()-started+5000,"累计时长不得按两个设备叠加");}
+  if(mode==="ordinary"){assert.equal(h[0].ms,g[0].ms,"同一账号双设备同桌应只有同一份时长");assert.ok(g[0].verified===1&&g[0].ms<=g[0].at-g[0].startedAt+1000&&g[0].ms<=Date.now()-started+1000,"累计时长不得按两个设备叠加");}
   assert.equal((await records(watch)).length,0,"其他浏览器不能收到记录");
   await guest.goto(base+"/?view=me");await guest.getByTestId("personal-history").waitFor();
   await guest.getByText("已完成",{exact:true}).waitFor();
@@ -102,11 +102,17 @@ try {
 
   const a=await newPage("同步测试",390,844),b=await newPage("另一设备",1366,768);
   await login(a,"sync_test");await login(b,"sync_test",false);
+  // Explicit old-browser migration from a synthetic private history slice, not a live user record.
+  await a.evaluate(()=>{const id=crypto.randomUUID(),epoch=crypto.randomUUID(),at=Date.now();localStorage.setItem("hall:history:v1:"+id+":"+epoch,JSON.stringify({id,epoch,game:"un",startedAt:at-60000,at,ms:40000,status:"finished"}));});
+  a.once("dialog",d=>void d.accept());await a.getByRole("button",{name:"合并本机旧档案",exact:true}).click();await a.getByRole("button",{name:"再次合并本机档案",exact:true}).waitFor();
+  assert.ok((await records(b)).some(x=>x.game==="un"&&x.ms===40000));
   await a.evaluate(async()=>{const r=await fetch("/api/account/profile",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({expectedAccount:(await(await fetch("/api/account/me")).json()).account.accountId,game:"rr",favorite:true,nickname:"同步昵称"})});if(!r.ok)throw Error("profile update failed");});
   await a.evaluate(async()=>{const r=await fetch("/api/account/progress",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({expectedAccount:(await(await fetch("/api/account/me")).json()).account.accountId,book:{tried:{"1-1":2},done:{"1-1":{n:2,tokens:[]}}}})});if(!r.ok)throw Error("progress update failed");});
   await b.reload();await b.getByText("已登录 · sync_test",{exact:true}).waitFor();await b.getByTestId("me-name").waitFor();assert.equal(await b.getByTestId("me-name").innerText(),"同步昵称");
   const profile=await b.evaluate(async()=>await(await fetch("/api/account/me")).json());assert.ok(profile.account.favorites.includes("rr"));assert.equal(profile.account.book.tried["1-1"],2);
-  await b.goto(base+"/?game=tt");await b.locator(".tt-entry").waitFor();await b.locator(".tt-form input").first().fill("同步昵称");await b.getByRole("button",{name:"开一桌"}).click();await b.locator(".tt-now b").filter({hasText:/^1-2$/}).waitFor();await b.screenshot({path:join(out,"tt-synced-frontier.png"),fullPage:true});await b.goto(base+"/?view=me");await b.getByText("已登录 · sync_test",{exact:true}).waitFor();
+  await b.goto(base+"/?game=tt");await b.locator(".tt-entry").waitFor();await b.locator(".tt-form input").first().fill("同步昵称");await b.getByRole("button",{name:"开一桌"}).click();await b.locator(".tt-now b").filter({hasText:/^1-2$/}).waitFor();await b.screenshot({path:join(out,"tt-synced-frontier.png"),fullPage:true});
+  await b.getByTestId("tt-add-bot").click();await b.getByTestId("tt-start").click();for(let i=0;i<20;i++){if((await records(a)).some(x=>x.game==="tt"&&x.status==="active"))break;await wait(1000);}assert.ok((await records(a)).some(x=>x.game==="tt"&&x.status==="active"),"同账号另一设备看到时序迷局真实服务器记录");
+  await b.goto(base+"/?view=me");await b.getByText("已登录 · sync_test",{exact:true}).waitFor();await b.getByText("含本机旧记录",{exact:false}).waitFor();
   for(const [w,h]of [[390,844],[360,640],[844,390],[1366,768]]){await b.setViewportSize({width:w,height:h});await b.getByRole("button",{name:"账号设置"}).click();assert.equal(await b.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await b.screenshot({path:join(out,"account-"+w+"x"+h+".png"),fullPage:true});await b.getByRole("button",{name:"关闭",exact:true}).click();}
   server.kill("SIGTERM");await new Promise<void>(r=>{if(server.exitCode!==null)r();else server.once("exit",()=>r());});server=startServer();for(let i=0;i<100;i++){if(await fetch(base+"/api/health?lite=1").then(r=>r.ok,()=>false))break;await wait(200);}
   await b.reload();await b.getByText("已登录 · sync_test",{exact:true}).waitFor();const afterRestart=await b.evaluate(async()=>await(await fetch("/api/account/me")).json());assert.equal(afterRestart.account.book.tried["1-1"],2);assert.ok(afterRestart.account.favorites.includes("rr"));

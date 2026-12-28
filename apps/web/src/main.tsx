@@ -2,7 +2,7 @@ import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { UpdateBanner } from "./UpdateBanner.tsx";
 import { installAssetFallback } from "./asset-fallback.ts";
-import { initializeAccount } from "./account.ts";
+import { initializeAccount, accountPending, subscribeAccount } from "./account.ts";
 import { installNicknameBridge } from "./nickname.ts";
 import { installSeatBackup, stampNewPartyLinks } from "./party-credentials.ts";
 installSeatBackup();
@@ -14,7 +14,8 @@ const App = lazy(() => import("./App.tsx").then(m => ({ default: m.App })));
 import "./style.css";
 import "./visuals.css";
 import "./feel/feel.css";
-import { FeelToastHost } from "./feel/toast.tsx";
+import { FeelToastHost, toast } from "./feel/toast.tsx";
+window.addEventListener("account-save-failed",()=>toast("账号资料尚未同步，请确认网络连接，游戏不受影响","warn",3500));
 import { SettingsProvider } from "./Settings.tsx";
 import { CrashGuard } from "./CrashGuard.tsx";
 import type { PkmPartyLobbyControls } from "./PartyShell.tsx";
@@ -217,7 +218,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
  *   /?view=...         样稿与图鉴
  */
 installSiteSound();
-if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root")!).render(
+function mountSite(){if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root")!).render(
   <CrashGuard>
   <FeelToastHost />
   <UpdateBanner />
@@ -413,6 +414,8 @@ if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root"
     </Suspense>
   </SettingsProvider>
   </CrashGuard>,
-); }
+); }}
+// Guests never wait for account checks. A known signed-in device gets a short bounded chance to load its own nickname before the existing room auto-seat code mounts.
+if(accountPending()){let mounted=false;const finish=()=>{if(mounted)return;mounted=true;clearTimeout(timer);unsubscribe();mountSite();if(accountPending())setTimeout(()=>toast("账号仍在确认，可以先进入游戏；填写的昵称会在确认后同步","info",3500),0);};const unsubscribe=subscribeAccount(()=>{if(!accountPending())finish();});const timer=setTimeout(finish,1200);}else mountSite();
 import "./board-visuals.css";
 import "./mobile-game.css";

@@ -1,4 +1,4 @@
-import { getAccount, accountEdit, accountPending } from "./account.ts";
+import { getAccount, accountEdit, accountPending, pendingAccountId, subscribeAccount } from "./account.ts";
 /**
  * 全站统一昵称（玩家反馈 2026-12-09）：设一次，进任何游戏、派对房都自动带出。
  *
@@ -30,16 +30,20 @@ let raw: RawStorage = {
 let memory = "";
 
 const clean = (name: string) => [...name.trim()].slice(0, NICKNAME_MAX).join("");
+const HANDOFF="zl:account-name-handoff";type Handoff={id:string;name:string;at:number};let transient:Handoff|null=null,syncing=false;
+function pendingName(){try{const v=JSON.parse(sessionStorage.getItem(HANDOFF)??"null") as Handoff|null;if(v&&Date.now()-v.at<300_000&&typeof v.name==="string")return v;}catch{}return transient&&Date.now()-transient.at<300_000?transient:null;}
+function writeHandoff(value:Handoff|null){transient=value;try{if(value)sessionStorage.setItem(HANDOFF,JSON.stringify(value));else sessionStorage.removeItem(HANDOFF);}catch{}}
+function syncName(){const a=getAccount(),p=pendingName();if(!p||syncing)return;if(!a){if(!accountPending())writeHandoff(null);return;}if(p.id!==a.accountId){writeHandoff(null);return;}if(p.name===a.nickname){writeHandoff(null);return;}syncing=true;void accountEdit("profile",{nickname:p.name}).then(()=>{if(pendingName()?.at===p.at)writeHandoff(null);}).catch(()=>window.dispatchEvent(new Event("account-save-failed"))).finally(()=>{syncing=false;if(pendingName()?.at!==p.at)syncName();});}
+subscribeAccount(syncName);
 
 export function getNickname(): string {
-  const a=getAccount();if(a)return a.nickname;if(accountPending())return "";
+  const a=getAccount(),id=a?.accountId??pendingAccountId(),p=pendingName();if(id&&p?.id===id)return p.name;if(a)return a.nickname;if(accountPending())return "";
   return raw.get(NICKNAME_KEY) ?? memory;
 }
 export function setNickname(name: string) {
   const n = clean(name);
   if (!n) return; // 清空输入框不等于删除昵称
-  if(getAccount()){void accountEdit("profile",{nickname:n}).catch(()=>window.dispatchEvent(new Event("account-save-failed")));return;}
-  if(accountPending())return;
+  const id=getAccount()?.accountId??pendingAccountId();if(id){writeHandoff({id,name:n,at:Date.now()});syncName();return;}
   memory = n;
   raw.set(NICKNAME_KEY, n);
 }
@@ -81,6 +85,7 @@ export function installNicknameBridge() {
     if (this === ls && NAME_KEYS.has(key)) {
       const nick = getNickname();
       if (nick) return nick;
+      if(getAccount()||accountPending())return null;
     }
     return origGet.call(this, key);
   };

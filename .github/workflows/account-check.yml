@@ -30,6 +30,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node --import tsx scripts/verify-accounts.mts
       - run: node --import tsx scripts/verify-personal-play-history.mts
+      - run: npm run verify:lobby
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -33,18 +33,18 @@ function Shell({ code, party, tools, children, stage, root, live, sub }: { code?
   </main>;
 }
 /** 在入口填过昵称的人，进房后直接坐下，不用再填一次。 */
-const sitLater = (code: string) => { try { if (getNickname()) sessionStorage.setItem("tt-sit", code); } catch { /* 无痕模式 */ } };
-const sitNow = (code: string) => { try { if (sessionStorage.getItem("tt-sit") !== code) return false; sessionStorage.removeItem("tt-sit"); return true; } catch { return false; } };
+const sitLater=(code:string,explicit?:string)=>{try{const name=explicit?.trim()||getNickname();if(name||accountPending()){sessionStorage.setItem("tt-sit",code);sessionStorage.setItem("tt-sit-name",name);}}catch{/* no storage */}};
+const sitNow=(code:string)=>{try{if(sessionStorage.getItem("tt-sit")!==code)return "";const name=sessionStorage.getItem("tt-sit-name")||getNickname();if(!name&&accountPending())return "";sessionStorage.removeItem("tt-sit");sessionStorage.removeItem("tt-sit-name");return name;}catch{return "";}};
 const Poster = () => <div className="tt-poster" role="img" aria-label="一面打开的钟"/>;
 
 function Entry({ direct, nonce }: { direct: boolean; nonce: string }) {
   const [name, setName] = useState(getNickname() || ""), [code, setCode] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-  const go = async () => { setBusy(true); setError(""); const r = await createRoom(nonce); setBusy(false); if (r.ok) { sitLater(r.code); location.replace("/?game=tt&room=" + r.code); } else setError(r.error); };
+  const go = async () => { setBusy(true); setError(""); const r = await createRoom(nonce); setBusy(false); if (r.ok) { sitLater(r.code,name); location.replace("/?game=tt&room=" + r.code); } else setError(r.error); };
   useEffect(() => { if (direct) void go(); }, []);
   return <Shell stage="entry"><section className="tt-entry"><Poster/><div className="tt-form"><p>大家一起把牌放到钟面的六个时段，让它们从指针开始一个不比一个小。难在看了牌就不能再说话。2 到 4 人合作，44 面钟，过关进度会记着。</p>
     <label>昵称<input value={name} maxLength={NICKNAME_MAX} autoComplete="nickname" placeholder="你叫什么" onChange={e => setName(e.target.value)}/></label>
     <button type="button" className="tt-btn main" disabled={busy} onClick={() => { if (name.trim()) setNickname(name.trim()); void go(); }}>{busy ? "正在开桌…" : "开一桌"}</button>
-    <form className="tt-join" onSubmit={e => { e.preventDefault(); if (name.trim()) setNickname(name.trim()); sitLater(code); location.href = "/?game=tt&room=" + code; }}><input value={code} maxLength={4} aria-label="朋友的房号" placeholder="房号" onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}/><button className="tt-btn" disabled={code.length !== 4}>进朋友的桌</button></form>
+    <form className="tt-join" onSubmit={e => { e.preventDefault(); if (name.trim()) setNickname(name.trim()); sitLater(code,name); location.href = "/?game=tt&room=" + code; }}><input value={code} maxLength={4} aria-label="朋友的房号" placeholder="房号" onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}/><button className="tt-btn" disabled={code.length !== 4}>进朋友的桌</button></form>
     {error && <p className="tt-error" role="alert">{error}</p>}</div></section></Shell>;
 }
 
@@ -85,7 +85,8 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: TtSnapshot; me:
 function Room({ code, token }: { code: string; token?: string }) {
   const net = useTtRoom(code, token), root = useRef<HTMLElement>(null), snap = net.snap, party = !!token, [busy, setBusy] = useState(false), lock = useRef(false), [back, setBack] = useState(getNickname() || ""), [menu, setMenu] = useState(false);
   const me = snap?.players.findIndex(p => p.id === snap.mySeat) ?? -1, host = !!snap?.players[me]?.host, s = snap?.view, empty = !!snap && !s && me < 0 && !party && net.online;
-  useEffect(() => { const mine = getNickname(); if (empty && mine && sitNow(code)) void net.claim(mine).then(err => { if (err) rejectFeedback(err); }); }, [empty]);
+  const [roomCloudReady,setRoomCloudReady]=useState(accountReady);useEffect(()=>subscribeAccount(()=>setRoomCloudReady(accountReady())),[]);
+  useEffect(()=>{if(!empty)return;const mine=sitNow(code);if(mine)void net.claim(mine).then(err=>{if(err)rejectFeedback(err);});},[empty,roomCloudReady]);
   // 打完一关，每个人都把进度记在自己这里
   useEffect(() => { if (snap && me >= 0 && Object.keys(snap.book.tried).length && snap.match) saveBook(snap.book); }, [me, snap?.match, s?.step]);
   const go = async (a: TtAction) => {

@@ -54,7 +54,7 @@ export function createAccounts(file:string,publicUrl=""){
  "CREATE TABLE IF NOT EXISTS favorites(uid TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,game TEXT NOT NULL,PRIMARY KEY(uid,game));"+
  "CREATE TABLE IF NOT EXISTS recent(uid TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,game TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(uid,game));"+
  "CREATE TABLE IF NOT EXISTS history(uid TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,id TEXT NOT NULL,epoch TEXT NOT NULL,game TEXT NOT NULL,startedAt INTEGER NOT NULL,at INTEGER NOT NULL,ms INTEGER NOT NULL,status TEXT NOT NULL,verified INTEGER NOT NULL,PRIMARY KEY(uid,id,epoch));"+
- "CREATE INDEX IF NOT EXISTS history_time ON history(uid,startedAt DESC);CREATE TABLE IF NOT EXISTS progress(uid TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,book TEXT NOT NULL);");
+ "CREATE INDEX IF NOT EXISTS history_page ON history(uid,startedAt DESC,id,epoch);CREATE TABLE IF NOT EXISTS progress(uid TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,book TEXT NOT NULL);");
  const q=(sql:string)=>db.prepare(sql), byName=q("SELECT * FROM accounts WHERE username=?"),byId=q("SELECT * FROM accounts WHERE id=?"),sess=q("SELECT uid FROM sessions WHERE token=? AND expires>?");
  const sessionAccount=(header:string|undefined):string|null=>{const k=cookieToken(header);return k?(sess.get(k,Date.now()) as {uid:string}|undefined)?.uid??null:null;};
  const tx=(f:()=>void)=>{db.exec("BEGIN IMMEDIATE");try{f();db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}};
@@ -71,13 +71,13 @@ export function createAccounts(file:string,publicUrl=""){
  const record=(id:string,p:HistoryPacket,verified:number)=>{upsert.run(id,p.id,p.epoch,p.game,p.startedAt,p.at,p.ms,p.status,verified);touch.run(id,p.game==="cs"?"crime-scene":p.game,p.startedAt);};
  const pending=new Map<string,{id:string;p:HistoryPacket}>();
  function accountRecord(id:string,p:HistoryPacket){const key=id+":"+p.id+":"+p.epoch;if(pending.size<10000||pending.has(key))pending.set(key,{id,p});}
- function flushHistory(){if(!pending.size)return;tx(()=>{for(const {id,p}of pending.values())if(byId.get(id))record(id,p,1);});pending.clear();}
+ function flushHistory(){if(!pending.size)return;const batch=[...pending.entries()].slice(0,500);tx(()=>{for(const [, {id,p}]of batch)if(byId.get(id))record(id,p,1);});for(const [key]of batch)pending.delete(key);}
  async function handle(req:IncomingMessage,res:ServerResponse,path:string){
  const reply=(status:number,value:unknown)=>{res.statusCode=status;res.setHeader("content-type","application/json; charset=utf-8");res.setHeader("cache-control","no-store, private");res.setHeader("vary","Cookie");res.end(JSON.stringify(value));};
  try{
  const uid=sessionAccount(req.headers.cookie);
  if(path==="/api/account/me"&&req.method==="GET"){reply(200,{account:uid?me(uid):null});return;}
- if(path==="/api/account/history"&&req.method==="GET"){if(!uid||req.headers["x-account-id"]!==uid)fail(401,"请先登录");quota("read:"+uid,30,60_000);reply(200,{history:q("SELECT id,epoch,game,startedAt,at,ms,status,verified FROM history WHERE uid=? ORDER BY startedAt DESC LIMIT 5000").all(uid)});return;}
+ if(path==="/api/account/history"&&req.method==="GET"){if(!uid||req.headers["x-account-id"]!==uid)fail(401,"请先登录");quota("read:"+uid,80,60_000);const rawCursor=new URL(req.url??"/","http://x").searchParams.get("cursor");let cursor:null|[number,string,string]=null;if(rawCursor){try{const v=JSON.parse(rawCursor);if(!Array.isArray(v)||v.length!==3||!Number.isSafeInteger(v[0])||typeof v[1]!=="string"||!UUID.test(v[1])||typeof v[2]!=="string"||!UUID.test(v[2]))fail(400,"分页参数错误");cursor=v as [number,string,string];}catch{fail(400,"分页参数错误");}}const fields="SELECT id,epoch,game,startedAt,at,ms,status,verified FROM history WHERE uid=?";const order=" ORDER BY startedAt DESC,id,epoch LIMIT 1001";const rows=cursor?q(fields+" AND (startedAt<? OR (startedAt=? AND (id>? OR (id=? AND epoch>?))))"+order).all(uid,cursor[0],cursor[0],cursor[1],cursor[1],cursor[2]):q(fields+order).all(uid);const tail=rows[999];reply(200,{history:rows.slice(0,1000),nextCursor:rows.length>1000?JSON.stringify([tail.startedAt,tail.id,tail.epoch]):null});return;}
  if(req.method!=="POST")fail(405,"请求方式错误");if(!originOK(req,publicUrl))fail(403,"请从本站 HTTPS 页面操作");
  const data=await body(req),name=username(data.username);
  if(["/api/account/register","/api/account/login","/api/account/recover"].includes(path)){
@@ -125,5 +125,5 @@ export function createAccounts(file:string,publicUrl=""){
  fail(404,"没有这个操作");
  }catch(error){if(error instanceof HttpError)reply(error.status,{error:error.message});else{console.warn("账号请求未完成");reply(503,{error:"账号服务暂时不可用，游客仍可正常游玩"});}}
  }
- return {handle,sessionAccount,accountRecord,flushHistory,close:()=>{flushHistory();db.close();}};
+ return {handle,sessionAccount,accountRecord,flushHistory,close:()=>{while(pending.size)flushHistory();db.close();}};
 }

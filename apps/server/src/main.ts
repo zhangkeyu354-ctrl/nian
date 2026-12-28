@@ -701,6 +701,12 @@ let siteBroadcast: { text: string; until: number } | null = null;
 const deviceOf = new Map<string, Device>();
 // Once a connection was authenticated it cannot silently become a guest on revocation.
 const accountBound = new Set<string>();
+function accountFromSocket(headers:Record<string,unknown>&{cookie?:string}) {
+  if(!accounts)return null;
+  const origin=headers.origin;
+  if(typeof origin==="string")try{const u=new URL(origin);if(PUBLIC_URL?u.origin!==new URL(PUBLIC_URL).origin:u.host!==headers.host)return null;}catch{return null;}
+  return accounts.sessionAccount(headers.cookie);
+}
 /** 全站在线：设备 → 有几条连接（提示频道和游戏连接都看，有的网络只通其中一种）；关掉页面或切到后台断线的，记下离开时刻 */
 const siteNow = new Map<string, number>();
 const siteLeft = new Map<string, number>();
@@ -716,7 +722,7 @@ const siteRecent = () => {
 const noteDevice = (sock: { id: string; handshake: { address: string; headers: Record<string, unknown> & { cookie?: string } }; on(ev: "disconnect", f: () => void): unknown }) => {
   const d = deviceFromCookie(sock.handshake.headers.cookie, tokyoDay()) ?? stranger(sock.handshake.headers, sock.handshake.address);
   deviceOf.set(sock.id, d);
-  try {if(accounts?.sessionAccount(sock.handshake.headers.cookie))accountBound.add(sock.id);}catch{/* guest play continues */}
+  try {if(accountFromSocket(sock.handshake.headers))accountBound.add(sock.id);}catch{/* guest play continues */}
   siteNow.set(d.id, (siteNow.get(d.id) ?? 0) + 1);
   siteLeft.delete(d.id);
   stats.live(siteNow.size, 0);
@@ -1534,7 +1540,7 @@ setInterval(() => {
     for (const id of members) {
       const d = deviceOf.get(id), socket = sockets.get(id);
       if(socket && eligibleTableConnection(key,code,room,socket.data)) {
-        const uid=accounts?.sessionAccount(socket.handshake.headers.cookie);
+        const uid=accountFromSocket(socket.handshake.headers);
         if(uid)historyMembers.add("account:"+uid);
         else if(d&&!isStranger(d)&&!accountBound.has(socket.id))historyMembers.add(d.id);
       }
@@ -1564,7 +1570,7 @@ setInterval(() => {
   for (const socket of io.sockets.sockets.values()) {
     const code = wtStore?.statsBindingCode(socket.id), d = deviceOf.get(socket.id);
     if(!code)continue;
-    const uid=accounts?.sessionAccount(socket.handshake.headers.cookie);
+    const uid=accountFromSocket(socket.handshake.headers);
     const member=uid?"account:"+uid:(d&&!isStranger(d)&&!accountBound.has(socket.id)?d.id:null);
     if(!member)continue;
     const members=wtHistory.get(code)??new Set<string>();members.add(member);wtHistory.set(code,members);

@@ -48,6 +48,8 @@ describe("optional authenticated accounts",()=>{
  await call("import",{history:[guest,guest],book:{tried:{"1-1":2,"fake":99},done:{"1-1":{n:2,tokens:[]}}}},a.cookie);
  expect((await call("history",undefined,second.cookie)).body.history.filter((x:any)=>x.id===guest.id)).toHaveLength(1);
  expect((await call("me",undefined,second.cookie)).body.account.book).toMatchObject({tried:{"1-1":2},done:{"1-1":{n:2,tokens:[]}}});
+ for(let i=0;i<1002;i++)accounts.accountRecord(id,{...slice,id:randomUUID()});accounts.flushHistory();accounts.flushHistory();accounts.flushHistory();
+ const page1=(await call("history",undefined,second.cookie)).body;expect(page1.history).toHaveLength(1000);expect(page1.nextCursor).toBeTruthy();const page2=(await call("history?cursor="+encodeURIComponent(page1.nextCursor),undefined,second.cookie)).body;expect(page2.history.length).toBeGreaterThan(0);expect(page2.nextCursor).toBeNull();expect(new Set([...page1.history,...page2.history].map((p:any)=>p.id+":"+p.epoch)).size).toBe(page1.history.length+page2.history.length);
  const db=new DatabaseSync(file,{readOnly:true});await backup(db,join(data,"copy.sqlite"));db.close();
  accounts.close();accounts=createAccounts(file);
  expect((await call("me",undefined,second.cookie)).body.account.nickname).toBe("新昵称");
@@ -59,4 +61,5 @@ describe("optional authenticated accounts",()=>{
  const del=await call("delete",{password:"synthetic-new-password"},reset.cookie);expect(del.status).toBe(200);expect(accounts.sessionAccount(reset.cookie)).toBeNull();expect((await call("me",undefined,b.cookie)).body.account.username).toBe("test_beta");
  }finally{await new Promise<void>(r=>server.close(()=>r()));accounts.close();rmSync(data,{force:true,recursive:true});}
  },120_000);
+ it("flushes 250 account records in one bounded transaction, keeps additional rows queued",()=>{const data=mkdtempSync(join(tmpdir(),"accounts-batch-")),file=join(data,"db.sqlite"),a=createAccounts(file),db=new DatabaseSync(file);try{const insert=db.prepare("INSERT INTO accounts VALUES (?,?,?,?,?,?)");db.exec("BEGIN");for(let i=0;i<750;i++)insert.run("u"+i,"u"+i,"s","d","r","");db.exec("COMMIT");const now=Date.now(),epoch=randomUUID();for(let i=0;i<750;i++)a.accountRecord("u"+i,{id:randomUUID(),epoch,game:"rr",startedAt:now-2000,at:now,ms:1500,status:"active"});const started=performance.now();a.flushHistory();const elapsed=performance.now()-started;expect(db.prepare("SELECT count(*) AS n FROM history").get()).toMatchObject({n:500});a.flushHistory();expect(db.prepare("SELECT count(*) AS n FROM history").get()).toMatchObject({n:750});expect(elapsed).toBeLessThan(500);console.log("SQLite batch 500 rows in "+elapsed.toFixed(2)+" ms (250 rows in the second batch)");}finally{db.close();a.close();rmSync(data,{recursive:true,force:true});}});
 });
