@@ -78,12 +78,12 @@ function PartyCover({ game, wide = false, eager = false }: { game: string; wide?
   const id = g?.id ?? game;
   const versions = typeof __HALL_COVER_V__ === "object" ? __HALL_COVER_V__ : undefined;
   const key = `${id}-${wide ? "wide" : "card"}`;
-  const c = useCoverImage(key);
+  const isEager = wide || eager;
+  const c = useCoverImage(key, isEager);
   const hasCover = !versions || !!versions[key];
   const src = `/assets/hall/${key}.webp${versions?.[key] ? `?v=${versions[key]}` : ""}`;
   const title = g?.title ?? game;
   const fallback = g?.art ?? <span className="party-cover-fallback"><b>{title}</b></span>;
-  const isEager = wide || eager;
   return <span className="party-cover" style={{ background: g?.bg ?? "#312b27" }}>
     {!hasCover || c.failed ? <div className="party-cover-art">{fallback}</div> : <>
       {!c.loaded && <span className="party-cover-placeholder" aria-hidden="true"><b>{title}</b></span>}
@@ -91,7 +91,7 @@ function PartyCover({ game, wide = false, eager = false }: { game: string; wide?
         ref={c.ref}
         key={`${key}-${c.stage}`}
         className={`party-cover-img${c.loaded ? " ready" : ""}`}
-        src={coverSrcAt(src, c.stage)}
+        src={c.canLoad ? coverSrcAt(src, c.stage) : undefined}
         alt=""
         loading={isEager ? "eager" : "lazy"}
         fetchPriority={isEager ? "high" : undefined}
