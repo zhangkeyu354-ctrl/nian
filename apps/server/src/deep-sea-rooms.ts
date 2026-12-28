@@ -50,7 +50,9 @@ export function attachDeepSea(io:Server,limit:number,ttl:number){
       const r=room;
       if(!r?.game||r.connections[seat]!==socket.id||msg?.version!==r.version)return reply(false);
       if(msg.action==="again"&&seat===0&&["won","lost"].includes(r.game.phase)){
+        const prev=r.game;
         r.game=deal(r.n,shuffled(),r.practice);
+        if(prev.phase==="lost"){r.game.rescue=prev.rescue;r.game.attempt=prev.attempt+1}
       }else if(!move(r.game,seat,msg.action,typeof msg.card==="string"?msg.card:""))return reply(false);
       r.version++;reply(true);publish(r);
       if(r.game.phase==="take"){

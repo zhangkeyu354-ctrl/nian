@@ -4,8 +4,9 @@ export type Play = [number,string];
 type Mark = [string,"hi"|"lo"|"on"];
 export type Table = {
   hands: string[][]; n: Count; cap: number; turn: number;
-  phase: "draft"|"play"|"take"|"won"|"lost";
+  phase: "draft"|"vote"|"exchange"|"play"|"take"|"won"|"lost";
   objectives: [number,number][]; trick: Play[]; history: Trick[];
+  pool:number[]; direction:number; agreed:boolean[]; outgoing:string[]; rescue:boolean; attempt:number;
   signals: (Mark|null)[]; used: boolean[]; passes: number;
 };
 export const deck = [..."pygbs"].flatMap(s=>Array.from({length:s==="s"?4:9},(_,i)=>s+(i+1)));
@@ -19,8 +20,9 @@ export function deal(n:Count, cards:string[], practice=false):Table {
   if(cards.length!==40||new Set(cards).size!==40||cards.some(c=>!deck.includes(c))) throw Error("invalid deck");
   const hands=Array.from({length:n},(_,i)=>deck.filter(c=>cards.indexOf(c)%n===i));
   const cap=hands.findIndex(h=>h.includes("s4"));
-  return {hands,n,cap,turn:cap,phase:practice?"play":"draft",passes:0,
-    objectives:practice?[85,49,50,48,86].slice(0,n).map((id,i)=>[(cap+i)%n,id]):[],
+  return {hands,n,cap,turn:cap,phase:"draft",passes:0,
+    objectives:[],pool:practice?[85,49,50,48,86].slice(0,n):[85],
+    direction:0,agreed:hands.map(()=>false),outgoing:hands.map(()=>""),rescue:false,attempt:1,
     trick:[],history:[],signals:hands.map(()=>null),used:hands.map(()=>false)};
 }
 function available(t:Table,p:number){
@@ -35,10 +37,38 @@ function signal(t:Table,p:number,c:string):Mark|null {
 }
 export function move(t:Table,p:number,action:string,c:string){
   if(!t.hands[p])return false;
+  // Distress signal: pp. 14–15. Only the fact a player is ready is public.
+  if(t.phase==="vote"){
+    if(action==="cancel"){t.phase="play";t.direction=0;t.agreed.fill(false);return true}
+    if(action!=="agree"||t.agreed[p])return false;
+    t.agreed[p]=true;
+    if(t.agreed.every(Boolean)){t.phase="exchange";t.rescue=true}
+    return true;
+  }
+  if(t.phase==="exchange"){
+    if(action!=="give"||t.outgoing[p]||c[0]==="s"||!t.hands[p].includes(c))return false;
+    t.outgoing[p]=c;
+    if(t.outgoing.every(Boolean)){
+      t.hands=t.hands.map((h,i)=>{
+        const incoming=t.outgoing[(i-t.direction+t.n)%t.n];
+        return deck.filter(x=>x===incoming||(x!==t.outgoing[i]&&h.includes(x)));
+      });
+      t.outgoing.fill("");t.direction=0;t.phase="play";
+    }
+    return true;
+  }
+  if(action==="rescue"&&t.phase==="play"&&!t.history.length&&!t.trick.length&&!t.used.some(Boolean)&&!t.agreed.some(Boolean)){
+    if(c!=="left"&&c!=="right")return false;
+    t.direction=c==="left"?1:-1;t.agreed[p]=true;t.phase="vote";return true;
+  }
   if(t.phase==="draft"&&p===t.turn){
-    if(action==="pass"&&t.passes<t.n-1){t.passes++;t.turn=(p+1)%t.n;return true}
+    if(action==="pass"&&t.passes+t.pool.length+t.objectives.length<t.n){t.passes++;t.turn=(p+1)%t.n;return true}
     if(action!=="accept")return false;
-    t.objectives.push([p,85]);t.turn=t.cap;t.phase="play";return true;
+    const index=t.pool.length===1&&!c?0:t.pool.findIndex(id=>String(id)===c);
+    if(index<0)return false;
+    t.objectives.push([p,t.pool.splice(index,1)[0]]);
+    if(t.pool.length){t.turn=(p+1)%t.n;return true}
+    t.turn=t.cap;t.phase="play";return true;
   }
   if(action==="signal"){
     const mark=signal(t,p,c);
@@ -75,9 +105,12 @@ export function collect(t:Table){
 }
 // Whitelist public state. Neither the shuffled deck nor any other hand is included.
 export function view(t:Table,p:number){
-  return {n:t.n,seat:p,cap:t.cap,turn:t.turn,phase:t.phase,canPass:t.passes<t.n-1,
+  return {n:t.n,seat:p,cap:t.cap,turn:t.turn,phase:t.phase,canPass:t.passes+t.pool.length+t.objectives.length<t.n,
+    pool:t.pool.slice(),rescue:t.rescue,attempt:t.attempt,direction:t.direction,
+    canRescue:t.phase==="play"&&!t.history.length&&!t.trick.length&&!t.used.some(Boolean)&&!t.agreed.some(Boolean),
+    agreed:t.agreed.slice(),given:t.outgoing.map(Boolean),ownGift:t.outgoing[p],
     hand:t.hands[p].slice(),legal:available(t,p).slice(),
     marks:t.hands[p].flatMap(c=>{const m=signal(t,p,c);return m?[m]:[]}),
     tasks:t.objectives,status:results(t),trick:t.trick,top:t.trick.length?largest(t.trick):null,
-    done:t.history.map(h=>h.winner),signals:t.signals};
+    history:t.history,done:t.history.map(h=>h.winner),signals:t.signals};
 }

@@ -40,7 +40,15 @@ const digit = (n, col, sw = 11.5) => `<path d="${DIGIT[n]}" fill="none" stroke="
 const GLYPH = { p: c => `<circle cx="12" cy="12" r="8" fill="none" stroke="${c}" stroke-width="6"/>`, y: c => `<path d="M1 3H23L17 22L12 9L7 22Z" fill="${c}"/>`, g: c => `<path d="M12 0L23 6V18L12 24L1 18V6Z" fill="${c}"/>`, b: c => `<path d="M12 23C11 15 5 12 0 4C6 2 10 5 12 9C14 5 18 2 24 4C19 12 13 15 12 23Z" fill="${c}"/>`, s: c => `<path d="M0 16C2 11 6 11 8 11V4H16V11C20 11 23 13 24 16C23 20 19 22 14 22H8C4 22 1 20 0 16Z" fill="${c}"/>` };
 const glyph = (s, size, col) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24">${GLYPH[s](col || SUIT[s].bg)}</svg>`;
 const defs = () => `<svg width="0" height="0" style="position:absolute"><defs>${Object.keys(PAN).map(s => `<g id="pan-${s}">${PAN[s]()}</g>`).join('')}<clipPath id="chin"><path d="M-9 -9H900C909 60 914 80 910 97C898 134 820 156 640 158C480 159 390 152 330 142L240 170H-9Z"/></clipPath><g id="whale" clip-path="url(#chin)"><path d="${WHALE_TAIL}"/><path d="${WHALE_BODY}"/><path d="M372 50C380 26 402 12 424 10C416 24 418 34 426 40Z"/></g></defs></svg>`;
-const face = c => { const s = c[0], n = +c[1], S = SUIT[s]; return `<svg viewBox="0 0 100 140"><rect width="100" height="140" fill="${S.bg}"/><svg x="0" y="0" width="100" height="140" viewBox="${(n - 1) * 100} 0 100 140"><use href="#pan-${s}"/></svg><g transform="translate(7 7) scale(1.02)">${digit(n, S.num)}</g><g transform="translate(11 67) scale(.96)">${GLYPH[s](S.num)}</g></svg>`; };
+// Silhouettes are confined to the right of the rank and suit strip.
+const detail = {
+  b4:'<path fill="#fffaf0" d="M57 32q12-14 25-4l9-5-3 10 3 8-10-5q-11 5-24-4Z"/><circle fill="#12348f" cx="64" cy="31" r="2"/>',
+  b5:'<path fill="#d3e3ff" d="M59 103q9-12 22-6l11-8-3 15-11-3q-8 6-19 2M67 119q9-9 15-4l7-4v8l-7-1Z"/>',
+  g4:'<path fill="#b9f0b4" d="M58 31l9-14 14 6 6 14-17 7Z"/><path fill="#0c5642" d="M64 31l5-9 9 5 2 7-9 5Z"/>',
+  g5:'<path fill="#fffaf0" d="M57 78l10-2 5-12 5 12 12 2-10 8 3 12-10-7-10 7 4-12Z"/><circle cx="72" cy="82" r="4" fill="#2aa866"/>',
+  g6:'<path fill="#b9f0b4" d="M65 124q-11-17-5-30 12 6 10 19 0-26 20-35-1 22-16 35l17-9-10 18Z"/>'
+};
+const face = c => { const s = c[0], n = +c[1], S = SUIT[s]; return `<svg viewBox="0 0 100 140"><rect width="100" height="140" fill="${S.bg}"/><svg x="0" y="0" width="100" height="140" viewBox="${(n - 1) * 100} 0 100 140"><use href="#pan-${s}"/></svg>${detail[c]||""}<g transform="translate(7 7) scale(1.02)">${digit(n, S.num)}</g><g transform="translate(11 67) scale(.96)">${GLYPH[s](S.num)}</g></svg>`; };
 // 潜水的人。眼睛会看向正在出牌的人（--ex/--ey）
 const K = '#15191e', EY = (x, y, d = 9, r = 3.4) => `<g class="ey"><circle cx="${x - d}" cy="${y}" r="${r}" fill="${K}"/><circle cx="${x + d}" cy="${y}" r="${r}" fill="${K}"/></g>`;
 const HEAD = [
