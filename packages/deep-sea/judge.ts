@@ -28,9 +28,9 @@ export function judge(id: number, p: number, { n, cap, tricks, forecast }: Scene
 
   const collect = (cards: string[]): [State, string] => {
     const miss = cards.filter(c => !mine.includes(c));
-    if (!miss.length) return [1, "已收齐 " + cards.map(title).join("、")];
+    if (!miss.length) return [1, "已收齐" + cards.map(title).join("、")];
     const lost = miss.find(c => gone.has(c));
-    return lost ? [-1, title(lost) + " 被别人收走"] : [left ? 0 : -1, (left ? "还差 " : "没收到 ") + miss.map(title).join("、")];
+    return lost ? [-1, title(lost) + " 被别人收走"] : [left ? 0 : -1, (left ? "还差" : "没收到") + miss.map(title).join("、")];
   };
   const least = (f: (c: string) => boolean, goal: number, what: string): [State, string] => {
     const a = num(mine, f);
@@ -43,7 +43,7 @@ export function judge(id: number, p: number, { n, cap, tricks, forecast }: Scene
   /** 赢到这样的一墩就算成；could 判断剩下的牌还凑不凑得出。 */
   const once = (f: (t: typeof won[number]) => boolean, could: boolean, what: string): [State, string] => {
     const i = won.findIndex(t => t.w === p && f(t));
-    return i >= 0 ? [1, `第 ${i + 1} 墩做到了`] : [left && could ? 0 : -1, what];
+    return i >= 0 ? [1, `第 ${i + 1} 墩做到了`] : [left && could ? 0 : -1, what + (left && !could ? "，剩下的牌凑不出了" : "")];
   };
   const both = (...r: [State, string][]): [State, string] => [r.some(x => x[0] < 0) ? -1 : r.every(x => x[0] > 0) ? 1 : 0, r.map(x => x[1]).join("；")];
   const wins = (goal: number): [State, string] => [k > goal || k + left < goal ? -1 : left ? 0 : 1, `赢了 ${k} 墩，要正好 ${goal} 墩`];
@@ -84,7 +84,7 @@ export function judge(id: number, p: number, { n, cap, tricks, forecast }: Scene
     case id === 42: return exact(col("p"), 1, "粉牌");
     case id === 43: return exact(col("p"), 0, "粉牌");
     case id === 44: { const miss = [..."pygb"].filter(s => !mine.some(col(s))); return miss.length ? [miss.some(s => !rest.some(col(s))) ? -1 : 0, "还缺" + miss.map(s => NAME[s]).join("、")] : [1, "四种颜色都有了"]; }
-    case id === 45: { const a = [..."pygb"].map(s => ({ s, h: num(mine, col(s)), r: num(rest, col(s)) })), best = a.reduce((x, y) => y.h > x.h ? y : x), ok = a.some(x => x.h + x.r === 9); return [best.h === 9 ? 1 : ok ? 0 : -1, ok ? `最多的是${NAME[best.s]}，${best.h} 张` : "每种颜色都有牌被别人收走"]; }
+    case id === 45: { const a = [..."pygb"].map(s => ({ s, h: num(mine, col(s)), r: num(rest, col(s)) })), best = a.reduce((x, y) => y.h > x.h ? y : x), ok = a.some(x => x.h + x.r === 9); return [best.h === 9 ? 1 : ok ? 0 : -1, ok ? best.h ? `最多的是${NAME[best.s]}，${best.h} 张` : "还没收到牌" : "每种颜色都有牌被别人收走"]; }
     case id === 46 || id === 47: { const f = (c: string) => c[0] !== "s" && v(c) % 2 === id - 46; return once(t => t.cards.every(f), num(rest, f) >= n, id === 46 ? "还没赢到全是双数的一墩" : "还没赢到全是单数的一墩"); }
     case id >= 48 && id <= 50: {
       const ok = (x: number) => id === 48 ? x > OVER[n] : id === 49 ? x < UNDER[n] : x === 22 || x === 23, gap = (x: number) => id === 48 ? OVER[n] + 1 - x : id === 49 ? x - UNDER[n] + 1 : Math.min(Math.abs(x - 22), Math.abs(x - 23));

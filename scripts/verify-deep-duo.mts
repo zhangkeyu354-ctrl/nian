@@ -6,7 +6,7 @@ try{
  for(const p of pages){p.on('pageerror',e=>console.log(e.message));p.setDefaultTimeout(6000)}
  const h=pages[0],click=(p,t)=>p.getByText(t,{exact:true}).click()
  await h.goto(process.env.DS_URL??'http://127.0.0.1:3202/deep-sea.html')
- await click(h,'2 人');await click(h,'多任务练习')
+ await click(h,'2 人');await click(h,'练习');await click(h,'多项任务')
  await h.waitForURL(/room=/)
  for(const p of pages.slice(1)){await p.goto(h.url());await click(p,'入座')}
  await h.locator('#bar').waitFor()

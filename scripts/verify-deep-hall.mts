@@ -4,7 +4,7 @@ const browser=await chromium.launch()
 try{
  const p=await browser.newPage({viewport:{width:390,height:844}})
  p.setDefaultTimeout(8000)
- await p.goto('http://127.0.0.1:3202/')
+ await p.goto(process.env.DS_HOME??'http://127.0.0.1:3202/')
  const tile=p.getByTestId('cart-ds').first()
  await tile.scrollIntoViewIfNeeded()
  await tile.evaluate(t=>t.scrollIntoView({block:'center'}));await p.waitForTimeout(900)
