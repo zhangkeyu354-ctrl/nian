@@ -9,11 +9,27 @@ const errors:string[]=[]
 const sizes=[[390,844],[360,640],[667,375],[1366,768]]
 const pause=(ms:number)=>new Promise(r=>setTimeout(r,ms))
 const url=process.env.DS_URL??'http://127.0.0.1:3199/deep-sea.html'
+async function capture(p:import('playwright').Page,scene:string,extra=false){
+ for(const [width,height] of extra?[...sizes,[1920,1080],[844,390]]:sizes){
+  await p.setViewportSize({width,height});await pause(540)
+  const dims=await p.evaluate(()=>({
+    widths:[...document.querySelectorAll('.card:disabled')].map(e=>Math.round(e.getBoundingClientRect().width)),
+    actions:[...document.querySelectorAll('#bar button')].map(e=>[e.offsetWidth,e.offsetHeight])
+  }))
+  if(scene==='mid'||scene==='late'){
+    console.log(scene,width,dims.widths)
+    assert(dims.widths.every(w=>w>=56))
+    assert(dims.actions.every(([w,h])=>w>=40&&h>=40))
+  }
+  await assertUiShot(p,out+'4-'+width+'-'+scene+'.png')
+ }
+}
 async function room(n:number,practice:boolean){
  const pages=await Promise.all(Array.from({length:n},()=>browser.newPage({viewport:{width:390,height:844}})))
  for(const p of pages){p.setDefaultTimeout(20000);p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})}
  const h=pages[0]
  await h.goto(url)
+ if(n===4)await capture(h,'cover',true)
  if(n===5){
   await assertUiShot(h,out+'cover.png')
   await h.getByText('玩法与声音').click()
@@ -29,7 +45,7 @@ async function room(n:number,practice:boolean){
   await p.goto(h.url())
   await p.getByText('入座',{exact:true}).click()
  }
- await Promise.all(pages.map(p=>p.locator('#say').waitFor()))
+ await Promise.all(pages.map(p=>p.locator('#bar').waitFor()))
  return pages
 }
 async function compare(page:import('playwright').Page,n:number){
@@ -51,7 +67,7 @@ async function play(n:number,practice:boolean){
  const state=await current()
  let captain=pages[state.turn]
  if(practice){
-   await assertUiShot(captain,out+'draft.png')
+   if(n===4)await capture(captain,'draft');else await assertUiShot(captain,out+'draft.png')
    for(let i=0;i<n;i++){
      const t=await current(),p=pages[t.turn]
      await p.locator('[data-objective]').first().click()
@@ -107,6 +123,7 @@ async function play(n:number,practice:boolean){
   if(['lost','won'].includes(a.phase))break
   if(a.phase==='take'){await sync(a.v);continue}
   const p=pages[a.turn]
+  if(n===4&&(count===3||count===23))await capture(pages[(a.turn+1)%4],count===3?'mid':'late')
   if(n===5&&count===4)await compare(p,5)
   if(n===5&&[0,15,25].includes(count)){
    await p.setViewportSize({width:1366,height:768});await pause(990);
@@ -127,7 +144,8 @@ async function play(n:number,practice:boolean){
  assert(['lost','won'].includes(result.phase))
  for(const p of pages)await p.locator('#end').waitFor()
  await pause(2950);await assertUiShot(h,out+n+'-end.png')
- await assertUiShot(h,out+result.phase+'.png')
+ if(n!==4)await assertUiShot(h,out+result.phase+'.png')
+ if(n===4)await capture(h,'end',true)
  await h.locator('#end button').click()
  await sync(result.v)
  assert.equal((await current()).count,0)
@@ -137,6 +155,6 @@ async function play(n:number,practice:boolean){
 try{
  if(!process.env.DS_N||process.env.DS_N==="5")await play(5,true)
  if(!process.env.DS_N||process.env.DS_N==="3")await play(3,false)
- if(!process.env.DS_N||process.env.DS_N==="4")await play(4,false)
+ if(!process.env.DS_N||process.env.DS_N==="4")await play(4,true)
  assert.deepEqual(errors,[])
 }finally{await browser.close()}
