@@ -49,6 +49,7 @@ import { markAlive, resumeSaves } from "./resume.ts";
 import { runEngineClose } from "./engine-close.ts";
 import { createServer } from "node:http";
 import { AssetCdn } from "./asset-cdn.ts";
+import { htmlAssetPolicy } from "./asset-policy.ts";
 import { assetManifest } from "../../../scripts/asset-fingerprint.mjs";
 import { attachClever } from "./clever.mjs";
 import { attachParty } from "./party.ts";
@@ -616,13 +617,18 @@ const http = createServer((req, res) => {
     res.end();
     return;
   }
+  // Runtime configuration, not build-time: compressed and plain HTML use the same policy.
+  const readBody = () => {
+    const raw = readFileSync(file);
+    return file.endsWith(".html") ? htmlAssetPolicy(raw, process.env.ASSET_CDN_BASE) : raw;
+  };
   const textLike = /\.(js|mjs|css|html|json|svg|txt|webmanifest|map)$/.test(file);
   const ae = String(req.headers["accept-encoding"] ?? "");
   // brotli 比 gzip 再小约 15%～20%；结果缓存在内存里，只压一次
   if (textLike && /\bbr\b/.test(ae)) {
     let br = BR_CACHE.get(file);
     if (!br || br.etag !== etag) {
-      const raw = readFileSync(file);
+      const raw = readBody();
       br = { etag, body: brotliCompressSync(raw, { params: { [zc.BROTLI_PARAM_QUALITY]: 11, [zc.BROTLI_PARAM_SIZE_HINT]: raw.length } }) };
       BR_CACHE.set(file, br);
     }
@@ -634,7 +640,7 @@ const http = createServer((req, res) => {
   if (textLike && /\bgzip\b/.test(ae)) {
     let gz = GZIP_CACHE.get(file);
     if (!gz || gz.etag !== etag) {
-      gz = { etag, body: gzipSync(readFileSync(file), { level: 9 }) };
+      gz = { etag, body: gzipSync(readBody(), { level: 9 }) };
       GZIP_CACHE.set(file, gz);
     }
     res.setHeader("content-encoding", "gzip");
@@ -642,7 +648,7 @@ const http = createServer((req, res) => {
     res.end(gz.body);
     return;
   }
-  res.end(readFileSync(file));
+  res.end(readBody());
 });
 
 /** 素材 CDN（GitHub Pages）：内容一样的图片、音效、字体转发过去，每 5 分钟比对一次。ASSET_CDN_BASE=off 可关闭。 */

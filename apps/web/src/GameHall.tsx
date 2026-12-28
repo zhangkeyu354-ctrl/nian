@@ -283,11 +283,11 @@ function Cover(props: { g: Game; kind: "card" | "wide"; eager?: boolean }) {
 }
 function ImageCover({ g, kind, eager = false }: { g: Game; kind: "card" | "wide"; eager?: boolean }) {
   const id = `${g.id}-${kind}`;
-  const c = useCoverImage(id);
+  const isEager = kind === "wide" || eager;
+  const c = useCoverImage(id, isEager);
   const hasCover = typeof __HALL_COVER_V__ !== "object" || !!__HALL_COVER_V__[id];
   if (!hasCover && g.art) return <>{g.art}</>;
   if (c.failed) return <span className="hall-cover-fallback"><b>{g.title}</b></span>;
-  const isEager = kind === "wide" || eager;
   return (
     <>
       {!c.loaded && <span className="hall-cover-placeholder" aria-hidden="true"><b>{g.title}</b></span>}
@@ -295,7 +295,7 @@ function ImageCover({ g, kind, eager = false }: { g: Game; kind: "card" | "wide"
         ref={c.ref}
         key={`${id}-${c.stage}`}
         className={`hall-cover-img${c.loaded ? " ready" : ""}`}
-        src={coverSrcAt(coverUrl(id), c.stage)}
+        src={c.canLoad ? coverSrcAt(coverUrl(id), c.stage) : undefined}
         alt=""
         decoding="async"
         loading={isEager ? "eager" : "lazy"}
