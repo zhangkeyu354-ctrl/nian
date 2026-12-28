@@ -12,21 +12,12 @@ const hallCoverVersions = Object.fromEntries(
     .filter((f) => f.endsWith(".webp"))
     .map((f) => [f.replace(/\.webp$/, ""), createHash("sha1").update(readFileSync(`${hallDir}/${f}`)).digest("hex").slice(0, 8)]),
 );
-// 首屏封面预加载：大厅最前面 4 款游戏的封面在网页脚本下载完之前就开始下载。
-// 只在大厅首页（地址没有参数）才加，进游戏页面不浪费流量；这台设备记住要走备用线路时也不加（见 cover-loader.ts）。
-const hallSrc = readFileSync(fileURLToPath(new URL("./src/GameHall.tsx", import.meta.url)), "utf8");
-const gamesBlock = hallSrc.slice(hallSrc.indexOf("export const GAMES"));
-const firstCovers = [...gamesBlock.matchAll(/\{\s*id:\s*"([a-z0-9-]+)"/g)]
-  .map((m) => `${m[1]}-card`)
-  .filter((k) => hallCoverVersions[k])
-  .slice(0, 4)
-  .map((k) => `/assets/hall/${k}.webp?v=${hallCoverVersions[k]}`);
-const preloadHallCovers = {
-  name: "preload-hall-covers",
-  transformIndexHtml(html: string, ctx: { path: string }) {
-    if (!ctx.path.endsWith("/index.html")) return html; // 大富翁的棋盘页不用大厅封面
-    const js = `(function(){if(location.search&&location.search!=="?")return;try{var r=JSON.parse(localStorage.getItem("hall:coverRoute")||"null");if(r&&r.n>0&&Date.now()-r.t<2592e5)return}catch(e){}${JSON.stringify(firstCovers)}.forEach(function(u){var l=document.createElement("link");l.rel="preload";l.as="image";l.href=u;l.setAttribute("fetchpriority","high");document.head.appendChild(l)})})()`;
-    return html.replace("</head>", `<script>${js}</script></head>`);
+// 弱网优先下载入口代码和样式；封面由大厅挂载后按可见范围下载。
+const browserCompat: Plugin = {
+  name: "browser-compat-inline",
+  transformIndexHtml(html) {
+    const compat = readFileSync(fileURLToPath(new URL("./public/browser-compat.js", import.meta.url)), "utf8");
+    return html.replace("</head>", () => `<script>${compat}</script></head>`);
   },
 };
 // 开屏动画不等样式表：样式表放在 <head> 里时，浏览器要等它下载完才肯画第一笔，网慢时开屏迟迟不出来。
@@ -89,7 +80,7 @@ const pkmBrowserPayload: Plugin = {
 };
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
-  plugins: [tailwindcss(), preloadHallCovers, bootBeforeCss, lazyCssAfterMain, mzStamp, pkmBrowserPayload],
+  plugins: [tailwindcss(), browserCompat, bootBeforeCss, lazyCssAfterMain, mzStamp, pkmBrowserPayload],
   // 版本号：Render 构建时取提交号，本地为 local（设置页面底部显示）
   define: {
     __HALL_COVER_V__: JSON.stringify(hallCoverVersions),
@@ -114,5 +105,5 @@ export default defineConfig({
     },
   },
   // cssTarget 保持旧语法（min-height 而非 height>=），兼容 iPad 旧版 Safari
-  build: { rollupOptions: { input: { main: fileURLToPath(new URL("./index.html", import.meta.url)), "rich-town": fileURLToPath(new URL("./rich-town.html", import.meta.url)) } }, outDir: "../../dist/web", emptyOutDir: true, cssTarget: ["safari12", "chrome80"] },
+  build: { rollupOptions: { input: { main: fileURLToPath(new URL("./index.html", import.meta.url)), "rich-town": fileURLToPath(new URL("./rich-town.html", import.meta.url)) } }, outDir: "../../dist/web", emptyOutDir: true, target: ["safari14", "chrome80", "firefox79", "edge80"], cssTarget: ["safari12", "chrome80"] },
 });
