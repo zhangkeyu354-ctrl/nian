@@ -1,3 +1,4 @@
+import { saveHistoryPacket, ensureHistoryDevice } from "../personal-play-history.js";
 // Same Socket.IO server as the hall. The invitation contains only the room code.
 export async function connectRoom(titles, apply, report) {
   const main = document.querySelector("main");
@@ -222,12 +223,14 @@ export async function connectRoom(titles, apply, report) {
     stop("正在连接车站…");
     try {
       const { io } = await import("/socket.io/socket.io.esm.min.js");
+      ensureHistoryDevice();
       socket = io("/clever", { autoConnect: false });
     } catch {
       tell("暂时连不上服务器，请刷新页面重试");
       main.inert = false;
       return;
     }
+    socket.on("history:record", saveHistoryPacket);
     socket.on("room", sync);
     socket.on("disconnect", () => {
       joined = false;

@@ -667,3 +667,70 @@ html:has(.hall-with-nav) { background: #120e0b; }
 .hall2-solo-group h4 { margin: 0 0 4px; display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; font-size: 17px; color: var(--ink, #f2e8d6); }
 .hall2-solo-group h4 span { font-size: 12px; font-weight: 500; color: var(--mute); }
 .hall2-solo-group > p { margin: 0 0 12px; color: var(--mute); font-size: 13px; line-height: 1.5; }
+
+/* 个人游玩档案：沿用大厅的暖黑底、金色强调、原生点击反馈。 */
+.personal-history{min-width:0}
+.personal-history-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+.personal-history-heading h3,.personal-history-heading h4{margin:0;font-size:15px;font-weight:750;color:var(--ink);letter-spacing:.04em}
+.personal-history-heading small{font-size:12px;color:var(--mute);white-space:nowrap}
+.personal-history-overview{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:12px;background:linear-gradient(135deg,#382c20,#211c17);border:1px solid #8d6a393d;border-radius:16px;padding:17px 14px}
+.personal-history-total{display:grid;gap:6px;min-width:0}
+.personal-history-total small,.personal-history-numbers small{font-size:12px;color:#c3ad90}
+.personal-history-total strong{font-size:clamp(19px,5.7vw,29px);font-weight:850;line-height:1.22;color:#ffd38a;overflow-wrap:anywhere}
+.personal-history-numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border-left:1px solid #ffffff16;padding-left:12px;text-align:center}
+.personal-history-numbers div{display:grid;gap:4px;min-width:0}
+.personal-history-numbers b{font-size:21px;font-variant-numeric:tabular-nums}
+.personal-history-numbers small{white-space:normal;line-height:1.3}
+.personal-history-group{padding:14px 12px;margin-top:12px;border:1px solid var(--line);background:var(--panel);border-radius:14px}
+.personal-history-game{display:grid;grid-template-columns:25px minmax(0,1fr) auto;align-items:center;gap:9px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:11px 4px;color:var(--ink);text-align:left;font:inherit;cursor:pointer;min-height:58px}
+.personal-history-game.selected{background:#e8ad3920;border-radius:7px}
+.personal-history-rank{font-size:13px;font-weight:800;color:#d7ae70;font-variant-numeric:tabular-nums;text-align:center}
+.personal-history-game-main{display:grid;gap:4px;min-width:0}
+.personal-history-game-main b,.personal-history-matches b{font-size:14px;overflow-wrap:anywhere}
+.personal-history-game-main small,.personal-history-matches small{font-size:12px;color:var(--mute)}
+.personal-history-game strong,.personal-history-matches strong{font-size:13px;color:#f4c879;max-width:106px;text-align:right;overflow-wrap:anywhere}
+.personal-history-bar{height:3px;background:#fff1d210;border-radius:3px;overflow:hidden;width:100%}
+.personal-history-bar i{height:100%;display:block;background:#e7b057;border-radius:3px}
+.personal-history-select{display:flex;align-items:center;gap:12px;justify-content:space-between;color:var(--mute);font-size:13px;margin:2px 0 8px}
+.personal-history-select select{min-width:0;max-width:72%;background:#32291f;color:var(--ink);border:1px solid #ffffff20;border-radius:8px;padding:9px;font:inherit;min-height:42px}
+.personal-history-matches{padding:0;margin:0;list-style:none}
+.personal-history-matches li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:12px;align-items:center;border-top:1px solid var(--line);padding:12px 3px;min-height:54px}
+.personal-history-matches li>div{display:grid;gap:4px;min-width:0}
+.personal-history-matches li>div:last-child{justify-items:end}
+.personal-history-status{font-size:12px;color:#a99f90}
+.personal-history-status.finished{color:#99cfab}
+.personal-history-status.active{color:#f4c879}
+.personal-history-more{display:block;width:100%;min-height:44px;padding:8px;border:0;background:none;color:#f2b544;font:inherit;font-size:13px;cursor:pointer}
+.personal-history-empty{text-align:center;padding:22px 10px 11px;display:grid;justify-items:center;gap:7px;color:var(--mute)}
+.personal-history-empty span{font-size:28px;color:#eabb6b}
+.personal-history-empty b{font-size:14px;color:var(--ink)}
+.personal-history-empty p,.personal-history-note{margin:0;font-size:12px;line-height:1.65}
+.personal-history-note{margin:10px 3px 0;color:var(--mute)}
+@media(max-width:360px){.personal-history-overview{padding:14px 10px;gap:8px}.personal-history-numbers{padding-left:8px;gap:5px}.personal-history-game{grid-template-columns:20px minmax(0,1fr) auto;gap:6px}}
+.personal-history-overview{position:relative;overflow:hidden;box-shadow:inset 0 1px 0 #fff2,0 5px 15px #0004}
+.personal-history-overview::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 0 0,#d49b3c12,transparent 60%);pointer-events:none}
+.personal-history-group{box-shadow:0 3px 0 #0d0a08}
+.personal-history-game{grid-template-columns:54px minmax(0,1fr) auto;gap:10px;min-height:68px}
+.personal-history-cover{position:relative;display:grid;place-items:center;isolation:isolate;width:54px;aspect-ratio:4/3;border-radius:7px;overflow:hidden;background:#342b21;box-shadow:inset 0 0 0 1px #fff1,0 2px 5px #0005}
+.personal-history-cover>img,.personal-history-cover>svg{width:100%;height:100%;object-fit:cover}
+.personal-history-cover .hall-cover-placeholder,.personal-history-cover .hall-cover-fallback{padding:2px}
+.personal-history-cover .hall-cover-placeholder b,.personal-history-cover .hall-cover-fallback b{font-size:10px;letter-spacing:0}
+.personal-history-rank{position:absolute;left:0;bottom:0;z-index:1;background:#1e1915dc;color:#ffd38a;min-width:18px;padding:2px;font-size:11px;font-style:normal;border-top-right-radius:5px;line-height:1}
+.personal-history-matches li.personal-history-day{display:block;border:0;min-height:0;padding:9px 3px 5px;color:#c6ae8d;font-size:12px;font-weight:700;letter-spacing:.06em}
+.personal-history-matches li.personal-history-match{grid-template-columns:54px minmax(0,1fr) minmax(0,auto);gap:10px}
+.personal-history-status{border-radius:4px;padding:2px 5px;background:#ffffff08}
+.personal-history-status.finished{background:#69b38914}
+.personal-history-status.active{background:#e8b45416}
+@media(max-width:360px){.personal-history-game,.personal-history-matches li.personal-history-match{grid-template-columns:44px minmax(0,1fr) auto;gap:8px}.personal-history-cover{width:44px}.personal-history-game strong,.personal-history-matches strong{max-width:90px}}
+.personal-history-legacy{margin:14px 0 0;border:1px solid var(--line);border-radius:12px;background:#211c17;padding:0 12px;font-size:13px;color:var(--mute)}
+.personal-history-legacy summary{cursor:pointer;min-height:45px;padding:10px 0;line-height:1.5}
+.personal-history-legacy summary b{color:var(--ink);margin-left:5px}
+.personal-history-legacy summary span{display:block;font-size:12px;margin-left:15px}
+.personal-history-legacy .me-stats{margin:0 0 12px}
+.personal-history-heading h3{font-family:"PingFang SC","Noto Sans SC",system-ui,sans-serif;text-shadow:none;letter-spacing:.03em;font-weight:800;font-size:17px}
+.personal-history-heading h3::after{display:none}
+.personal-history-numbers small{font-size:12px;white-space:nowrap}
+.personal-history-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:12px;padding:4px;background:#171410;border:1px solid var(--line);border-radius:11px}
+.personal-history-tabs button{height:44px;min-width:0;border:0;border-radius:8px;background:none;color:#b6a993;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+.personal-history-tabs button[aria-pressed="true"]{background:#443420;color:#ffd38a;box-shadow:inset 0 1px 0 #ffffff17,0 2px 4px #0004}
+.personal-history-tabs+.personal-history-group{margin-top:9px}

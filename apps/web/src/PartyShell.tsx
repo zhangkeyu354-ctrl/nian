@@ -27,7 +27,6 @@ import { usePartyVoice } from "./voice/usePartyVoice.ts";
 import { publishVoiceLevels } from "./voice/levels.ts";
 import { haptic as feelHaptic, useRoomErrorToast } from "./feel/index.ts";
 import { sheetDrag } from "./feel/sheet-drag.ts";
-import { recordPlay } from "./play-log.ts";
 import "./party.css";
 declare const __HALL_COVER_V__: Record<string, string>;
 
@@ -687,8 +686,6 @@ export function PartyShell({ renderGame }: { renderGame: (game: string, credenti
     } finally { pkmLeavePending.current = false; setPkmLeaveBusy(false); }
   };
   useRoomErrorToast(error);
-  const settledGame = snapshot?.status.type === "IN_GAME" && snapshot.status.awards && entry ? snapshot.status : undefined;
-  useEffect(() => { if (settledGame) recordPlay(settledGame.game, settledGame.code); }, [settledGame?.game, settledGame?.code]);
   const briefStatus = snapshot?.status.type === "IN_GAME" ? snapshot.status : undefined;
   const readers = snapshot?.members.filter(m => m.online && briefStatus?.seatMemberIds?.includes(m.id)) ?? [];
   // Cascadia teaches in its own playing view; the lobby never blocks on a reading check.

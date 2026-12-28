@@ -1,0 +1,122 @@
+// Real browser QA: direct room + text and voice party, no production requests.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium, type Page } from "playwright";
+import { solve, type Obj } from "../packages/reflex-race/src/engine.ts";
+
+const data=mkdtempSync(join(tmpdir(),"play-history-")), port=Number(process.env.HISTORY_PORT ?? 3485), base="http://127.0.0.1:"+port;
+const out=process.env.HISTORY_SHOTS ?? "output/play-history";
+mkdirSync(out,{recursive:true});
+const server=spawn(process.execPath,["--import","tsx","apps/server/src/main.ts"],{
+  env:{...process.env,PORT:String(port),HOST:"127.0.0.1",DBD_DATA_DIR:join(data,"rooms"),STATUS_KEY:"test",ASSET_CDN_BASE:"off",FEEDBACK_GITHUB_TOKEN:"",FEEDBACK_GITHUB_REPO:""},
+  stdio:["ignore","ignore","inherit"],
+});
+const wait=(ms:number)=>new Promise(r=>setTimeout(r,ms));
+const browser=await chromium.launch({headless:true,executablePath:process.env.PW_CHROME || undefined,args:["--no-sandbox","--disable-dev-shm-usage"]});
+const errors:string[]=[];
+async function newPage(name:string,width=390,height=844) {
+  const ctx=await browser.newContext({viewport:{width,height},isMobile:width<500,hasTouch:width<500});
+  await ctx.addInitScript((n)=>{localStorage.setItem("zl:nickname",n);localStorage.setItem("party-name",n);},name);
+  const p=await ctx.newPage(); p.on("pageerror",e=>errors.push(e.message)); p.setDefaultTimeout(20_000); return p;
+}
+type Packet={id:string;game:string;ms:number;status:string};
+const records=(p:Page)=>p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith("hall:history:v1:")).map(k=>JSON.parse(localStorage.getItem(k)!))) as Promise<Packet[]>;
+const awaitRecord=(p:Page,status:string)=>p.waitForFunction(s=>Object.keys(localStorage).filter(k=>k.startsWith("hall:history:v1:")).some(k=>JSON.parse(localStorage.getItem(k)!).status===s),status,{timeout:20000});
+async function playThree(host:Page,guest:Page) {
+  let last=0;
+  for(let i=0;i<3;i++){
+    await guest.waitForFunction(n=>{const g=document.querySelector('[data-testid="rr-game"]');return g&&Number(g.getAttribute("data-card"))>n&&!!document.querySelector('[data-testid="rr-items"]');},last);
+    last=Number(await guest.getByTestId("rr-game").getAttribute("data-card"));
+    const items=await guest.locator(".rr-item").evaluateAll(rows=>rows.map(n=>({obj:Number(n.getAttribute("data-obj")),color:Number(n.getAttribute("data-color"))})));
+    const answer=solve(items as {obj:Obj;color:Obj}[]);assert.notEqual(answer,null);await guest.getByTestId("rr-btn-"+answer).click();
+  }
+  await Promise.all([host.getByTestId("rr-over").waitFor(),guest.getByTestId("rr-over").waitFor()]);
+}
+async function claim(p:Page) {
+  const b=p.getByTestId("rr-claim");
+  if(await b.isVisible()) await b.click();
+}
+async function run(mode:"ordinary"|"text"|"voice") {
+  console.log("testing",mode);
+  const host=await newPage("甲"),guest=await newPage("乙",360,640);
+  const watch=await newPage("只逛大厅"); await watch.goto(base+"/?view=me"); await watch.getByTestId("personal-history").waitFor();
+  if(mode==="ordinary"){
+    await host.goto(base+"/?game=rr");await host.getByTestId("rr-create").click();
+    await host.waitForURL(/room=/);await host.getByTestId("rr-claim").or(host.getByTestId("rr-start")).waitFor();await claim(host);
+    await guest.goto(host.url());await guest.getByTestId("rr-claim").waitFor();await claim(guest);
+  }else{
+    await host.goto(base+"/?party=new&choose=1");
+    if(mode==="voice") {
+      await host.locator(".entry-opt-voice input").check();
+      await host.getByRole("button",{name:"闭麦加入（只听）",exact:true}).click();
+    } else await host.getByRole("button",{name:"创建文字房",exact:true}).click();
+    await host.locator(".party-lobby").waitFor();
+    const code=new URL(host.url()).searchParams.get("party");
+    await guest.goto(base+"/?party="+code+"&invite=1&mode="+mode);
+    const join=guest.getByRole("button",{name:mode==="voice"?"闭麦加入（只听）":"加入文字房",exact:true});
+    await join.or(guest.locator(".party-lobby")).waitFor();
+    if(await join.isVisible()) await join.click();
+    await guest.locator(".party-lobby").waitFor();
+    if(mode==="voice") for(const p of [host,guest]){
+      const listen=p.getByRole("button",{name:"闭麦加入（只听）",exact:true});if(await listen.isVisible()) await listen.click();
+    }
+    await host.locator(".party-games button").filter({hasText:"眼疾手快"}).click();
+    await host.getByRole("button",{name:"带大家进入游戏"}).click();
+    for(const p of [host,guest])await p.getByRole("button",{name:"我看懂了",exact:true}).click();
+  }
+  await host.getByTestId("rr-start").waitFor(); await wait(2500);
+  assert.equal((await records(host)).length,0,"候场不可记");
+  await host.locator(".rr-quick button",{hasText:/^3$/}).click();
+  await host.getByTestId("rr-start").click();await guest.getByTestId("rr-game").waitFor();
+  await awaitRecord(guest,"active"); await awaitRecord(host,"active");
+  const id=(await records(guest))[0].id;
+  // Reload the live game once, retaining the current round.
+  await guest.reload();await guest.getByTestId("rr-game").waitFor();
+  await playThree(host,guest);
+  await awaitRecord(guest,"finished");await awaitRecord(host,"finished");
+  const h=await records(host),g=await records(guest);
+  assert.equal(new Set(h.map(p=>p.id)).size,1);
+  assert.equal(new Set(g.map(p=>p.id)).size,1);assert.equal(g[0].id,id);
+  assert.equal(g[0].game,"rr");assert.ok(g[0].ms>0);
+  assert.equal((await records(watch)).length,0,"其他浏览器不能收到记录");
+  await guest.goto(base+"/?view=me");await guest.getByTestId("personal-history").waitFor();
+  assert.ok((await guest.getByTestId("personal-history").innerText()).includes("已完成"));
+  await guest.screenshot({path:join(out,mode+"-360x640.png"),fullPage:true});
+  await host.goto(base+"/?view=me");await host.getByTestId("personal-history").waitFor();
+  await host.screenshot({path:join(out,mode+"-390x844.png"),fullPage:true});
+  assert.equal(await host.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await Promise.all([host.context().close(),guest.context().close(),watch.context().close()]);
+  console.log("✓",mode,"real match, refresh, one record per device, duration and privacy",JSON.stringify(g));
+}
+try {
+  for(let i=0;i<200;i++){if(await fetch(base+"/api/health?lite=1").then(r=>r.ok,()=>false))break;await wait(200);}
+  const modes = (process.env.HISTORY_MODES ?? "ordinary,text,voice").split(",") as ("ordinary"|"text"|"voice")[];
+  for(const mode of modes)await run(mode);
+  const example=await newPage("布局样张",390,844);
+  await example.goto(base+"/?view=me");await example.getByTestId("personal-history").waitFor();
+  await example.screenshot({path:join(out,"empty-390x844.png"),fullPage:true});
+  // Explicitly synthetic records to inspect a stocked archive, not evidence of games played.
+  await example.evaluate(()=>{
+    const now=Date.now(),epoch=crypto.randomUUID();
+    for(let i=0;i<9;i++){const id=crypto.randomUUID(),at=now-i*7200000,game=["hm","rt","un","ag","rr","clever"][i%6];localStorage.setItem("hall:history:v1:"+id+":"+epoch,JSON.stringify({id,epoch,game,ms:(i+2)*330000,startedAt:at-(i+2)*330000,at,status:"finished"}));}
+  });
+  await example.reload();await example.getByTestId("personal-history").waitFor();
+  for(const [w,h] of [[390,844],[360,640],[844,390],[1366,768]]) {
+    await example.setViewportSize({width:w,height:h});await example.waitForTimeout(250);
+    assert.equal(await example.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await example.screenshot({path:join(out,"synthetic-history-"+w+"x"+h+".png"),fullPage:true});
+    await example.getByRole("button",{name:"各游戏时长",exact:true}).click();
+    await example.screenshot({path:join(out,"synthetic-duration-"+w+"x"+h+".png"),fullPage:true});
+    await example.getByRole("button",{name:"历史对局",exact:true}).click();
+  }
+  await example.getByRole("button",{name:"各游戏时长",exact:true}).click();
+  await example.locator(".personal-history-game").filter({hasText:"自然和弦"}).click();
+  assert.equal(await example.getByLabel("按游戏筛选历史对局").inputValue(),"hm");
+  await example.getByLabel("按游戏筛选历史对局").selectOption("hm");
+  assert.equal(await example.locator(".personal-history-match").count(),2);
+  assert.deepEqual(errors,[]);
+  console.log("✓ empty state, four layouts, filter, no JS errors");
+}catch(e){console.error(e);process.exitCode=1;}finally{await browser.close();server.kill("SIGTERM");await new Promise<void>(r=>{if(server.exitCode!==null)r();else server.once("exit",()=>r());});rmSync(data,{recursive:true,force:true});}
