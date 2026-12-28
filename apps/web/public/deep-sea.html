@@ -187,14 +187,16 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .pic{height:21px}.pic svg{flex:none}.pic q{white-space:nowrap}.pic u{position:relative;flex:none}.pic u svg{position:absolute;inset:3px 1px}
 .pic u.ban::after{content:"";position:absolute;left:-2px;right:-2px;top:9px;height:3px;background:#c4321f;transform:rotate(-52deg);box-shadow:0 0 0 1px #fffaf0}
 .task.line span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap!important}
+@media(max-width:400px){.seat .pic{gap:1px}.seat .pic>svg{max-width:64px;height:auto}.seat .pic q{font-size:12.5px}.seat .task.line{padding-inline:3px}.seat .task.line span{font-size:12px!important;letter-spacing:-.7px!important}}
 .task.more{background:none;color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--fg);clip-path:none}
 .task .lv{position:absolute;right:7px;bottom:5px;font-style:normal;font-size:12px;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:#c4321f;color:#fff}
-.draft .task>.head{position:absolute;right:5px;top:3px;width:28px}.draft .task.held{opacity:.9;background:#dfe9e4}.draft .task.shut{opacity:.5}
+.slot .you{position:absolute;inset:0;display:grid;place-items:center;font-size:16px}.draft .task>.head{position:absolute;right:4px;bottom:3px;width:28px}.draft .held .lv{display:none}.draft .task.held{opacity:.9;background:#dfe9e4}.draft .task.shut{opacity:.5}
 .draft.choose .task.shut::after,.draft.choose .task.held::after{display:none}
 .draft .task{padding-right:22px}
 .strip.draft.many .task{width:clamp(140px,15vw,190px);min-height:64px}.strip.draft.many .task .pic{transform:scale(1.15)}
 @media(min-width:1100px){.strip.draft.many .task{width:clamp(180px,16vw,230px);min-height:86px}.strip.draft.many .task .pic{transform:scale(1.4)}.strip.draft.many .task span{font-size:17px}}
 @media(max-width:550px){.strip.draft.many{gap:4px}.strip.draft.many .task{width:calc(33.3% - 5px);min-height:56px;padding:5px 5px 4px}.strip.draft.many .task .pic{transform:none}.strip.draft.many .task span{font-size:12px;line-height:1.15}.strip.draft.many .lv{width:17px;height:17px;line-height:17px;right:3px;bottom:3px}.strip.draft.many .task:not(.chosen)::after{display:none}}
+@media(max-width:550px){.strip.draft.lots{gap:3px;padding:0}.strip.draft.lots .task{min-height:48px;padding:3px 5px}.strip.draft.lots strong{font-size:18px}.strip.draft.lots .btn{height:42px;margin:0}.strip.draft.lots p{padding:0;font-size:13px}.strip.draft.many .task>.head{width:23px}}
 @media(max-height:470px) and (orientation:landscape){.strip.draft.many .task{width:18.7%;min-height:52px;padding:4px 5px}.strip.draft.many .task .pic{transform:none}.strip.draft.many .task span{font-size:12px}}
 .count{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:100%}.count button{width:44px;height:44px;background:var(--pap);color:var(--ink);font-size:20px}.count .pick{background:#12348f;color:var(--pap)}
 #badge.late{color:#c4321f;font-weight:700}.dark #badge.late{color:#ffb3a6}#bar #badge[data-clock]{font-size:17px;font-variant-numeric:tabular-nums}
@@ -254,13 +256,17 @@ function layout() {
   // Three players can share one staggered row; reserve the centre for our own card.
   const three=n===3&&!wide;
   if(three)tw=mw=Math.min(106,(W-42)/3,(room-30)/1.4);
-  if(n===4&&!wide)tw=mw=Math.min(cw-16,Math.max(56,(room-38)/2.8));
+  // 四人小屏放不下两排时，四张牌排成一排，自己在最右
+  const tight=n===4&&!wide&&room<218;
+  if(tight)tw=mw=Math.min((W-36)/4,(room-22)/1.4);
+  else if(n===4&&!wide)tw=mw=Math.min(cw-16,Math.max(56,(room-38)/2.8));
   const slackP = wide ? 0 : Math.max(0, room - tw * 1.4 - mw * 1.4 - 30);
   const cx = c => side + cw * (c + .5);
-  L = { slim, wide, low, big, cw, hd, sn, y0, bar, tw, mw, hw, hh, foot, sayY, myY, handTop, side, cx, col, mid, seatH,
+  L = { tight, slim, wide, low, big, cw, hd, sn, y0, bar, tw, mw, hw, hh, foot, sayY, myY, handTop, side, cx, col, mid, seatH,
     seat: p => ({ x: side + cw * col(p) + (big ? 14 : 4), y: y0, w: cw - (big ? 28 : 8) }),
     spot: p => { const w = p ? tw : mw;
       if(three) return {x:W/2-w/2+(p===1?-1:p===2?1:0)*(w+10),y:top+Math.max(0,room-w*1.4-24)*(p?.21:.84),s:w/100};
+      if(tight) return {x:W/2+((p?p-1:3)-2)*(w+8)+4,y:top+Math.max(0,(room-18-w*1.4)/2),s:w/100};
       return wide ? { x: cx(col(p)) - w / 2, y: top + (room - w * 1.4) / 2, s: w / 100 } : p ? { x: cx(col(p)) - w / 2, y: top + slackP * .3, s: w / 100 } : { x: W / 2 - w / 2, y: top + tw * 1.4 + 22 + slackP * .65, s: w / 100 }; },
     home: p => p ? { x: side + cw * col(p) + (big ? 26 : 10), y: y0 + 4, s: .16 } : { x: W / 2 - 8, y: H + 10, s: .3 },
     hand: (i, m) => { const a = rows > 1 && m > per ? Math.ceil(m / 2) : m, row = i >= a ? 1 : 0, c = row ? m - a : a, j = row ? i - a : i, st = Math.min(hw + 9, Math.max(step, c > 1 ? (usable - hw) / (c - 1) : 0)), x0 = W / 2 - (hw + (c - 1) * st) / 2; return { x: x0 + j * st, y: handTop + (rows > 1 && m <= per ? rowGap : row * rowGap), s: hw / 100, z: 100 + i }; } };
@@ -321,9 +327,9 @@ function draw() {
   }
   // 桌上的牌
   const lead = g.trick[0], bst = g.trick.length ? g.top : null, my = state === 'me' && g.turn === 0, ok = my ? g.legal : [];
-  if (g.phase==='play' && !g.held && !g.trick.find(q => q[0] === 0) && !over(g) && state !== 'take') { const s = L.spot(0); add('div', 'slot', my&&!lead&&L.wide?'<div class="leadmark">'+head(seat)+'先出</div>':'', { left: px(s.x), top: px(s.y), width: px(s.s * 100), height: px(s.s * 140) }); }
+  if (g.phase==='play' && !g.held && !g.trick.find(q => q[0] === 0) && !over(g) && state !== 'take') { const s = L.spot(0); add('div', 'slot', my&&!lead&&L.wide?'<div class="leadmark">'+head(seat)+'先出</div>':L.tight?'<span class="you">你</span>':'', { left: px(s.x), top: px(s.y), width: px(s.s * 100), height: px(s.s * 140) }); }
   g.trick.forEach(([p, c], i) => { const e = cardEl(c), s = L.spot(p); e.classList.remove('off', 'sel','upper'); e.disabled = true; $('.lab', e)?.remove(); $('.tok', e)?.remove(); place(e, { ...s, z: 20 + i }, [0, -2, 1.5, -1, 2][p]); if (g.trick.length > 1 && bst[1] === c || i === 0 && g.trick.length === 1) add('div', 'tag', i === 0 ? (g.trick.length===1?'首出':'首出最大') : '现在最大', { left: px(s.x + s.s * 50), top: px(s.y + s.s * 140 - 6), zIndex: 60 }); else if (i === 0) add('div', 'tag', '首出', { left: px(s.x + s.s * 50), top: px(s.y + s.s * 140 - 6), zIndex: 60 }); });
-  if(g.n===4&&!L.wide&&W<=380){
+  if(g.n===4&&!L.wide&&W<=380&&!L.tight){
     const me=L.spot(0)
     for(const tag of ui.querySelectorAll('.tag')){
       if(parseFloat(tag.style.top)>me.y){
@@ -455,7 +461,7 @@ function draftUI(){
   task.dataset.objective=id;node.append(task);if(on)task.onclick=on;else task.disabled=true;return task
  }
  const title=t=>node.append(el('strong','',t)),line=t=>node.append(el('p','',t))
- const count=g.pool.length+tasks.length;node.classList.toggle('many',count>4)
+ const count=g.pool.length+tasks.length;node.classList.toggle('many',count>4);node.classList.toggle('lots',count>6)
  if(g.phase==='draft'){
   const who=mate?2:seat,mine=!g.turn||mate,banned=g.banned[mine?who:(seat+g.turn)%g.n]||[],free=g.pool.filter(id=>!banned.includes(id))
   node.classList.add('draft',mine?'choose':'observe')
@@ -471,7 +477,7 @@ function draftUI(){
   node.classList.add('draft','observe')
   const captain=g.alloc==='captain',mine=captain?!g.cap||g.offered:!g.turn
   title(captain?(g.offered?(g.cap?'船长问谁愿意接下全部任务':'问问谁愿意，没人接就自己拿'):g.cap?'等船长决定谁拿全部任务':'船长，全部任务由你拿吗？')
-   :mine||mate?(mate&&g.turn?'船长，托诺娅':'你')+(g.forced?'必须接下':g.need===2?'愿意和一名队友分这些任务吗？':'愿意拿下全部任务吗？'):'船长在问'+NAME[g.turn])
+   :mine||mate?(mate&&g.turn?'托诺娅':'你')+(g.forced?'必须接下':g.need===2?'愿意来分担吗？':'愿意拿下全部任务吗？'):'船长在问'+NAME[g.turn])
   g.pool.forEach(id=>tile(id,()=>{choice=choice===id?null:id;draftUI()}))
   if(choice)line(TASK[choice][2]);else if(!captain)line('只能答愿意或不愿意，别说自己有什么牌'+(g.owners.length?' · '+g.owners.map(i=>names[i]).join('、')+'已答应':''))
   if(captain){
@@ -482,7 +488,8 @@ function draftUI(){
   node.classList.add('draft','choose')
   const able=!g.owners||g.owners.includes(seat),both=mate&&able,one=g.alloc==='one',mineOrMate=p=>p===0&&able||mate&&names[(seat+p)%g.n]==='托诺娅'
   const part=p=>p!==0
-  title(g.pool.length?one?'商量一下，谁来拿下全部任务':g.owners?g.owners.map(i=>i===seat?'你':names[i]).join('和')+'来分这些任务':'商量着分，谁都可以拿':'分好了，确认就开始')
+  const idle=!g.pool.length&&g.owners?.find(i=>!tasks.some(([p])=>(seat+p)%g.n===i))
+  title(typeof idle==='number'?(idle===seat?'你':names[idle])+'还没有任务，每人至少一项':g.pool.length?one?'商量一下，谁来拿下全部任务':g.owners?g.owners.map(i=>i===seat?'你':names[i]).join('和')+'来分这些任务':'商量着分，谁都可以拿':'分好了，确认就开始')
   g.pool.forEach(id=>tile(id,able||mate?()=>{if(both){choice=choice===id?null:id;draftUI()}else send('take',String(id),!able)}:()=>{choice=id;draftUI()}))
   tasks.forEach(([p,id])=>tile(id,mineOrMate(p)?()=>send('back',String(id),part(p)):null,p).classList.add('held'))
   if(choice&&g.pool.includes(choice)){
