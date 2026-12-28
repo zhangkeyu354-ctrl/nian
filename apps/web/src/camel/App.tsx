@@ -1,3 +1,4 @@
+import {Race} from "./Race.tsx"
 import React, { useState, useEffect, useRef } from "react";
 import { io } from "socket.io-client";
 import {
@@ -63,23 +64,7 @@ export default function Camel({
   }, [party?.code, party?.token]);
   const s = room?.state,
     me = room?.me ?? 0;
-  const move = (action: Action) => (
-    <button
-      key={action}
-      disabled={!online || !s?.legal.includes(action)}
-      onClick={() => send({ kind: "play", version: s?.version, action })}
-    >
-      {action === "roll"
-        ? "掷金字塔骰 · +1"
-        : action.startsWith("tile")
-          ? action.endsWith("-1")
-            ? "海市蜃楼 −1"
-            : "绿洲 +1"
-          : action.startsWith("ticket")
-            ? (s?.tickets[+action.split(":")[1]][0] ?? "售罄")
-            : "封牌"}
-    </button>
-  );
+  if(room&&s)return <Race room={{...room,state:s}} send={send} online={online} note={note} />
   return (
     <main className="cu14">
       <article>
@@ -93,7 +78,7 @@ export default function Camel({
           <p>正在入座…</p>
         ) : !room ? (
           <section>
-            <h1>🐪 沙漠赛场</h1>
+            <h1>骆驼大赛 · 初版</h1>
             <p>2–8 人 · 预测名次，赚取最多游戏币</p>
             <input
               placeholder="你的昵称"
@@ -176,113 +161,7 @@ export default function Camel({
               "等待房主开赛"
             )}
           </section>
-        ) : (
-          <>
-            <h2>
-              {s.done
-                ? "获胜 · " +
-                  room.names
-                    .filter(
-                      (_, i) =>
-                        s.players[i].money ===
-                        Math.max(...s.players.map((p) => p.money)),
-                    )
-                    .join("、")
-                : "第 " +
-                  s.leg +
-                  " 段 · " +
-                  (s.turn === me
-                    ? "轮到你"
-                    : "等待 " + (s.turn + 1) + "号 " + room.names[s.turn])}
-            </h2>
-            <div className="custrip">
-              {s.players.map((p, i) => (
-                <div key={i}>
-                  {i + 1}号 {room.names[i]}
-                  {me === i ? "（你）" : ""} <b>◉ {p.money}</b>
-                  <br />骰 ×{p.rolls}{" "}
-                  {p.bets.map(([c, v]) => colors[c] + v).join(" ")}
-                </div>
-              ))}
-            </div>
-            <div className="cutrack">
-              {s.track.map((row, n) => {
-                if (!n || (n > 16 && !row.length)) return null;
-                const j = s.players.findIndex((p) => p.tile?.space === n);
-                return (
-                  <button
-                    key={n}
-                    aria-pressed={tile === n}
-                    disabled={!s.legal.includes(`tile:${n}:1`)}
-                    onClick={() => place(n === tile ? 0 : n)}
-                  >
-                    <small>{n > 16 ? "🏁 " + n : n}</small>
-                    {j >= 0 && (
-                      <b>
-                        {j + 1}号{s.players[j].tile!.step > 0 ? "+1" : "−1"}
-                      </b>
-                    )}
-                    {row
-                      .slice()
-                      .reverse()
-                      .map((c) => (
-                        <b style={{ background: inks[c] }} key={c}>
-                          🐪{colors[c]}
-                        </b>
-                      ))}
-                  </button>
-                );
-              })}
-            </div>
-            {!s.done && (
-              <>
-                <div className="curow">
-                  {move("roll")}
-                  <span key={s.rolled.length}>
-                    已掷{" "}
-                    {s.rolled.map(([c, v]) => colors[c] + v).join(" ") || "—"}
-                  </span>
-                </div>
-                {tile ? (
-                  <div>
-                    {tile}格 {move(`tile:${tile}:1`)}
-                    {move(`tile:${tile}:-1`)}
-                  </div>
-                ) : (
-                  <p>点亮起的空格放地形。叠在上面的骆驼领先。</p>
-                )}
-                <div className="cubets">
-                  <b>赛段</b>
-                  {colors.map((c, i) => (
-                    <b key={c} style={{ background: inks[i] }}>
-                      {c}
-                    </b>
-                  ))}
-                  <span>取票</span>
-                  {colors.map((_, i) => move(`ticket:${i}`))}
-                  <span>冠军</span>
-                  {colors.map((_, i) => move(`win:${i}`))}
-                  <span>末名</span>
-                  {colors.map((_, i) => move(`last:${i}`))}
-                </div>
-                <p>
-                  封牌 · 冠军{" "}
-                  {s.win.map((c) => (c === null ? "▣" : colors[c])).join("") ||
-                    "—"}{" "}
-                  / 末名{" "}
-                  {s.last.map((c) => (c === null ? "▣" : colors[c])).join("") ||
-                    "—"}
-                </p>
-              </>
-            )}
-            {s.log
-              .slice()
-              .reverse()
-              .map((l, i) => (
-                <div key={i}>{l}</div>
-              ))}
-          </>
-        )}
+        ) : null}
         <details>
           <summary>怎么玩</summary>
           每回合选四种行动之一。掷骰带走上方所有骆驼，得一张 1
