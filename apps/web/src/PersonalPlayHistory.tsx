@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { TapButton } from "./TapButton.tsx";
 import { haptic } from "./feel/index.ts";
-import { formatPlayTime, readMatchHistory, summarizeMatches, type MatchRecord } from "./personal-play-history.ts";
+import { getAccount, subscribeAccount, accountHistory, accountPending } from "./account.ts";
+import { readAccountMatches, formatPlayTime, readMatchHistory, summarizeMatches, type MatchRecord } from "./personal-play-history.ts";
 
 type GameInfo = { id: string; title: string };
 const STATUS: Record<MatchRecord["status"], string> = {
@@ -19,20 +20,23 @@ function dayLabel(t: number) {
 
 
 export function PersonalPlayHistory({ games, cover }: { games: GameInfo[]; cover: (id: string) => ReactNode }) {
-  const [records, setRecords] = useState(() => readMatchHistory());
+  const [account,setAccount]=useState(getAccount);const initialAccount=getAccount();
+  const [records,setRecords]=useState(()=>initialAccount||accountPending()?[]:readMatchHistory());const [cloudError,setCloudError]=useState(false),[cloudLoading,setCloudLoading]=useState(!!initialAccount||accountPending());
   const [filter, setFilter] = useState("");
   const [panel, setPanel] = useState<"matches"|"games">("matches");
   const [limit, setLimit] = useState(6);
   const [showGames, setShowGames] = useState(false);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   useEffect(() => {
-    const reload = () => setRecords(readMatchHistory());
+    let version=0,lastUser=getAccount()?.accountId??null;const reload=()=>{const a=getAccount(),user=a?.accountId??null;const now=++version;setAccount(a);if(user!==lastUser){setRecords([]);setCloudLoading(!!a||accountPending());lastUser=user;}if(!a){setRecords(accountPending()?[]:readMatchHistory());setCloudError(false);setCloudLoading(accountPending());return;}
+    if(document.hidden)return;
+    void accountHistory().then(values=>{if(now===version&&getAccount()?.accountId===user){setRecords(readAccountMatches(values));setCloudError(false);setCloudLoading(false);}}).catch(()=>{if(now===version&&getAccount()?.accountId===user){setCloudError(true);setCloudLoading(false);}});};const unsubscribe=subscribeAccount(reload);reload();
     window.addEventListener("storage", reload);
     window.addEventListener("personal-history-changed", reload);
     document.addEventListener("visibilitychange", reload);
     const t = window.setInterval(reload, 15_000);
     return () => {
-      window.removeEventListener("storage", reload);
+      version++;unsubscribe();window.removeEventListener("storage",reload);
       window.removeEventListener("personal-history-changed", reload);
       document.removeEventListener("visibilitychange", reload);
       window.clearInterval(t);
@@ -50,15 +54,16 @@ export function PersonalPlayHistory({ games, cover }: { games: GameInfo[]; cover
     {kind === "matches" ? <><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></> : <><path d="M5 19V12m7 7V5m7 14V9"/><path d="M3 20h18"/></>}
   </svg>;
   return <section className="hall2-sec personal-history" aria-label="游玩档案" data-testid="personal-history">
-    <div className="personal-history-heading"><h3>我的游戏档案</h3><small>仅本机可见 · 线上对局</small></div>
+    <div className="personal-history-heading"><h3>我的游戏档案</h3><small>{account?"仅本人可见 · 云端同步":accountPending()?"正在连接云端":"仅本机可见 · 线上对局"}</small></div>
     <div className="personal-history-overview">
-      <div className="personal-history-total"><small>累计游玩时长</small><strong>{formatPlayTime(summary.ms)}</strong></div>
+      <div className="personal-history-total"><small>累计游玩时长</small><strong>{cloudLoading||(cloudError&&!records.length)?"—":formatPlayTime(summary.ms)}</strong></div>
       <div className="personal-history-numbers">
-        <div><b>{summary.completed}</b><small>完成对局</small></div>
-        <div><b>{summary.games.length}</b><small>玩过游戏</small></div>
+        <div><b>{cloudLoading||(cloudError&&!records.length)?"—":summary.completed}</b><small>完成对局</small></div>
+        <div><b>{cloudLoading||(cloudError&&!records.length)?"—":summary.games.length}</b><small>玩过游戏</small></div>
       </div>
     </div>
-    {records.length > 0 ? <>
+    {cloudError&&<p role="alert" className="account-error">云端档案暂时无法加载，可稍后重试。</p>}
+    {cloudLoading?<p className="personal-history-note">正在加载云端档案，网络较慢时可先继续游戏。</p>:cloudError&&!records.length?<p className="personal-history-note">暂无可显示的云端数据，请稍后重试。</p>:records.length > 0 ? <>
       <div className="personal-history-tabs" role="tablist" aria-label="游玩档案视图" style={{"--history-tab": panel === "matches" ? 0 : 1} as CSSProperties}>
         <span className="personal-history-tab-indicator" aria-hidden="true" />
         {(["matches", "games"] as const).map((value,i) => <button type="button" key={value} ref={el => { tabRefs.current[i]=el; }}
@@ -95,7 +100,7 @@ export function PersonalPlayHistory({ games, cover }: { games: GameInfo[]; cover
                 <li className="personal-history-day">{dayLabel(r.startedAt)}</li>}
               <li className="personal-history-match" style={{"--row-delay":Math.min(i,5)*25+"ms"} as CSSProperties}>
                 <span className="personal-history-cover" aria-hidden="true">{cover(r.game)}</span>
-                <div><b>{name(r.game)}</b><small><time dateTime={new Date(r.startedAt).toISOString()}>{dateLabel(r.startedAt)} 开始</time></small></div>
+                <div><b>{name(r.game)}</b><small><time dateTime={new Date(r.startedAt).toISOString()}>{dateLabel(r.startedAt)} 开始</time>{r.imported?" · 含本机旧记录":""}</small></div>
                 <div><strong>{formatPlayTime(r.ms)}</strong><span className={"personal-history-status " + r.status}>{STATUS[r.status]}</span></div>
               </li>
             </Fragment>)}
@@ -103,6 +108,6 @@ export function PersonalPlayHistory({ games, cover }: { games: GameInfo[]; cover
         {results.length > limit && <TapButton className="personal-history-more tap" onClick={() => {haptic("tap");setLimit(n => n + 20);}}>查看更多对局（剩余 {results.length-limit} 条）<span aria-hidden="true" className="history-chevron"/></TapButton>}
       </div>}
     </> : <div className="personal-history-empty"><span aria-hidden="true">◷</span><b>你的游玩故事，从下一局开始</b><p>完成或参加一局线上游戏后，会在这里自动留下记录。</p></div>}
-    <p className="personal-history-note">记录从本功能启用后开始。同一浏览器重连不会重复记局；等待开局、断开连接及牌桌连续 10 分钟无操作不计时。时间为估算，不代表持续操作时长。独立离线/本地同屏模式不计入。换设备或清除浏览器数据不会同步，旧版统计无法补齐逐局时间。</p>
+    <p className="personal-history-note">记录从本功能启用后开始。同一浏览器重连不会重复记局；等待开局、断开连接及牌桌连续 10 分钟无操作不计时。时间为估算，不代表持续操作时长。独立离线/本地同屏模式不计入。{account?"本账号跨设备同步，主动合并的旧记录为估算；旧版统计无法补齐逐局时间。":"换设备或清除浏览器数据不会同步，旧版统计无法补齐逐局时间。"}</p>
   </section>;
 }

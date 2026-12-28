@@ -226,7 +226,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
  <p>14、15、16、26 关可以选限时：分完任务由船长开始计时，时间到了还没完成就算失败。</p>
  <h3>看懂任务图</h3><p>一排小格是整局的每一墩：橙色要赢，叉不能赢，点随意。柱子比的是赢墩数，橙色是你。划掉的牌不能收。点任务看完整说明和现在的进度。</p>
  <p>规则依据英文规则书和航海日志。任务条件和难度取自第三方整理的对照表，不是官方确认，发现不对请告诉我们。</p>
-</dialog><aside hidden id="status"></aside><script src="/socket.io/socket.io.js"></script><script src="/deep-sea-art.js"></script><script src="/deep-sea-tasks.js"></script><script>
+</dialog><aside hidden id="status"></aside><script src="/browser-compat.js?v=d14ff5e9"></script><script src="/socket.io/socket.io.js"></script><script src="/deep-sea-art.js"></script><script src="/deep-sea-tasks.js"></script><script>
 const Q = new URLSearchParams(location.search), $ = (s, r = document) => r.querySelector(s), ui = $('#ui'), CALM = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 const names=['小满','阿岚','老周','南星','阿遥'];
@@ -456,7 +456,51 @@ function pickMission(at,start){
  for(let m=1;m<=32;m++){const b=el('button',done.includes(m)?'done':'',String(m));b.onclick=()=>show(m);grid.append(b)}
  sheet('航海日志',[grid,info,foot]);show(at)
 }
-const progress=n=>{try{return JSON.parse(localStorage.getItem('ds-log-'+n))||{at:1,done:[]}}catch{return {at:1,done:[]}}}
+// Private personal navigation log only. Seat keys, room recovery codes and shared party saves stay local.
+const emptyLog=()=>({at:1,done:[]});
+const guestProgress=n=>{try{const x=JSON.parse(localStorage.getItem('ds-log-'+n));if(!x||!Number.isInteger(x.at)||x.at<1||x.at>32||!Array.isArray(x.done))return emptyLog();return {at:x.at,done:[...new Set(x.done.filter(m=>Number.isInteger(m)&&m>=1&&m<=32))].sort((a,b)=>a-b)}}catch{return emptyLog()}};
+let dsHint=null,dsAccount=null,dsOwner,dsReading=null,dsSending=false,dsQueue=[],dsLast='',dsGeneration=0;
+try{dsHint=localStorage.getItem('zl:account-presence')}catch{}
+const applyLog=(old,m,won)=>({at:won?Math.min(32,m+1):m,done:won?[...new Set([...old.done,m])].sort((a,b)=>a-b):old.done.slice()});
+function progress(n){
+ if(dsOwner===null||dsOwner===undefined&&!dsAccount&&!dsHint)return guestProgress(n);
+ const id=dsOwner!==undefined?dsOwner:dsAccount?.accountId||dsHint;
+ let p=dsAccount?.accountId===id?dsAccount.deepSea?.[n]||emptyLog():emptyLog();
+ if(dsOwner===id)for(const item of dsQueue)if(item.n===n)p=applyLog(p,item.mission,item.won);
+ return p;
+}
+async function refreshDsAccount(){
+ if(dsReading)return dsReading;const generation=dsGeneration;
+ dsReading=(async()=>{try{
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),1200);
+  const r=await fetch('/api/account/me',{credentials:'same-origin',cache:'no-store',signal:ctl.signal});clearTimeout(timer);
+  if(!r.ok)return;
+  const a=(await r.json()).account??null;if(generation!==dsGeneration)return;dsAccount=a;dsHint=a?.accountId??null;
+  try{if(dsHint)localStorage.setItem('zl:account-presence',dsHint);else localStorage.removeItem('zl:account-presence')}catch{}
+  if(dsOwner&&dsOwner!==dsHint&&dsQueue.length){dsQueue=[];notice('账号已切换，原账号航海日志未同步')}
+  void flushDsProgress();
+ }catch{/* unavailable: don't mix unknown account with shared-device guest data */}})().finally(()=>{dsReading=null;if(generation!==dsGeneration)void refreshDsAccount()});
+ return dsReading;
+}
+async function flushDsProgress(){
+ if(dsSending||!dsOwner||dsAccount?.accountId!==dsOwner)return;
+ dsSending=true;
+ try{while(dsQueue.length&&dsAccount?.accountId===dsOwner){
+  const item=dsQueue[0],r=await fetch('/api/account/progress',{method:'POST',credentials:'same-origin',cache:'no-store',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedAccount:dsOwner,deepSea:item})});
+  if(!r.ok)throw Error('sync');const next=(await r.json()).account;
+  if(next?.accountId!==dsOwner)break;dsAccount=next;dsQueue.shift();
+ }}catch{notice('航海日志暂未同步，联网后会再试')}finally{dsSending=false}
+}
+function saveDsProgress(n,m,won){
+ if(dsOwner===null){try{localStorage.setItem('ds-log-'+n,JSON.stringify(applyLog(guestProgress(n),m,won)))}catch{}return}
+ if(!dsOwner)return;
+ const signature=n+':'+m+':'+won;if(dsLast===signature)return;dsLast=signature;
+ if(dsQueue.length<128)dsQueue.push({n,mission:m,won,playedAt:Date.now()});
+ if(dsAccount?.accountId===dsOwner)void flushDsProgress();else if(dsHint===dsOwner)void refreshDsAccount();
+}
+if(dsHint)void refreshDsAccount();else setTimeout(()=>void refreshDsAccount(),1000);
+addEventListener('storage',e=>{if(e.key==='zl:account-change'){dsGeneration++;dsAccount=null;try{dsHint=localStorage.getItem('zl:account-presence')}catch{}void refreshDsAccount()}});
+addEventListener('online',()=>void refreshDsAccount());document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(dsHint||dsOwner))void refreshDsAccount()});
 function draftUI(){
  const {node,adjust,btn}=strip(),cap=NAME[g.cap],mate=!!g.partner?.controls
  const tile=(id,on,owner)=>{
@@ -605,6 +649,7 @@ let picked=4,swapOn=false;
 // 关掉网页再打开也能坐回原位
 function savedKey(){try{return sessionStorage.getItem('ds:'+code)||localStorage.getItem('ds:'+code)||undefined}catch{}}
 function enter(n,practice=false,mission,timed=false){
+ if(dsOwner===undefined)dsOwner=dsAccount?.accountId||dsHint||null;
  entry={n,practice,mission,timed,swap:n===2&&swapOn};socket.connect()
 }
 socket.on('connect',()=>{
@@ -693,8 +738,7 @@ socket.on('table',data=>{
  if(!TASK[1]||setTasks.n!==d.n){setTasks(d.n);setTasks.n=d.n}
  clockEnd=data.left!==null&&data.left!==undefined?performance.now()+data.left:0
  if(d.mission&&!party){
-  const o=progress(data.n);if(d.phase==='won'&&!o.done.includes(d.mission))o.done.push(d.mission)
-  o.at=d.phase==='won'?Math.min(32,d.mission+1):d.mission;try{localStorage.setItem('ds-log-'+data.n,JSON.stringify(o))}catch{}
+  saveDsProgress(data.n,d.mission,d.phase==='won')
  }
  tasks=d.tasks.map(([p,id])=>[rel(p),id])
  sonar=NAME.map((_,i)=>d.signals[(i+seat)%d.n])
@@ -743,7 +787,8 @@ if(party){
  })
 }else if(code&&savedKey())enter()
 else if(code)gate('深海任务','加入这张牌桌',[['入座',()=>enter()]])
-else gate('深海任务','选择联机人数',[2,3,4,5].map(n=>[n+' 人',()=>{
+else gate('深海任务','选择联机人数',[2,3,4,5].map(n=>[n+' 人',async()=>{
+ if(dsHint&&!dsAccount)await refreshDsAccount();
  picked=n;const {at,done}=progress(n)
  gate(n+' 人联机',n===2?'船长代管第三席托诺娅。':done.length?'航海日志已过 '+done.length+' / 32 关':'一起打通 32 关航海日志，或先练一局',[
   [at>1?'继续第 '+at+' 关':'从第 1 关开始',()=>timedOption(at)?pickMission(at,(m,t)=>enter(n,false,m,t)):enter(n,false,at)],
