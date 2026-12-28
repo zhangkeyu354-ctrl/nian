@@ -47,7 +47,7 @@ jobs:
           crawl('apps/web/src');crawl('apps/web/public');
           JS
       - run: npm run typecheck
-      - run: npx vitest run apps/server/test/accounts.test.ts apps/server/test/personal-play-history.test.ts apps/web/test/personal-play-history.test.ts apps/web/test/nickname.test.ts apps/web/test/account-progress.test.ts
+      - run: npx vitest run apps/server/test/accounts.test.ts apps/server/test/personal-play-history.test.ts apps/web/test/personal-play-history.test.ts apps/web/test/nickname.test.ts apps/web/test/account-progress.test.ts apps/web/test/play-log.test.ts apps/web/test/account-play-log.test.ts
       - run: npm run build
         id: built
       - run: npx playwright install --with-deps chromium

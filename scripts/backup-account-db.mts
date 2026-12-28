@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, renameSync, linkSync, rmSync, exists
 import { dirname, resolve, join } from "node:path";
 const args=process.argv.slice(2),mode=args[0]?.startsWith("--")?args.shift():"--snapshot";
 const [source,destination]=args;
-const tables=["accounts","sessions","favorites","recent","history","history_revision","progress","deep_sea_progress"];
+const tables=["accounts","sessions","favorites","recent","history","history_revision","progress","deep_sea_progress","ca_scenario_progress"];
 function check(file:string,expectNoSessions=false){
  const db=new DatabaseSync(file,{readOnly:true});
  try{

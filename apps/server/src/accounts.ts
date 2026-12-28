@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { cleanBook, emptyBook, mergeBook } from "../../../packages/take-time/src/protocol.ts";
 import { TOKEN_IDS } from "../../../packages/take-time/src/engine.ts";
+import { CA_SCENARIOS } from "../../../packages/shared/src/ca/scenario-catalog.ts";
 import type { HistoryPacket } from "./personal-play-history.ts";
 
 const COOKIE="__Host-zl_account", AGE=30*86400_000, USER=/^[a-z0-9][a-z0-9_]{3,23}$/, GAME=/^[a-z][a-z0-9-]{0,31}$/, UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -54,7 +55,7 @@ export function createAccounts(file:string,publicUrl=""){
  "CREATE TABLE IF NOT EXISTS favorites(uid TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,game TEXT NOT NULL,PRIMARY KEY(uid,game));"+
  "CREATE TABLE IF NOT EXISTS recent(uid TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,game TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(uid,game));"+
  "CREATE TABLE IF NOT EXISTS history(uid TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,id TEXT NOT NULL,epoch TEXT NOT NULL,game TEXT NOT NULL,startedAt INTEGER NOT NULL,at INTEGER NOT NULL,ms INTEGER NOT NULL,status TEXT NOT NULL,verified INTEGER NOT NULL,PRIMARY KEY(uid,id,epoch));"+
- "CREATE INDEX IF NOT EXISTS history_page ON history(uid,startedAt DESC,id,epoch);CREATE TABLE IF NOT EXISTS history_revision(uid TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, rev INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS progress(uid TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,book TEXT NOT NULL);CREATE TABLE IF NOT EXISTS deep_sea_progress(uid TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,n INTEGER NOT NULL CHECK(n BETWEEN 2 AND 5),at INTEGER NOT NULL CHECK(at BETWEEN 1 AND 32),done TEXT NOT NULL,updated_at INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(uid,n));");
+ "CREATE INDEX IF NOT EXISTS history_page ON history(uid,startedAt DESC,id,epoch);CREATE TABLE IF NOT EXISTS history_revision(uid TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, rev INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS progress(uid TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,book TEXT NOT NULL);CREATE TABLE IF NOT EXISTS deep_sea_progress(uid TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,n INTEGER NOT NULL CHECK(n BETWEEN 2 AND 5),at INTEGER NOT NULL CHECK(at BETWEEN 1 AND 32),done TEXT NOT NULL,updated_at INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(uid,n));CREATE TABLE IF NOT EXISTS ca_scenario_progress(uid TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,scenario TEXT NOT NULL,points REAL NOT NULL,passed INTEGER NOT NULL CHECK(passed IN(0,1)),PRIMARY KEY(uid,scenario));");
  const q=(sql:string)=>db.prepare(sql), byName=q("SELECT * FROM accounts WHERE username=?"),byId=q("SELECT * FROM accounts WHERE id=?"),sess=q("SELECT uid FROM sessions WHERE token=? AND expires>?");
  const sessionAccount=(header:string|undefined):string|null=>{const k=cookieToken(header);return k?(sess.get(k,Date.now()) as {uid:string}|undefined)?.uid??null:null;};
  const tx=(f:()=>void)=>{db.exec("BEGIN IMMEDIATE");try{f();db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}};
@@ -73,7 +74,14 @@ export function createAccounts(file:string,publicUrl=""){
  const unionDone=(a:number[],b:number[])=>[...new Set([...a,...b])].sort((x,y)=>x-y);
  function importDs(id:string,raw:unknown){const logs=object(raw),old=deepSea(id);for(const n of [2,3,4,5]){const v=cleanDeepSea(logs[String(n)]);if(v)putDs(id,n,{at:old[String(n)]?.at??v.at,done:unionDone(old[String(n)]?.done??[],v.done)},Number(dsRow(id,n)?.updated_at??0));}}
  function recordDs(id:string,v:unknown){const r=object(v),n=r.n,m=r.mission;if(typeof n!=="number"||![2,3,4,5].includes(n)||typeof m!=="number"||!Number.isInteger(m)||m<1||m>32||typeof r.won!=="boolean")fail(400,"航海日志进度格式错误");const old=dsRow(id,n),now=Date.now(),played=typeof r.playedAt==="number"&&Number.isSafeInteger(r.playedAt)&&r.playedAt>0?Math.min(now,r.playedAt):now,previous=Number(old?.updated_at??0);putDs(id,n,{at:played>=previous||!old?(r.won?Math.min(32,m+1):m):Number(old.at),done:unionDone(old?JSON.parse(String(old.done)):[],r.won?[m]:[])},Math.max(previous,played));}
- function me(id:string){const a=byId.get(id) as A|undefined;return a?{accountId:a.id,username:a.username,nickname:a.nickname,favorites:q("SELECT game FROM favorites WHERE uid=? ORDER BY game").all(id).map(x=>x.game),recent:q("SELECT game FROM recent WHERE uid=? ORDER BY at DESC,game LIMIT 4").all(id).map(x=>x.game),book:book(id),deepSea:deepSea(id)}:null;}
+
+ const caIds=new Set<string>(CA_SCENARIOS.map(x=>x.id));
+ function cleanCa(v:unknown):{points:number;passed:boolean}|null{const r=object(v);return typeof r.points==="number"&&Number.isFinite(r.points)&&r.points>=0&&r.points<=10000&&typeof r.passed==="boolean"?{points:r.points,passed:r.passed}:null;}
+ function caScenarios(id:string){return Object.fromEntries(q("SELECT scenario,points,passed FROM ca_scenario_progress WHERE uid=?").all(id).map(r=>[String(r.scenario),{points:Number(r.points),passed:!!r.passed}]));}
+ const putCa=(id:string,key:string,value:{points:number;passed:boolean})=>q("INSERT INTO ca_scenario_progress VALUES(?,?,?,?) ON CONFLICT(uid,scenario) DO UPDATE SET points=max(points,excluded.points),passed=max(passed,excluded.passed)").run(id,key,value.points,Number(value.passed));
+ function importCa(id:string,raw:unknown){const records=object(raw);for(const key of caIds){const value=cleanCa(records[key]);if(value)putCa(id,key,value);}}
+ function recordCa(id:string,raw:unknown){const r=object(raw),value=cleanCa(r);if(typeof r.id!=="string"||!caIds.has(r.id)||!value)fail(400,"剧本成绩格式错误");putCa(id,r.id,value);}
+ function me(id:string){const a=byId.get(id) as A|undefined;return a?{accountId:a.id,username:a.username,nickname:a.nickname,favorites:q("SELECT game FROM favorites WHERE uid=? ORDER BY game").all(id).map(x=>x.game),recent:q("SELECT game FROM recent WHERE uid=? ORDER BY at DESC,game LIMIT 4").all(id).map(x=>x.game),book:book(id),deepSea:deepSea(id),caScenarios:caScenarios(id)}:null;}
  const upsert=q("INSERT INTO history VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(uid,id,epoch) DO UPDATE SET game=CASE WHEN excluded.verified>verified THEN excluded.game ELSE game END,startedAt=CASE WHEN excluded.verified>verified THEN excluded.startedAt ELSE startedAt END,at=CASE WHEN verified>excluded.verified THEN at WHEN excluded.verified>verified THEN excluded.at ELSE max(at,excluded.at) END,ms=CASE WHEN verified>excluded.verified THEN ms WHEN excluded.verified>verified THEN excluded.ms ELSE max(ms,excluded.ms) END,status=CASE WHEN verified>excluded.verified THEN status WHEN excluded.verified>verified THEN excluded.status WHEN status='finished' THEN status WHEN excluded.at>=at THEN excluded.status ELSE status END,verified=max(verified,excluded.verified)");
  const touch=q("INSERT INTO recent VALUES(?,?,?) ON CONFLICT(uid,game) DO UPDATE SET at=max(at,excluded.at)");
  const fav=q("INSERT OR IGNORE INTO favorites SELECT ?,? WHERE(SELECT count(*) FROM favorites WHERE uid=?)<250");
@@ -125,12 +133,12 @@ export function createAccounts(file:string,publicUrl=""){
  if(typeof data.game==="string"&&GAME.test(data.game)){if(data.favorite===true)fav.run(uid,data.game,uid);if(data.favorite===false)q("DELETE FROM favorites WHERE uid=? AND game=?").run(uid,data.game);if(data.recent===true)touch.run(uid,data.game,Date.now());}
  reply(200,{account:me(uid)});return;
  }
- if(path==="/api/account/progress"){tx(()=>{if(data.book!==undefined)saveBook(uid,data.book);if(data.deepSea!==undefined)recordDs(uid,data.deepSea);});reply(200,{account:me(uid)});return;}
+ if(path==="/api/account/progress"){tx(()=>{if(data.book!==undefined)saveBook(uid,data.book);if(data.deepSea!==undefined)recordDs(uid,data.deepSea);if(data.cascadia!==undefined)recordCa(uid,data.cascadia);});reply(200,{account:me(uid)});return;}
  if(path==="/api/account/import"){
  const packets=Array.isArray(data.history)?data.history.filter(validPacket).slice(0,1500):[],favs=Array.isArray(data.favorites)?data.favorites.filter((g):g is string=>typeof g==="string"&&GAME.test(g)).slice(0,200):[];
  const n=Number(q("SELECT count(*) AS n FROM history WHERE uid=? AND verified=0").get(uid)?.n??0);
  // Untrusted browser history never overrides authenticated server slices, except by presenting a separate private estimate.
- tx(()=>{for(const p of packets.slice(0,Math.max(0,5000-n)))record(uid,p,0);for(const g of favs)fav.run(uid,g,uid);if(data.book)saveBook(uid,data.book);if(data.deepSea)importDs(uid,data.deepSea);});
+ tx(()=>{for(const p of packets.slice(0,Math.max(0,5000-n)))record(uid,p,0);for(const g of favs)fav.run(uid,g,uid);if(data.book)saveBook(uid,data.book);if(data.deepSea)importDs(uid,data.deepSea);if(data.cascadia)importCa(uid,data.cascadia);});
  reply(200,{account:me(uid)});return;
  }
  fail(404,"没有这个操作");

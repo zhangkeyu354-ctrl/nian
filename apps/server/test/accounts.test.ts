@@ -55,6 +55,9 @@ describe("optional authenticated accounts",()=>{
  expect((await call("progress",{deepSea:{n:3,mission:2,won:false}},a.cookie)).body.account.deepSea["3"]).toEqual({at:2,done:[1,2,3,4]});
  expect((await call("progress",{deepSea:{n:3,mission:6,won:true,playedAt:1}},a.cookie)).body.account.deepSea["3"]).toEqual({at:2,done:[1,2,3,4,6]});
  expect((await call("progress",{deepSea:{n:6,mission:33,won:true}},a.cookie)).status).toBe(400);expect((await call("me",undefined,b.cookie)).body.account.deepSea).toEqual({});
+ await call("import",{cascadia:{"base-1":{points:82,passed:true},"landmarks-1":{points:90,passed:false},"fake":{points:999,passed:true}}},a.cookie);
+ expect((await call("progress",{cascadia:{id:"base-1",points:95,passed:false}},a.cookie)).body.account.caScenarios).toMatchObject({"base-1":{points:95,passed:true},"landmarks-1":{points:90,passed:false}});
+ await call("progress",{cascadia:{id:"base-1",points:60,passed:true}},second.cookie);expect((await call("me",undefined,a.cookie)).body.account.caScenarios["base-1"]).toEqual({points:95,passed:true});expect((await call("progress",{cascadia:{id:"fake",points:100,passed:true}},a.cookie)).status).toBe(400);expect((await call("me",undefined,b.cookie)).body.account.caScenarios).toEqual({});
  for(let i=0;i<1002;i++)accounts.accountRecord(id,{...slice,id:randomUUID()});accounts.flushHistory();accounts.flushHistory();accounts.flushHistory();
  const page1=(await call("history",undefined,second.cookie)).body;expect(page1.history).toHaveLength(1000);expect(page1.nextCursor).toBeTruthy();const page2=(await call("history?cursor="+encodeURIComponent(page1.nextCursor),undefined,second.cookie)).body;expect(page2.history.length).toBeGreaterThan(0);expect(page2.nextCursor).toBeNull();expect(new Set([...page1.history,...page2.history].map((p:any)=>p.id+":"+p.epoch)).size).toBe(page1.history.length+page2.history.length);
  const db=new DatabaseSync(file,{readOnly:true});await backup(db,join(data,"native-copy.sqlite"));db.close();
@@ -62,7 +65,7 @@ describe("optional authenticated accounts",()=>{
  execFileSync(process.execPath,["--import","tsx",script,file,copy]);execFileSync(process.execPath,["--import","tsx",script,"--check",copy]);execFileSync(process.execPath,["--import","tsx",script,"--restore-copy",copy,prepared]);
  if(process.platform!=="win32"){expect(statSync(copy).mode&0o777).toBe(0o600);expect(statSync(prepared).mode&0o777).toBe(0o600);}
  const sanitized=createAccounts(prepared);expect(sanitized.sessionAccount(second.cookie)).toBeNull();sanitized.close();
- const preserved=new DatabaseSync(prepared,{readOnly:true});expect(preserved.prepare("SELECT at FROM deep_sea_progress WHERE uid=? AND n=3").get(id)).toMatchObject({at:2});preserved.close();
+ const preserved=new DatabaseSync(prepared,{readOnly:true});expect(preserved.prepare("SELECT at FROM deep_sea_progress WHERE uid=? AND n=3").get(id)).toMatchObject({at:2});expect(preserved.prepare("SELECT points,passed FROM ca_scenario_progress WHERE uid=? AND scenario='base-1'").get(id)).toMatchObject({points:95,passed:1});preserved.close();
  expect(()=>execFileSync(process.execPath,["--import","tsx",script,"--restore-copy",copy,prepared],{stdio:"ignore"})).toThrow();
  accounts.close();accounts=createAccounts(file);
  expect((await call("me",undefined,second.cookie)).body.account.nickname).toBe("新昵称");
