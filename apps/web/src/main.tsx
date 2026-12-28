@@ -178,7 +178,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "md": return <MiaoDian {...credentials} />;
     case "hw": return <HuaWuYu {...credentials} />;
     case "ww": return <WitsWagers {...credentials} />;
-    case "camel": return <iframe title="骆驼大赛" key={credentials.code} src="/camel.html?party=1" style={{width:"100%",height:"100dvh",display:"block",border:0}} onLoad={e=>e.currentTarget.contentWindow?.postMessage({camel:credentials},location.origin)} />;
+    case "camel": return <iframe title="骆驼大赛" key={credentials.code} src="/camel.html?party=1" style={{width:"100%",height:"100%",display:"block",border:0}} onLoad={e=>e.currentTarget.contentWindow?.postMessage({camel:credentials},location.origin)} />;
     case "tc": return <Tucano {...credentials} />;
     case "hm": return <Suspense fallback={null}><Harmonies {...credentials} /></Suspense>;
     case "az": return <Suspense fallback={null}><Azul {...credentials} /></Suspense>;

@@ -120,9 +120,8 @@ export function attachCamel(
           }
         } else if (
           m.kind === "start" &&
-          i === 0 &&
-          !r.party &&
-          (!r.state || r.state.done) &&
+          // 派对里房主会换人，谁在座都能开；自己开的桌由开桌的人开
+          (r.party ? !r.state : i === 0 && (!r.state || r.state.done)) &&
           m.count === r.names.length
         ) {
           r.state = start(r.names.length, m.first, randomInt);
