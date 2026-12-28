@@ -52,3 +52,14 @@ it("少的那一色可以是零（95、96），两色相等必须各有至少一
   expect(judge(95, 0, { n: 4, cap: 1, tricks })[0]).toBe(1); expect(judge(95, 1, { n: 4, cap: 1, tricks })[0]).toBe(-1);
   expect(judge(92, 0, { n: 4, cap: 1, tricks: [] })[0]).toBe(0);
 });
+// 站长 2026-12-28 给的《边界测试.csv》，去掉重复的 2 条全跑
+describe("边界测试表", () => {
+  /** 我赢第 won 墩，其余墩别人赢；整局 10 墩（4 人） */
+  const wins = (won: number[]): Play[][] => Array.from({ length: 10 }, (_, i) => [[won.includes(i + 1) ? 0 : 1, "p9"], [won.includes(i + 1) ? 1 : 0, "p1"], [2, "y1"], [3, "y2"]] as Play[]);
+  const ok = (id: number, n: Count, tricks: Play[][]) => judge(id, 0, { n, cap: 1, tricks })[0] === 1;
+  const sum = (cards: string[]) => [cards.map((c, i) => [i, c] as Play)];
+  it.each([[48, 3, "p9 b8 g6", false], [48, 3, "p9 b8 g7", true], [48, 4, "p9 b9 g9 y1", false], [48, 4, "p9 b9 g9 y2", true], [48, 5, "p9 b9 g9 y3 y1", false], [48, 5, "p9 b9 g9 y4 y1", true], [48, 5, "s1 b9 g9 y9 p5", false],
+    [50, 4, "p9 b9 g2 y1", false], [50, 4, "p9 b9 g3 y1", true], [50, 4, "p9 b9 g4 y1", true], [50, 4, "p9 b9 g5 y1", false], [50, 4, "s1 b9 g9 y4", false], [10, 4, "p5 p1 y9 b2", true], [10, 4, "p9 p5 y1 b2", false]] as [number, Count, string, boolean][])("#%i %i 人 %s", (id, n, c, want) => expect(ok(id, n, sum(c.split(" ")))).toBe(want));
+  it.each([[88, [2, 3, 4], true], [88, [2, 3, 5], false], [88, [2, 3, 4, 7], false], [88, [2, 3, 4, 5], false], [89, [2, 3], true], [89, [2, 4], false], [89, [2, 3, 7], false], [89, [2, 3, 4], false],
+    [85, [2, 3, 7], true], [85, [2, 3, 4], true], [85, [2, 4, 6], false], [86, [2, 3, 4, 7], true], [86, [2, 3, 4, 5], true], [86, [2, 3, 5], false]] as [number, number[], boolean][])("#%i 赢第 %j 墩", (id, won, want) => expect(ok(id, 4, wins(won))).toBe(want));
+});
