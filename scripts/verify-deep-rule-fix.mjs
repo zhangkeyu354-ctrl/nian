@@ -11,7 +11,7 @@ const btn=(p,t)=>p.getByRole("button",{name:t,exact:typeof t==="string"});
 const state=p=>p.evaluate(()=>({phase:g.phase,turn:(g.turn+g.seat)%g.n,cap:(g.cap+g.seat)%g.n,v:version,
   alloc:g.alloc,held:g.held,due:g.due,pool:g.pool,owners:g.owners,offered:g.offered,forced:g.forced,
   k:g.history.length,seat:g.seat,hand:g.hand,legal:g.legal,banned:g.banned,canPass:g.canPass,
-  objectives:tasks.map(([p,id])=>[(p+seat)%g.n,id]),level:g.levels}));
+  objectives:tasks.map(([p,id])=>[(p+seat)%g.n,id]),level:g.levels,lastTrick:g.lastTrick,history:g.history}));
 const sizes=[[390,844],[360,640],[844,390],[1366,768],[667,375]];
 async function room(n,mission) {
   const ctx=[], P=[], tag=n+"p-"+mission, captured=new Set();
@@ -23,7 +23,7 @@ async function room(n,mission) {
   try {
     for(let i=0;i<n;i++){
       const c=await browser.newContext({viewport:{width:sizes[i][0],height:sizes[i][1]},hasTouch:sizes[i][0]<900,reducedMotion:"reduce"});
-      const p=await c.newPage();p.setDefaultTimeout(12000);p.on("pageerror",e=>errors.push(String(e)));ctx.push(c);P.push(p);
+      const p=await c.newPage();p.setDefaultTimeout(12000);p.on("pageerror",e=>{errors.push(String(e));console.error("DS_PAGE_ERROR",tag,i,String(e))});ctx.push(c);P.push(p);
     }
     const h=P[0];
     await h.goto(U);await btn(h,n+" 人").click();
@@ -97,10 +97,11 @@ async function room(n,mission) {
       }
       actions++;await sync(a.v);
     }
-    assert(end,"round did not finish");assert(rejoined,"no rejoin tested");assert(a.k>=1,"no completed trick");
+    assert(end,"round did not finish");assert(rejoined,"no rejoin tested");assert(a.k>=1,"no completed trick");assert.equal(a.lastTrick.length,n);assert(a.history.every(x=>Object.keys(x).length===1&&"winner" in x),"past card values leaked");
     results.push({n,mission,phase:a.phase,tricks:a.k,actions,rejoined});
     console.log("DS_BROWSER_ROUND_PASS",JSON.stringify(results.at(-1)));
-  }finally{await Promise.all(ctx.map(c=>c.close()))}
+  }catch(e){console.error("DS_ROOM_FAILED",tag,String(e));await Promise.allSettled(P.map((p,i)=>p.screenshot({path:join(OUT,tag+"-failed-"+i+".png")})));throw e}
+  finally{await Promise.all(ctx.map(c=>c.close()))}
 }
 try{
   await room(3,0);await room(3,5);await room(4,10);await room(5,26);

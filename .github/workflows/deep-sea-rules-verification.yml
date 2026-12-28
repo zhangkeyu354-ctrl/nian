@@ -24,6 +24,8 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test -- packages/deep-sea
+      - name: Deterministic 9696-case feasibility and latency stress
+        run: node scripts/verify-deep-feasibility.mjs
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - name: Start isolated server

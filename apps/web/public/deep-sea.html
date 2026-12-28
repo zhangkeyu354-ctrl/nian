@@ -435,12 +435,13 @@ function taskSheet(p){
 }
 function missionSheet(){
  const m=g.mission,body=[]
- if(!m)body.push(el('p','',snapshot.practice?'固定任务，用来熟悉怎么分任务和配合。':'只有一项任务：连赢两墩。'))
+ if(!m)body.push(el('p','',snapshot.practice?'固定任务，用来熟悉怎么分任务和配合。':'随机抽取一项本人数难度为 1 的任务。'))
  else{
   missionText(m,snapshot.timed).forEach(t=>body.push(el('p','',t)))
   if(g.terrain)body.push(el('p','','本局抽到 '+g.terrain+'：'+ocean()))
   if(snapshot.log.length)body.push(el('div','log',snapshot.log.map(x=>'<span class="'+(x.won?'won':'')+'"><b>'+x.mission+'</b>'+(x.attempts+Number(x.rescue))+' 次'+(x.won?'':' · 未过')+'</span>').join('')))
  }
+ if(g.lastTrick?.length)body.push(el('p','','上一墩（只可回顾这一墩）：'+g.lastTrick.map(([p,c])=>names[p]+' · '+cardZh(c)).join('、')))
  const fresh=!g.history.length&&!g.trick.length&&!clockEnd
  sheet(m?'第 '+m+' 关':'练习',body,seat===snapshot.host&&fresh?[['换一关',()=>pickMission(g.mission||1,(x,t)=>send('mission','',false,{mission:x,timed:t}))]]:[])
 }
@@ -477,7 +478,7 @@ function draftUI(){
   }
  }else if(g.phase==='claim'){
   node.classList.add('draft','observe')
-  const captain=g.alloc==='captain',mine=captain?!g.cap||g.offered:!g.turn
+  const captain=g.alloc==='captain',mine=captain?!g.cap||g.offered:!g.turn,canCaptain=!(g.banned[(seat+g.cap)%g.n]||[]).length
   title(captain?(g.offered?(g.cap?'船长问谁愿意接下全部任务':canCaptain?'问问谁愿意，没人接就自己拿':'有船长比较任务，必须由队友接下'):g.cap?'等船长决定谁拿全部任务':canCaptain?'船长，全部任务由你拿吗？':'船长不能拿比较自己的任务，请转给队友')
    :mine||mate?(mate&&g.turn?'托诺娅':'你')+(g.forced?'必须接下':g.need===2?'愿意来分担吗？':'愿意拿下全部任务吗？'):'船长在问'+NAME[g.turn])
   g.pool.forEach(id=>tile(id,()=>{choice=choice===id?null:id;draftUI()}))
@@ -492,7 +493,8 @@ function draftUI(){
   const part=p=>p!==0
   const idle=!g.pool.length&&g.owners?.find(i=>!tasks.some(([p])=>(seat+p)%g.n===i))
   title(typeof idle==='number'?(idle===seat?'你':names[idle])+'还没有任务，每人至少一项':g.pool.length?one?'商量一下，谁来拿下全部任务':g.owners?g.owners.map(i=>i===seat?'你':names[i]).join('和')+'来分这些任务':'商量着分，谁都可以拿':'分好了，确认就开始')
-  g.pool.forEach(id=>tile(id,able||mate?()=>{if(both){choice=choice===id?null:id;draftUI()}else send('take',String(id),!able)}:()=>{choice=id;draftUI()}))
+  const canOwn=(p,id)=>!(one?g.pool:[id]).some(x=>g.banned[p]?.includes(x));
+  g.pool.forEach(id=>tile(id,able||mate?()=>{if(both){choice=choice===id?null:id;draftUI()}else if(canOwn(able?seat:2,id))send('take',String(id),!able);else tip($('[data-objective="'+id+'"]'),'船长不能领取比较自己的任务')}:()=>{choice=id;draftUI()}))
   tasks.forEach(([p,id])=>tile(id,mineOrMate(p)?()=>send('back',String(id),part(p)):null,p).classList.add('held'))
   if(choice&&g.pool.includes(choice)){
    line(TASK[choice][2])

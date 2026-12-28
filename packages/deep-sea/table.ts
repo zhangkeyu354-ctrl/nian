@@ -296,5 +296,5 @@ export function view(t:Table,p:number){
     hand:t.hands[p].slice(),legal:available(t,p).slice(),
     marks:t.hands[p].flatMap(c=>{const m=signal(t,p,c);return m?[m]:[]}),
     tasks:t.objectives,status:results(t),trick:t.trick,top:t.trick.length?largest(t.trick):null,
-    history:t.history,done:t.history.map(h=>h.winner),signals:currents?t.signals.map(m=>m?[m[0],"?"]:null):t.signals};
+    history:t.history.map(h=>({winner:h.winner})),lastTrick:t.tricks?.at(-1)?.map(x=>[...x]),done:t.history.map(h=>h.winner),signals:currents?t.signals.map(m=>m?[m[0],"?"]:null):t.signals};
 }
