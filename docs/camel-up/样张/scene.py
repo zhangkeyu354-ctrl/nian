@@ -439,6 +439,8 @@ for i in range(7):
         sk = N('sky'); e = sk.n('ShaderNodeEmission'); sp = sk.n('ShaderNodeSeparateXYZ'); sk.l(sk.co(), sp.inputs[0]); sk.l(sk.ramp(sp.outputs[2], [(.15, '#ffe9bb'), (.42, '#a9d8d0'), (.8, '#4fb0bf')]), e.inputs[0]); sk.l(e.outputs[0], next(n for n in sk.t.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0]); o = mesh('sky', [(-40, 0, 0), (40, 0, 0), (40, 0, 1.4), (-40, 0, 1.4)], [(0, 1, 2, 3)], sk.m); o.location = (0, 40, -5); o.scale = (1, 1, 5); o.visible_shadow = False; o.visible_diffuse = False
         for k in range(46): c = box(R.uniform(-4.5, 4.5), R.uniform(-1.5, 3), R.uniform(1.5, 5.2), .15, .09, .015, flat(R.choice(['#e0452f', '#ffcb1f', '#1f7fd0', '#2f9e4f', '#fbf3e2']), .5), 0, R.random() * 6); c.rotation_euler[0] = R.random() * 3
         a = math.radians(9); cam.rotation_euler = (math.pi / 2 - a, 0, 0); cam.location = Vector((.1, 0, 2.0)) + Vector((0, -math.cos(a), math.sin(a))) * 40; sc.render.resolution_x = 960; sc.render.resolution_y = 720; cd.ortho_scale = 7.6; sc.render.film_transparent = False; stylize(4.5); sc.render.filepath = OUT + f'/w{i}.png'; bpy.ops.render.render(write_still=True); cam.rotation_euler = (math.pi / 2 - EL, 0, 0); print('OK w', i, flush=True)
+<<<<<<< claude/project-thread-lg66aj
+=======
 for nm, rw, rh, osc in (('hc', 1080, 810, 9.5), ('hw', 1400, 788, 10.6)):
     if hop(nm):  # 大厅封面：三只叠着冲过来，另外两只在后面追
         clear(); sm = sandmat(); R = random.Random(4)
@@ -450,6 +452,9 @@ for nm, rw, rh, osc in (('hc', 1080, 810, 9.5), ('hw', 1400, 788, 10.6)):
         palm(4.2 if nm == 'hc' else 5.2, 6 * SI, 3.6, 1.05, 30)
         sk = N('sky'); e = sk.n('ShaderNodeEmission'); sp = sk.n('ShaderNodeSeparateXYZ'); sk.l(sk.co(), sp.inputs[0]); sk.l(sk.ramp(sp.outputs[2], [(.15, '#ffe9bb'), (.42, '#a9d8d0'), (.8, '#4fb0bf')]), e.inputs[0]); sk.l(e.outputs[0], next(n for n in sk.t.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0]); o = mesh('sky', [(-40, 0, 0), (40, 0, 0), (40, 0, 1.4), (-40, 0, 1.4)], [(0, 1, 2, 3)], sk.m); o.location = (0, 40, -5); o.scale = (1, 1, 5.6); o.visible_shadow = False; o.visible_diffuse = False
         a = math.radians(9); cam.rotation_euler = (math.pi / 2 - a, 0, 0); cam.location = Vector((.3, 0, 2.05)) + Vector((0, -math.cos(a), math.sin(a))) * 40; sc.render.resolution_x = rw; sc.render.resolution_y = rh; cd.ortho_scale = osc; sc.render.film_transparent = False; stylize(4.5); sc.render.filepath = OUT + f'/{nm}.png'; bpy.ops.render.render(write_still=True); cam.rotation_euler = (math.pi / 2 - EL, 0, 0); print('OK', nm, flush=True)
+<<<<<<< claude/project-thread-lg66aj
+>>>>>>> HEAD
+=======
 if hop('vista'):  # 纸牌版牌桌最上面的远景：沙丘、金字塔、几棵树
     clear(); sm = sandmat(); bpy.ops.mesh.primitive_plane_add(size=80, location=(0, -6, 0)); bpy.context.object.data.materials.append(sm)
     for x, y, r in ((-9, 15, 4), (8, 14, 5), (0, 17, 3), (17, 16, 4), (-17, 14, 3.5)): ball((x, y, -r * .72), r, sm, (2.4, 1, 1))
@@ -457,6 +462,9 @@ if hop('vista'):  # 纸牌版牌桌最上面的远景：沙丘、金字塔、几
     for x, y, h in ((-11.5, 5, 3.4), (-10.4, 6, 2.7), (11.4, 5, 3.6), (3.2, 9, 2.2)): palm(x, y * SI, h, .95, int(h * 9))
     sk = N('sky'); e = sk.n('ShaderNodeEmission'); sp = sk.n('ShaderNodeSeparateXYZ'); sk.l(sk.co(), sp.inputs[0]); sk.l(sk.ramp(sp.outputs[2], [(.15, '#ffe9bb'), (.42, '#a9d8d0'), (.8, '#4fb0bf')]), e.inputs[0]); sk.l(e.outputs[0], next(n for n in sk.t.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0]); o = mesh('sky', [(-40, 0, 0), (40, 0, 0), (40, 0, 1.4), (-40, 0, 1.4)], [(0, 1, 2, 3)], sk.m); o.location = (0, 40, -5); o.scale = (1, 1, 5.6); o.visible_shadow = False; o.visible_diffuse = False
     a = math.radians(9); cam.rotation_euler = (math.pi / 2 - a, 0, 0); cam.location = Vector((0, 0, 2.2)) + Vector((0, -math.cos(a), math.sin(a))) * 40; sc.render.resolution_x = 1600; sc.render.resolution_y = 400; cd.ortho_scale = 26; sc.render.film_transparent = False; sc.render.filepath = OUT + '/vista.png'; bpy.ops.render.render(write_still=True); cam.rotation_euler = (math.pi / 2 - EL, 0, 0); print('OK vista', flush=True)
+<<<<<<< claude/project-thread-lg66aj
+>>>>>>> HEAD
+=======
 # ---------- 淡季商队：货物、摊位、终局 ----------
 RUG = [('#c8321f', '#f3c13a'), ('#f07a16', '#fff0cf'), ('#f5c21c', '#a8391c'), ('#2f9449', '#f7ead0'), ('#1f73c4', '#f3c13a'), ('#7f3fae', '#8fe0c8')]
 def date_(x, y, z, rz, s=1):
@@ -534,4 +542,5 @@ if hop('wm'):  # 淡季终局：驮满货的骆驼
     for x, y, h in ((-3.7, 3, 3.4), (3.8, 4, 3.0)): palm(x, y * SI, h, 1.05, int(h * 9))
     sk = N('sky'); e = sk.n('ShaderNodeEmission'); sp = sk.n('ShaderNodeSeparateXYZ'); sk.l(sk.co(), sp.inputs[0]); sk.l(sk.ramp(sp.outputs[2], [(.15, '#ffe0a8'), (.42, '#f3b98a'), (.8, '#c9789a')]), e.inputs[0]); sk.l(e.outputs[0], next(n for n in sk.t.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0]); o = mesh('sky', [(-40, 0, 0), (40, 0, 0), (40, 0, 1.4), (-40, 0, 1.4)], [(0, 1, 2, 3)], sk.m); o.location = (0, 40, -5); o.scale = (1, 1, 5); o.visible_shadow = False; o.visible_diffuse = False
     a = math.radians(14); cam.rotation_euler = (math.pi / 2 - a, 0, 0); cam.location = Vector((0, 0, 1.2)) + Vector((0, -math.cos(a), math.sin(a))) * 40; sc.render.resolution_x = 960; sc.render.resolution_y = 720; cd.ortho_scale = 6.2; sc.render.film_transparent = False; sc.render.filepath = OUT + '/wm.png'; bpy.ops.render.render(write_still=True); cam.rotation_euler = (math.pi / 2 - EL, 0, 0); print('OK wm', flush=True)
+>>>>>>> HEAD
 if hop('coin'): clear(); g = flat('#f0b429', .3, 0, .85); group([lathe([(.001, 0), (.95, 0), (1, .05), (1, .13), (.94, .18), (.82, .18), (.78, .13), (.001, .13)], g, n=64)]); cam.rotation_euler = (.25, 0, 0); cam.location = (0, -100 * math.sin(.25), 100 * math.cos(.25)); sc.render.resolution_x = sc.render.resolution_y = 128; cd.ortho_scale = 2.1; sc.render.film_transparent = True; stylize(4); sc.render.filepath = OUT + '/coin.png'; bpy.ops.render.render(write_still=True); cam.rotation_euler = (math.pi / 2 - EL, 0, 0)
