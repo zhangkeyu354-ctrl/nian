@@ -15,6 +15,8 @@ describe("改什么查什么", () => {
     expect(of("apps/server/src/scout-offline.ts").games).toEqual(["scout"]);
     expect(of("packages/shared/src/rich-town-protocol.ts").games).toEqual(["rt"]);
     expect(of("packages/drawing-party/src/a.ts").games).toEqual(["fa", "tp"]);
+    expect(of("packages/camel-up/offseason.ts", "apps/server/src/camel.ts").games).toEqual(["camel"]);
+    expect(of("packages/deep-sea/table.ts", "apps/server/src/deep-sea-rooms.ts").games).toEqual(["ds"]);
   });
   it("派对房、服务器入口、公用样式、依赖、认不出来的文件：整套都查", () => {
     for (const f of ["apps/web/src/PartyShell.tsx", "apps/server/src/main.ts", "apps/web/src/style.css", "package-lock.json", "packages/shared/src/protocol.ts", "没见过的文件.ts"]) expect(of("apps/web/src/ag/Story.tsx", f).level, f).toBe("shared");

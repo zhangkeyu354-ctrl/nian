@@ -27,8 +27,8 @@ export function gameMap(root = ROOT) {
       for (const m of s.matchAll(/assets\/([a-z0-9-]+)\//g)) add(asset, m[1], ids);
     }
   }
-  // Rule-only package until the table is connected to the lobby.
-  if (existsSync(join(root, "packages/deep-sea")) && !pack.has("deep-sea")) pack.set("deep-sea", new Set(["deep-sea"]));
+  // 牌桌是单独网页、不在 apps/web/src 里的游戏，在这里登记
+  for (const [p, id] of [["deep-sea", "ds"], ["camel-up", "camel"]]) if (existsSync(join(root, "packages", p))) { add(pack, p, [id]); add(prefix, id, [id]); }
   pack.delete("shared"); pack.delete("table-tools"); asset.delete("hall");
   for (const p of ["game-engine", "game-data"]) if (existsSync(join(root, "packages", p))) pack.set(p, new Set([...(pack.get(p) ?? []), "dbd"]));
   // 规则包的名字也常用来给服务器文件、素材目录起名（abraca-rooms.ts、rich-town-protocol.ts）
