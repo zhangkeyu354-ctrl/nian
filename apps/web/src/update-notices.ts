@@ -2,6 +2,7 @@
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean; source?: { label: string; url: string } }> = [
   { id: "2026-12-28-personal-history", date: "2026-12-28", game: "全站", title: "我的：游玩档案与历史对局", text: "· 「我的」页新增游玩档案，可查看各款游戏的累计游玩时长、参与及完成局数，以及按游戏筛选的历史对局。\n· 从本次更新开始记录，开局等待和断线期间不计时；同一台设备的记录不重复计算。\n· 记录仅保存在当前浏览器，换设备或清除数据不会同步；旧数据只有粗略次数，没有逐局时长。" },
+  { id: "2026-12-28-gh-counter-layout", date: "2026-12-28", game: "奥地利大饭店", title: "奥地利大饭店：横屏骰子与菜单不再重叠", text: "· 修正较矮横屏和派对房的空间分配，骰子、皇帝和目标、员工等按钮不再互相遮挡。\n· 不改变玩法或计分。感谢玩家反馈！" },
   { id: "2026-12-28-ag-undo-controls", date: "2026-12-28", game: "农场主", title: "农场主：撤回一步或撤回整次行动", text: "· 打职业牌、次要改良和其他多步骤行动时，操作区固定显示「撤回一步」「撤回本次行动」，不用再到不同位置找撤回。\n· 可以逐步退回，也可以一次退回本次行动开始前（派出的人、物资和牌一起恢复）。\n· 已经交给下一位、或涉及随机结果和新公开信息时，仍按原规则限制撤回，避免重抽或窥牌。感谢玩家反馈！" },
   { id: "2026-12-28-mq", date: "2026-12-28", game: "化妆舞会", title: "新游戏：化妆舞会", text: "· 4–12 人，一局 20 到 30 分钟，人不够能加电脑\n· 每人一张面具，在手帕底下换来换去，换没换只有动手的人知道\n· 轮到你就说自己是谁，没人反对就用它的本事拿钱。有人说「我才是」，就一起翻开，说错的罚 1 枚\n· 先攒到 13 枚金币赢。有人输光，就让最有钱的赢\n· 官方 A、B 两套配置，也能自己选面具\n分类：身份推理、派对聚会" },
   { id: "2026-12-28-mq-dev", dev: true, date: "2026-12-28", game: "化妆舞会", title: "化妆舞会首版（Claude 写规则、联机和牌桌，Codex 画面具和客人）", text: "代号 mq。规则 packages/mascarade（engine.ts 按步骤走，pace.ts 是每步停多久，bot.ts 只看自己座位收到的内容）。房间 mq-rooms.ts，派对 party-adapters/mq.ts，画面 apps/web/src/mq。标题字用 scripts/mascarade/font.py 重做。检查命令 verify:mq-looks、verify:mq-stuck、verify:mq-browsers，说明见 docs/mq/交接.md" },
