@@ -668,7 +668,7 @@ const BR_CACHE = new Map<string, { etag: string; body: Buffer }>();
 import { camelParty } from "./party-adapters/camel.ts";
 import { attachCamel } from "./camel.ts";
 const io = new Server(http, { cors: { origin: true }, perMessageDeflate: { threshold: 512 }, httpCompression: { threshold: 512 } });
-const camelStore = attachCamel(io, resolve(DATA, "../camel2014"));
+const camelStore = attachCamel(io, resolve(process.env.CU_DATA_DIR ?? join(DATA, "../camel2014")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 io.of('/').setMaxListeners(32);
 const cleverStore = attachClever(io, resolve(process.env.CLEVER_DATA_DIR ?? join(DATA, '../clever-rooms')), MAX_ROOMS, ROOM_IDLE_MS, code => partyOwnsRoom(io, "clever", code));
 // 流量统计：每个发出去的实时消息按事件名记字节数（压缩前）

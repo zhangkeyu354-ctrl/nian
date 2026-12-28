@@ -13,6 +13,28 @@ export type Action =
   | `tile:${number}:${1 | -1}`;
 type Card = { owner: number; color: number };
 type Tile = { space: number; step: number };
+/** 一张赛段票或终局牌结出的分 */
+export type Got = { color: number; value?: number; got: number };
+export type LegResult = {
+  leg: number;
+  order: number[];
+  rows: { before: number; rolls: number; list: Got[]; after: number }[];
+};
+export type FinalBet = { owner: number; color: number; got: number };
+export type Event = {
+  by: number;
+  kind: "roll" | "ticket" | "tile" | "win" | "last";
+  color?: number;
+  value?: number;
+  /** 掷骰：从 from 走到 hit，踩到 tile 主人的地形后停在 to */
+  from?: number;
+  hit?: number;
+  to?: number;
+  group?: number[];
+  tile?: { owner: number; step: number } | null;
+  space?: number;
+  leg?: LegResult;
+};
 const fresh = () => ({
   dice: colors.map((_, i) => i),
   rolled: [] as number[][],
@@ -46,6 +68,8 @@ export function start(
     turn,
     leg: 1,
     done: false,
+    event: null as Event | null,
+    final: null as { win: FinalBet[]; last: FinalBet[] } | null,
     version: 0,
     log: [] as string[],
     win: [] as Card[],
@@ -82,12 +106,18 @@ export function actions(s: State, i: number): Action[] {
 function score(s: State) {
   const order = rank(s);
   s.log.push("第" + s.leg + "段排名 " + order.map((c) => colors[c]).join("、"));
+  const leg: LegResult = { leg: s.leg, order, rows: [] };
+  s.event!.leg = leg;
   s.players.forEach((p, i) => {
-    const amount = p.bets.reduce(
-      (sum, [c, v]) => sum + (c === order[0] ? v : c === order[1] ? 1 : -1),
-      p.rolls,
-    );
+    const list = p.bets.map(([color, value]) => ({
+      color,
+      value,
+      got: color === order[0] ? value : color === order[1] ? 1 : -1,
+    }));
+    const amount = list.reduce((sum, t) => sum + t.got, p.rolls);
+    const before = p.money;
     p.money = Math.max(0, p.money + amount);
+    leg.rows.push({ before, rolls: p.rolls, list, after: p.money });
     s.log.push(i + 1 + "号赛段净额 " + amount + "，余额 " + p.money);
     if (!s.done) Object.assign(p, { tile: null, rolls: 0, bets: [] });
   });
@@ -96,6 +126,7 @@ function score(s: State) {
     s.leg++;
     return;
   }
+  s.final = { win: [], last: [] };
   for (const deck of [s.win, s.last]) {
     let hits = 0;
     for (const { owner, color } of deck) {
@@ -103,6 +134,7 @@ function score(s: State) {
         color === order[deck === s.win ? 0 : 4]
           ? ([8, 5, 3, 2][hits++] ?? 1)
           : -1;
+      s.final[deck === s.win ? "win" : "last"].push({ owner, color, got: delta });
       const p = s.players[owner];
       p.money = Math.max(0, p.money + delta);
       s.log.push(
@@ -133,6 +165,7 @@ export function play(
     who = i + 1 + "号";
   s.turn = (i + 1) % s.players.length;
   s.version++;
+  s.event = { by: i, kind: kind as Event["kind"] };
   if (kind === "roll") {
     const [color] = s.dice.splice(draw(s.dice.length), 1),
       steps = 1 + draw(3);
@@ -156,18 +189,29 @@ export function play(
         from +
         " → " +
         to +
-        (offset ? "，" + (owner + 1) + "号地形 +1" : ""),
+        (offset ? "，" + (owner + 1) + "号收 1 块" : ""),
     );
+    Object.assign(s.event, {
+      color,
+      value: steps,
+      group: unit,
+      from,
+      hit: from + steps,
+      to,
+      tile: offset ? { owner, step: offset } : null,
+    });
     s.done = to > 16;
     if (s.done || !s.dice.length) score(s);
   } else if (kind === "ticket") {
     const v = s.tickets[c].shift()!;
     p.bets.push([c, v]);
+    Object.assign(s.event, { color: c, value: v });
     s.log.push(who + "取" + colors[c] + v + "票");
   } else if (kind === "tile") {
     p.tile = { space: c, step: Number(step) };
+    Object.assign(s.event, { space: c, value: Number(step) });
     s.log.push(
-      who + "放置" + (Number(step) > 0 ? "绿洲" : "海市蜃楼") + "至" + c,
+      who + "铺了" + (Number(step) > 0 ? "绿洲" : "幻影") + "在第 " + c + " 格",
     );
   } else if (kind === "win" || kind === "last") {
     s[kind].push({ owner: i, color: c });

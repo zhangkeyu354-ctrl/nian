@@ -30,7 +30,7 @@ export function camelParty(
       } while (store.get(code));
       const r: Room = { party: true, names: [], tokens: [] };
       const seats = members.map((m) => add(r, m.name));
-      if (!opts.short) r.state = start(seats.length, 0, randomInt);
+      if (!opts.short) r.state = start(seats.length, randomInt(seats.length), randomInt);
       store.save(code, r);
       return { code, seats };
     },

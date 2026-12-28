@@ -6,6 +6,9 @@ import {
   existsSync,
   renameSync,
   writeFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
 } from "node:fs";
 import { join } from "node:path";
 import {
@@ -20,7 +23,11 @@ export type Room = {
   tokens: string[];
   state?: State;
 };
-export function attachCamel(io: Server, dir: string) {
+export function attachCamel(
+  io: Server,
+  dir: string,
+  { maxRooms = 200, idleMs = 86_400_000 } = {},
+) {
   const ns = io.sockets;
   const rooms = new Map<string, Room>();
   const file = (id: string) => join(dir, id + ".json");
@@ -40,6 +47,11 @@ export function attachCamel(io: Server, dir: string) {
     rooms.set(id, r);
   }
   function broadcast(id: string, r: Room) {
+    const online = r.names.map(() => false);
+    for (const sid of ns.adapter.rooms.get("camel:" + id) ?? []) {
+      const at = ns.sockets.get(sid)?.data.camelSeat;
+      if (at !== undefined) online[at] = true;
+    }
     for (const sid of ns.adapter.rooms.get("camel:" + id) ?? []) {
       const peer = ns.sockets.get(sid);
       if (!peer) continue;
@@ -49,11 +61,28 @@ export function attachCamel(io: Server, dir: string) {
         me,
         token: r.tokens[me],
         names: r.names,
+        online,
+        party: !!r.party,
         state: r.state && view(r.state, me),
       });
     }
   }
   mkdirSync(dir, { recursive: true });
+  for (const name of readdirSync(dir)) {
+    const id = name.replace(/\.json$/, "");
+    const r = get(id);
+    if (r) rooms.set(id, r);
+  }
+  // 没人连着、又太久没动过的房间删掉
+  setInterval(() => {
+    for (const id of rooms.keys()) {
+      if (ns.adapter.rooms.get("camel:" + id)?.size) continue;
+      if (existsSync(file(id)) && Date.now() - statSync(file(id)).mtimeMs < idleMs)
+        continue;
+      rooms.delete(id);
+      rmSync(file(id), { force: true });
+    }
+  }, 600_000).unref();
   ns.on("connection", (socket) => {
     let code = "",
       seat = -1;
@@ -69,12 +98,12 @@ export function attachCamel(io: Server, dir: string) {
             : m.code
           : code;
         if (typeof id !== "string" || !/^\d{6}$/.test(id)) throw Error();
-        const path = join(dir, id + ".json");
-        if (create === existsSync(path))
-          return socket.emit("camel:notice", "请核对房间号后重试");
-        const r: Room = create
-          ? { names: [], tokens: [] }
-          : JSON.parse(readFileSync(path, "utf8"));
+        const old = get(id);
+        if (create && rooms.size >= maxRooms)
+          return socket.emit("camel:notice", "房间开满了，过一会儿再来");
+        if (create === !!old)
+          return socket.emit("camel:notice", "没找到这个房间，核对一下房号");
+        const r: Room = old ? structuredClone(old) : { names: [], tokens: [] };
         let i = seat;
         if (enter) {
           i = r.tokens.indexOf(m.token);
@@ -82,7 +111,7 @@ export function attachCamel(io: Server, dir: string) {
             if (r.party || r.state || r.names.length >= 8)
               return socket.emit(
                 "camel:notice",
-                "房间已开局或已满，原玩家请用原浏览器返回",
+                "这桌已经开赛或坐满了。原来的玩家请用原来的浏览器回来",
               );
             if (typeof m.name !== "string" || !m.name.trim()) throw Error();
             i = r.names.length;
@@ -92,7 +121,8 @@ export function attachCamel(io: Server, dir: string) {
         } else if (
           m.kind === "start" &&
           i === 0 &&
-          !r.state &&
+          !r.party &&
+          (!r.state || r.state.done) &&
           m.count === r.names.length
         ) {
           r.state = start(r.names.length, m.first, randomInt);
@@ -110,8 +140,12 @@ export function attachCamel(io: Server, dir: string) {
         socket.join("camel:" + id);
         broadcast(id, r);
       } catch {
-        socket.emit("camel:notice", "操作未生效，请检查人数或刷新重试");
+        socket.emit("camel:notice", "这一步没成，局面可能刚变过，再试一次");
       }
+    });
+    socket.on("disconnect", () => {
+      const r = code && rooms.get(code);
+      if (r) broadcast(code, r);
     });
   });
   return { rooms, get, save, broadcast };

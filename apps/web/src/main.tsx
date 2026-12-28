@@ -1,4 +1,3 @@
-const CamelUp = lazy(() => import("./camel/App.tsx"));
 import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { UpdateBanner } from "./UpdateBanner.tsx";
@@ -179,7 +178,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "md": return <MiaoDian {...credentials} />;
     case "hw": return <HuaWuYu {...credentials} />;
     case "ww": return <WitsWagers {...credentials} />;
-    case "camel": return <CamelUp key={credentials.code} party={credentials} />;
+    case "camel": return <iframe title="骆驼大赛" key={credentials.code} src="/camel.html?party=1" style={{width:"100%",height:"100dvh",display:"block",border:0}} onLoad={e=>e.currentTarget.contentWindow?.postMessage({camel:credentials},location.origin)} />;
     case "tc": return <Tucano {...credentials} />;
     case "hm": return <Suspense fallback={null}><Harmonies {...credentials} /></Suspense>;
     case "az": return <Suspense fallback={null}><Azul {...credentials} /></Suspense>;
@@ -226,7 +225,7 @@ if (!resumeIfDropped()) { watchSoloRoom(); watchRoom(); createRoot(document.getE
     <Suspense fallback={null}>
     {q.has("party") ? (
       <PartyShell renderGame={renderPartyGame} />
-    ) : q.get("game") === "camel" ? <CamelUp /> : q.get("view") === "un-art" ? (
+    ) : q.get("view") === "un-art" ? (
       <UnoArtPreview />
     ) : q.get("view") === "mobile-preview" ? (
       <Suspense fallback={null}>
