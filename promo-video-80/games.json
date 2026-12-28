@@ -47,8 +47,8 @@
     "id": "hg",
     "title": "德国心脏病",
     "keyframe": "keyframes/hg-v2.jpg",
-    "video": "raw/hg.mkv",
-    "highlight": 5.282,
+    "video": null,
+    "highlight": null,
     "final": null,
     "sample": [
       3,
@@ -67,8 +67,9 @@
         3
       ]
     ],
-    "timestamps": "raw/hg.json",
-    "captureTime": 5.302
+    "timestamps": null,
+    "captureTime": 5.302,
+    "archivedVideo": "raw_旧_低清/hg.mkv"
   },
   {
     "id": "clever",
@@ -87,18 +88,18 @@
   {
     "id": "dy",
     "title": "小动物大眼萌",
-    "keyframe": "keyframes/dy-v2.jpg",
-    "video": "raw/dy.mkv",
-    "highlight": 1.01,
+    "keyframe": "keyframes/dy-3x.jpg",
+    "video": "raw/dy.mp4",
+    "highlight": 1.9833,
     "final": null,
     "sample": [
       5.5,
       8.5
     ],
     "status": "精彩瞬间",
-    "moment": "鳄鱼把七七的猴子从两只螃蟹之间叼向左边牌堆。",
+    "moment": "鳄鱼叼走七七两只螃蟹之间的猴子，放到左边牌堆底下。",
     "previous": "keyframes/dy.jpg",
-    "frame": 31,
+    "frame": 119,
     "sheet": 1,
     "review": "精彩瞬间",
     "intro": [
@@ -108,7 +109,9 @@
       ]
     ],
     "timestamps": "raw/dy.json",
-    "captureTime": 0.981
+    "captureTime": 1.9833,
+    "resolution": "1170×2532",
+    "fps": 60
   },
   {
     "id": "fn",
@@ -157,8 +160,8 @@
     "id": "tg",
     "title": "纸牌帮",
     "keyframe": "keyframes/tg-v3.jpg",
-    "video": "raw/tg.mkv",
-    "highlight": 3.498,
+    "video": null,
+    "highlight": null,
     "final": null,
     "status": "精彩瞬间",
     "moment": "金库门滑开，金条露出，第一座金库得手。",
@@ -171,8 +174,9 @@
       11.5
     ],
     "intro": [],
-    "timestamps": "raw/tg.json",
-    "captureTime": 4.214
+    "timestamps": null,
+    "captureTime": 4.214,
+    "archivedVideo": "raw_旧_低清/tg.mkv"
   },
   {
     "id": "bb",
@@ -344,8 +348,8 @@
     "id": "lv",
     "title": "拉斯维加斯",
     "keyframe": "keyframes/lv-v2.jpg",
-    "video": "raw/lv.mkv",
-    "highlight": 11.417,
+    "video": null,
+    "highlight": null,
     "final": null,
     "sample": [
       12.02,
@@ -363,8 +367,9 @@
         1.5
       ]
     ],
-    "timestamps": "raw/lv.json",
-    "captureTime": 11.197
+    "timestamps": null,
+    "captureTime": 11.197,
+    "archivedVideo": "raw_旧_低清/lv.mkv"
   },
   {
     "id": "mi",
@@ -774,8 +779,8 @@
     "id": "gm",
     "title": "璀璨宝石",
     "keyframe": "keyframes/gm-v2.jpg",
-    "video": "raw/gm.mkv",
-    "highlight": 0.89,
+    "video": null,
+    "highlight": null,
     "final": null,
     "sample": [
       11.77,
@@ -793,8 +798,9 @@
         1
       ]
     ],
-    "timestamps": "raw/gm.json",
-    "captureTime": 0.91
+    "timestamps": null,
+    "captureTime": 0.91,
+    "archivedVideo": "raw_旧_低清/gm.mkv"
   },
   {
     "id": "sd",
@@ -828,8 +834,8 @@
     "id": "az",
     "title": "花砖物语",
     "keyframe": "keyframes/az-v2.jpg",
-    "video": "raw/az.mkv",
-    "highlight": 5.754,
+    "video": null,
+    "highlight": null,
     "final": null,
     "sample": [
       11.5,
@@ -857,8 +863,9 @@
         2.5
       ]
     ],
-    "timestamps": "raw/az.json",
-    "captureTime": 5.808
+    "timestamps": null,
+    "captureTime": 5.808,
+    "archivedVideo": "raw_旧_低清/az.mkv"
   },
   {
     "id": "hm",
@@ -912,8 +919,8 @@
     "id": "pkm",
     "title": "璀璨宝石：宝可梦",
     "keyframe": "keyframes/pkm-v2.jpg",
-    "video": "raw/pkm.mkv",
-    "highlight": 1.308,
+    "video": null,
+    "highlight": null,
     "final": null,
     "status": "精彩瞬间",
     "moment": "捕捉走路草成功，卡牌翻到中央，折扣增加。",
@@ -922,8 +929,9 @@
     "review": "精彩瞬间",
     "sample": null,
     "intro": [],
-    "timestamps": "raw/pkm.json",
-    "captureTime": 1.351
+    "timestamps": null,
+    "captureTime": 1.351,
+    "archivedVideo": "raw_旧_低清/pkm.mkv"
   },
   {
     "id": "scout",
@@ -991,7 +999,7 @@
     "id": "lt",
     "title": "骗子酒馆",
     "keyframe": "keyframes/lt-v2.jpg",
-    "video": "raw/lt.mkv",
+    "video": null,
     "highlight": null,
     "final": null,
     "status": "中局",
@@ -1001,8 +1009,9 @@
     "review": "待换",
     "sample": null,
     "intro": [],
-    "timestamps": "raw/lt.json",
-    "captureTime": 0.95
+    "timestamps": null,
+    "captureTime": 0.95,
+    "archivedVideo": "raw_旧_低清/lt.mkv"
   },
   {
     "id": "wm",

@@ -16,3 +16,6 @@ music/*
 *.mp3
 *.ogg
 *.m4a
+raw_*/
+*.mkv
+rt报错/*.png
