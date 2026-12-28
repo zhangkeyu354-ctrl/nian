@@ -97,7 +97,7 @@ function cleanWait(){
 function show(message){
   if(ready||!r||r.firstChild)return;
   cleanWait();
-  r.innerHTML='<div id="boot-failure" style="font:16px sans-serif;color:#eee;background:#111c1e;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center">'+(message||"页面没有加载成功")+'<button style="font-size:16px;padding:12px 24px;border-radius:10px;border:0;background:#efb53c">重新加载</button></div>';
+  r.innerHTML='<div id="boot-failure" style="font:16px sans-serif;color:#eee;background:#111c1e;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center">'+(message||"页面没有加载成功")+'<button style="font-size:16px;padding:12px 24px;border-radius:10px;border:0;background:#efb53c">重新加载</button><a href="/connection-check.html" style="color:#f6c35a;text-decoration:underline">检查浏览器和网络</a></div>';
   r.querySelector("#boot-failure button").addEventListener("click",retryManually)
 }
 function longWait(){
@@ -108,7 +108,8 @@ function longWait(){
   boot.classList.add("long-wait");boot.setAttribute("aria-label","加载时间较长");
   if(!boot.querySelector(".bt-retry")){
     var button=document.createElement("button");button.type="button";button.className="bt-retry";button.textContent="重新加载";
-    button.addEventListener("click",retryManually);tip.parentNode.appendChild(button)
+    button.addEventListener("click",retryManually);tip.parentNode.appendChild(button);
+    var link=document.createElement("a");link.href="/connection-check.html";link.textContent="检查浏览器和网络";link.style.cssText="color:#f6c35a;margin-top:12px;text-decoration:underline";tip.parentNode.appendChild(link)
   }
 }
 function finalWatchdog(){
@@ -120,10 +121,10 @@ function finalWatchdog(){
   show(complete?"页面没有加载成功":"加载超时，可能是网络较慢")
 }
 window.addEventListener("vite:preloadError",function(e){e.preventDefault();again()});
-window.addEventListener("error",function(e){var t=e.target;if(t&&(t.tagName==="SCRIPT"||t.tagName==="LINK"))again()},true);
+window.addEventListener("error",function(e){var t=e.target;if(t&&(t.tagName==="SCRIPT"||t.tagName==="LINK"))again();else if(!ready&&e.error instanceof SyntaxError)show("浏览器无法运行页面代码，请检查浏览器和网络")},true);
 var longTimer=setTimeout(longWait,90000),watchdog=setTimeout(finalWatchdog,180000);
 if(r){
   var mounted=function(){if(r.firstElementChild&&r.firstElementChild.id!=="boot-failure"){ready=true;cleanWait();observer.disconnect();setTimeout(resetRetries,5000)}};
-  var observer=new MutationObserver(mounted);observer.observe(r,{childList:true});mounted()
+  var observer=new MutationObserver(mounted);observer.observe(r,{childList:true});mounted();if(!("noModule" in document.createElement("script")))show("当前浏览器版本可能过旧，请检查浏览器和网络")
 }
 })()</script><script type="module" src="/src/main.tsx"></script></body></html>
