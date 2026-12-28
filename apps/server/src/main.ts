@@ -119,6 +119,7 @@ import { createFeedback } from "./feedback.ts";
 import { createStats, tokyoDay } from "./stats.ts";
 import { deviceFromCookie, stranger, isStranger, type Device } from "./device.ts";
 import { tableState } from "./table-state.ts";
+import { createAccounts } from "./accounts.ts";
 import { createPersonalPlayHistory, historyMarker, historyTableState, type HistoryTable } from "./personal-play-history.ts";
 import { countActiveTableDevices, eligibleTableConnection, isTableActivityEvent } from "./active-table-devices.ts";
 import { createTableWatch, type TableSeen } from "./table-watch.ts";
@@ -213,6 +214,7 @@ const feedback = createFeedback(resolve(process.env.FEEDBACK_FILE ?? join(DATA, 
 // 每日访问统计：长期只存每天的汇总数字，不存任何个人信息（见 stats.ts）
 const stats = createStats(process.env.STATUS_KEY || process.env.FEEDBACK_KEY, KEEPS_ROOMS ? join(DATA, "../stats.json") : undefined);
 void stats.load();
+const accounts = (() => { try { return createAccounts(join(DATA, "../accounts.sqlite"), PUBLIC_URL); } catch { console.warn("账号服务暂时不可用；游客功能不受影响"); return null; } })();
 const MAX_ROOMS = Number(process.env.DBD_MAX_ROOMS ?? 200);
 const VERSION = (process.env.RENDER_GIT_COMMIT ?? "").slice(0, 7) || "local";
 
@@ -292,6 +294,11 @@ const http = createServer((req, res) => {
   }
   // 只私下分享给朋友：不让搜索引擎收录
   res.setHeader("x-robots-tag", "noindex, nofollow");
+  if (url.pathname.startsWith("/api/account/")) {
+    if(accounts) void accounts.handle(req,res,url.pathname);
+    else {res.statusCode=503;res.setHeader("cache-control","no-store");res.setHeader("content-type","application/json; charset=utf-8");res.end(JSON.stringify({error:"账号服务暂时不可用，游客仍可正常游玩"}));}
+    return;
+  }
   if (url.pathname === "/api/di/lan-invite" && req.method === "GET") {
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader("cache-control", "no-store");
@@ -1455,6 +1462,7 @@ const watchTables = createTableWatch((game, solo) => stats.countDone(game, solo)
 // Local-only personal history travels on the already-open site connection.
 let historySinks = new Map<string, Array<{emit(event: string, packet: unknown): unknown}>>();
 const personalHistory = createPersonalPlayHistory((device, packet) => {
+  if(device.startsWith("account:")) {try {accounts?.accountRecord(device.slice(8),packet);}catch{console.warn("个人账号档案暂未保存");}return;}
   for (const sink of historySinks.get(device) ?? []) sink.emit("history:record", packet);
 }, KEEPS_ROOMS ? join(DATA, "../personal-play-rounds.json") : undefined);
 function updatePersonalHistory(now: number, tables: HistoryTable[]) {
@@ -1521,8 +1529,11 @@ setInterval(() => {
     const historyMembers = new Set<string>();
     for (const id of members) {
       const d = deviceOf.get(id), socket = sockets.get(id);
-      if (d && !isStranger(d) && socket && eligibleTableConnection(key, code, room, socket.data))
-        historyMembers.add(d.id);
+      if(socket && eligibleTableConnection(key,code,room,socket.data)) {
+        const uid=accounts?.sessionAccount(socket.handshake.headers.cookie);
+        if(uid)historyMembers.add("account:"+uid);
+        else if(d&&!isStranger(d)&&!socket.handshake.headers.cookie?.includes("__Host-zl_account="))historyMembers.add(d.id);
+      }
     }
     if (room) personalTables.push({ name, game: key === "dp" ? dpStore.rooms.get(code)?.file.mode ?? key : key,
       marker: historyMarker(room), state: historyTableState(state, room), members: historyMembers,
@@ -1548,8 +1559,11 @@ setInterval(() => {
   const wtHistory = new Map<string, Set<string>>();
   for (const socket of io.sockets.sockets.values()) {
     const code = wtStore?.statsBindingCode(socket.id), d = deviceOf.get(socket.id);
-    if (!code || !d || isStranger(d)) continue;
-    const members = wtHistory.get(code) ?? new Set<string>(); members.add(d.id); wtHistory.set(code, members);
+    if(!code)continue;
+    const uid=accounts?.sessionAccount(socket.handshake.headers.cookie);
+    const member=uid?"account:"+uid:(d&&!isStranger(d)&&!socket.handshake.headers.cookie?.includes("__Host-zl_account=")?d.id:null);
+    if(!member)continue;
+    const members=wtHistory.get(code)??new Set<string>();members.add(member);wtHistory.set(code,members);
   }
   for (const [code, members] of wtHistory) {
     const name = "wt:" + code, {room} = roomOfTable(name);
