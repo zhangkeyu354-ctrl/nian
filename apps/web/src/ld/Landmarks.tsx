@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import "./ld.css";
-import { coop, debt, MAX, MODES, open as openCell, type Mode, type Team } from "../../../../packages/landmarks/src/engine.ts";
+import { coop, debt, MAX, MODES, open as openCell, usesDoubleAmulets, type AmuletMode, type Mode, type Team } from "../../../../packages/landmarks/src/engine.ts";
 import { NEAR } from "../../../../packages/landmarks/src/hex.ts";
 import type { LdAction, LdPlayer, LdSnapshot } from "../../../../packages/landmarks/src/protocol.ts";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
@@ -15,7 +15,7 @@ import { Rules } from "./Rules.tsx";
 import { cue, isMuted, primeAudio, setMuted, shore } from "./sfx.ts";
 import { eased, useIntro, useStage, type Act } from "./stage.ts";
 
-function Shell({ code, party, tools, children, stage, round, leave, versus }: { code?: string; party?: boolean; tools?: ReactNode; children: ReactNode; stage: string; round?: string; leave?: () => void; versus?: boolean }) {
+function Shell({ code, party, tools, children, stage, round, leave, versus, amuletMode }: { code?: string; party?: boolean; tools?: ReactNode; children: ReactNode; stage: string; round?: string; leave?: () => void; versus?: boolean; amuletMode?: AmuletMode }) {
   const [mute, setMute] = useState(isMuted()), [rules, setRules] = useState(false), ref = useRef<HTMLElement>(null);
   // 微信内置浏览器的 100dvh 会比看得见的高，用实际高度；派对房由外壳给 --app-h。键盘弹出来时两种房间都缩到键盘上面，页面不许被顶走。
   useEffect(() => {
@@ -30,7 +30,7 @@ function Shell({ code, party, tools, children, stage, round, leave, versus }: { 
   return <main className="ld-app" onPointerDownCapture={primeAudio} ref={ref} data-party={party || undefined} data-ld-stage={stage} data-testid="ld-room" data-code={code}><i className="ld-waves" aria-hidden="true"/>
     <header className="ld-bar">{!party && <a className="ld-tool" href="/" onClick={e => { if (!leave || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); leave(); }}>‹ 大厅</a>}<h1>神秘导语{round && <small>{round}</small>}</h1>
       <div className="ld-tools">{tools}<button type="button" className="ld-tool" onClick={() => { cue("tap"); setRules(true); }}>规则</button><button type="button" className="ld-tool" aria-pressed={!mute} onClick={() => { setMuted(!mute); setMute(!mute); if (mute) cue("pick"); }}>{mute ? "音效关" : "音效开"}</button></div></header>
-    {children}{rules && <Rules versus={versus} close={() => setRules(false)}/>}
+    {children}{rules && <Rules versus={versus} amuletMode={amuletMode} close={() => setRules(false)}/>}
   </main>;
 }
 /** 在入口填过昵称的人，进房后直接坐下，不用再填一次。 */
@@ -60,6 +60,14 @@ export function Lobby({ snap, me, host, party, net, go, busy }: { snap: LdSnapsh
     {!party && <div className="ld-invite"><span>房号</span><b data-testid="ld-code">{snap.code}</b><button type="button" className="ld-btn" onClick={() => { void navigator.clipboard?.writeText(location.href).then(() => setNote("复制好了，发给朋友"), () => setNote("复制不了，把房号告诉朋友")); }}>复制邀请链接</button>{note && <small role="status">{note}</small>}</div>}
     <div className="ld-modes" role="group" aria-label="玩法">{(Object.keys(MODES) as Mode[]).map(k => <button type="button" key={k} aria-pressed={mode === k} data-testid={"ld-mode-" + k} disabled={!host || busy} onClick={() => act({ type: "SETTINGS", settings: { mode: k } })}><span>{k === "versus" ? <><Item id="green"/><Item id="blue"/></> : Array.from({ length: MODES[k].treasures - 1 }, (_, i) => <Item key={i} id="treasure"/>)}</span><b>{MODES[k].name}</b><small>{k === "versus" ? `4–${MAX} 人` : `2–${MAX} 人`}</small></button>)}</div>
     <p className="ld-tip">{MODES[mode].line}</p>
+    {versus && <section className="ld-amulet-options" aria-label="双队对抗护身符规则">
+      <h3><Item id="amulet" size={24}/>护身符规则</h3>
+      <div role="group" aria-label="选择护身符规则">
+        <button type="button" data-testid="ld-amulet-official" aria-pressed={!usesDoubleAmulets(snap.settings)} disabled={!host || busy} onClick={() => act({ type: "SETTINGS", settings: { amuletMode: "official" } })}><b>官方规则（默认）</b><small>岛上 1 枚 · 后手自带 1 枚</small></button>
+        <button type="button" data-testid="ld-amulet-double" aria-pressed={usesDoubleAmulets(snap.settings)} disabled={!host || busy} onClick={() => act({ type: "SETTINGS", settings: { amuletMode: "double-on-island" } })}><b>双枚在岛（变体）</b><small>岛上 2 枚 · 两队开局均无</small></button>
+      </div>
+      <p className="ld-tip">{host ? "按本桌喜好选择，仅双队对抗有效。" : "护身符设置由房主调整。"}</p>
+    </section>}
     {versus ? <div className="ld-teams">{([0, 1] as Team[]).map(t => <div key={t} style={teamStyle(t)}><h3>{TEAMS[t]}<small>{count(t)} 人</small></h3><ul className="ld-people">{snap.players.filter(p => p.team === t).map(seat)}</ul></div>)}</div> : <ul className="ld-people">{snap.players.map(seat)}</ul>}
     {n > 0 && me >= 0 && <p className="ld-tip">{host ? "点名字换向导" + (versus ? "、换队" : "") : "点自己的名字报名当向导" + (versus ? "、换队" : "")}</p>}
     {versus && host && n > 3 && <button type="button" className="ld-btn" disabled={busy} onClick={() => act({ type: "SHUFFLE" })}>随机分队</button>}
@@ -129,14 +137,14 @@ function Room({ code, token }: { code: string; token?: string }) {
   };
   const wait = busy || !net.online, versus = snap?.settings.mode === "versus";
   return <TokenRoomLifecycle socket={net.socket} game="ld" code={code} host={!party && host} party={party} tokenKey={seatKey(code)} buttonClass="ld-btn" actionTarget="#ld-room-actions" mySeatId={snap?.mySeat ?? null} players={snap?.players} inGame={!!v}>
-    <Shell code={code} party={party} stage={v?.phase ?? "lobby"} versus={versus} round={v && v.phase !== "over" ? MODES[v.mode].name : undefined} leave={v && v.phase !== "over" ? () => setAsk({ title: "要回大厅吗？", text: `其他人可以继续。房号是 ${code}，用原来的昵称能接回座位。`, yes: "离开这桌", run: () => location.assign("/") }) : undefined} tools={v ? <button type="button" className="ld-tool" onClick={() => setMenu(true)}>{party ? "记录" : "房间"}</button> : null}>
+    <Shell code={code} party={party} stage={v?.phase ?? "lobby"} versus={versus} amuletMode={v ? v.amuletMode : snap?.settings.amuletMode} round={v && v.phase !== "over" ? usesDoubleAmulets(v) ? "双符变体" : MODES[v.mode].name : undefined} leave={v && v.phase !== "over" ? () => setAsk({ title: "要回大厅吗？", text: `其他人可以继续。房号是 ${code}，用原来的昵称能接回座位。`, yes: "离开这桌", run: () => location.assign("/") }) : undefined} tools={v ? <button type="button" className="ld-tool" onClick={() => setMenu(true)}>{party ? "记录" : "房间"}</button> : null}>
       {ask && <Confirm ask={ask} close={() => setAsk(null)}/>}
       {snap && !net.online && <p className="ld-offline" role="status">网络断了，正在重连<button type="button" onClick={() => void net.retry()}>重试</button></p>}
       {net.error && <p className="ld-error" role="alert">{net.error}{!snap && <a href="/?game=ld">去开新的一桌</a>}</p>}
       {!snap ? !net.error && <p className="ld-loading" role="status">正在找座位</p> : !v ? <Lobby snap={snap} me={me} host={host} party={party} net={net} go={go} busy={wait}/> : <Table intro={intro} snap={snap} me={me} act={act} before={before} playing={playing} skip={skip} go={go} busy={wait} host={host} party={party} again={() => setAsk({ title: "回到准备页？", text: "大家会离开这局的结果页，向导换成下一个人。", yes: "回到准备页", run: () => void go({ type: "RESTART" }) })}/>}
       {v && me < 0 && !party && <form className="ld-return" onSubmit={e => { e.preventDefault(); if (back.trim()) void net.claim(back.trim()).then(err => { if (err) rejectFeedback(err); }); }}><span>你在旁观</span><input value={back} maxLength={NICKNAME_MAX} aria-label="接回座位的昵称" onChange={e => setBack(e.target.value)}/><button className="ld-btn" disabled={!back.trim()}>接回座位</button></form>}
       {menu && snap && <Sheet title={party ? "这局的记录" : "房间"} close={() => setMenu(false)}>{!party && <p><b>房号 {code}</b><br/>{snap.players.map(p => p.name + (p.host ? "（房主）" : "") + (p.online ? "" : "，离线")).join("、")}</p>}{v && <>{!party && <h3>这局的记录</h3>}<ul className="ld-log">{v.steps.slice(0, playing ? -1 : undefined).map((s, i) => <li key={i}><small>{i + 1}</small><b>{s.word}</b><span>{snap.players[s.nav]?.name}给词，{snap.players[s.seat]?.name}拍板，{isItem(s.kind) ? `翻到${NAMES[s.kind]}` : "是空地"}</span></li>)}{!v.steps.length && <li>还没有放下过词</li>}</ul></>}
-        {v && v.phase !== "over" && host && <button type="button" className="ld-btn" data-testid="ld-end" onClick={() => { setMenu(false); setAsk({ title: "结束这局？", text: "没有输赢，整座岛会翻给大家看。", yes: "结束这局", run: () => void go({ type: "QUIT" }) }); }}>结束这局</button>}<p className="ld-tip">有人掉线 45 秒，或者 3 分钟没动，同伴可以替他，也可以结束这局。</p></Sheet>}
+        {v && usesDoubleAmulets(v) && <p className="ld-tip">本局：双枚在岛（自定义变体），两队开局均无护身符。</p>}{v && v.phase !== "over" && host && <button type="button" className="ld-btn" data-testid="ld-end" onClick={() => { setMenu(false); setAsk({ title: "结束这局？", text: "没有输赢，整座岛会翻给大家看。", yes: "结束这局", run: () => void go({ type: "QUIT" }) }); }}>结束这局</button>}<p className="ld-tip">有人掉线 45 秒，或者 3 分钟没动，同伴可以替他，也可以结束这局。</p></Sheet>}
       <div id="ld-room-actions" data-open={menu && !party || !v || undefined}/>
     </Shell></TokenRoomLifecycle>;
 }

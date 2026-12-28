@@ -1,7 +1,7 @@
-import type { Mode, Move, Team, View } from "./engine.ts";
+import type { AmuletMode, Mode, Move, Team, View } from "./engine.ts";
 
 export const LD_EVENTS = { create: "ld:create", join: "ld:join", claim: "ld:claim", act: "ld:act", update: "ld:update" } as const;
-export interface LdSettings { mode: Mode }
+export interface LdSettings { mode: Mode; amuletMode?: AmuletMode }
 export type LdAction =
   | Exclude<Move, { type: "PLACE" }>
   /** clue 是我看到的词：别人同时在标位置，桌面版本会变，用词来认是不是同一步 */

@@ -69,8 +69,8 @@ export class LdRoom {
     if (versus && ([0, 1] as Team[]).some(t => f.players.filter(p => p.team === t).length < 2)) fail("每队至少要 2 个人");
     if (f.players.some(p => !this.live(p))) fail("请等所有玩家进入房间再开局");
     this.transact(() => {
-      const d = deal(mode, f.maps, f.words, randomInt), navs = (versus ? [0, 1] : [0]).map(t => f.players.indexOf(this.nav(t as Team)!));
-      f.state = setup({ mode, map: d.map, words: d.words, teams: f.players.map(p => versus ? p.team : 0), navs, first: versus ? randomInt(2) as Team : 0 }); f.match++; this.showUntil = 0;
+      const d = deal(mode, f.maps, f.words, randomInt, f.settings.amuletMode), navs = (versus ? [0, 1] : [0]).map(t => f.players.indexOf(this.nav(t as Team)!));
+      f.state = setup({ mode, map: d.map, words: d.words, teams: f.players.map(p => versus ? p.team : 0), navs, first: versus ? randomInt(2) as Team : 0, amuletMode: f.settings.amuletMode }); f.match++; this.showUntil = 0;
       f.maps = [...f.maps.filter(x => x !== d.mapId), d.mapId].slice(-120); f.words = [...f.words, ...d.words].slice(-240);
     });
   }
@@ -89,7 +89,16 @@ export class LdRoom {
         if (party_) fail("请回到房间开始下一局");
         if (!isHost || this.phase !== "over") fail("仅房主可以重开");
         this.transact(() => this.rotate()); return;
-      case "SETTINGS": { setup_(); const mode = action.settings?.mode as Mode; if (!mode || !Object.hasOwn(MODES, mode)) fail("没有这种玩法"); this.transact(() => { f.settings = { mode }; }); return; }
+      case "SETTINGS": {
+        setup_(); const settings = action.settings;
+        if (!settings || typeof settings !== "object" || settings.mode === undefined && settings.amuletMode === undefined) fail("没有这种玩法");
+        const mode = settings.mode === undefined ? f.settings.mode : settings.mode;
+        if (typeof mode !== "string" || !Object.hasOwn(MODES, mode)) fail("没有这种玩法");
+        if (settings.amuletMode !== undefined && (mode !== "versus" || settings.amuletMode !== "official" && settings.amuletMode !== "double-on-island")) fail("仅双队对抗可以调整护身符规则");
+        // 离开双队对抗后清除变体；同一模式内保留，老存档缺省为官方规则。
+        const amuletMode = settings.amuletMode ?? (f.settings.mode === "versus" ? f.settings.amuletMode : undefined) ?? "official";
+        this.transact(() => { f.settings = mode === "versus" ? { mode, amuletMode } : { mode }; }); return;
+      }
       case "NAV": { const p = target(); if (!lobby || !isHost && p.id !== id) fail("只能在开局前自己报名，或由房主指定"); this.transact(() => { f.navs[f.settings.mode === "versus" ? p.team : 0] = p.id; }); return; }
       case "TEAM": { const p = target(); if (!lobby || !isHost && p.id !== id) fail("只能换自己的队，或由房主调整"); if (action.team !== 0 && action.team !== 1) fail("没有这个队"); this.transact(() => { p.team = action.team; }); return; }
       case "SHUFFLE": setup_(); this.transact(() => { const l = f.players.map(p => ({ p, k: randomInt(1 << 30) })).sort((a, b) => a.k - b.k); l.forEach(({ p }, i) => { p.team = (i % 2) as Team; }); f.navs = [null, null]; }); return;
