@@ -1,0 +1,4 @@
+const {chromium}=require('playwright')
+;(async()=>{let b=await chromium.launch()
+try{let p=await b.newPage({viewport:{width:1240,height:1000}})
+await p.goto('https://imslp.org/wiki/The_Entertainer_(Joplin,_Scott)',{waitUntil:'domcontentloaded'});await p.waitForTimeout(2000);await p.getByText('First edition',{exact:true}).first().scrollIntoViewIfNeeded({timeout:3500}).catch(()=>{});console.log((await p.innerText('body')).match(/.{0,15}1902.{0,55}/g));await p.screenshot({path:'promo-video-80/music/Joplin.png'});await p.screenshot({path:'promo-video-80/music/初版来源.png',fullPage:true})}finally{await b.close()}})()

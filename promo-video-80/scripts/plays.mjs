@@ -15,7 +15,7 @@ if(k==='jx'){
  if(s.phase==='CHOOSE')act(v.chooser,'CHOOSE_TOPIC',{index:[0,2,1].find(a=>v.topics?.[a]&&!s.boards[0].some(x=>x?.text===words[a].split(' ')[0]))??0})
  else if(s.phase==='WRITE'){
  for(i=0;i<n;i++){
- let free=s.boards[i].map((x,i)=>x?-1:i).filter(x=>x>=0),choices=words[s.topicIndex].split(' ')
+ if(!words[s.topicIndex])break;let free=s.boards[i].map((x,i)=>x?-1:i).filter(x=>x>=0),choices=(["烧麦 虾饺 豆沙包 小笼包 奶黄包 凤爪","蓝色 橙色 红色 绿色 紫色 黄色",s.topics.at(-1).includes("猫")?"水杯 笔筒 手机 遥控器 花瓶 钥匙":"变身 变大 消失 开门 飞起来 隐身"][s.boards[i].filter(Boolean).length/3|0]||words[s.topicIndex]).split(" ")
  act(i,'SUBMIT',{answers:free.slice(0,3).map((cell,j)=>({cell,text:choices[(i+j)%6]}))})}
  }else if(s.phase==='CALL'){if(s.boards[0].every(Boolean)&&s.boards[0].filter(x=>x.mark!=='open').length>=2)break
  let cell=view(i).callable[0];if(cell==null)act(i,'PASS_CALL');else act(i,'CALL',{cell})}
