@@ -142,6 +142,38 @@ test("点名抽货翻到不一样的同类货，自己挑一张；一样的直�
   expect(after.event!.got).toContainEqual(F(3));
   expect(after.discard).toContainEqual(F(0));
 });
+test("换明牌：默认只换明牌；开了开关，别处的暗牌也能换", () => {
+  const at = (anyswap: boolean) => {
+    const s = o.start(3, 0, rng(3), { edition: 2021, anyswap });
+    s.phase = "market";
+    s.turn = 0;
+    s.stalls = [
+      { tile: 1, up: [D(1), F(0)], down: [P(0)], coins: 0, by: 0 },
+      { tile: 0, up: [C(1)], down: [], coins: 0, by: null },
+      { tile: 8, up: [], down: [F(3), D(4), C(5)], coins: 0, by: null },
+      { tile: 3, up: [], down: [P(1)], coins: 0, by: null },
+    ];
+    s.step = { at: "use", stall: 0 };
+    return s;
+  };
+  expect(o.actions(at(false), 0)).toEqual(["use:0:1:0", "use:1:1:0", "skip"]);
+  const s = at(true),
+    n = cards(s).length;
+  // 没偷看过：一堆暗牌只算一个选项，也不告诉你是什么，抽到哪张由服务器定
+  expect(o.actions(s, 0)).toEqual(["use:0:1:0", "use:0:2:0", "use:0:3:0", "use:1:1:0", "use:1:2:0", "use:1:3:0", "skip"]);
+  expect(o.view(s, 0).stalls[2].down).toEqual([null, null, null]);
+  const t = o.play(s, 0, "use:1:2:0", () => 2);
+  expect(t.event!.dark).toBe(true);
+  expect(t.event!.got).toContainEqual(C(5));
+  expect(t.stalls[2].down).toEqual([F(3), D(4), F(0)]);
+  expect(cards(t)).toHaveLength(n);
+  // 偷看过：指哪张换哪张
+  s.seen[0] = [2];
+  expect(o.actions(s, 0)).toContain("use:0:2:1");
+  const u = o.play(s, 0, "use:0:2:1", () => 0);
+  expect(u.event!.got).toContainEqual(D(4));
+  expect(u.stalls[2].down).toEqual([F(3), D(1), C(5)]);
+});
 test("加卖和偷看标记能攒，公用的一共 5 个", () => {
   const s = o.start(3, 0, rng(3));
   s.phase = "market";

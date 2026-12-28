@@ -11,10 +11,11 @@ export const sources = {
     status: "CHECK_REQUIRED",
   },
 } as const;
-export type Rules = { edition: 2021 };
-export function settle(_: unknown, count: number): Rules {
+/** anyswap：「换明牌」也能换别处的暗牌（附录 B1 的文字）；不开就照招牌图标，只换明牌 */
+export type Rules = { edition: 2021; anyswap?: boolean };
+export function settle(r: Partial<Rules> | undefined, count: number): Rules {
   if (count < 3 || count > 5) throw Error("淡季商队要 3 到 5 个人");
-  return { edition: 2021 };
+  return { edition: 2021, anyswap: !!r?.anyswap };
 }
 /** 0 枣（v 是颗数），1 地毯（v 是颜色），2 陶器（v 是形状，3–5 是二选一），3 水果（v 从便宜到贵） */
 export type Good = { k: number; v: number };
@@ -69,6 +70,8 @@ export type Event = {
   cards?: Good[];
   from?: number;
   to?: number;
+  /** 换来的是暗牌 */
+  dark?: boolean;
   got?: Good[];
   camel?: number;
   /** 装货后每只骆驼添了哪些、哪几只被压垮 */
@@ -259,7 +262,15 @@ function powers(s: State, i: number, at: number): string[] {
       if (s.tower.length + s.discard.length) KIND.forEach((_, k) => out.push(`use:${k}`));
       break;
     case 1:
-      m.up.forEach((_, a) => others.forEach(([j, k]) => out.push(`use:${a}:${j}:${k}`)));
+      m.up.forEach((_, a) => {
+        others.forEach(([j, k]) => out.push(`use:${a}:${j}:${k}`));
+        // 暗牌的编号接在明牌后面；没偷看过的分不清哪张，只给一个
+        if (s.rules.anyswap)
+          s.stalls.forEach((o, j) => {
+            if (j !== at)
+              o.down.slice(0, s.seen[i].includes(j) ? undefined : 1).forEach((_, k) => out.push(`use:${a}:${j}:${o.up.length + k}`));
+          });
+      });
       break;
     case 2:
     case 8:
@@ -577,11 +588,15 @@ export function play(prev: State, i: number, action: string, draw: Draw): State 
         e.cards = hit >= 0 ? [...cards.slice(0, hit), s.held[s.held.length - 1], ...cards.slice(hit)] : [...cards];
         s.log.push(`${who}找${KIND[a]}，${hit >= 0 ? "找到了" : "没找到"}`);
       } else if (m.tile === 1) {
-        const o = s.stalls[b];
-        [m.up[a], o.up[c]] = [o.up[c], m.up[a]];
+        const o = s.stalls[b],
+          dark = c >= o.up.length,
+          row = dark ? o.down : o.up,
+          at = !dark ? c : s.seen[i].includes(b) ? c - o.up.length : draw(o.down.length);
+        [m.up[a], row[at]] = [row[at], m.up[a]];
         e.from = b;
-        e.cards = [m.up[a], o.up[c]];
-        s.log.push(`${who}用${say(o.up[c])}换来${say(m.up[a])}`);
+        e.dark = dark;
+        e.cards = [m.up[a], row[at]];
+        s.log.push(`${who}用${say(row[at])}换来${dark ? "一张暗牌，是" : ""}${say(m.up[a])}`);
       } else if (m.tile === 2 || m.tile === 8) {
         const [x] = s.stalls[a].up.splice(b, 1);
         m.up.push(x);

@@ -33,7 +33,8 @@ const view = (s: State, i: number) =>
   offState(s) ? off.view(s, i) : cardState(s) ? cards.view(s, i) : board.view(s, i);
 /** 只收认识的版本和扩展，其余字段丢掉 */
 function clean(m: Record<string, unknown> | undefined): Rules | null {
-  if (m?.edition === 2 || m?.edition === 2021 || m?.edition === 2023)
+  if (m?.edition === 2021) return { edition: 2021, anyswap: m.anyswap === true };
+  if (m?.edition === 2 || m?.edition === 2023)
     return { edition: m.edition };
   if (m?.edition === 2016) return { edition: 2016, trophies: m.trophies === true };
   if (m?.edition !== 1) return null;
