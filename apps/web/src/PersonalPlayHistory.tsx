@@ -21,15 +21,15 @@ function dayLabel(t: number) {
 
 export function PersonalPlayHistory({ games, cover }: { games: GameInfo[]; cover: (id: string) => ReactNode }) {
   const [account,setAccount]=useState(getAccount);const initialAccount=getAccount();
-  const [records,setRecords]=useState(()=>initialAccount||accountPending()?[]:readMatchHistory());const [cloudError,setCloudError]=useState(false);
+  const [records,setRecords]=useState(()=>initialAccount||accountPending()?[]:readMatchHistory());const [cloudError,setCloudError]=useState(false),[cloudLoading,setCloudLoading]=useState(!!initialAccount||accountPending());
   const [filter, setFilter] = useState("");
   const [panel, setPanel] = useState<"matches"|"games">("matches");
   const [limit, setLimit] = useState(6);
   const [showGames, setShowGames] = useState(false);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   useEffect(() => {
-    let version=0,lastUser=getAccount()?.accountId??null;const reload=()=>{const a=getAccount(),user=a?.accountId??null;const now=++version;setAccount(a);if(user!==lastUser){setRecords([]);lastUser=user;}if(!a){setRecords(accountPending()?[]:readMatchHistory());setCloudError(false);return;}
-    void accountHistory().then(values=>{if(now===version&&getAccount()?.accountId===user){setRecords(readAccountMatches(values));setCloudError(false);}}).catch(()=>{if(now===version&&getAccount()?.accountId===user)setCloudError(true);});};const unsubscribe=subscribeAccount(reload);reload();
+    let version=0,lastUser=getAccount()?.accountId??null;const reload=()=>{const a=getAccount(),user=a?.accountId??null;const now=++version;setAccount(a);if(user!==lastUser){setRecords([]);setCloudLoading(!!a||accountPending());lastUser=user;}if(!a){setRecords(accountPending()?[]:readMatchHistory());setCloudError(false);setCloudLoading(accountPending());return;}
+    void accountHistory().then(values=>{if(now===version&&getAccount()?.accountId===user){setRecords(readAccountMatches(values));setCloudError(false);setCloudLoading(false);}}).catch(()=>{if(now===version&&getAccount()?.accountId===user){setCloudError(true);setCloudLoading(false);}});};const unsubscribe=subscribeAccount(reload);reload();
     window.addEventListener("storage", reload);
     window.addEventListener("personal-history-changed", reload);
     document.addEventListener("visibilitychange", reload);
@@ -55,14 +55,14 @@ export function PersonalPlayHistory({ games, cover }: { games: GameInfo[]; cover
   return <section className="hall2-sec personal-history" aria-label="游玩档案" data-testid="personal-history">
     <div className="personal-history-heading"><h3>我的游戏档案</h3><small>{account?"仅本人可见 · 云端同步":accountPending()?"正在连接云端":"仅本机可见 · 线上对局"}</small></div>
     <div className="personal-history-overview">
-      <div className="personal-history-total"><small>累计游玩时长</small><strong>{formatPlayTime(summary.ms)}</strong></div>
+      <div className="personal-history-total"><small>累计游玩时长</small><strong>{cloudLoading||(cloudError&&!records.length)?"—":formatPlayTime(summary.ms)}</strong></div>
       <div className="personal-history-numbers">
-        <div><b>{summary.completed}</b><small>完成对局</small></div>
-        <div><b>{summary.games.length}</b><small>玩过游戏</small></div>
+        <div><b>{cloudLoading||(cloudError&&!records.length)?"—":summary.completed}</b><small>完成对局</small></div>
+        <div><b>{cloudLoading||(cloudError&&!records.length)?"—":summary.games.length}</b><small>玩过游戏</small></div>
       </div>
     </div>
     {cloudError&&<p role="alert" className="account-error">云端档案暂时无法加载，可稍后重试。</p>}
-    {accountPending()?<p className="personal-history-note">正在确认账号，暂不展示历史。网络较慢时可先继续游戏。</p>:records.length > 0 ? <>
+    {cloudLoading?<p className="personal-history-note">正在加载云端档案，网络较慢时可先继续游戏。</p>:cloudError&&!records.length?<p className="personal-history-note">暂无可显示的云端数据，请稍后重试。</p>:records.length > 0 ? <>
       <div className="personal-history-tabs" role="tablist" aria-label="游玩档案视图" style={{"--history-tab": panel === "matches" ? 0 : 1} as CSSProperties}>
         <span className="personal-history-tab-indicator" aria-hidden="true" />
         {(["matches", "games"] as const).map((value,i) => <button type="button" key={value} ref={el => { tabRefs.current[i]=el; }}

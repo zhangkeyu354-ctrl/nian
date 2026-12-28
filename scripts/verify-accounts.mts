@@ -10,10 +10,11 @@ import { solve, type Obj } from "../packages/reflex-race/src/engine.ts";
 const data=mkdtempSync(join(tmpdir(),"account-browser-")), port=Number(process.env.ACCOUNT_PORT ?? 3485), base="http://127.0.0.1:"+port;
 const out=process.env.ACCOUNT_SHOTS ?? "output/accounts";
 mkdirSync(out,{recursive:true});
-const server=spawn(process.execPath,["--import","tsx","apps/server/src/main.ts"],{
+const startServer=()=>spawn(process.execPath,["--import","tsx","apps/server/src/main.ts"],{
   env:{...process.env,PORT:String(port),HOST:"127.0.0.1",DBD_DATA_DIR:join(data,"rooms"),STATUS_KEY:"test",ASSET_CDN_BASE:"off",FEEDBACK_GITHUB_TOKEN:"",FEEDBACK_GITHUB_REPO:""},
   stdio:["ignore","ignore","inherit"],
 });
+let server=startServer();
 const wait=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 const browser=await chromium.launch({headless:true,executablePath:process.env.PW_CHROME || undefined,args:["--no-sandbox","--disable-dev-shm-usage"]});
 const errors:string[]=[];
@@ -25,7 +26,7 @@ async function newPage(name:string,width=390,height=844) {
 type Packet={id:string;game:string;ms:number;status:string};
 const records=(p:Page)=>p.evaluate(async()=>{const profile=await(await fetch("/api/account/me")).json();const r=await fetch("/api/account/history",{headers:{"X-Account-Id":profile.account?.accountId??""}});if(r.ok)return(await r.json()).history;return Object.keys(localStorage).filter(k=>k.startsWith("hall:history:v1:")).map(k=>JSON.parse(localStorage.getItem(k)!));}) as Promise<Packet[]>;
 const awaitRecord=async(p:Page,status:string)=>{for(let i=0;i<50;i++){if((await records(p)).some(x=>x.status===status))return;await wait(1000);}throw Error("Missing server record "+status);};
-async function login(p:Page,name:string,register=true){await p.goto(base+"/?view=me");await p.getByTestId(register?"account-register":"account-login").click();await p.getByTestId("account-username").fill(name);await p.getByTestId("account-password").fill("synthetic-test-password");await p.getByRole("button",{name:register?"创建并登录":"登录",exact:true}).click();if(register){await p.getByTestId("account-recovery").waitFor();await p.getByRole("button",{name:"已安全保存"}).click();}await p.getByText("已登录 · "+name,{exact:true}).waitFor();}
+async function login(p:Page,name:string,register=true){await p.goto(base+"/?view=me");await p.getByTestId(register?"account-register":"account-login").click();await p.getByTestId("account-username").fill(name);await p.getByTestId("account-password").fill("synthetic-test-password");await p.getByRole("dialog").getByRole("button",{name:register?"创建并登录":"登录",exact:true}).click();if(register){await p.getByTestId("account-recovery").waitFor();await p.getByRole("button",{name:"已安全保存"}).click();}await p.getByText("已登录 · "+name,{exact:true}).waitFor();}
 async function playThree(host:Page,guest:Page) {
   let last=0;
   for(let i=0;i<3;i++){
@@ -105,8 +106,11 @@ try {
   await a.evaluate(async()=>{const r=await fetch("/api/account/progress",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({expectedAccount:(await(await fetch("/api/account/me")).json()).account.accountId,book:{tried:{"1-1":2},done:{"1-1":{n:2,tokens:[]}}}})});if(!r.ok)throw Error("progress update failed");});
   await b.reload();await b.getByText("已登录 · sync_test",{exact:true}).waitFor();await b.getByTestId("me-name").waitFor();assert.equal(await b.getByTestId("me-name").innerText(),"同步昵称");
   const profile=await b.evaluate(async()=>await(await fetch("/api/account/me")).json());assert.ok(profile.account.favorites.includes("rr"));assert.equal(profile.account.book.tried["1-1"],2);
+  await b.goto(base+"/?game=tt");await b.locator(".tt-entry").waitFor();await b.locator(".tt-form input").first().fill("同步昵称");await b.getByRole("button",{name:"开一桌"}).click();await b.locator(".tt-now b").filter({hasText:/^1-2$/}).waitFor();await b.screenshot({path:join(out,"tt-synced-frontier.png"),fullPage:true});await b.goto(base+"/?view=me");await b.getByText("已登录 · sync_test",{exact:true}).waitFor();
   for(const [w,h]of [[390,844],[360,640],[844,390],[1366,768]]){await b.setViewportSize({width:w,height:h});await b.getByRole("button",{name:"账号设置"}).click();assert.equal(await b.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await b.screenshot({path:join(out,"account-"+w+"x"+h+".png"),fullPage:true});await b.getByRole("button",{name:"关闭",exact:true}).click();}
-  await b.getByRole("button",{name:"账号设置"}).click();await b.getByRole("button",{name:"退出此设备"}).click();await b.getByTestId("account-login").waitFor();assert.equal((await b.evaluate(async()=>await(await fetch("/api/account/me")).json())).account,null);
+  server.kill("SIGTERM");await new Promise<void>(r=>{if(server.exitCode!==null)r();else server.once("exit",()=>r());});server=startServer();for(let i=0;i<100;i++){if(await fetch(base+"/api/health?lite=1").then(r=>r.ok,()=>false))break;await wait(200);}
+  await b.reload();await b.getByText("已登录 · sync_test",{exact:true}).waitFor();const afterRestart=await b.evaluate(async()=>await(await fetch("/api/account/me")).json());assert.equal(afterRestart.account.book.tried["1-1"],2);assert.ok(afterRestart.account.favorites.includes("rr"));
+  await b.getByRole("button",{name:"账号设置"}).click();await b.getByRole("button",{name:"退出此设备"}).click();await b.getByTestId("account-login").waitFor();assert.equal((await b.evaluate(async()=>await(await fetch("/api/account/me")).json())).account,null);await b.getByTestId("me-name").waitFor();assert.notEqual(await b.getByTestId("me-name").innerText(),"同步昵称");
   assert.ok((await a.evaluate(async()=>await(await fetch("/api/account/me")).json())).account);
   assert.deepEqual(errors,[]);console.log("✓ two independent account browser contexts, favorite and progress sync, logout privacy, 4 layouts");
 }catch(e){console.error(e);process.exitCode=1;}finally{await browser.close();server.kill("SIGTERM");await new Promise<void>(r=>{if(server.exitCode!==null)r();else server.once("exit",()=>r());});rmSync(data,{recursive:true,force:true});}

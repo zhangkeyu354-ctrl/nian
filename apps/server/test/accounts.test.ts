@@ -51,6 +51,7 @@ describe("optional authenticated accounts",()=>{
  const db=new DatabaseSync(file,{readOnly:true});await backup(db,join(data,"copy.sqlite"));db.close();
  accounts.close();accounts=createAccounts(file);
  expect((await call("me",undefined,second.cookie)).body.account.nickname).toBe("新昵称");
+ const check=new DatabaseSync(join(data,"copy.sqlite"),{readOnly:true});expect(check.prepare("PRAGMA integrity_check").get()).toMatchObject({integrity_check:"ok"});check.close();
  const restored=createAccounts(join(data,"copy.sqlite"));expect(restored.sessionAccount(second.cookie)).toBe(id);restored.close();
  await call("logout",{},a.cookie);expect(accounts.sessionAccount(a.cookie)).toBeNull();expect(accounts.sessionAccount(second.cookie)).toBe(id);
  const reset=await call("recover",{username:"test_alpha",password:"synthetic-new-password",recovery:a.body.recovery});expect(reset.status).toBe(200);expect(accounts.sessionAccount(second.cookie)).toBeNull();
