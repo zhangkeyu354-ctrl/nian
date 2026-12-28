@@ -267,7 +267,7 @@ export function useFavorites() {
   const [ids, setIds] = useState(favIds);
   useEffect(() => {
     const f = () => setIds(favIds());
-    favListeners.add(f);const unsub=subscribeAccount(f);
+    favListeners.add(f);const unsub=subscribeAccount(f);f();
     return()=>{favListeners.delete(f);unsub();};
   }, []);
   return ids;
@@ -931,7 +931,7 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const latest = UPDATE_NOTICES[0]?.id ?? "";
   const [unread, setUnread] = useState(() => store.get("hall:seen") !== latest);
   const [hapticOn, setHapticOn] = useHapticSetting();
-  useEffect(() => { document.title="我的 · 再来一局";return subscribeAccount(()=>{setCurrentAccount(getAccount());setRecentList(recentIds());setNick(getNickname());setDraft(getNickname());setEditing(!getNickname());}); }, []);
+  useEffect(()=>{document.title="我的 · 再来一局";const update=()=>{setCurrentAccount(getAccount());setRecentList(recentIds());setNick(getNickname());setDraft(getNickname());setEditing(!getNickname());};const unsub=subscribeAccount(update);update();return unsub;},[]);
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) return;

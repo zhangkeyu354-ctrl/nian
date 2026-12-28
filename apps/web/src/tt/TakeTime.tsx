@@ -1,4 +1,4 @@
-import { accountReady, accountPending, subscribeAccount } from "../account.ts";
+import { accountReady, accountPending, getAccount, subscribeAccount } from "../account.ts";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import "./tt.css";
 import { CLOCK, MAX, MIN, TOKEN_IDS, TOKENS, tokenFits, type TokenId } from "../../../../packages/take-time/src/engine.ts";
@@ -54,13 +54,15 @@ const PACES: Record<Pace, [string, string]> = { slow: ["慢慢来", "放一张 4
 
 function Lobby({ snap, me, host, party, net, go, busy }: { snap: TtSnapshot; me: number; host: boolean; party: boolean; net: TtNet; go: (a: TtAction) => Promise<boolean>; busy: boolean }) {
   const [name, setName] = useState(getNickname() || ""), [note, setNote] = useState(""), [out, setOut] = useState<{ id: string; name: string } | null>(null), [heir, setHeir] = useState<{ id: string; name: string } | null>(null), [pick, setPick] = useState(false), [more, setMore] = useState(false), n = snap.players.length, set = snap.settings, away = snap.players.find(p => !p.online), why = n < MIN ? "还差一个人，能加电脑" : away ? `等${short(away.name)}回来` : "", off = !host || busy, c = CLOCK[set.clock];
-  const change = (settings: Partial<TtSettings>) => void go({ type: "SETTINGS", settings });
+  const manualClock=useRef(false);
+  const change=(settings:Partial<TtSettings>)=>{if(settings.clock)manualClock.current=true;void go({type:"SETTINGS",settings});};
   // 房主第一次进来：把自己以前的进度带进来，直接停在该打的那一关
-  const [cloudReady,setCloudReady]=useState(accountReady);useEffect(()=>subscribeAccount(()=>setCloudReady(accountReady())),[]);
-  const brought = useRef(false); useEffect(() => {
-    if (!cloudReady || accountPending() || !host || busy || brought.current || !net.online) return; brought.current = true; const mine = loadBook();
-    void (async () => { if (adds(mine, snap.book) && !await go({ type: "BOOK", book: mine })) return; if (set.clock === "1-1" && !snap.match) { const at = frontier(mine); if (at !== "1-1") await go({ type: "SETTINGS", settings: { clock: at } }); } })();
-  }, [host, busy, net.online, cloudReady]);
+  const [cloudReady,setCloudReady]=useState(accountReady),[profile,setProfile]=useState(getAccount);
+  useEffect(()=>{const update=()=>{setCloudReady(accountReady());setProfile(getAccount());};const unsub=subscribeAccount(update);update();return unsub;},[]);
+  // Profile may arrive after the first room snapshot; a guest book must not mark an authenticated book as already brought.
+  const brought=useRef("");useEffect(()=>{if(!cloudReady||accountPending()||!host||busy||!net.online)return;const mine=loadBook();const key=(getAccount()?.accountId??"guest")+":"+JSON.stringify(mine);if(brought.current===key)return;brought.current=key;
+    void(async()=>{if(adds(mine,snap.book)&&!await go({type:"BOOK",book:mine})){brought.current="";return;}if(!manualClock.current&&set.clock==="1-1"&&!snap.match){const at=frontier(mine);if(at!=="1-1"&&!await go({type:"SETTINGS",settings:{clock:at}}))brought.current="";}})();
+  },[host,busy,net.online,cloudReady,profile]);
   const opened = TOKEN_IDS.filter(t => tokenOpen(snap.book, set.free, t)), rules = clockRules(set.clock, set.tokens);
   return <section className="tt-lobby"><Poster/><div className="tt-form">
     {!party && <div className="tt-invite"><span>房号</span><b data-testid="tt-code">{snap.code}</b><button type="button" className="tt-btn" onClick={() => { void navigator.clipboard?.writeText(location.href).then(() => setNote("复制好了，发给朋友"), () => setNote("复制不了，把房号告诉朋友")); }}>复制邀请链接</button>{note && <small role="status">{note}</small>}</div>}
@@ -85,7 +87,7 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: TtSnapshot; me:
 function Room({ code, token }: { code: string; token?: string }) {
   const net = useTtRoom(code, token), root = useRef<HTMLElement>(null), snap = net.snap, party = !!token, [busy, setBusy] = useState(false), lock = useRef(false), [back, setBack] = useState(getNickname() || ""), [menu, setMenu] = useState(false);
   const me = snap?.players.findIndex(p => p.id === snap.mySeat) ?? -1, host = !!snap?.players[me]?.host, s = snap?.view, empty = !!snap && !s && me < 0 && !party && net.online;
-  const [roomCloudReady,setRoomCloudReady]=useState(accountReady);useEffect(()=>subscribeAccount(()=>setRoomCloudReady(accountReady())),[]);
+  const [roomCloudReady,setRoomCloudReady]=useState(accountReady);useEffect(()=>{const update=()=>setRoomCloudReady(accountReady());const unsub=subscribeAccount(update);update();return unsub;},[]);
   useEffect(()=>{if(!empty)return;const mine=sitNow(code);if(mine)void net.claim(mine).then(err=>{if(err)rejectFeedback(err);});},[empty,roomCloudReady]);
   // 打完一关，每个人都把进度记在自己这里
   useEffect(() => { if (snap && me >= 0 && Object.keys(snap.book.tried).length && snap.match) saveBook(snap.book); }, [me, snap?.match, s?.step]);

@@ -12,7 +12,7 @@ export const accountReady=()=>ready||!hintedId;
 export function subscribeAccount(fn:()=>void){listeners.add(fn);return()=>{listeners.delete(fn);};}
 function publish(a:Account|null){if(current?.accountId!==a?.accountId)historyCache=null;current=a;ready=true;hintedId=a?.accountId??null;try{if(hintedId)localStorage.setItem(HINT,hintedId);else localStorage.removeItem(HINT);}catch{}listeners.forEach(f=>f());}
 async function request(path:string,data?:unknown,expected?:string):Promise<Reply>{
- const res=await fetch("/api/account/"+path,{method:data===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",...(typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function"?{signal:AbortSignal.timeout(data===undefined?5000:30000)}:{}),...(data===undefined?{}:{headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}),...(expected&&data===undefined?{headers:{"X-Account-Id":expected}}:{})});
+ const res=await fetch("/api/account/"+path,{method:data===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",...(typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function"?{signal:AbortSignal.timeout(data===undefined?5000:30000)}:{}),...(data===undefined?{}:{headers:{"Content-Type":"application/json"},body:JSON.stringify(data),...(path!=="import"?{keepalive:true}:{})}),...(expected&&data===undefined?{headers:{"X-Account-Id":expected}}:{})});
  const r=await res.json() as Reply;if(!res.ok)throw Error(r.error??"账号服务暂时不可用");return r;
 }
 export async function refreshAccount(){const g=generation;try{const r=await request("me");if(g===generation)publish(r.account??null);}catch{if(g===generation&&!ready){if(!hintedId)publish(null);else listeners.forEach(f=>f());}}}

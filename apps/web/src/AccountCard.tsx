@@ -9,7 +9,7 @@ export function AccountCard(){
  const dialogRef=useRef<HTMLElement>(null), triggerRef=useRef<HTMLElement|null>(null);
  const [a,setA]=useState(getAccount),[ready,setReady]=useState(accountReady);
  const [mode,setMode]=useState<Mode|null>(null),[username,setUsername]=useState(""),[password,setPassword]=useState(""),[newPassword,setNewPassword]=useState(""),[recovery,setRecovery]=useState(""),[issued,setIssued]=useState(""),[err,setErr]=useState(""),[busy,setBusy]=useState(false),[imported,setImported]=useState(false);
- useEffect(()=>{const unsubscribe=subscribeAccount(()=>{setA(getAccount());setReady(accountReady());});const failed=()=>setErr("本次资料尚未同步，请检查网络后再试。");window.addEventListener("account-save-failed",failed);return()=>{unsubscribe();window.removeEventListener("account-save-failed",failed);};},[]);
+ useEffect(()=>{const update=()=>{setA(getAccount());setReady(accountReady());};const unsubscribe=subscribeAccount(update);update();const failed=()=>setErr("本次资料尚未同步，请检查网络后再试。");window.addEventListener("account-save-failed",failed);return()=>{unsubscribe();window.removeEventListener("account-save-failed",failed);};},[]);
  useEffect(()=>{if(!mode)return;const node=dialogRef.current;if(!node)return;const previous=document.activeElement as HTMLElement|null;triggerRef.current=previous;const target=node.querySelector<HTMLElement>("input,button");target?.focus();return()=>{triggerRef.current?.focus();};},[mode]);
  const choose=(m:Mode|null)=>{if(busy||issued)return;setMode(m);setErr("");setPassword("");setNewPassword("");setRecovery("");};
  const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setErr("");

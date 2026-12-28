@@ -15,7 +15,7 @@ subscribeAccount(()=>{if(!pending)return;const a=getAccount();if(a?.accountId===
 export function loadBook(): Book {return getAccount()?.book??(accountPending()?emptyBook():loadGuestBook());}
 export function saveBook(from: Book) {
   const all = mergeBook(loadBook(), from);
-  if(getAccount()){void accountEdit("progress",{book:all}).catch(()=>window.dispatchEvent(new Event("account-save-failed")));return all;}
+  const account=getAccount();if(account){if(JSON.stringify(account.book)!==JSON.stringify(all))void accountEdit("progress",{book:all}).catch(()=>window.dispatchEvent(new Event("account-save-failed")));return all;}
   if(accountPending()){const id=pendingAccountId()!;const first=pending?.id!==id;pending={id,book:pending?.id===id?mergeBook(pending.book,from):cleanBook(from,TOKEN_IDS)};if(first&&typeof window!=="undefined")window.dispatchEvent(new Event("account-save-failed"));return all;}
   try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* 无痕模式 */ }
   try { document.cookie = `${COOKIE}=${Object.entries(all.tried).map(([id, t]) => `${id}.${t}.${all.done[id]?.n ?? 0}`).join("_")}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`; } catch { /* 禁用 cookie */ }
