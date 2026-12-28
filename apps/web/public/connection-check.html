@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>再来一局 · 连接检查</title><style>
+*{box-sizing:border-box}body{margin:0;padding:24px 16px;background:#13100d;color:#f5ede2;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}main{max-width:500px;margin:auto}h1{font-size:26px;margin:16px 0}p{color:#d9cbbd}section{background:#29221b;border:1px solid #6d5c43;padding:16px;border-radius:12px;margin:12px 0}b{display:block}button,a.btn{display:inline-block;padding:10px 16px;margin:6px 6px 6px 0;color:#231b12;background:#f6c35a;border:0;border-radius:8px;text-decoration:none;font:inherit;font-weight:700;min-height:44px}small{display:block;color:#d9cbbd}</style></head><body><main>
+<h1>网站连接检查</h1><p>不用加载游戏资源，先看看浏览器和网站能否连接。不会读取账户、房间号、昵称，也不会上传检查结果。</p>
+<section><b>静态网页</b>已成功打开</section>
+<section><b>JavaScript 与基础能力</b><span id="js">正在检查；如果一直显示本行，请开启 JavaScript。</span><small id="apis"></small></section>
+<section><b>网站接口</b><span id="api">正在连接…</span><small id="build"></small></section>
+<section><b>结果说明</b><p>网页已打开、接口成功，但大厅仍打不开：可能是浏览器或资源加载问题。接口失败则可能是当前网络连接异常。这里只能检查部分原因，无法确认所有网络和游戏功能。</p><p>请把本页结果、手机型号、浏览器名称，以及电信、联通或移动（Wi-Fi / 流量）发给站长。</p></section>
+<button id="retry" type="button">重新检查</button><a class="btn" href="/">返回大厅</a><noscript><p>当前浏览器未运行 JavaScript。开启后再尝试进入大厅。</p></noscript>
+</main><script>
+(function(){
+function put(id,s){document.getElementById(id).textContent=s}
+var run=0;
+function check(){
+var token=++run,missing=[],s=document.createElement("script");
+if(!("noModule" in s))missing.push("ES modules");
+if(typeof Promise!=="function")missing.push("Promise");
+if(typeof fetch!=="function")missing.push("fetch");
+if(typeof WebSocket!=="function")missing.push("WebSocket");
+if(typeof URLSearchParams!=="function")missing.push("URLSearchParams");
+if(typeof MutationObserver!=="function")missing.push("MutationObserver");
+if(typeof Map!=="function")missing.push("Map");
+put("js",missing.length?"缺少基础能力："+missing.join("、"):"基础能力正常");
+var extra=[];
+if(typeof Array.prototype.at!=="function")extra.push("Array.at");
+if(typeof window.structuredClone!=="function")extra.push("structuredClone");
+if(!window.crypto||typeof window.crypto.randomUUID!=="function")extra.push("randomUUID");
+put("apis",extra.length?"旧版 API（大厅会尝试兼容）："+extra.join("、"):"较新 API 可用");
+put("api","正在连接…");put("build","");
+var x=new XMLHttpRequest(),at=Date.now();
+try{x.open("GET","/api/health?lite&probe="+at,true);x.timeout=15000;x.onload=function(){if(token!==run)return;var elapsed=Date.now()-at;
+try{var body=JSON.parse(x.responseText);if(x.status>=200&&x.status<300&&body.ok){put("api","成功 · "+elapsed+" ms");put("build","版本："+(body.version||"未知"));return}}catch(e){}
+put("api","未成功 · HTTP "+x.status+" · "+elapsed+" ms")};
+x.onerror=function(){if(token===run)put("api","连接失败，请尝试切换 Wi-Fi 或流量")};
+x.ontimeout=function(){if(token===run)put("api","连接超过 15 秒未完成，请尝试切换网络")};x.send()}catch(e){put("api","浏览器无法发起检查")}
+}
+document.getElementById("retry").onclick=check;check();
+})();
+</script></body></html>

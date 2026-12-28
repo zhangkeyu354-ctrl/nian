@@ -1,5 +1,5 @@
 export type MatchStatus = "active" | "finished" | "interrupted";
-export type MatchRecord = { id: string; game: string; startedAt: number; at: number; ms: number; status: MatchStatus };
+export type MatchRecord = { id: string; game: string; startedAt: number; at: number; ms: number; status: MatchStatus; imported?: boolean };
 const PREFIX = "hall:history:v1:";
 const gamesAlias = (game: string) => game === "cs" ? "crime-scene" : game;
 export function readMatchHistory(storage?: Storage, now = Date.now()): MatchRecord[] {
@@ -50,4 +50,9 @@ export function formatPlayTime(ms: number): string {
  * another copy of the storage writer; it is served from the same origin. */
 export function receiveHistoryPacket(packet: unknown) {
   const url = "/personal-play-history.js"; void import(/* @vite-ignore */ url).then(m => m.saveHistoryPacket(packet)).catch(() => {});
+}
+
+/** Authenticated account history arrives from our server, not localStorage. */
+export function readAccountMatches(values:unknown[],now=Date.now()):MatchRecord[]{
+ const m=new Map<string,MatchRecord>();for(const v of values){if(!v||typeof v!=="object")continue;const p=v as MatchRecord&{verified:number};if(typeof p.id!=="string"||typeof p.game!=="string"||!Number.isFinite(p.startedAt)||!Number.isFinite(p.at)||!Number.isFinite(p.ms))continue;const old=m.get(p.id);if(old){old.ms+=p.ms;old.startedAt=Math.min(old.startedAt,p.startedAt);if(p.status==="finished"||(old.status!=="finished"&&p.at>=old.at))old.status=p.status;old.at=Math.max(old.at,p.at);old.imported=old.imported||p.verified===0;}else m.set(p.id,{id:p.id,game:gamesAlias(p.game),startedAt:p.startedAt,at:p.at,ms:p.ms,status:p.status,imported:p.verified===0});}return [...m.values()].map(x=>x.status==="active"&&now-x.at>30_000?{...x,status:"interrupted" as const}:x).sort((a,b)=>b.startedAt-a.startedAt||b.at-a.at);
 }
