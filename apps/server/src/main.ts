@@ -620,7 +620,7 @@ const http = createServer((req, res) => {
   // Runtime configuration, not build-time: compressed and plain HTML use the same policy.
   const readBody = () => {
     const raw = readFileSync(file);
-    return file.endsWith(".html") ? htmlAssetPolicy(raw, process.env.ASSET_CDN_BASE) : raw;
+    return file.endsWith(".html") ? htmlAssetPolicy(raw, process.env.ASSET_CDN_BASE, offline) : raw;
   };
   const textLike = /\.(js|mjs|css|html|json|svg|txt|webmanifest|map)$/.test(file);
   const ae = String(req.headers["accept-encoding"] ?? "");
