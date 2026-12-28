@@ -1,4 +1,4 @@
-import { accountReady, subscribeAccount } from "../account.ts";
+import { accountReady, accountPending, subscribeAccount } from "../account.ts";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import "./tt.css";
 import { CLOCK, MAX, MIN, TOKEN_IDS, TOKENS, tokenFits, type TokenId } from "../../../../packages/take-time/src/engine.ts";
@@ -58,7 +58,7 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: TtSnapshot; me:
   // 房主第一次进来：把自己以前的进度带进来，直接停在该打的那一关
   const [cloudReady,setCloudReady]=useState(accountReady);useEffect(()=>subscribeAccount(()=>setCloudReady(accountReady())),[]);
   const brought = useRef(false); useEffect(() => {
-    if (!cloudReady || !host || busy || brought.current || !net.online) return; brought.current = true; const mine = loadBook();
+    if (!cloudReady || accountPending() || !host || busy || brought.current || !net.online) return; brought.current = true; const mine = loadBook();
     void (async () => { if (adds(mine, snap.book) && !await go({ type: "BOOK", book: mine })) return; if (set.clock === "1-1" && !snap.match) { const at = frontier(mine); if (at !== "1-1") await go({ type: "SETTINGS", settings: { clock: at } }); } })();
   }, [host, busy, net.online, cloudReady]);
   const opened = TOKEN_IDS.filter(t => tokenOpen(snap.book, set.free, t)), rules = clockRules(set.clock, set.tokens);

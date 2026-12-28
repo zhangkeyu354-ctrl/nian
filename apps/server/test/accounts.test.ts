@@ -13,7 +13,7 @@ describe("optional authenticated accounts",()=>{
  let accounts=createAccounts(file),server=createServer((req,res)=>void accounts.handle(req,res,new URL(req.url!,"http://localhost").pathname));
  await new Promise<void>(r=>server.listen(0,"127.0.0.1",r));const port=(server.address() as {port:number}).port,base="http://127.0.0.1:"+port;
  const call=async(path:string,payload?:unknown,session?:string,origin=base)=>{
-  const res=await fetch(base+"/api/account/"+path,{method:payload===undefined?"GET":"POST",headers:{...(payload===undefined?{}:{"Content-Type":"application/json",Origin:origin}),...(session?{Cookie:session}:{})},...(payload===undefined?{}:{body:JSON.stringify(payload)})});
+  const res=await fetch(base+"/api/account/"+path,{method:payload===undefined?"GET":"POST",headers:{...(payload===undefined?{}:{"Content-Type":"application/json",Origin:origin}),...(session?{Cookie:session,"X-Account-Id":accounts.sessionAccount(session)??""}:{})},...(payload===undefined?{}:{body:JSON.stringify({expectedAccount:session?accounts.sessionAccount(session):undefined,...(payload as Record<string,unknown>)})})});
   const body=await res.json() as any;return {status:res.status,body,cookie:res.headers.get("set-cookie")?.split(";")[0],raw:res.headers.get("set-cookie")};
  };
  const pw="synthetic-long-password",now=Date.now();
@@ -26,6 +26,7 @@ describe("optional authenticated accounts",()=>{
  expect((await call("login",{username:"test_alpha",password:"wrong-password-123"})).status).toBe(401);
  const second=await call("login",{username:"TEST_ALPHA",password:pw});expect(second.status).toBe(200);
  const id=accounts.sessionAccount(a.cookie)!;expect(accounts.sessionAccount(second.cookie)).toBe(id);
+ expect((await call("profile",{game:"rr",favorite:true,expectedAccount:accounts.sessionAccount(b.cookie)},a.cookie)).status).toBe(401);
  await call("profile",{game:"rr",favorite:true},a.cookie);await call("profile",{nickname:"新昵称"},a.cookie);
  expect((await call("me",undefined,second.cookie)).body.account).toMatchObject({nickname:"新昵称",favorites:["rr"]});
  expect((await call("me",undefined,b.cookie)).body.account.favorites).toEqual([]);
@@ -43,6 +44,7 @@ describe("optional authenticated accounts",()=>{
  expect((await call("history",undefined,b.cookie)).body.history).toEqual([]);
  expect((await call("history")).status).toBe(401);
  const guest={...slice,id:randomUUID(),ms:2000};
+ await call("import",{history:[guest,guest]},a.cookie);
  await call("import",{history:[guest,guest],book:{tried:{"1-1":2,"fake":99},done:{"1-1":{n:2,tokens:[]}}}},a.cookie);
  expect((await call("history",undefined,second.cookie)).body.history.filter((x:any)=>x.id===guest.id)).toHaveLength(1);
  expect((await call("me",undefined,second.cookie)).body.account.book).toMatchObject({tried:{"1-1":2},done:{"1-1":{n:2,tokens:[]}}});

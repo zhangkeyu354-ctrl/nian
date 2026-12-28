@@ -64,7 +64,7 @@ export function createAccounts(file:string,publicUrl=""){
  function signIn(res:ServerResponse,id:string){const t=token(),now=Date.now();q("DELETE FROM sessions WHERE expires<=?").run(now);q("INSERT INTO sessions VALUES(?,?,?)").run(sha(t),id,now+AGE);q("DELETE FROM sessions WHERE uid=? AND token NOT IN(SELECT token FROM sessions WHERE uid=? ORDER BY expires DESC LIMIT 12)").run(id,id);res.setHeader("set-cookie",cookie(t));}
  function book(id:string){const row=q("SELECT book FROM progress WHERE uid=?").get(id);return row?cleanBook(JSON.parse(String(row.book)),TOKEN_IDS):emptyBook();}
  function saveBook(id:string,raw:unknown){const next=mergeBook(book(id),cleanBook(raw,TOKEN_IDS));q("INSERT INTO progress VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET book=excluded.book").run(id,JSON.stringify(next));}
- function me(id:string){const a=byId.get(id) as A|undefined;return a?{username:a.username,nickname:a.nickname,favorites:q("SELECT game FROM favorites WHERE uid=? ORDER BY game").all(id).map(x=>x.game),recent:q("SELECT game FROM recent WHERE uid=? ORDER BY at DESC,game LIMIT 4").all(id).map(x=>x.game),book:book(id)}:null;}
+ function me(id:string){const a=byId.get(id) as A|undefined;return a?{accountId:a.id,username:a.username,nickname:a.nickname,favorites:q("SELECT game FROM favorites WHERE uid=? ORDER BY game").all(id).map(x=>x.game),recent:q("SELECT game FROM recent WHERE uid=? ORDER BY at DESC,game LIMIT 4").all(id).map(x=>x.game),book:book(id)}:null;}
  const upsert=q("INSERT INTO history VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(uid,id,epoch) DO UPDATE SET game=CASE WHEN excluded.verified>verified THEN excluded.game ELSE game END,startedAt=CASE WHEN excluded.verified>verified THEN excluded.startedAt ELSE startedAt END,at=CASE WHEN verified>excluded.verified THEN at WHEN excluded.verified>verified THEN excluded.at ELSE max(at,excluded.at) END,ms=CASE WHEN verified>excluded.verified THEN ms WHEN excluded.verified>verified THEN excluded.ms ELSE max(ms,excluded.ms) END,status=CASE WHEN verified>excluded.verified THEN status WHEN excluded.verified>verified THEN excluded.status WHEN status='finished' THEN status WHEN excluded.at>=at THEN excluded.status ELSE status END,verified=max(verified,excluded.verified)");
  const touch=q("INSERT INTO recent VALUES(?,?,?) ON CONFLICT(uid,game) DO UPDATE SET at=max(at,excluded.at)");
  const fav=q("INSERT OR IGNORE INTO favorites SELECT ?,? WHERE(SELECT count(*) FROM favorites WHERE uid=?)<250");
@@ -77,7 +77,7 @@ export function createAccounts(file:string,publicUrl=""){
  try{
  const uid=sessionAccount(req.headers.cookie);
  if(path==="/api/account/me"&&req.method==="GET"){reply(200,{account:uid?me(uid):null});return;}
- if(path==="/api/account/history"&&req.method==="GET"){if(!uid)fail(401,"请先登录");quota("read:"+uid,30,60_000);reply(200,{history:q("SELECT id,epoch,game,startedAt,at,ms,status,verified FROM history WHERE uid=? ORDER BY startedAt DESC LIMIT 5000").all(uid)});return;}
+ if(path==="/api/account/history"&&req.method==="GET"){if(!uid||req.headers["x-account-id"]!==uid)fail(401,"请先登录");quota("read:"+uid,30,60_000);reply(200,{history:q("SELECT id,epoch,game,startedAt,at,ms,status,verified FROM history WHERE uid=? ORDER BY startedAt DESC LIMIT 5000").all(uid)});return;}
  if(req.method!=="POST")fail(405,"请求方式错误");if(!originOK(req,publicUrl))fail(403,"请从本站 HTTPS 页面操作");
  const data=await body(req),name=username(data.username);
  if(["/api/account/register","/api/account/login","/api/account/recover"].includes(path)){
@@ -97,7 +97,7 @@ export function createAccounts(file:string,publicUrl=""){
  if(!a||!equal(value,Buffer.from(a.digest,"hex"))||(byId.get(a.id) as A|undefined)?.digest!==a.digest)fail(401,"账号或密码不正确");
  signIn(res,a.id);reply(200,{account:me(a.id)});return;
  }
- if(!uid||sessionAccount(req.headers.cookie)!==uid)fail(401,"请先登录");
+ if(!uid||data.expectedAccount!==uid||sessionAccount(req.headers.cookie)!==uid)fail(401,"账号已切换，请重新登录");
  quota("account:"+uid,120,60_000);
  if(path==="/api/account/logout"){const key=cookieToken(req.headers.cookie);if(key)q("DELETE FROM sessions WHERE token=?").run(key);res.setHeader("set-cookie",cookie("",0));reply(200,{account:null});return;}
  if(path==="/api/account/change-password"||path==="/api/account/delete"){

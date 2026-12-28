@@ -22,7 +22,7 @@ import { getSiteSound, setSiteSound } from "./feel/site-sound.ts";
 import { HomeScreenRow } from "./HomeScreen.tsx";
 import { favoriteGame, readPlays } from "./play-log.ts";
 import { AccountCard } from "./AccountCard.tsx";
-import { getAccount, accountEdit, subscribeAccount } from "./account.ts";
+import { getAccount, accountEdit, subscribeAccount, accountPending } from "./account.ts";
 import { PersonalPlayHistory } from "./PersonalPlayHistory.tsx";
 
 /** 新大厅（方案 A：游戏机桌面）。每个游戏一张「卡带」，点开从底部升起详情。 */
@@ -230,7 +230,7 @@ const store = {
   },
 };
 const recentIds = (): string[] => {
-  const a=getAccount();if(a)return a.recent;
+  const a=getAccount();if(a)return a.recent;if(accountPending())return [];
   try {
     return JSON.parse(store.get("hall:recent") ?? "[]");
   } catch {
@@ -243,11 +243,11 @@ const announceGame = (id: string) => {
   if (!g) return;
   try { sessionStorage.setItem("boot-game", JSON.stringify({ title: g.title, cover: coverSrcAt(coverUrl(id + "-card"), savedCoverRoute()), at: Date.now() })); } catch { /* 没有就用站标 */ }
 };
-const remember=(id:string)=>{if(getAccount()){void accountEdit("profile",{game:id,recent:true}).catch(()=>window.dispatchEvent(new Event("account-save-failed")));return;}store.set("hall:recent",JSON.stringify([id,...recentIds().filter(x=>x!==id)].slice(0,4)));};
+const remember=(id:string)=>{if(accountPending())return;if(getAccount()){void accountEdit("profile",{game:id,recent:true}).catch(()=>window.dispatchEvent(new Event("account-save-failed")));return;}store.set("hall:recent",JSON.stringify([id,...recentIds().filter(x=>x!==id)].slice(0,4)));};
 
 const FAV_KEY = "hall:favs";
 const favIds = (): string[] => {
-  const a=getAccount();if(a)return a.favorites;
+  const a=getAccount();if(a)return a.favorites;if(accountPending())return [];
   try {
     const v = JSON.parse(store.get(FAV_KEY) ?? "[]");
     return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
@@ -258,6 +258,7 @@ const favIds = (): string[] => {
 const favListeners = new Set<() => void>();
 export function toggleFavorite(id: string) {
   const cur = favIds();
+  if(accountPending()){window.dispatchEvent(new Event("account-save-failed"));return;}
   if(getAccount()){void accountEdit("profile",{game:id,favorite:!cur.includes(id)}).catch(()=>window.dispatchEvent(new Event("account-save-failed")));return;}
   store.set(FAV_KEY, JSON.stringify(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   favListeners.forEach((f) => f());
