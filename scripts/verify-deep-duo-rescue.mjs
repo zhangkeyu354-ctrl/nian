@@ -11,7 +11,7 @@ try {
       else await p.getByText("入座", { exact: true }).click(); }
     for (const p of P) await p.waitForFunction(() => typeof g !== "undefined" && g);
     const caps = await Promise.all(P.map(p => p.evaluate(() => g.cap === 0))), cap = P[caps.indexOf(true)], mate = P[caps.indexOf(false)];
-    await cap.locator('[data-objective="85"]').click().catch(() => {}); await cap.getByText("接任务", { exact: true }).click(); for (const p of P) await p.waitForFunction(() => g.phase === "play"); await mate.waitForTimeout(500);
+    await cap.locator('#strip [data-objective]:enabled:not(.shut)').first().click(); await cap.getByText("接任务", { exact: true }).click(); for (const p of P) await p.waitForFunction(() => g.phase === "play"); await mate.waitForTimeout(500);
     const help = mate.getByRole("button", { name: "求救", exact: true }); assert.equal(await help.count(), on ? 1 : 0);
     if (on) {
       await help.click(); await mate.getByText("传给左邻").click(); await cap.getByText("同意", { exact: true }).click(); for (const p of P) await p.waitForFunction(() => g.phase === "exchange");
