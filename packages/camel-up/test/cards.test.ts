@@ -175,6 +175,19 @@ describe("2023 纸牌版（4 人）", () => {
     s = put(open(), { 3: [0], 6: [1, 5, 2], 7: [3, 4] }, [[0, 1]]);
     expect(play(s, 0, "deck", zero).track[6]).toEqual([1, 5, 2]);
   });
+  it("跑道已经接到头，黑骆驼最多搬到最后一格，不进终点格", () => {
+    const s = put(open(), {}, [[0, 0]]);
+    while (s.cells.length < 25) s.cells.push([s.cells.length]);
+    s.track = Array.from({ length: 27 }, () => []);
+    s.track[3] = [5];
+    s.track[4] = [0];
+    s.track[20] = [1, 2];
+    s.track[23] = [3, 4];
+    const t = play(s, 0, "deck", zero);
+    expect(t.done).toBe(false);
+    expect(t.track[24]).toEqual([5]);
+    expect(t.track[25] ?? []).toEqual([]);
+  });
 });
 it("随便出牌也都能打完，五只骆驼不多不少", () => {
   for (const [edition, trophies, counts] of [

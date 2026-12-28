@@ -396,6 +396,8 @@ export function play(prev: State, i: number, action: Action, draw: Draw): State 
       row = s.track[to],
       // 被裁判拆开排成一排的格子，来的骆驼一律上最前面那只的背
       lined = row.some((x, k) => k > 0 && s.loose.includes(x));
+    // 没有排成一排，就是普通的一叠：最底下那只不再算“另外站着”，不然从它底下钻进去的骆驼驮不动它
+    if (!lined) s.loose = s.loose.filter((x) => x !== row[0]);
     if (offset < 0 && !lined) row.unshift(...group);
     else row.push(...group);
     s.done = to > s.length || to < 1;
@@ -423,7 +425,7 @@ export function play(prev: State, i: number, action: Action, draw: Draw): State 
     }
     if (!s.done && s.referee === to) {
       e.split = group.length > 1;
-      s.loose = [...new Set([...s.loose, ...group])];
+      if (e.split) s.loose = [...new Set([...s.loose, ...group])];
       s.referee = null;
       if (e.split) s.log.push("裁判把这一叠拆开了");
     }

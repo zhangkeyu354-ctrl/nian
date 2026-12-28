@@ -208,7 +208,7 @@ function openLeg(s: State, draw: Draw) {
     if (fourth !== undefined && order.indexOf(CRAZY) < order.indexOf(fourth)) {
       const at = where(s, CRAZY);
       s.track[at] = s.track[at].filter((c) => c !== CRAZY);
-      s.track[Math.min(s.cells.length, front() + 3)].push(CRAZY);
+      s.track[Math.min(s.cells.length - 1, front() + 3)].push(CRAZY); // 跑道接到头了也不放进终点格
     }
   }
   const pool = shuffle(allCards(), draw);

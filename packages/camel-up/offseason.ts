@@ -97,7 +97,8 @@ export type State = {
   step:
     | null
     | { at: "use"; stall: number }
-    | { at: "want"; stall: number }
+    /** 点名抽货翻到好几张不一样的，自己挑一张留下 */
+    | { at: "want"; stall: number; cards: Good[]; kind: number }
     /** 沙暴市场：大家轮流各拿一张；第一张是扣着的 */
     | { at: "draft"; stall: number; cards: Good[]; hidden: boolean; owner: number }
     /** 把 cards 装上骆驼；then 是抽完牌后接着办的事 */
@@ -276,7 +277,8 @@ function powers(s: State, i: number, at: number): string[] {
       if (m.down.length) s.stalls.forEach((o, j) => o.by === null && out.push(`use:${j}`));
       break;
     case 6:
-      if (!me.extra) out.push("use");
+      // 标记可以攒着一起用，公用的一共 5 个（附录 A2、F2 的注）
+      if (s.players.reduce((n, q) => n + q.extra, 0) < 5) out.push("use");
       break;
     case 7:
       if (me.camels.some((c) => !c.length)) out.push("use");
@@ -288,7 +290,7 @@ function powers(s: State, i: number, at: number): string[] {
       if (m.down.length) others.forEach(([j, k]) => out.push(`use:${j}:${k}`));
       break;
     case 11:
-      if (!me.peek && !me.fresh) out.push("use");
+      if (s.players.reduce((n, q) => n + q.peek + q.fresh, 0) < 5) out.push("use");
       break;
   }
   return out;
@@ -331,6 +333,10 @@ export function actions(s: State, i: number): string[] {
     }
     if (s.step.at === "use") return [...powers(s, i, s.step.stall), "skip"];
     if (s.step.at === "draft") return s.step.cards.map((_, k) => `pick:${k}`);
+    if (s.step.at === "want") {
+      const { cards, kind } = s.step;
+      return cards.flatMap((c, k) => (c.k === kind ? [`want:${k}`] : []));
+    }
     if (s.step.at === "load") {
       const { kinds, free } = choices(p.camels, s.step.cards);
       let sets: number[][] = [[]];
@@ -555,6 +561,14 @@ export function play(prev: State, i: number, action: string, draw: Draw): State 
       if (m.tile === 0) {
         const cards = take(s, 3, draw),
           hit = cards.findIndex((x) => x.k === a);
+        if (new Set(cards.filter((x) => x.k === a).map((x) => x.v)).size > 1) {
+          e.cards = cards.slice();
+          e.to = -2;
+          s.step = { at: "want", stall, cards, kind: a };
+          s.log.push(`${who}找${KIND[a]}，找到好几张，挑一张`);
+          s.log = s.log.slice(-80);
+          return s;
+        }
         e.cards = cards;
         e.to = hit;
         if (hit >= 0) s.held.push(...cards.splice(hit, 1));
@@ -621,6 +635,17 @@ export function play(prev: State, i: number, action: string, draw: Draw): State 
       }
     }
     collect(s, stall);
+    autoLoad(s, draw);
+  } else if (kind === "want") {
+    const d = s.step as { stall: number; cards: Good[] },
+      [x] = d.cards.splice(arg[0], 1);
+    s.held.push(x);
+    s.discard.push(...d.cards);
+    e.stall = d.stall;
+    e.cards = [x];
+    e.to = arg[0];
+    s.log.push(`${who}留下${say(x)}`);
+    collect(s, d.stall);
     autoLoad(s, draw);
   } else if (kind === "pick") {
     const d = s.step as { stall: number; cards: Good[]; hidden: boolean; owner: number };

@@ -1,5 +1,5 @@
 import {it,expect} from "vitest";
-import {deck,duo,move,view,collect} from "../table.ts";
+import {deal,deck,duo,move,redeal,view,collect} from "../table.ts";
 it("manual pp.21–22: only expose the upper row and reveal after capture",()=>{
  for(let i=0;i<26;i++){
   const t=duo(deck,i);
@@ -41,4 +41,40 @@ it("双人求救换牌：默认不能用；打开后船长替托诺娅从明牌�
   expect(t.partner!.up).toEqual(up.map((x,k)=>k===slot?gave[(2+3-d)%3]:x));expect(t.partner!.down).toEqual(down);expect(t.hands[2]).toEqual(t.partner!.up);
   expect(new Set([...t.hands[0],...t.hands[1],...t.partner!.up,...down]).size).toBe(40);
  }
+});
+it("托诺娅拿到预测任务，由船长替她写，写完就能出牌",()=>{
+  for(const id of [90,91]){
+    const t=duo(deck,0);
+    t.phase="play";t.pool=[];t.objectives=[[2,id]];t.turn=t.cap;
+    expect(view(t,t.cap).legal).toEqual([]);
+    expect(view(t,t.cap).partner!.controls).toBe(true);
+    expect(view(t,1-t.cap).partner!.controls).toBe(false);
+    expect(move(t,2,"forecast",id+":3")).toBe(true);
+    expect(view(t,t.cap).partner!.controls).toBe(false);
+    expect(view(t,t.cap).legal.length).toBeGreaterThan(0);
+  }
+});
+it("第 21 关只数四种颜色的 1，潜艇 1 不算",()=>{
+  const t=deal(4,deck,false,21,1);
+  t.phase="take";t.trick=[[0,"p1"],[1,"p2"],[2,"p3"],[3,"s1"]];t.turn=3;
+  collect(t);
+  expect(t.counts).toEqual([0,0,0,1]);
+  expect(t.phase).toBe("play");
+});
+it("第 12 关船长满手粉牌和潜艇：开局重新发，换牌以后判失败",()=>{
+  const bad=["s1","s2","s3","s4","p1","p2","p3","p4","p5","p6"],rest=deck.filter(c=>!bad.includes(c));
+  const cards=Array.from({length:40},(_,i)=>i%4?rest[i-1-Math.floor(i/4)]:bad[i/4]);
+  const t=deal(4,cards,false,12);
+  expect(t.hands[t.cap].slice().sort()).toEqual(bad.slice().sort());
+  expect(redeal(t,[])).toBe(true);
+  expect(redeal(deal(4,deck,false,12),[])).toBe(false);
+  // 船长只剩一张能首出的，换牌时给了出去，换来的是粉牌
+  const q=deal(4,cards,false,12),c=q.cap;
+  q.hands[c]=q.hands[c].map(x=>x==="p6"?"b9":x);
+  q.hands[(c+1)%4]=[...q.hands[(c+1)%4].filter(x=>x!=="b9"),"p6"];q.hands=q.hands.map((h,i)=>i===c||i===(c+1)%4?h:h.filter(x=>x!=="b9"));
+  move(q,c,"rescue","right");for(let p=0;p<4;p++)move(q,p,"agree","");
+  expect(q.phase).toBe("exchange");
+  move(q,c,"give","b9");
+  for(let p=0;p<4;p++)if(p!==c)move(q,p,"give",p===(c+1)%4?"p6":q.hands[p].find(x=>x[0]!=="s"&&x[0]!=="p")!);
+  expect(q.phase).toBe("lost");
 });

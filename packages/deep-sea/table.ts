@@ -93,7 +93,8 @@ export function duo(cards:string[],insert:number,practice=false,mission?:Table["
   return t;
 }
 /** 每个人手里的牌（托诺娅含暗牌），只给服务端判断要不要重新发牌 */
-export const redeal=(t:Table,ids:number[])=>mustRedeal(ids,t.partner?[t.hands[0],t.hands[1],[...t.partner.up,...t.partner.down]]:t.hands);
+// 第 12 关船长满手粉牌和潜艇，第一墩就没有牌能首出，也重新发
+export const redeal=(t:Table,ids:number[])=>t.mission===12&&!available(t,t.cap).length||mustRedeal(ids,t.partner?[t.hands[0],t.hands[1],[...t.partner.up,...t.partner.down]]:t.hands);
 function available(t:Table,p:number){
   if(t.phase!=="play"||p!==t.turn||held(t))return [];
   const h=t.hands[p], follow=h.filter(c=>c[0]===t.trick[0]?.[1][0]);
@@ -130,6 +131,7 @@ export function move(t:Table,p:number,action:string,c:string){
       if(t.partner)t.hands[2]=t.partner.up.filter(Boolean);
       t.outgoing.fill("");t.direction=0;t.phase="play";
       if(!t.clock)t.forecasts=undefined; // 手牌变了，预测重写
+      if(t.mission===12&&!available(t,t.cap).length)t.phase="lost";
     }
     return true;
   }
@@ -227,7 +229,7 @@ export function collect(t:Table){
   const [winner,card]=largest(t.trick);
   t.history.push({winner,winningRank:Number(card[1]),hasSubmarine:card[0]==="s",
     colorTotal:t.trick.reduce((a,[,c])=>a+(c[0]==="s"?0:Number(c[1])),0)});
-  if(t.counts)t.counts[winner]+=t.trick.filter(([,c])=>c[1]===(t.mission===8?"9":"1")).length;
+  if(t.counts)t.counts[winner]+=t.trick.filter(([,c])=>c[0]!=="s"&&c[1]===(t.mission===8?"9":"1")).length;
   if(t.mission===27)t.lastCard=t.trick.at(-1)![1];
   if(t.partner){
     const {up,down}=t.partner;
@@ -256,7 +258,7 @@ export function collect(t:Table){
 // Whitelist public state. Neither the shuffled deck nor any other hand is included.
 export function view(t:Table,p:number){
   const partner=t.partner?{up:t.partner.up.slice(),covered:t.partner.down.map(Boolean),
-    controls:p===t.cap&&(t.phase==="exchange"?!t.outgoing[2]:t.phase==="share"?!t.owners||t.owners.includes(2):t.phase==="claim"&&t.alloc==="captain"?!!t.offered:t.turn===2),legal:p!==t.cap?[]:t.phase==="exchange"?t.outgoing[2]?[]:t.hands[2].filter(c=>c[0]!=="s"):available(t,2),gift:p===t.cap?t.outgoing[2]:""}:undefined;
+    controls:p===t.cap&&(t.phase==="exchange"?!t.outgoing[2]:t.phase==="share"?!t.owners||t.owners.includes(2):t.phase==="claim"&&t.alloc==="captain"?!!t.offered:t.turn===2||t.phase==="play"&&held(t)&&forecastsDue(t).some(([q])=>q===2)),legal:p!==t.cap?[]:t.phase==="exchange"?t.outgoing[2]?[]:t.hands[2].filter(c=>c[0]!=="s"):available(t,2),gift:p===t.cap?t.outgoing[2]:""}:undefined;
   const currents=comm(t)==="cur",over=t.phase==="won"||t.phase==="lost";
   const mine=(q:number)=>q===p||q===2&&!!t.partner&&p===t.cap;
   return {partner,alloc:t.alloc,comm:comm(t),need:t.need,seconds:t.seconds,clock:!!t.clock,timeout:!!t.timeout,owners:t.owners,offered:!!t.offered,early:!!t.early,
