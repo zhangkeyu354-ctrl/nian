@@ -100,7 +100,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .track .head{width:100%}.track small{font-size:12px}.track div:last-child{background:#fffaf0;color:#15191e;clip-path:polygon(0 0,85% 0,100% 12%,100% 100%,0 100%)}
 .resultrow{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #3d7288;font-size:15px}
 .resultrow .head{width:34px;flex:none}
-.resultrow span:last-child{margin-left:auto;text-align:right;max-width:50%}
+.resultrow .outcome{margin-left:auto;text-align:right;max-width:50%}
 .unfinished{color:#ffc9d3}.hit{color:#b9f0b4}.stamp{font-size:14px}
 @keyframes sink{from{translate:0 -45%}to{translate:-5% 18%}}
 @keyframes rise{from{translate:-70% 60%}to{translate:0 10%}}
@@ -114,13 +114,13 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .strip.draft{width:min(100%,1100px);gap:10px}
 .draft strong{font-weight:400;font-size:clamp(20px,2.3vw,34px);text-align:center;width:100%}
 .draft .task{width:clamp(150px,19vw,235px);min-height:clamp(72px,8vw,114px);padding:8px 10px;display:grid;align-content:center;gap:9px}
-.draft .task .pic{transform:scale(1.45);transform-origin:left center}
+.draft .task .pic{width:max-content;transform:scale(1.45);transform-origin:left center}
 .draft .task span{font-size:clamp(14px,1.24vw,19px);white-space:normal;min-width:0}
 .draft .task.chosen{background:#12348f;color:var(--pap)}
 .draft .btn{min-width:120px}
 .draft p{font-size:clamp(14px,1.3vw,20px)}
 #end .cover{overflow:visible}
-#end .resultrow span:last-child{word-break:normal;text-wrap:pretty}
+#end .resultrow .outcome{word-break:normal;text-wrap:pretty}
 @media(min-width:1100px){
  #bar button,#say{font-size:18px}#bar b{font-size:25px}
  .nm{font-size:19px}.nm em{font-size:16px}
@@ -142,7 +142,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
  #end .report{width:100%}
  #end{grid-template-columns:minmax(0,1fr) 24%;gap:6px}
  #end .btn{align-self:start;margin-top:8vh}
- .resultrow{gap:5px;font-size:13px}.resultrow span:last-child{max-width:63%}
+ .resultrow{gap:5px;font-size:13px}.resultrow .outcome{max-width:63%}
  .strip.draft{gap:6px;width:100%;padding:0}
  .draft .task{width:22.8%;padding:6px;min-height:66px}
  .draft .task span{font-size:13px}
@@ -153,8 +153,24 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 }
 .task:not(.line) span{min-width:0;text-wrap:balance}
 @media(max-width:500px){.seat .task:not(.line) span{font-size:12px;letter-spacing:-.4px}}
-@media(max-height:470px) and (orientation:landscape){.draft .task{min-height:70px}.resultrow span:last-child{max-width:66%}}
+@media(max-height:470px) and (orientation:landscape){.draft .task{min-height:70px}.resultrow .outcome{max-width:66%}}
 @media(prefers-reduced-motion:reduce){*,*::after{animation-duration:1ms!important;transition-duration:1ms!important}}
+#ui .task span{white-space:normal;min-width:0;text-wrap:pretty}
+.draft.observe .task{opacity:.57;cursor:default}
+.draft.choose strong{color:var(--fg);font-weight:700}
+.draft.choose .task:not(.chosen){border-bottom:4px solid #149166}
+.draft.choose .task:not(.chosen)::after{content:'＋';position:absolute;right:9px;top:6px;color:#086544;font:bold 22px/1 sans-serif}
+.draft.choose .task:active{transform:translateY(3px)}
+#end .resultrow{display:grid;width:100%;grid-template-columns:auto minmax(0,1fr) auto;text-align:left;column-gap:9px;row-gap:1px;line-height:1.3}
+.resultrow .head{grid-row:1/3}
+.resultrow .detail{grid-column:2/4;font:inherit;color:#c6dce1}
+#end .resultrow .unfinished,#end .resultrow .hit{white-space:nowrap}
+@media(min-width:1500px) and (min-height:800px){
+ #gate{gap:2vh}#gate h1{font-size:5.3vw}#gate p,#gate .options{font-size:1.35vw}
+ #gate .choices .btn{font-size:1.55vw;min-width:7vw;height:4vw;padding:0 1.5vw;margin:.45vw}
+ #gate .choices.log{width:60vw}
+ #gate .cover{width:72vw;height:36vh}
+}
 #partner{margin:auto;width:min(96vw,720px);border:0;padding:14px;background:#12348f;color:#fffaf0;text-align:center}
 #partner::backdrop{background:#08222ca8}
 #partner .rack{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:14px 0 22px}
@@ -267,7 +283,7 @@ function draw() {
   const inBar = L.wide; add('div', '', [...Array(g.total)].map((_, i) => `<i class="${i < g.done.length ? 'on' : i === g.done.length ? 'now' : ''}">${g.done[i] ? head((seat+g.done[i].w)%g.n) : ''}</i>`).join(''), inBar ? { left: '24%', width: '42%', top: px(L.bar - 12) } : { left: '12px', right: '12px', top: px(L.bar + 9) }).id = 'rule';
   if (!inBar) { $('#rule').style.height = '7px'; }
   const vs = g.status;
-  const taskEl = (i, w) => { const [p, k] = tasks[i], T = TASK[k], v = vs[i], b = el('button', 'task' + (v > 0 ? ' ok' : v < 0 ? ' no' : '') + (v && seen[i] !== v ? ' pop' : ''), `<div class="pic">${pic(T[0])}</div><span>${L.big?missionWords(k):L.slim?T[1]:shortGoal(k)}</span>`); if (v) seen[i] = v; if (L.slim) b.classList.add('line'); if (w) b.style.width = w + 'px'; b.onclick = e => tip(b, T[2] + (v > 0 ? '。已完成' : v < 0 ? '。没完成' : '。')); return b; };
+  const taskEl = (i, w) => { const [p, k] = tasks[i], T = TASK[k], v = vs[i], b = el('button', 'task' + (v > 0 ? ' ok' : v < 0 ? ' no' : '') + (v && seen[i] !== v ? ' pop' : ''), `<div class="pic">${pic(T[0])}</div><span>${missionWords(k)}</span>`); if (v) seen[i] = v; if (L.slim) b.classList.add('line'); if (w) b.style.width = w + 'px'; b.onclick = e => tip(b, T[2] + (v > 0 ? '。已完成' : v < 0 ? '。没完成' : '。')); return b; };
   for (let p = 1; p < g.n; p++) { const s = L.seat(p), e = add('div', 'seat' + (g.turn === p && !over(g) ? ' turn' : ''), `<div class="who">${head((seat+p)%g.n)}</div>`, { left: px(s.x), top: px(s.y), width: px(s.w) }), w = $('.who', e), nm = `<div class="nm">${NAME[p]}${g.counts?(g.mission===8?' 9':' 1')+'×'+g.counts[(seat+p)%g.n]:g.mission===23?' '+scoreLabel((seat+p)%g.n):''}${g.cap === p ? '<em>船长</em>' : ''}</div>`, sn = sonar[p] ? `<div class="son">${face(sonar[p][0])}<div class="tok">${word[sonar[p][1]]}</div></div>` : '';
     const mineT = tasks.map((_, i) => i).filter(i => tasks[i][0] === p);
     if (L.wide) { const bx = el('div', '', nm); bx.style.flex = '1'; bx.style.minWidth = 0; mineT.forEach(i => bx.append(taskEl(i))); if (L.low) bx.querySelectorAll('.task').forEach(t => { t.style.marginTop = '2px'; }); w.append(bx); if (!L.low) w.insertAdjacentHTML('beforeend', sn); else if (sonar[p]) { const [c, q] = sonar[p]; $('.nm', w).innerHTML = NAME[p] + `<em style="opacity:1"><i class="chip" style="font-style:normal;background:${SUIT[c[0]].bg};color:${SUIT[c[0]].num}">${c[1]}</i>${word[q]}</em>`; } } else { w.insertAdjacentHTML('beforeend', sn); w.style.minHeight = L.hd + 'px'; w.style.gap = '10px'; e.insertAdjacentHTML('beforeend', nm); mineT.forEach(i => e.append(taskEl(i, s.w))); } }
@@ -338,17 +354,19 @@ function explanation(p,id){
  }
  const limit=id===48?[23,28,31][g.n-3]:[8,12,16][g.n-3]
  const hit=own.find(h=>!h.hasSubmarine&&(id===50?[22,23].includes(h.colorTotal):id===48?h.colorTotal>limit:h.colorTotal<limit))
- if(hit)return [true,'第 '+hit.i+' 墩合计 '+hit.colorTotal]
+ if(hit)return [true,'第 '+hit.i+' 墩合计 '+hit.colorTotal+' 点']
  const clean=own.filter(h=>!h.hasSubmarine),excluded=own.length-clean.length
- const reason=detail=>{
+ const reason=(detail,brief)=>{
    const prefix=excluded?'其中 '+excluded+' 墩含潜艇，':''
-   return [false,own.length?'赢 '+own.length+' 墩，'+prefix+detail:'没有赢墩',last===g.total]
+   return [false,own.length?'赢 '+own.length+' 墩，'+prefix+detail:'没有赢墩',last===g.total,brief]
  }
  if(!clean.length)return [false,own.length?'赢 '+own.length+' 墩，全部含潜艇':'没有赢墩',last===g.total]
  const distance=x=>id===50?Math.min(Math.abs(x-22),Math.abs(x-23)):id===48?limit+1-x:x-limit+1
  const closest=clean.reduce((a,b)=>distance(a.colorTotal)<=distance(b.colorTotal)?a:b)
  const n=closest.colorTotal
- return reason('第 '+closest.i+' 墩'+(id===48?'最高':id===49?'最低':'最接近')+' '+n+' 点，'+((id===50?n<22:id===48)?'还差':'多了')+distance(n)+' 点')
+ const label=id===48?'最高':id===49?'最低':'最接近'
+ const brief=label+' '+n+' 点，'+((id===50?n<22:id===48)?'还差 ':'多 ')+distance(n)+' 点'
+ return reason('第 '+closest.i+' 墩'+brief,brief)
 }
 function end(ok){
  $('#end')?.remove()
@@ -364,8 +382,16 @@ function end(ok){
   '第 '+k+' 墩由'+winner+'赢下。只剩 '+(g.total-k)+' 墩，'+(fail?NAME[fail.p]+'无法再'+TASK[fail.id][1]:'已无法完成所有任务')+'。'
  const stamp=ok?'计入 '+(g.attempt+Number(g.rescue))+' 次':'第 '+g.attempt+' 次尝试'
  e.innerHTML='<div class="report"><h2>'+(ok?'全员完成':'任务中断')+'</h2><p>'+summary+'</p><div class="track">'+g.history.map((h,i)=>'<div>'+head(h.winner)+'<small>'+(i+1)+'</small></div>').join('')+'</div>'+
-  recap.map(({p,id,info})=>'<div class="resultrow">'+head((seat+p)%g.n)+'<span>'+NAME[p]+' · '+TASK[id][1]+'</span><span class="'+(info[0]?'hit':'unfinished')+'">'+(info[0]?'完成':info[2]?'失败':'未完成')+'　'+info[1]+'</span></div>').join('')+
+  recap.map(({p,id,info})=>'<button class="resultrow" aria-expanded="false">'+head((seat+p)%g.n)+'<span>'+NAME[p]+' · '+missionWords(id)+'</span><span class="'+(info[0]?'hit':'unfinished')+'">'+(info[0]?'完成':info[2]?'失败':'未完成')+'</span><span class="detail">'+(info[3]||info[1])+'</span></button>').join('')+
   '<p class="stamp">'+stamp+(g.rescue?'　求救已记 +1':'')+'</p></div>'+cover(true)
+ e.querySelectorAll('.resultrow').forEach((row,i)=>{
+  const {id,info}=recap[i]
+  row.onclick=()=>{
+   const expanded=row.getAttribute('aria-expanded')!=='true'
+   row.setAttribute('aria-expanded',String(expanded))
+   row.querySelector('.detail').textContent=expanded?TASK[id][2]+'。'+info[1]:info[3]||info[1]
+  }
+ })
  const b=el('button','btn',ok?'再下潜一次':'再试一次')
  if(party){b.textContent='请从派对再开';b.disabled=true}else if(seat){b.textContent='等房主再开';b.disabled=true}else b.onclick=()=>send('again')
  e.append(b);ui.append(e)
@@ -388,30 +414,26 @@ function openHelp(){
  btn('传给右邻',()=>send('rescue','right'))
  btn('取消',()=>node.remove());adjust()
 }
-function shortGoal(k){
- if([74,80,88].includes(k))return TASK[k][1]
- if(k===85||k===86)return missionWords(k)
- return k===50?'赢一墩指定和':k===48?'赢一墩高于此数':'赢一墩低于此数'
-}
 function missionWords(id){
  if(id===85||id===86)return id===85?'连续赢下两墩':'连续赢下三墩'
  if(id===74)return '一墩也不能赢'
  if(id===80)return '赢下第一墩和末墩'
  if(id===88)return '只赢三墩，必须连续'
- if(id===50)return '赢一墩，合计22或23点'
- if(id===48)return '赢一墩，点数和大于 '+[23,28,31][g.n-3]
- if(id===49)return '赢一墩，点数和小于 '+[8,12,16][g.n-3]
+ if(id===50)return '一墩合计 22 或 23'
+ if(id===48)return '一墩合计大于 '+[23,28,31][g.n-3]
+ if(id===49)return '一墩合计小于 '+[8,12,16][g.n-3]
  return TASK[id][1]
 }
 function draftUI(){
  const {node,adjust,btn}=strip()
  if(g.phase==='draft'){
-  node.classList.add('draft')
+  const mine=!g.turn||g.partner?.controls
+  node.classList.add('draft',mine?'choose':'observe')
   node.append(el('strong','',g.partner?.controls?'船长，替托诺娅选任务':'轮到'+NAME[g.turn]+'选任务'))
   for(const id of g.pool){
    const [art]=TASK[id]
    const task=el('button','task'+(choice===id?' chosen':''),'<div class="pic">'+pic(art)+'</div><span>'+missionWords(id)+'</span>')
-   task.dataset.objective=id;node.append(task)
+   task.disabled=!mine;task.dataset.objective=id;node.append(task)
    task.onclick=()=>{choice=id;draftUI()}
   }
   if(choice||g.pool.length===1)node.append(el('p','',TASK[choice||g.pool[0]][2]))

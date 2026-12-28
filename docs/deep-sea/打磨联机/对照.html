@@ -12,8 +12,8 @@ img{width:100%;display:block}small{display:block;text-align:center;margin:12px}
 <header><strong>深海任务　联机验收</strong><select id="scene" aria-label="人数与画面"></select><select id="compare" aria-label="对照"><option>改前和改后</option><option>样张和改后</option></select><a href="http://127.0.0.1:3202/deep-sea.html">打开联机练习</a></header>
 <p id="explain"></p><main></main><small>点击图片看原尺寸。每局独立洗牌，任务和牌序会不同。小屏请向下看第二张。</small>
 <script>
-const scenes={}
-for(const w of [360,390,667,1366])for(const [key,title] of Object.entries({mid:'开局',late:'单排',draft:'选任务',end:'结算',cover:'封面'}))scenes['4-'+w+'-'+key]=['四人 · '+w+' · '+title,'同一局面依次调整浏览器视口。点击截图查看原图。']
+const scenes={'hall-live':['大厅 · 实际列表','手机 390 × 844'],'hall-entry':['大厅 · 详情','派对与独立桌分开进入。'],'hall-compare':['大厅 · 两版缩略图','方鸟、竖列构图、四角构图、纸牌帮。保留四角构图。'],'hall-A':['大厅 · 四兽竖列','备选构图'],'hall-B':['大厅 · 四角围合','采用构图']}
+for(const w of [360,390,667,1366])for(const [key,title] of Object.entries({mid:'开局',late:'单排',draft:'选任务',wait:'等待选任务',end:'结算',cover:'封面'}))scenes['4-'+w+'-'+key]=['四人 · '+w+' · '+title,'同一局面依次调整浏览器视口。点击截图查看原图。']
 for(const w of [844,1920])for(const key of ['cover','end'])scenes['4-'+w+'-'+key]=['四人 · '+w+' · '+(key==='end'?'结算':'封面'),'检查两侧海面与文字区域。']
 for(const n of [5,3])for(const w of [390,360,667,1366])scenes[n+'-'+w+'-table']=[n+'人 · '+w+' × '+({390:844,360:640,667:375,1366:768})[w],n===5?'检查首出、目前最大、声纳和手牌对比。':'14 张手牌与中间牌位；3 人竖屏改为三张牌错位并排。']
 for(const n of [3,4,5])scenes[n+'-end']=[n+'人结算','第一版只列达成情况，第二版增加每墩赢家、未完成原因和尝试记录。']
@@ -26,7 +26,7 @@ function update(){
  m.replaceChildren();document.querySelector('#explain').textContent=scenes[key][1]
  cmp.hidden=!key.endsWith('table')
  function add(label,path){const f=document.createElement('figure');f.innerHTML='<figcaption>'+label+'</figcaption><a target="_blank" href="'+path+'.png"><img src="'+path+'.png" alt="'+label+'"></a>';m.append(f)}
- if(key.startsWith('4-')&&key!=='4-end'){const [_,w,phase]=key.split('-'),i=['390','360','667','1366'].indexOf(w);if(i>=0)add('改前 · Claude 验收截图','改前/'+({mid:'mid3-',late:'mid22-',end:'end',cover:'cover',draft:'draft'})[phase]+i)}else if(!cmp.hidden&&cmp.selectedIndex)add('样张',key.replace('table','sample'))
+ if(key.startsWith('4-')&&key!=='4-end'){const [_,w,phase]=key.split('-'),i=['390','360','667','1366'].indexOf(w);if(i>=0&&phase!=='wait')add('改前 · Claude 验收截图','改前/'+({mid:'mid3-',late:'mid22-',end:'end',cover:'cover',draft:'draft'})[phase]+i)}else if(!cmp.hidden&&cmp.selectedIndex)add('样张',key.replace('table','sample'))
  else if(key.endsWith('table')||key.endsWith('end')&&!/^(duo|log)/.test(key))add('首版 · 0fcf59fb','../首版联机/'+key)
  add('本轮',key)
 }

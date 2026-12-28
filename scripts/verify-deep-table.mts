@@ -16,6 +16,10 @@ async function capture(p:import('playwright').Page,scene:string,extra=false){
     widths:[...document.querySelectorAll('.card:disabled')].map(e=>Math.round(e.getBoundingClientRect().width)),
     actions:[...document.querySelectorAll('#bar button')].map(e=>[e.offsetWidth,e.offsetHeight])
   }))
+  if(scene==='draft'||scene==='wait'){
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)
+    assert.equal(await p.locator('.draft button.task:enabled').count(),scene==='draft'?4:0)
+  }
   if(scene==='mid'||scene==='late'){
     console.log(scene,width,dims.widths)
     assert(dims.widths.every(w=>w>=56))
@@ -67,7 +71,7 @@ async function play(n:number,practice:boolean){
  const state=await current()
  let captain=pages[state.turn]
  if(practice){
-   if(n===4)await capture(captain,'draft');else await assertUiShot(captain,out+'draft.png')
+   if(n===4){await capture(captain,'draft');await capture(pages[(state.turn+1)%4],'wait')}else await assertUiShot(captain,out+'draft.png')
    for(let i=0;i<n;i++){
      const t=await current(),p=pages[t.turn]
      await p.locator('[data-objective]').first().click()
@@ -146,7 +150,11 @@ async function play(n:number,practice:boolean){
  await pause(2950);await assertUiShot(h,out+n+'-end.png')
  if(n!==4)await assertUiShot(h,out+result.phase+'.png')
  if(n===4)await capture(h,'end',true)
- await h.locator('#end button').click()
+ const detail=h.locator('#end .resultrow').first()
+ await detail.click()
+ assert.equal(await detail.getAttribute('aria-expanded'),'true')
+ await detail.click()
+ await h.locator('#end button.btn').click()
  await sync(result.v)
  assert.equal((await current()).count,0)
  if(n===5&&result.phase==='lost')assert(await h.evaluate(()=>g.rescue&&g.attempt===2))
