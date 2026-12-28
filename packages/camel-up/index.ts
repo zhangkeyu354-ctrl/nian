@@ -182,13 +182,7 @@ export function play(
     else s.track[to].push(...unit);
     s.log.push(
       who +
-        "掷出" +
-        colors[color] +
-        steps +
-        "，" +
-        from +
-        " → " +
-        to +
+        "掷骰，" + colors[color] + "骆驼走 " + steps + " 格，到第 " + to + " 格" +
         (offset ? "，" + (owner + 1) + "号收 1 块" : ""),
     );
     Object.assign(s.event, {
@@ -206,16 +200,16 @@ export function play(
     const v = s.tickets[c].shift()!;
     p.bets.push([c, v]);
     Object.assign(s.event, { color: c, value: v });
-    s.log.push(who + "取" + colors[c] + v + "票");
+    s.log.push(who + "拿了" + colors[c] + "票 " + v);
   } else if (kind === "tile") {
     p.tile = { space: c, step: Number(step) };
     Object.assign(s.event, { space: c, value: Number(step) });
     s.log.push(
-      who + "铺了" + (Number(step) > 0 ? "绿洲" : "幻影") + "在第 " + c + " 格",
+      who + "在第 " + c + " 格铺了" + (Number(step) > 0 ? "绿洲" : "幻影"),
     );
   } else if (kind === "win" || kind === "last") {
     s[kind].push({ owner: i, color: c });
-    s.log.push(who + "封存" + (kind === "win" ? "冠军" : "末名") + "预测");
+    s.log.push(who + "押了" + (kind === "win" ? "冠军" : "末名"));
   }
   s.log = s.log.slice(-80);
   return s;
