@@ -1,6 +1,6 @@
 import type { CzRoom, CzRoomStore } from "../cz-rooms.ts";
 import type { PartyAdapter } from "../party.ts";
-import { CZ_MIN, CZ_MAX } from "../../../../packages/shared/src/cz-protocol.ts";
+import { CZ_MIN, CZ_MAX, isCzTiming } from "../../../../packages/shared/src/cz-protocol.ts";
 
 function claim(room: CzRoom, name: string) {
   const token = room.claim(name, true);
@@ -24,6 +24,10 @@ export const czParty = (store: CzRoomStore): PartyAdapter => ({
       const host = seats[hostIndex] ?? seats[0];
       room.file.hostId = host.playerId;
       if (opts.deckScope) room.file.deckScope = opts.deckScope;
+      if (opts.settings !== undefined) {
+        if (!isCzTiming(opts.settings)) throw Error("提示和猜字时间只能选择 60、90、120 或 180 秒。");
+        room.lobby(host.token, {type:"SET_TIMING",timing:opts.settings});
+      }
       if (!opts.short) room.lobby(host.token, {type: "START"});
       store.save(room);
       return { code: room.code, seats };
@@ -57,6 +61,7 @@ export const czParty = (store: CzRoomStore): PartyAdapter => ({
       rollback() { room.file = previous; store.save(room); },
     };
   },
+  replaySettings: code => store.rooms.get(code)?.timing,
   result(code) {
     const room = store.rooms.get(code);
     if (room?.state?.phase !== "FINISHED") return null;
