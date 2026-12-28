@@ -4,8 +4,8 @@ import catalog from "../catalog.json" with { type:"json" };
 import missions from "../missions.json" with { type:"json" };
 it("records sources independently from playability",()=>{
  expect(new Set(catalog.map(c=>c.id)).size).toBe(96);
- expect(catalog.every(c=>c.difficulty==="CHECK_REQUIRED")).toBe(true);
- expect(missions.filter(m=>m.playable).map(m=>m.id)).toEqual([8,12,21,23,27,32]);
+ expect(catalog.every(c=>c.source_level==="D"&&c.adopted.includes("不是官方确认"))).toBe(true);
+ expect(missions.filter(m=>m.playable).length).toBe(32);
 });
 it("mission 8 compares all seats after each trick",()=>{
  const t=deal(4,deck,false,8);

@@ -3,17 +3,44 @@ import {join} from "node:path";
 
 import { randomBytes, randomInt } from "node:crypto";
 import type { Server } from "socket.io";
-import { collect, duo, deal, deck, move, view, type Count, type Table } from "../../../packages/deep-sea/table.ts";
-export type Room={mission?:Table["mission"];code:string;names?:string[];recovery?:string[];n:Count|2;practice:boolean;keys:string[];connections:string[];game?:Table;version:number;seen:number};
+import { collect, duo, deal, deck, expire as timeUp, move, redeal, view, type Count, type Setup, type Table } from "../../../packages/deep-sea/table.ts";
+import { draw, rule, LAST } from "../../../packages/deep-sea/missions.ts";
+/** 航海日志的一行：第几关、试了几次（求救另加一次） */
+type Entry={mission:number;attempts:number;rescue:boolean;won:boolean};
+export type Room={mission?:Table["mission"];code:string;names?:string[];recovery?:string[];n:Count|2;practice:boolean;keys:string[];connections:string[];game?:Table;version:number;seen:number;
+  timed?:boolean; log?:Entry[]; ids?:number[]; used?:number[]; deadline?:number; host?:number};
 function shuffled(){
   const a=deck.slice();
   for(let i=a.length-1;i>0;i--){const j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}
   return a;
 }
-function startRound(r:Room){
+const isMission=(m:unknown):m is number=>Number.isInteger(m)&&(m as number)>=1&&(m as number)<=LAST;
+function startRound(r:Room,keep=false){
+  const n=(r.n===2?3:r.n) as Count;
+  let setup:Setup|undefined;
+  if(r.mission){
+    const x=rule(r.mission,r.timed);
+    if(!keep||!r.ids){
+      r.ids=draw(r.mission,n,k=>randomInt(k),r.timed,r.used);
+      r.used=[...(r.used??[]),...r.ids].slice(-40);
+    }
+    setup={ids:r.ids,alloc:x.alloc,comm:x.comm,need:x.need,seconds:x.seconds};
+  }
+  r.deadline=undefined;
   // manual_EN p20: independent uniform color rank, return it before shuffling.
   const rank=randomInt(1,10);
-  return r.n===2?duo(shuffled(),randomInt(26),r.practice,r.mission,rank):deal(r.n,shuffled(),r.practice,r.mission,rank);
+  for(;;){
+    const t=r.n===2?duo(shuffled(),randomInt(26),r.practice,r.mission,rank,setup):deal(r.n,shuffled(),r.practice,r.mission,rank,setup);
+    if(!setup||!redeal(t,setup.ids))return t;
+  }
+}
+/** 一局结束时记进航海日志；同一关只留一行 */
+function record(r:Room){
+  const g=r.game;
+  if(!r.mission||!g||g.phase!=="won"&&g.phase!=="lost")return;
+  const log=r.log??=[],e:Entry={mission:r.mission,attempts:g.attempt,rescue:g.rescue,won:g.phase==="won"},last=log.at(-1);
+  if(last&&last.mission===e.mission&&!last.won)log[log.length-1]=e;else log.push(e);
+  r.log=log.slice(-60);
 }
 export function attachDeepSea(io:Server,limit:number,ttl:number,dir:string,activity?:(name:string)=>void){
   const ns=io.of("/deep-sea"), rooms=new Map<string,Room>();
@@ -26,7 +53,20 @@ export function attachDeepSea(io:Server,limit:number,ttl:number,dir:string,activ
     fs.renameSync(path+".tmp",path);
   }
   function finish(r:Room){
-    if(r.game?.phase==="take"){collect(r.game);r.version++;save(r)}
+    if(r.game?.phase==="take"){collect(r.game);record(r);r.version++;save(r)}
+  }
+  const timers=new Map<string,NodeJS.Timeout>();
+  /** 限时关卡到点：先收完桌上打满的一墩，再判超时 */
+  function arm(r:Room){
+    clearTimeout(timers.get(r.code));timers.delete(r.code);
+    if(!r.deadline||!r.game||["won","lost"].includes(r.game.phase))return;
+    const game=r.game;
+    timers.set(r.code,setTimeout(()=>{
+      if(r.game!==game||rooms.get(r.code)!==r)return;
+      finish(r);
+      if(["won","lost"].includes(game.phase)){publish(r);return}
+      timeUp(game);record(r);r.version++;save(r);publish(r);
+    },Math.max(0,r.deadline-Date.now())).unref());
   }
   for(const name of fs.readdirSync(dir)){
     if(!/^[a-f0-9]{24}\.json$/.test(name))continue;
@@ -35,12 +75,12 @@ export function attachDeepSea(io:Server,limit:number,ttl:number,dir:string,activ
       if(name!==r.code+".json"||!Array.isArray(r.keys))throw Error("invalid snapshot");
       if(Date.now()-r.seen>ttl){fs.unlinkSync(file(r.code));continue}
       r.connections=r.keys.map(()=>"");
-      finish(r);rooms.set(r.code,r);
+      finish(r);rooms.set(r.code,r);arm(r);
     }catch{console.warn("深海任务存档无法加载",name)}
   }
   const publish=(r:Room)=>{
     r.connections.forEach((id,i)=>ns.sockets.get(id)?.emit("table",{
-      names:r.names,mission:r.mission,version:r.version,n:r.n,online:r.connections.map(Boolean),seat:i,practice:r.practice,
+      names:r.names,host:r.host??0,mission:r.mission,timed:!!r.timed,log:r.log??[],left:r.deadline?Math.max(0,r.deadline-Date.now()):null,version:r.version,n:r.n,online:r.connections.map(Boolean),seat:i,practice:r.practice,
       game:r.game?view(r.game,i):null
     }));
   };
@@ -48,7 +88,7 @@ export function attachDeepSea(io:Server,limit:number,ttl:number,dir:string,activ
     for(const [code,r] of rooms)if(!r.connections.some(Boolean)&&Date.now()-r.seen>ttl){rooms.delete(code);try{fs.unlinkSync(file(code))}catch{console.warn("清理存档失败",code)}}
   },60000);
   expire.unref();
-  io.httpServer.once("close",()=>clearInterval(expire));
+  io.httpServer.once("close",()=>{clearInterval(expire);timers.forEach(t=>clearTimeout(t))});
   ns.on("connection",socket=>{
     let room:Room|undefined,seat=-1;
     socket.on("enter",(msg,reply)=>{
@@ -57,7 +97,7 @@ export function attachDeepSea(io:Server,limit:number,ttl:number,dir:string,activ
       if(!code){
         if(![2,3,4,5].includes(msg.n)||rooms.size>=limit)return reply({error:"无法创建房间"});
         code=randomBytes(12).toString("hex");
-        r={code,mission:[8,12,21,23,27,32].includes(msg.mission)?msg.mission:undefined,n:msg.n,practice:msg.practice===true,keys:[],connections:[],version:0,seen:Date.now()};
+        r={code,mission:isMission(msg.mission)?msg.mission:undefined,timed:msg.timed===true,n:msg.n,practice:msg.practice===true,keys:[],connections:[],version:0,seen:Date.now()};
         rooms.set(code,r);
       }else r=rooms.get(code);
       if(!r)return reply({error:"房间已失效"});
@@ -88,14 +128,23 @@ export function attachDeepSea(io:Server,limit:number,ttl:number,dir:string,activ
       if(typeof reply!=="function")return;
       const r=room;
       if(!r?.game||r.connections[seat]!==socket.id||msg?.version!==r.version)return reply(false);
-      if(msg.action==="again"&&!r.names&&seat===0&&["won","lost"].includes(r.game.phase)){
+      const phase=r.game.phase,over=phase==="won"||phase==="lost";
+      if(msg.action==="again"||msg.action==="redraw"){
+        if(r.names||seat||!over)return reply(false);
         const prev=r.game;
-        r.game=startRound(r);
-        if(prev.phase==="lost"){r.game.rescue=prev.rescue;r.game.attempt=prev.attempt+1}
+        r.game=startRound(r,msg.action==="again"&&phase==="lost");
+        if(phase==="lost"){r.game.rescue=prev.rescue;r.game.attempt=prev.attempt+1}
+      }else if(msg.action==="mission"){
+        // 换关：打完以后，或还没出第一张牌。派对里打完要回派对结算，不能在桌上直接续
+        const fresh=!r.game.history.length&&!r.game.trick.length&&!r.game.clock;
+        if(seat!==(r.host??0)||!isMission(msg.mission)||!(over&&!r.names||fresh&&!over))return reply(false);
+        r.mission=msg.mission;r.timed=msg.timed===true;r.practice=false;r.ids=undefined;r.game=startRound(r);
       }else if(msg.partner===true){
-        if(!r.game.partner||seat!==r.game.cap||r.game.turn!==2||!["play","pass","accept"].includes(msg.action)
+        if(!r.game.partner||seat!==r.game.cap||!view(r.game,seat).partner?.controls||!["play","pass","accept","yes","no","take","back","forecast"].includes(msg.action)
            ||!move(r.game,2,msg.action,typeof msg.card==="string"?msg.card:""))return reply(false);
       }else if(!move(r.game,seat,msg.action,typeof msg.card==="string"?msg.card:""))return reply(false);
+      if(msg.action==="clock")r.deadline=Date.now()+r.game.seconds!*1000;
+      if(["clock","again","redraw","mission"].includes(msg.action))arm(r);
       r.version++;save(r);activity?.("ds:"+r.code);reply(true);publish(r);
       if(r.game.phase==="take"){
 
@@ -108,5 +157,5 @@ export function attachDeepSea(io:Server,limit:number,ttl:number,dir:string,activ
       }
     });
   });
-  return {rooms,limit,save,shuffled};
+  return {rooms,limit,save,startRound};
 }
