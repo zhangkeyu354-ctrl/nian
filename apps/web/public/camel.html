@@ -210,12 +210,14 @@ function table() { ui.innerHTML = ''; CAMEL = CAST[room.state.rules.edition].map
 function act(a) { if (!canAct()) return; const [k, x, d] = a, action = k === 'bet' ? `${d}:${x}` : a.join(':'); if (!g.legal.includes(action)) return; pending = true; sel = null; cmd({ kind: 'play', version: g.v, action }); draw(); }
 async function pump() { if (pumping) return; pumping = true; const me = run; while (queue.length && me === run) { const s = queue.shift(), next = shape(s), quiet = isOff() && !g.turn && g.phase === 'bid' && g.round === next.round; if (s.event && s.version === g.v + 1 && queue.length < 3 && !document.hidden) { try { await perform(s.event, next); } catch (e) { console.error(e); } } if (me !== run) return; g = next; busy = false; if ((!g.turn || g.pick) && !g.over && !(quiet && !g.turn)) sfx('turn'); $('#sheet')?.remove(); draw(); if (g.over) { finale(); break; } } pumping = false; }
 socket.on('connect', () => { live = true; note2(''); if (party) { if (creds) cmd({ kind: 'enter', ...creds }); return; } const id = room?.code || wantCode, token = id && localStorage['camel-' + id]; if (token) cmd({ kind: 'enter', code: id, token }); else gate(); });
-socket.on('disconnect', () => { live = false; pending = false; if (g && !$('#sheet')) draw(); else note2('连接断了，正在重连', 0); });
+let lost = 0; // 断线时正在送出的那一步，对应的版本
+socket.on('disconnect', () => { live = false; if (pending && g) lost = g.v + 1; pending = false; if (g && !$('#sheet')) draw(); else note2('连接断了，正在重连', 0); });
 socket.on('camel:notice', t => { const was = pending; pending = false; note2(t, 2600); if (was && g) draw(); if (!room) { if (wantCode) delete localStorage['camel-' + wantCode]; gate(); note2(t, 2600); } });
 socket.on('camel:table', r => {
   const old = room; room = r; seat = r.me; pending = false; wantCode = r.code;
   if (!party) { localStorage['camel-' + r.code] = r.token; history.replaceState(null, '', '?room=' + r.code); }
   if (!r.state) { gate(); return; }
+  if (lost) { if (r.state.version < lost && r.state.turn === seat) note2('刚才断了一下，那一步没送出去，再点一次', 3200); lost = 0; }
   const n = r.names.length; NAME.length = 0; for (let p = 0; p < n; p++) NAME.push(p ? r.names[(p + seat) % n] : '你');
   const at = queue.at(-1)?.version ?? (busy ? r.state.version - 1 : g?.v);
   if (!g || r.state.version < g.v || !old?.state || g.over && !r.state.done) { run++; pumping = false; queue = []; busy = false; sel = null; $('#gate')?.remove(); g = shape(r.state); table(); draw(); if (g.over) finale(); return; }
