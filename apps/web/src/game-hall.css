@@ -734,3 +734,30 @@ html:has(.hall-with-nav) { background: #120e0b; }
 .personal-history-tabs button{height:44px;min-width:0;border:0;border-radius:8px;background:none;color:#b6a993;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
 .personal-history-tabs button[aria-pressed="true"]{background:#443420;color:#ffd38a;box-shadow:inset 0 1px 0 #ffffff17,0 2px 4px #0004}
 .personal-history-tabs+.personal-history-group{margin-top:9px}
+
+/* App-quality interactions: one short animation per intentional action, never
+   a looping decoration. Existing .tap and user haptic setting are preserved. */
+.personal-history-tabs{position:relative;isolation:isolate;gap:5px;overflow:hidden}
+.personal-history-tab-indicator{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;width:calc((100% - 13px)/2);transform:translateX(calc(var(--history-tab,0) * (100% + 5px)));border-radius:8px;background:linear-gradient(160deg,#574025,#392c1c);box-shadow:inset 0 1px 0 #fff2,0 2px 4px #0006;transition:transform .23s cubic-bezier(.2,.75,.28,1);pointer-events:none}
+.personal-history-tabs button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:7px;line-height:1.2;transition:color .16s,transform .12s,background .12s}
+.personal-history-tabs button[aria-selected=true]{color:#ffd38a}
+.personal-history-tabs button:active{background:#efbb6a10}
+.personal-history-panel{animation:history-panel-in .2s cubic-bezier(.2,.7,.2,1) both}
+@keyframes history-panel-in{from{opacity:.2;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.personal-history-match{animation:history-row-in .2s ease-out both;animation-delay:var(--row-delay,0ms)}
+@keyframes history-row-in{from{opacity:.3;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.personal-history-bar i{transform-origin:left center;animation:history-bar-grow .42s cubic-bezier(.2,.8,.25,1) both}
+@keyframes history-bar-grow{from{transform:scaleX(.04);opacity:.5}to{transform:scaleX(1);opacity:1}}
+.personal-history-game{transition:transform .12s cubic-bezier(.2,.8,.2,1),background .15s;border-radius:7px}
+.personal-history-game:active{background:#e8ad391f;transform:scale(.982)}
+.personal-history-more{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;transition:background .15s,transform .12s}
+.personal-history-more:active{background:#e8ad3918}
+.history-chevron{display:inline-block;width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+.history-chevron.up{transform:rotate(225deg) translate(-2px,-2px)}
+.personal-history-select select{appearance:none;-webkit-appearance:none;min-height:44px;padding-right:32px;cursor:pointer;background:#32291f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' stroke='%23d6b582' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 9px center;transition:border-color .15s,box-shadow .15s}
+.personal-history-select select:focus{border-color:#d8a653;box-shadow:0 0 0 2px #ecb25e22;outline:0}
+.personal-history button:focus-visible{outline:2px solid #f3bf70;outline-offset:2px}
+@media(hover:hover){.personal-history-game:hover,.personal-history-more:hover{background:#e8ad3910}}
+@media(prefers-reduced-motion:reduce){.personal-history-panel,.personal-history-match,.personal-history-bar i{animation:none!important}.personal-history-tab-indicator,.personal-history button,.history-chevron{transition:none!important}}
+[data-motion=off] .personal-history-panel,[data-motion=off] .personal-history-match,[data-motion=off] .personal-history-bar i{animation:none!important}
+[data-motion=off] .personal-history-tab-indicator,[data-motion=off] .personal-history button,[data-motion=off] .history-chevron{transition:none!important}

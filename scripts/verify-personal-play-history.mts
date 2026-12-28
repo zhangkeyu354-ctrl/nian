@@ -93,9 +93,13 @@ async function run(mode:"ordinary"|"text"|"voice") {
 }
 try {
   for(let i=0;i<200;i++){if(await fetch(base+"/api/health?lite=1").then(r=>r.ok,()=>false))break;await wait(200);}
-  const modes = (process.env.HISTORY_MODES ?? "ordinary,text,voice").split(",") as ("ordinary"|"text"|"voice")[];
+  const modes = (process.env.HISTORY_MODES === "none" ? [] : (process.env.HISTORY_MODES ?? "ordinary,text,voice").split(",")) as ("ordinary"|"text"|"voice")[];
   for(const mode of modes)await run(mode);
   const example=await newPage("布局样张",390,844);
+  await example.context().addInitScript(`(() => {
+    Object.defineProperty(navigator,"vibrate",{value:()=>{window.__historyVibration=(window.__historyVibration||0)+1;return true;}, configurable:true});
+    localStorage.setItem("feel:haptic","on");
+  })();`);
   await example.goto(base+"/?view=me");await example.getByTestId("personal-history").waitFor();
   await example.screenshot({path:join(out,"empty-390x844.png"),fullPage:true});
   // Explicitly synthetic records to inspect a stocked archive, not evidence of games played.
@@ -108,15 +112,30 @@ try {
     await example.setViewportSize({width:w,height:h});await example.waitForTimeout(250);
     assert.equal(await example.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await example.screenshot({path:join(out,"synthetic-history-"+w+"x"+h+".png"),fullPage:true});
-    await example.getByRole("button",{name:"各游戏时长",exact:true}).click();
+    await example.getByRole("tab",{name:"各游戏时长",exact:true}).click();
+    await example.waitForTimeout(450);
     await example.screenshot({path:join(out,"synthetic-duration-"+w+"x"+h+".png"),fullPage:true});
-    await example.getByRole("button",{name:"历史对局",exact:true}).click();
+    await example.getByRole("tab",{name:"历史对局",exact:true}).click();
   }
-  await example.getByRole("button",{name:"各游戏时长",exact:true}).click();
+  await example.getByRole("tab",{name:"各游戏时长",exact:true}).click();
   await example.locator(".personal-history-game").filter({hasText:"自然和弦"}).click();
   assert.equal(await example.getByLabel("按游戏筛选历史对局").inputValue(),"hm");
   await example.getByLabel("按游戏筛选历史对局").selectOption("hm");
   assert.equal(await example.locator(".personal-history-match").count(),2);
+  const vibration=await example.evaluate(()=>({count:(window as any).__historyVibration??0,setting:localStorage.getItem("feel:haptic")}));
+  assert.ok(vibration.count>0,"触觉反馈已调用："+JSON.stringify(vibration));
+  await example.evaluate(()=>localStorage.setItem("feel:haptic","off"));
+  await example.getByRole("tab",{name:"各游戏时长",exact:true}).click();
+  assert.equal(await example.evaluate(()=>(window as any).__historyVibration),vibration.count,"关闭震动后不调用");
+  await example.getByRole("tab",{name:"历史对局",exact:true}).click();
+  await example.evaluate(()=>localStorage.setItem("feel:haptic","on"));
+  const matches=example.getByRole("tab",{name:"历史对局",exact:true});
+  await matches.focus();await matches.press("ArrowRight");
+  assert.equal(await example.getByRole("tab",{name:"各游戏时长",exact:true}).getAttribute("aria-selected"),"true");
+  assert.notEqual(await example.locator(".personal-history-tab-indicator").evaluate(el=>getComputedStyle(el).transitionDuration),"0s");
+  await example.emulateMedia({reducedMotion:"reduce"});
+  assert.equal(await example.locator(".personal-history-bar i").first().evaluate(el=>getComputedStyle(el).animationName),"none");
+  console.log("✓ keyboard tabs and reduced-motion");
   assert.deepEqual(errors,[]);
   console.log("✓ empty state, four layouts, filter, no JS errors");
 }catch(e){console.error(e);process.exitCode=1;}finally{await browser.close();server.kill("SIGTERM");await new Promise<void>(r=>{if(server.exitCode!==null)r();else server.once("exit",()=>r());});rmSync(data,{recursive:true,force:true});}
