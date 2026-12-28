@@ -168,7 +168,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "mq": return <Mascarade {...credentials} />;
     case "mz": return <Mz {...credentials} />;
     case "hg": return <HalliGalli {...credentials} />;
-    case "ds": return <iframe title="深海任务" key={credentials.code} src="/deep-sea.html?party=1" style={{width:"100%",height:"100dvh",display:"block",border:0}} onLoad={e=>e.currentTarget.contentWindow?.postMessage({ds:credentials},location.origin)} />;
+    case "ds": return <iframe title="深海任务" key={credentials.code} src="/deep-sea.html?party=1" style={{width:"100%",height:"100%",display:"block",border:0}} onLoad={e=>e.currentTarget.contentWindow?.postMessage({ds:credentials},location.origin)} />;
     case "tg": return <TheGang {...credentials} />;
     case "lv": return <LasVegas {...credentials} />;
     case "mi": return <Miams {...credentials} />;

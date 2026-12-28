@@ -66,6 +66,11 @@ export async function openTable(browser: Browser, base: string, game: string, { 
     await wait(2500);
     return { game, host, guests, errors, started, before: "", at: "" };
   }
+  if (game === "ds") { // 牌桌是内嵌网页，人齐自动发牌
+    const started = await quiet(guests[0].frameLocator('iframe[title="深海任务"]').locator("button.card").first().waitFor({ timeout: 10_000 }));
+    await wait(1500);
+    return { game, host, guests, errors, started, before: "", at: "" };
+  }
   if (game === "mz") { // 牌桌是内嵌网页：房主发牌，每人看完点“记住了”
     const table = (p: Page) => p.frameLocator('iframe[title="似帽非帽"]');
     const press = async () => {
