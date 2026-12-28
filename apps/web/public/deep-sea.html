@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>深海任务 · 联机练习</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>深海任务 · 联机</title>
 <style>
 @font-face{font-family:Hun;src:url(/fonts/Huninn-Regular.woff2) format("woff2")}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}html,body{height:100%;overflow:hidden;overscroll-behavior:none}
@@ -66,6 +66,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #gate .cover .whale{animation:surface 3s cubic-bezier(.17,.58,.29,1)}
 @keyframes surface{from{transform:translate(-270px,44px)}}
 #gate .choices{display:flex;flex-wrap:wrap;justify-content:center}
+@media(max-width:390px){#gate .choices.people .btn{min-width:clamp(58px,19vw,74px);padding-inline:8px}}
 #gate .options{display:flex;align-items:center;gap:22px;font-size:15px}
 #gate .options button{min-height:40px}
 #guide{margin:auto;border:none;max-height:88dvh;max-width:min(540px,94vw);background:var(--pap);color:var(--ink);padding:0 20px 20px;font-size:16px;line-height:1.55}
@@ -150,17 +151,29 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 @media(max-width:500px){.seat .task:not(.line) span{font-size:12px;letter-spacing:-.4px}}
 @media(max-height:470px) and (orientation:landscape){.draft .task{min-height:70px}.resultrow span:last-child{max-width:66%}}
 @media(prefers-reduced-motion:reduce){*,*::after{animation-duration:1ms!important;transition-duration:1ms!important}}
+#partner{margin:auto;width:min(96vw,720px);border:0;padding:14px;background:#12348f;color:#fffaf0;text-align:center}
+#partner::backdrop{background:#08222ca8}
+#partner .rack{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:14px 0 22px}
+#partner .rack button{min-width:0;min-height:48px;position:relative}
+#partner .rack svg{display:block;width:100%}
+#partner .rack button:disabled{opacity:.55}
+#partner .covered{box-shadow:0 4px #12348f,0 10px #fffaf0}
+#partner .rack .pick{transform:translateY(-10px)}
+#partner .btn{position:static;min-width:96px;margin:12px 4px 0;padding-inline:16px;background:#fffaf0;color:#12348f}
+@media(max-width:420px){#partner{padding:12px 6px}#bar:has(.mate) b{display:none}#bar:has(.mate){justify-content:space-between}}
 </style>
-<dialog id="guide">
+<dialog id="partner"></dialog><dialog id="guide">
  <div class="actions"><button id="backup" hidden>座位找回码</button><button id="mute"></button><button onclick="this.closest('dialog').close()">回到牌桌</button></div>
- <h2>深海任务 · 联机练习</h2>
+ <h2>深海任务 · 联机</h2>
  <p>你们一起完成所有任务。练习桌使用固定任务，不抽取正式剧情难度。不要直接告诉队友你有什么牌。</p>
  <h3>先领任务</h3><p>拿到潜艇 4 的船员是船长。船长先选，随后顺时针轮选。任务比人数少才能跳过，且必须留足人手。点任务纸条看具体条件。</p>
  <h3>求救和声纳</h3><p>领完任务、第一次通信或出牌之前，可以提出求救。全员同意后，向同一方向各传一张彩色牌。重试时求救记录保留，成功后只额外计一次。</p>
  <p>每人每次尝试可在任意一墩首出前发一次声纳，公开一张手里的彩色牌，标明它是该花色最高、最低或唯一的一张。标记不会随手牌变化，打出这张牌后消失。</p>
  <h3>出牌和收墩</h3><p>船长先出。其余人依次出一张同花色牌，有就必须跟。没有才可打别的颜色或潜艇。潜艇也是一种花色。有潜艇时最大潜艇获胜，否则首出花色中数字最大的获胜。赢家先出下一墩。三人局最后剩一张牌不打。</p>
  <p>点手牌抬起，再点一次或按“打出”确认。深度尺从左到右记录每墩赢家。任务全部达成立即成功，已经无法完成则失败。</p>
- <p>依据英文规则书第 3–12、14–18 页。此桌限 3–5 人，未接入双人和剧情。</p>
+ <h3>双人下潜</h3><p>两人各拿 13 张。第三席托诺娅有七列牌，每列上明下暗。船长替她选任务和出牌，只能从明牌跟牌。打掉上层牌，收墩后才翻开下层。点“看明牌”随时查看。双人求救换牌尚未开放。</p>
+ <h3>航海日志</h3><p>第 8 关，每墩后比较大家收取的 9，最多相差一张。第 12 关，粉色和潜艇不能首出。第 32 关，按顺序领取四张指定任务。独立开局，不累计通关进度。</p>
+ <p>依据英文规则书第 3–12、14–18、21–22 页和日志第 8、10、21 页。</p>
 </dialog><aside hidden id="status"></aside><script src="/socket.io/socket.io.js"></script><script src="/deep-sea-art.js"></script><script>
 const Q = new URLSearchParams(location.search), $ = (s, r = document) => r.querySelector(s), ui = $('#ui'), CALM = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
@@ -227,9 +240,13 @@ function draw() {
   const add = (t, c, h, s = {}) => { const e = el(t, 'x ' + c, h); Object.assign(e.style, s); ui.append(e); return e; }, px = v => v + 'px';
 
   const bar=add('div','','<b>深海任务</b>');bar.id='bar';
-  const badge=el('button','',(g.mission?'第'+g.mission+'关':g.n+' 人')+' · '+(g.nines?'9×'+g.nines[seat]:names[seat])+(g.cap===0&&!L.wide?' 船长':''));
+  const badge=el('button','',(g.mission?'第'+g.mission+'关':snapshot.n+' 人')+' · '+(g.nines?'9×'+g.nines[seat]:names[seat])+(g.cap===0&&!L.wide?' 船长':''));
   badge.onclick=()=>tip(badge,g.mission===8?'任何两人收取的 9 最多相差一张':g.mission===12?'禁止粉色或潜艇首出':g.mission===32?'四张指定任务，顺时针领取':snapshot.practice?'多任务练习 · 固定任务池':'单任务练习 · 连赢两墩');
   bar.append(badge);
+  if(g.partner){
+   const mate=el('button','mate','看明牌')
+   mate.onclick=partnerCards;bar.append(mate)
+  }
   if(g.canRescue){
     const help=el('button','',g.rescue?'再换牌':'求救')
     help.onclick=()=>openHelp()
@@ -377,7 +394,7 @@ function draftUI(){
  const {node,adjust,btn}=strip()
  if(g.phase==='draft'){
   node.classList.add('draft')
-  node.append(el('strong','','轮到'+NAME[g.turn]+'选任务'))
+  node.append(el('strong','',g.partner?.controls?'船长，替托诺娅选任务':'轮到'+NAME[g.turn]+'选任务'))
   for(const id of g.pool){
    const [art]=TASK[id]
    const task=el('button','task'+(choice===id?' chosen':''),'<div class="pic">'+pic(art)+'</div><span>'+missionWords(id)+'</span>')
@@ -385,9 +402,9 @@ function draftUI(){
    task.onclick=()=>{choice=id;draftUI()}
   }
   if(choice||g.pool.length===1)node.append(el('p','',TASK[choice||g.pool[0]][2]))
-  if(!g.turn){
-   if(choice||g.pool.length===1)btn('接任务',()=>send('accept',String(choice||g.pool[0])))
-   if(g.canPass)btn('跳过',()=>send('pass'))
+  if(!g.turn||g.partner?.controls){
+   if(choice||g.pool.length===1)btn('接任务',()=>send('accept',String(choice||g.pool[0]),!!g.partner?.controls))
+   if(g.canPass)btn('跳过',()=>send('pass','',!!g.partner?.controls))
   }
  }else{
   const target=names[(seat+g.direction+g.n)%g.n]
@@ -459,6 +476,7 @@ function gate(title,line,buttons,places){
    const label=places.online[i]?i===seat?'你':names[i]:i<places.online.length?'离线':'空位'
    $('.fleet').append(el('span',places.online[i]?'':'away',head(i)+label))
  }
+ if(buttons[0]?.[0]==='2 人')$('.choices').classList.add('people')
  for(const [label,fn] of buttons){const b=el('button','btn',label);b.onclick=fn;$('.choices').append(b)}
 }
 let entry,recovery,recover,partyKey
@@ -484,10 +502,28 @@ socket.on('connect',()=>{
 })
 socket.on('disconnect',why=>notice(why==='io server disconnect'?'座位已在另一个页面打开':'连接中断，正在重连'))
 socket.on('connect_error',()=>notice('暂时无法连接服务器，正在重试'))
-function send(action,card){
+function partnerCards(){
+ const box=$('#partner'),m=g.partner,active=m.controls&&g.phase==='play'
+ box.innerHTML='<div>'+(active?'船长，替托诺娅'+(g.trick.length?'出牌 · 首出'+SUIT[g.trick[0][1][0]].name+g.trick[0][1][1]:'先出'):'托诺娅的明牌')+'</div><div class="rack"></div><p>下方有白边的牌打出后，收墩再翻开暗牌。</p>'
+ const close=el('button','btn','看牌桌');close.onclick=()=>box.close();box.append(close)
+ const play=el('button','btn','确认出牌');play.hidden=true;box.append(play)
+ m.up.forEach((c,i)=>{
+  const b=el('button',m.covered[i]?'covered':'',c?face(c):'')
+  b.disabled=!c||active&&!m.legal.includes(c)
+  b.onclick=()=>{
+   if(!active)return
+   box.querySelector('.pick')?.classList.remove('pick');b.classList.add('pick')
+   play.textContent='打出'+SUIT[c[0]].name+c[1];play.hidden=false
+   play.onclick=()=>{box.close();send('play',c,true)}
+  }
+  box.querySelector('.rack').append(b)
+ })
+ if(!box.open)box.showModal()
+}
+function send(action,card,partner=false){
  if(!socket.connected||pending)return
  pending=true
- socket.timeout(6000).emit('act',{action,card,version},(err,accepted)=>{
+ socket.timeout(6000).emit('act',{action,card,partner,version},(err,accepted)=>{
   pending=false
   if(err){socket.disconnect().connect();return}
   if(!accepted){if(g.phase!=='exchange')sel=null;draw();tip($('#bar'),'桌面已更新，请重选')}
@@ -527,6 +563,7 @@ async function gather(id){
 }
 socket.on('table',data=>{
  snapshot=data
+ if(data.n===2)names[2]='托诺娅'
  if(data.names)names.splice(0,data.n,...data.names)
  if(!data.game){
   gate('深海任务 · '+names[seat],(data.mission?'日志第 '+data.mission+' 关':data.practice?'多任务':'单任务')+' · '+data.online.filter(Boolean).length+' / '+data.n+' 人已就位，满员后开局',[['复制邀请链接',invite]],data)
@@ -559,6 +596,8 @@ socket.on('table',data=>{
   sound('play');if(from){const e=cardEl(c);e.style.transition='none';place(e,{...L.home(from),z:30});void e.offsetWidth;e.style.transition=''}
  }
  draw()
+ $('#partner').close()
+ if(g.partner?.controls&&g.phase==='play')partnerCards()
  if(received){
   const card=cardEl(received)
   card.animate([{opacity:.3,translate:'0 -45px'},{opacity:1,translate:'0 0'}],{duration:CALM?1:550})
@@ -583,7 +622,7 @@ if(party){
  })
 }else if(code&&sessionStorage.getItem('ds:'+code))enter()
 else if(code)gate('深海任务','加入这张牌桌',[['入座',()=>enter()]])
-else gate('深海任务','选择联机人数',[3,4,5].map(n=>[n+' 人',()=>gate(n+' 人联机','练习桌使用固定任务，不计入剧情进度',[['单任务练习',()=>enter(n)],['多任务练习',()=>enter(n,true)],['航海日志',()=>gate('航海日志','选一个独立关卡',[[8,'平分 9'],[12,'首出限制'],[32,'四项任务']].map(([id,title])=>['第 '+id+' 关 · '+title,()=>enter(n,false,id)]).concat([['返回',()=>location.reload()]]))],['返回',()=>location.reload()]])]))
+else gate('深海任务','选择联机人数',[2,3,4,5].map(n=>[n+' 人',()=>gate(n+' 人联机',n===2?'船长代管托诺娅。双人暂不开放求救换牌。':'练习桌使用固定任务，不计入剧情进度',[['单任务练习',()=>enter(n)],['多任务练习',()=>enter(n,true)],['航海日志',()=>gate('航海日志','选一个独立关卡',[[8,'平分 9'],[12,'首出限制'],[32,'四项任务']].map(([id,title])=>['第 '+id+' 关 · '+title,()=>enter(n,false,id)]).concat([['返回',()=>location.reload()]]))],['返回',()=>location.reload()]])]))
 if(!party&&!socket.active&&$('#gate .options')){
  const b=el('button','','找回座位');b.onclick=restoreSeat;$('#gate .options').append(b)
 }

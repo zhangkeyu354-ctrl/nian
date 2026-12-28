@@ -29,7 +29,12 @@ const seats=[first,second,last];
 let state=last.state;
 for(let i=0;i<4;i++){
  const actor=seats[state.game.turn].s;
- const next=seats.map(({s})=>once(s,"table"));
+ const next=seats.map(async({s})=>{
+   for(;;){
+     const update=await once(s,"table",{signal:AbortSignal.timeout(4000)});
+     if(update[0].version>state.version)return update;
+   }
+ });
  const own=seats[state.game.turn].state.game;
  assert(await actor.timeout(3000).emitWithAck("act",{version:state.version,action:i?"play":"accept",card:i?own.legal[0]:""}));
  (await Promise.all(next)).forEach(([v],j)=>seats[j].state=v);

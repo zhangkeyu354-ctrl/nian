@@ -11,7 +11,7 @@ try{
  for(const p of pages.slice(1)){await p.goto(h.url());await click(p,'入座')}
  await h.locator('#bar').waitFor()
  const shot=async(p,s)=>{await p.waitForTimeout(700);await assertUiShot(p,'docs/deep-sea/打磨联机/log32-'+s+'.png')}
- for(let i=0;i<48;i++){
+ for(let i=0;i<58;i++){
   const [phase,t,v]=await h.evaluate(()=>[g.phase,(seat+g.turn)%4,version])
   const p=pages[t]
   if(i===0)await shot(p,'draft')
@@ -26,4 +26,5 @@ try{
   }else if(phase!=='take'){await shot(h,'end');console.log('mission32',i,phase);break}
   await Promise.all(pages.map(p=>p.waitForFunction(v=>version>v,v)))
  }
+ await h.locator("#end").waitFor()
 }finally{await b.close()}

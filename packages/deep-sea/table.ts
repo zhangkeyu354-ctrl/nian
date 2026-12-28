@@ -3,6 +3,7 @@ export type Count = 3 | 4 | 5;
 export type Play = [number,string];
 type Mark = [string,"hi"|"lo"|"on"];
 export type Table = {
+  partner?:{up:string[];down:string[]};
   mission?:8|12|32; nines?:number[];
   hands: string[][]; n: Count; cap: number; turn: number;
   phase: "draft"|"vote"|"exchange"|"play"|"take"|"won"|"lost";
@@ -25,6 +26,19 @@ export function deal(n:Count, cards:string[], practice=false,mission?:8|12|32):T
     mission,nines:mission===8?hands.map(()=>0):undefined,objectives:[],pool:mission===8||mission===12?[]:mission===32?[74,88,85,80]:practice?[85,49,50,48,86].slice(0,n):[85],
     direction:0,agreed:hands.map(()=>false),outgoing:hands.map(()=>""),rescue:false,attempt:1,
     trick:[],history:[],signals:hands.map(()=>null),used:hands.map(()=>false)};
+}
+// B · manual_EN.pdf pp.21–22. The server independently chooses the insertion
+// point of submarine 4 among the two humans' 26 cards.
+export function duo(cards:string[],insert:number,practice=false,mission?:Table["mission"]){
+  const t=deal(3,cards,practice,mission);
+  const pool=cards.filter(c=>c!=="s4");
+  const down=pool.splice(0,7),up=pool.splice(0,7);
+  pool.splice(insert,0,"s4");
+  t.hands=[0,1].map(i=>deck.filter(c=>pool.indexOf(c)%2===i));
+  t.hands.push(up.slice());
+  t.partner={up,down};
+  t.cap=t.turn=t.hands.findIndex(h=>h.includes("s4"));
+  return t;
 }
 function available(t:Table,p:number){
   if(t.phase!=="play"||p!==t.turn)return [];
@@ -59,7 +73,7 @@ export function move(t:Table,p:number,action:string,c:string){
     }
     return true;
   }
-  if(action==="rescue"&&t.phase==="play"&&!t.history.length&&!t.trick.length&&!t.used.some(Boolean)&&!t.agreed.some(Boolean)){
+  if(action==="rescue"&&!t.partner&&t.phase==="play"&&!t.history.length&&!t.trick.length&&!t.used.some(Boolean)&&!t.agreed.some(Boolean)){
     if(c!=="left"&&c!=="right")return false;
     t.direction=c==="left"?1:-1;t.agreed[p]=true;t.phase="vote";return true;
   }
@@ -78,6 +92,7 @@ export function move(t:Table,p:number,action:string,c:string){
     t.signals[p]=mark;t.used[p]=true;return true;
   }
   if(action!=="play"||!available(t,p).includes(c))return false;
+  if(t.partner&&p===2)t.partner.up[t.partner.up.indexOf(c)]="";
   t.hands[p].splice(t.hands[p].indexOf(c),1);
   if(t.signals[p]?.[0]===c)t.signals[p]=null;
   t.trick.push([p,c]);
@@ -94,6 +109,11 @@ export function collect(t:Table){
   t.history.push({winner,winningRank:Number(card[1]),hasSubmarine:card[0]==="s",
     colorTotal:t.trick.reduce((a,[,c])=>a+(c[0]==="s"?0:Number(c[1])),0)});
   if(t.nines)t.nines[winner]+=t.trick.filter(([,c])=>c[1]==="9").length;
+  if(t.partner){
+    const {up,down}=t.partner;
+    for(let i=0;i<7;i++)if(!up[i]&&down[i]){up[i]=down[i];down[i]=""}
+    t.hands[2]=up.filter(Boolean);
+  }
   t.trick=[];
   const left=Math.floor(40/t.n)-t.history.length;
   // Logbook pp. 8, 10. A lead is required only when another trick remains.
@@ -123,9 +143,11 @@ export function collect(t:Table){
 }
 // Whitelist public state. Neither the shuffled deck nor any other hand is included.
 export function view(t:Table,p:number){
-  return {nines:t.nines?.slice(),mission:t.mission,n:t.n,seat:p,cap:t.cap,turn:t.turn,phase:t.phase,canPass:t.passes+t.pool.length+t.objectives.length<t.n,
+  const partner=t.partner?{up:t.partner.up.slice(),covered:t.partner.down.map(Boolean),
+    controls:t.turn===2&&p===t.cap,legal:p===t.cap?available(t,2):[]}:undefined;
+  return {partner,nines:t.nines?.slice(),mission:t.mission,n:t.n,seat:p,cap:t.cap,turn:t.turn,phase:t.phase,canPass:t.passes+t.pool.length+t.objectives.length<t.n,
     pool:t.pool.slice(),rescue:t.rescue,attempt:t.attempt,direction:t.direction,
-    canRescue:t.phase==="play"&&!t.history.length&&!t.trick.length&&!t.used.some(Boolean)&&!t.agreed.some(Boolean),
+    canRescue:!t.partner&&t.phase==="play"&&!t.history.length&&!t.trick.length&&!t.used.some(Boolean)&&!t.agreed.some(Boolean),
     agreed:t.agreed.slice(),given:t.outgoing.map(Boolean),ownGift:t.outgoing[p],
     hand:t.hands[p].slice(),legal:available(t,p).slice(),
     marks:t.hands[p].flatMap(c=>{const m=signal(t,p,c);return m?[m]:[]}),

@@ -3,12 +3,15 @@ import {join} from "node:path";
 import type { PartyAdapter } from "./party.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import type { Server } from "socket.io";
-import { collect, deal, deck, move, view, type Count, type Table } from "../../../packages/deep-sea/table.ts";
-type Room={mission?:Table["mission"];code:string;names?:string[];recovery?:string[];n:Count;practice:boolean;keys:string[];connections:string[];game?:Table;version:number;seen:number};
+import { collect, duo, deal, deck, move, view, type Count, type Table } from "../../../packages/deep-sea/table.ts";
+type Room={mission?:Table["mission"];code:string;names?:string[];recovery?:string[];n:Count|2;practice:boolean;keys:string[];connections:string[];game?:Table;version:number;seen:number};
 function shuffled(){
   const a=deck.slice();
   for(let i=a.length-1;i>0;i--){const j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}
   return a;
+}
+function startRound(r:Room){
+  return r.n===2?duo(shuffled(),randomInt(26),r.practice,r.mission):deal(r.n,shuffled(),r.practice,r.mission);
 }
 export function attachDeepSea(io:Server,limit:number,ttl:number,dir:string):PartyAdapter{
   const ns=io.of("/deep-sea"), rooms=new Map<string,Room>();
@@ -50,7 +53,7 @@ export function attachDeepSea(io:Server,limit:number,ttl:number,dir:string):Part
       if(typeof reply!=="function"||!msg||room)return;
       let code=msg.code,r:Room|undefined;
       if(!code){
-        if(![3,4,5].includes(msg.n)||rooms.size>=limit)return reply({error:"无法创建房间"});
+        if(![2,3,4,5].includes(msg.n)||rooms.size>=limit)return reply({error:"无法创建房间"});
         code=randomBytes(12).toString("hex");
         r={code,mission:[8,12,32].includes(msg.mission)?msg.mission:undefined,n:msg.n,practice:msg.practice===true,keys:[],connections:[],version:0,seen:Date.now()};
         rooms.set(code,r);
@@ -75,7 +78,7 @@ export function attachDeepSea(io:Server,limit:number,ttl:number,dir:string):Part
         r.recovery??=r.keys.map(()=>"");
         r.recovery[seat] ||= randomBytes(16).toString("hex");
       }
-      if(!r.game&&r.keys.length===r.n){r.game=deal(r.n,shuffled(),r.practice,r.mission);r.version++}
+      if(!r.game&&r.keys.length===r.n){r.game=startRound(r);r.version++}
       save(r);reply({code,key:r.keys[seat],seat,recovery:r.recovery?.[seat]});publish(r);
     });
     socket.on("act",(msg,reply)=>{
@@ -84,8 +87,11 @@ export function attachDeepSea(io:Server,limit:number,ttl:number,dir:string):Part
       if(!r?.game||r.connections[seat]!==socket.id||msg?.version!==r.version)return reply(false);
       if(msg.action==="again"&&!r.names&&seat===0&&["won","lost"].includes(r.game.phase)){
         const prev=r.game;
-        r.game=deal(r.n,shuffled(),r.practice,r.mission);
+        r.game=startRound(r);
         if(prev.phase==="lost"){r.game.rescue=prev.rescue;r.game.attempt=prev.attempt+1}
+      }else if(msg.partner===true){
+        if(!r.game.partner||seat!==r.game.cap||r.game.turn!==2||!["play","pass","accept"].includes(msg.action)
+           ||!move(r.game,2,msg.action,typeof msg.card==="string"?msg.card:""))return reply(false);
       }else if(!move(r.game,seat,msg.action,typeof msg.card==="string"?msg.card:""))return reply(false);
       r.version++;save(r);reply(true);publish(r);
       if(r.game.phase==="take"){
