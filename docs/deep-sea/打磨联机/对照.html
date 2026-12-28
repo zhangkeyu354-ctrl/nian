@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>深海任务 · 联机验收</title>
+<style>
+@font-face{font-family:Hun;src:url(../../../apps/web/public/fonts/Huninn-Regular.woff2)}
+*{box-sizing:border-box}body{background:#d3ebe2;color:#15191e;font:16px/1.55 Hun,sans-serif;margin:auto;padding:16px;max-width:1850px}
+header,main{display:flex;justify-content:center;align-items:flex-start;gap:18px;flex-wrap:wrap}header{align-items:center;margin:10px auto}
+select,a{font:inherit;padding:9px;color:#fffaf0;background:#15191e;border:0;text-decoration:none}
+p{text-align:center;margin:10px}figure{margin:0;max-width:100%;min-width:0}
+main{flex-wrap:nowrap}figcaption{padding:7px 0}figure a{display:block;padding:0}
+img{width:100%;display:block}small{display:block;text-align:center;margin:12px}
+@media(max-width:760px){main{display:grid;justify-items:center}header{gap:6px}}
+</style>
+<header><strong>深海任务　联机验收</strong><select id="scene" aria-label="人数与画面"></select><select id="compare" aria-label="对照"><option>改前和改后</option><option>样张和改后</option></select><a href="http://127.0.0.1:3202/deep-sea.html">打开联机练习</a></header>
+<p id="explain"></p><main></main><small>点击图片看原尺寸。每局独立洗牌，任务和牌序会不同。小屏请向下看第二张。</small>
+<script>
+const scenes={'hall-live':['大厅 · 实际列表','手机 390 × 844'],'hall-entry':['大厅 · 详情','派对与独立桌分开进入。'],'hall-compare':['大厅 · 两版缩略图','方鸟、竖列构图、四角构图、纸牌帮。保留四角构图。'],'hall-A':['大厅 · 四兽竖列','备选构图'],'hall-B':['大厅 · 四角围合','采用构图']}
+for(const w of [360,390,667,1366])for(const [key,title] of Object.entries({mid:'开局',late:'单排',draft:'选任务',wait:'等待选任务',end:'结算',cover:'封面'}))scenes['4-'+w+'-'+key]=['四人 · '+w+' · '+title,'同一局面依次调整浏览器视口。点击截图查看原图。']
+for(const w of [844,1920])for(const key of ['cover','end'])scenes['4-'+w+'-'+key]=['四人 · '+w+' · '+(key==='end'?'结算':'封面'),'检查两侧海面与文字区域。']
+for(const n of [5,3])for(const w of [390,360,667,1366])scenes[n+'-'+w+'-table']=[n+'人 · '+w+' × '+({390:844,360:640,667:375,1366:768})[w],n===5?'检查首出、目前最大、声纳和手牌对比。':'14 张手牌与中间牌位；3 人竖屏改为三张牌错位并排。']
+for(const n of [3,4,5])scenes[n+'-end']=[n+'人结算','第一版只列达成情况，第二版增加每墩赢家、未完成原因和尝试记录。']
+for(const [id,t] of Object.entries({cover:'封面',waiting:'候场',rules:'规则与声音',draft:'轮选任务',vote:'求救表决',exchange:'秘密传牌','lead-0':'电脑先出','lead-15':'第四墩','lead-25':'第六墩',won:'成功',lost:'失败'}))scenes[id]=[t,'联机练习桌实拍']
+const sel=document.querySelector('#scene'),cmp=document.querySelector('#compare')
+for(const [key,name] of Object.entries({'log23-start':'日志 23 首出','log23-end':'日志 23 结算','duo-draft':'双人选任务','duo-choice':'船长代打','duo-end':'双人结算','log32-draft':'日志 32 选任务','log32-end':'日志 32 结算'}))scenes[key]=[name,'360 × 640 · 联机实局']
+for(const [key,[name]] of Object.entries(scenes))sel.add(new Option(name,key))
+function update(){
+ const key=sel.value,m=document.querySelector('main')
+ m.replaceChildren();document.querySelector('#explain').textContent=scenes[key][1]
+ cmp.hidden=!key.endsWith('table')
+ function add(label,path){const f=document.createElement('figure');f.innerHTML='<figcaption>'+label+'</figcaption><a target="_blank" href="'+path+'.png"><img src="'+path+'.png" alt="'+label+'"></a>';m.append(f)}
+ if(key.startsWith('4-')&&key!=='4-end'){const [_,w,phase]=key.split('-'),i=['390','360','667','1366'].indexOf(w);if(i>=0&&phase!=='wait')add('改前 · Claude 验收截图','改前/'+({mid:'mid3-',late:'mid22-',end:'end',cover:'cover',draft:'draft'})[phase]+i)}else if(!cmp.hidden&&cmp.selectedIndex)add('样张',key.replace('table','sample'))
+ else if(key.endsWith('table')||key.endsWith('end')&&!/^(duo|log)/.test(key))add('首版 · 0fcf59fb','../首版联机/'+key)
+ add('本轮',key)
+}
+sel.onchange=cmp.onchange=update;update()
+</script></html>

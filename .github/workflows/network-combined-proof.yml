@@ -1,4 +1,4 @@
-# Final exact-head candidate proof. Baseline cold metrics are in the previous combined run.
+# Integrated latest-main baseline/candidate proof; branch-only, no deployment.
 name: network-combined-proof
 on:
   push:
@@ -12,7 +12,7 @@ jobs:
   final-proof:
     if: github.ref == 'refs/heads/dot/network-combined-20261228'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 42
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,14 +31,16 @@ jobs:
         run: |
           set -u
           mkdir -p compat-proof direct-asset-proof
-          P=(apps/web/vite.config.ts apps/web/index.html apps/web/src/update-notices.ts apps/web/public/clever/index.html apps/web/public/clever/table.html apps/web/public/clever/station.html apps/server/src/main.ts apps/web/src/asset-fallback.ts apps/web/src/cover-loader.ts apps/web/src/GameHall.tsx apps/web/src/PartyShell.tsx apps/web/public/assets/hall/hg-card.webp apps/web/public/assets/hall/clever-card.webp apps/web/public/assets/hall/mq-card.webp)
-          BASE=9c0a5ed5c5cda57673c4d926c5e64469cd08b7d8
+          P=(apps/web/vite.config.ts apps/web/index.html apps/web/src/update-notices.ts apps/web/public/clever/index.html apps/web/public/clever/table.html apps/web/public/clever/station.html apps/server/src/main.ts apps/web/src/asset-fallback.ts apps/web/src/cover-loader.ts apps/web/src/GameHall.tsx apps/web/src/PartyShell.tsx apps/web/public/assets/hall/hg-card.webp apps/web/public/assets/hall/clever-card.webp apps/web/public/assets/hall/mq-card.webp apps/web/public/camel.html apps/web/public/deep-sea.html)
+          BASE=4808a01b070c93bf7f98480ddf7d862efc6a30d8
           run_one() {
             local variant="$1"
+            local lobbyResult=0
             if [ "$variant" = baseline ]; then
               npx vite build --config apps/web/vite.config.ts > "compat-proof/$variant-build.log" 2>&1 || return 1
             else
               npm run build > "compat-proof/$variant-build.log" 2>&1 || return 1
+              ASSET_CDN_BASE=off DBD_DATA_DIR="$RUNNER_TEMP/lobby-proof/rooms" npm run verify:lobby > compat-proof/lobby.log 2>&1 || lobbyResult=1
             fi
             local data="$(mktemp -d)"
             PORT=3400 HOST=127.0.0.1 DBD_DATA_DIR="$data/rooms" ASSET_CDN_BASE=off node --import tsx apps/server/src/main.ts > "compat-proof/$variant-server.log" 2>&1 &
@@ -51,9 +53,9 @@ jobs:
             local result=1
             if [ "$ready" = 1 ]; then
               if [ "$variant" = baseline ]; then
-                COMPAT_RATES="" COMPAT_VARIANT=baseline COMPAT_OUT=compat-proof node scripts/verify-browser-compat.mjs && result=0
+                COMPAT_VARIANT=baseline COMPAT_OUT=compat-proof node scripts/verify-browser-compat.mjs && result=0
               else
-                result=0
+                result=$lobbyResult
                 (
                   set -euo pipefail
                   curl -fsS http://127.0.0.1:3400/ > compat-proof/online.html
@@ -85,4 +87,5 @@ jobs:
           path: |
             compat-proof/
             direct-asset-proof/
+            docs/lobby-check/
           retention-days: 7

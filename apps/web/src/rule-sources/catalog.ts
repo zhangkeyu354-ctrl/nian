@@ -93,6 +93,10 @@ export const catalog: Catalog = {
     { section: "house", name: "规则书没写清的地方", kind: "site", note: "打到一半牌堆和弃牌加起来不够两张，就不能摸牌。该补的那一排先空着，等有弃牌了再补。抢收藏时手牌一样多，由抢的人选。", sources: [] },
     { section: "house", name: "网上加的地方", kind: "site", note: "每一步有时间，到点由电脑代走。放之前会先告诉你能带走几只。聊天换成几句短话。", sources: [] },
   ],
+  ds: [
+    {section:"base",name:"深海任务",kind:"physical",note:"合作方提供的英文规则书第 3–22 页及航海日志第 8、10、15、16、18、21 页。",sources:[]},
+    {section:"house",name:"本站开放范围",kind:"site",note:"航海日志 32 关和自由练习都能玩，派对从第 1 关开始，再开一局就接着打。96 种任务的文字与难度依据网友整理的资料，与规则书、日志或实物冲突时以后者为准。双人由船长操作托诺娅，规则书没写清双人怎么求救换牌，暂不开放。",sources:[]},
+  ],
   tg: [
     { section: "base", name: "基础规则、挑战牌、专家牌 · 3–6 人", kind: "official", note: "筹码、亮牌、金库、警报、10 张挑战和 10 位专家，照出版社英文规则书。中文牌名是本站译的。", sources: [{ title: "KOSMOS · The Gang 英文规则书", url: "https://cdn.shopify.com/s/files/1/0104/6331/3977/files/683887_TheGang_Manual-Web_051624.pdf?v=1780594213", locator: "全文" }] },
     { section: "base", name: "7–10 人和撤退筹码", kind: "official", note: "0 星筹码、撤退筹码的枚数和放法，照出版社多人扩充的规则书。", sources: [{ title: "KOSMOS · The Gang 7–10 人规则书", url: "https://cdn.shopify.com/s/files/1/0104/6331/3977/files/683891-TheGang710-Manual.pdf?v=1780594137", locator: "全文" }] },
@@ -1267,6 +1271,54 @@ export const catalog: Catalog = {
       section: "house", name: "指定出牌与交换", kind: "site",
       note: "「梦」只指定尚未出牌且有手牌的人；「愤怒」不能退掉别人放到你面前的牌；「嫉妒」换位置不换所有者。",
       sources: [],
+    },
+  ],
+  camel: [
+    {
+      section: "base", name: "骆驼大赛 · 第二版", kind: "official",
+      note: "默认玩法，3–8 人。多了两只倒着走的骆驼和观众牌，六颗骰子掷出五颗算一段。",
+      sources: [
+        { title: "Camel Up 第二版英文规则书（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/8b/c6/82-camel-up-rulebook.pdf", locator: "全部" },
+      ],
+    },
+    {
+      section: "variant", name: "2014 初版", kind: "official",
+      note: "2–8 人。初版五色竞赛骆驼，赛段票为 5、3、2。",
+      sources: [
+        { title: "Camel Up 英文初版规则书（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/33/c8/d5-camel-up-rulebook.pdf", locator: "第 1–4 页" },
+      ],
+    },
+    {
+      section: "variant", name: "超级杯、裁判骆驼、撒哈拉大奖赛", kind: "official",
+      note: "都加在 2014 初版上，由房主打开。超级杯四项全开时可以 9、10 人玩。",
+      sources: [
+        { title: "Camel Up: Supercup 英文规则书（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/9d/e1/9b-camel-up-supercup-rulebook.pdf", locator: "全部" },
+        { title: "Referee Camel 规则页", url: "https://www.rulespal.com/rulebooks/camel-up-referee-camel.pdf", locator: "全部" },
+        { title: "Grand Prix of the Sahara 规则文字稿", url: "https://www.rulespal.com/camel-up-grand-prix-of-the-sahara/rulebook", locator: "全部" },
+      ],
+    },
+    {
+      section: "variant", name: "2016 纸牌版和追赶奖杯", kind: "official",
+      note: "2–6 人。用手牌左右比赛，跑道会变短也会变长。",
+      sources: [
+        { title: "Camel Up Cards 英文规则书（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/ea/45/54-camel-up-cards-rulebook.pdf", locator: "全部" },
+        { title: "Catch-Up Trophies 规则文字稿", url: "https://www.rulespal.com/camel-up-cards-catchup-trophies/rulebook", locator: "全部" },
+      ],
+    },
+    {
+      section: "variant", name: "2023 纸牌版", kind: "secondary",
+      note: "只开放 4 人，其他人数的设置卡没有找到。",
+      sources: [
+        { title: "Camel Up: The Card Game 玩法整理（Geeky Hobbies）", url: "https://www.geekyhobbies.com/camel-up-the-card-game-rules/", locator: "玩法和 4 人设置卡照片" },
+      ],
+    },
+    {
+      section: "variant", name: "淡季商队", kind: "official",
+      note: "3–5 人，抢市场进货再卖掉，和赛跑无关。原版各种拍卖条件有几张牌没有查到，这里八种机会均等。",
+      sources: [
+        { title: "Camel Up: Off Season 英文规则书（1jour-1jeu 存档）", url: "https://cdn.1j1ju.com/medias/2b/a8/de-camel-up-off-season-rulebook.pdf", locator: "第 1–6 页" },
+        { title: "乌克兰语规则书", url: "https://bville.com.ua/userfiles/files/Manual/UA-Off_Season_Rulebook.pdf", locator: "第 7–8 页，特殊拍卖和市场能力" },
+      ],
     },
   ],
   tc: [

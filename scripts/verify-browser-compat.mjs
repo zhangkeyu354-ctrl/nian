@@ -76,6 +76,32 @@ async function smoke(browser,engine,forced=false,viewport=mobile.viewport) {
  return {roomCodePresent:true,directRefreshSeatPreserved:true,guestRefreshSeatPreserved:true,bellControl:true,pageErrors:errors};
  }finally{await c.close();}
 }
+async function newGameSmoke(browser,engine,forced=false) {
+ const c=await browser.newContext(mobile);
+ if(forced)await c.addInitScript(oldApis);
+ const p=await c.newPage(),errors=[],external=[];
+ p.on("pageerror",e=>errors.push(e.message));p.on("request",r=>{const u=r.url();if(/^https?:/.test(u)&&new URL(u).origin!==new URL(base).origin&&/gcore\.jsdelivr\.net|github\.io|\/assets\/|\/fonts\//.test(u))external.push(u)});
+ const label=engine+(forced?"-forced":"");
+ try {
+  await p.goto(base+"/camel.html",{waitUntil:"domcontentloaded"});
+  await p.getByPlaceholder("你的名字").fill("兼容测试");
+  await p.getByRole("button",{name:"开一桌",exact:true}).click();
+  await p.locator("#gate.in").waitFor({timeout:30000});
+  await p.waitForURL(u=>/^\d{6}$/.test(u.searchParams.get("room")||""),{timeout:30000});
+  await p.screenshot({path:out+"/"+version+"-"+label+"-camel-room.png"});
+  await p.goto(base+"/deep-sea.html",{waitUntil:"domcontentloaded"});
+  await p.getByRole("button",{name:"3 人",exact:true}).click();
+  await p.getByRole("button",{name:"从第 1 关开始",exact:true}).click();
+  await p.getByRole("button",{name:"复制邀请链接",exact:true}).waitFor({timeout:30000});
+  await p.waitForURL(u=>/^[a-f0-9]{24}$/.test(u.searchParams.get("room")||""),{timeout:30000});
+  await p.screenshot({path:out+"/"+version+"-"+label+"-deep-sea-room.png"});
+  if(errors.length||external.length)throw Error(errors.concat(external).join(" | "));
+  return {camelRoom:true,deepSeaRoom:true,forcedOldApis:forced,pageErrors:errors,externalAssets:external};
+ }catch(e){
+  await p.screenshot({path:out+"/"+version+"-"+label+"-new-game-failure.png"}).catch(()=>{});
+  throw Error(String(e)+" screen: "+(await p.locator("body").innerText().catch(()=>"")).slice(0,300));
+ }finally{await c.close()}
+}
 async function voiceSmoke(browser,engine) {
  const c=await browser.newContext(mobile);
  try{
@@ -123,9 +149,9 @@ try{
   })
  }
  await test("chromium hall/direct/invite",()=>smoke(ch,"chromium"));
- if(version==="candidate")await test("chromium muted voice lobby",()=>voiceSmoke(ch,"chromium"));
+ if(version==="candidate"){await test("chromium muted voice lobby",()=>voiceSmoke(ch,"chromium"));await test("chromium new standalone rooms",()=>newGameSmoke(ch,"chromium"));await test("chromium forced old API new standalone rooms",()=>newGameSmoke(ch,"chromium",true));}
  if(version==="candidate"){await test("chromium forced old API hall/direct/invite",()=>smoke(ch,"chromium",true));await test("chromium 360 portrait hall/direct/invite",()=>smoke(ch,"chromium-360",false,{width:360,height:640}));await test("chromium landscape hall/direct/invite",()=>smoke(ch,"chromium-landscape",false,{width:844,height:390}));}
 }finally{await ch.close()}
 const wk=await webkit.launch();
-try {await test("webkit hall/direct/invite",()=>smoke(wk,"webkit"));if(version==="candidate")await test("webkit muted voice lobby",()=>voiceSmoke(wk,"webkit")); if(version==="candidate")await test("webkit forced old API hall/direct/invite",()=>smoke(wk,"webkit",true));}finally{await wk.close()}
+try {await test("webkit hall/direct/invite",()=>smoke(wk,"webkit"));if(version==="candidate"){await test("webkit muted voice lobby",()=>voiceSmoke(wk,"webkit"));await test("webkit new standalone rooms",()=>newGameSmoke(wk,"webkit"));await test("webkit forced old API new standalone rooms",()=>newGameSmoke(wk,"webkit",true));} if(version==="candidate")await test("webkit forced old API hall/direct/invite",()=>smoke(wk,"webkit",true));}finally{await wk.close()}
 if(failed)process.exitCode=1;
