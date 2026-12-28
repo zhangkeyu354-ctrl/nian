@@ -1,3 +1,5 @@
+import { deepSeaParty } from "./party-adapters/ds.ts";
+import { attachDeepSea } from "./deep-sea-rooms.ts";
 import { cutName } from "./name.ts";
 import { coffeeParty } from "./party-adapters/cr.ts";
 import { attachCr } from "./cr-rooms.ts";
@@ -853,6 +855,11 @@ const miStore = attachMi(io, resolve(process.env.MI_DATA_DIR ?? join(DATA, "../m
 const ldStore = attachLd(io, resolve(process.env.LD_DATA_DIR ?? join(DATA, "../ld-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const pqStore = attachPq(io, resolve(process.env.PQ_DATA_DIR ?? join(DATA, "../pq-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const wlStore = attachWl(io, resolve(process.env.WL_DATA_DIR ?? join(DATA, "../wl-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
+io.of("/deep-sea").on("connection", socket => noteDevice(socket));
+const dsStore = attachDeepSea(io, MAX_ROOMS, ROOM_IDLE_MS, resolve(process.env.DS_DATA_DIR ?? join(DATA, "../deep-sea-rooms")), name => {
+  lastActive.set(name, Date.now());
+  lastTableActivity.set(name, Date.now());
+});
 const bbStore = attachBb(io, resolve(process.env.BB_DATA_DIR ?? join(DATA, "../bb-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const tgStore = attachTg(io, resolve(process.env.TG_DATA_DIR ?? join(DATA, "../tg-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const dyStore = attachDy(io, resolve(process.env.DY_DATA_DIR ?? join(DATA, "../dy-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
@@ -1086,6 +1093,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   takeTimeParty(ttStore),
   woodlandParty(wlStore),
   bombBustersParty(bbStore),
+  deepSeaParty(dsStore),
   theGangParty(tgStore),
   collectParty(dyStore),
   cubirdsParty(fnStore),
@@ -1388,7 +1396,7 @@ http.listen(PORT, HOST, async () => {
 const STARTED_AT = Date.now();
 /** Socket.IO 房间名 → 游戏代号；每个连接自带的私有房间返回 null */
 /** 所有有人连着的牌桌；聪明绝顶用自己的 /clever 频道，要一起数 */
-const tableRooms = () => [...io.sockets.adapter.rooms, ...io.of("/clever").adapter.rooms];
+const tableRooms = () => [...io.sockets.adapter.rooms, ...io.of("/clever").adapter.rooms, ...io.of("/deep-sea").adapter.rooms];
 const gameCodeOf = (name: string) => (io.sockets.sockets.has(name) ? null : gameCodeOfRoom(name));
 function livePlaying() {
   const out: Array<{ game: string; players: number; idleMinutes: number }> = [];
@@ -1419,7 +1427,7 @@ function liveCounts() {
 /** 全部游戏的房间，按代号（新游戏上线时在这里加一项） */
 function allStores() {
   return {
-    dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, az: azStore, sp: spStore, dd: ddStore,
+    ds: dsStore, dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, az: azStore, sp: spStore, dd: ddStore,
     ps: psStore, sk: skStore, nn: nnStore, hd: hdStore, fl: flStore, fv: fvStore, rr: rrStore, xb: xbStore, dp: dpStore, ll: llStore, ek: ekStore,
     pkm: pkmStore, scout: scoutStore, rt: rtStore, di: diStore, nd: ndStore, cr: crStore, gh: ghStore, mi: miStore, gc: gcStore, tt: ttStore, wl: wlStore, bb: bbStore, tg: tgStore, dy: dyStore, fn: fnStore, hg: hgStore, mz: mzStore, mq: mqStore, clever: cleverStore, pq: pqStore, lv: lvStore, ld: ldStore, ab: abStore, aw: awStore, ag: agStore, uc: ucStore, we: weStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
     sc: scStore, md: mdStore, hw: hwStore, ww: wwStore, kb: kbStore, nm: nmStore, lt: ltStore, wm: wmStore, cb: cbStore, gm: gmStore,
@@ -1482,7 +1490,7 @@ setInterval(() => {
       // 挂在牌桌上没人动的不算今天玩过
       if (device && state === "play" && now - last < 2 * 60_000) stats.countPlayer(device);
     }
-    const sockets = key === "clever" ? io.of("/clever").sockets : io.sockets.sockets;
+    const sockets = key === "ds" ? io.of("/deep-sea").sockets : key === "clever" ? io.of("/clever").sockets : io.sockets.sockets;
     participation += countActiveTableDevices({ game: key, state, room, now,
       lastActivity: lastTableActivity.get(name),
       members: [...members].flatMap(id => {

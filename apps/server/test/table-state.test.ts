@@ -10,6 +10,7 @@ const ids = [...hall.matchAll(/^\s*\{ ?id: "([a-z-]+)"/gm)].map((m) => (m[1] ===
 
 /** 每款游戏整局打完时的样子。新游戏在这里加一行 */
 const END: Record<string, object> = {
+  ds: {game:{phase:"lost"}},
   rose: { state: { phase: "终局" } },
   dbd: { state: { phase: "KILLER", winner: "killer" } }, rt: { file: { state: { over: true } } },
   ba: { file: { phase: "RESULT", round: { phase: "RESULT" } } },

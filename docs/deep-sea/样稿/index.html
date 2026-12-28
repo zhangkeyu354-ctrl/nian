@@ -1,0 +1,312 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>深海任务 · 桌面试画</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#062f37;background:#f3e8cc;font: bold 15px 'Microsoft YaHei',sans-serif;--paper:#fff6dc;--ink:#073740;--hot:#bc361e;--line:#0d5454;--size:min(18vw,14vh,148px);--ht:min(22vh,17vw,172px)}
+button{font:inherit;border:none;background:none;color:inherit;cursor:pointer;padding:0;touch-action:manipulation}button:disabled{cursor:default}
+main{height:100dvh;isolation:isolate;display:grid;grid-template-rows:46px auto 1fr auto auto;position:relative;overflow:hidden}
+nav,.bar,.crew,.mine,.rack,.seat,.task,.turn,.trick,.hand,.tools{display:flex;align-items:center;justify-content:center}
+nav{justify-content:space-between;padding:0 3vw;background:var(--ink);color:var(--paper);letter-spacing:2px}
+nav button{height:100%;padding:0 7px;font-size:14px}nav strong{font:900 21px Georgia,serif}nav strong b{color:#f17243;font:900 22px Impact,sans-serif;letter-spacing:-1px}
+.crew{justify-content:space-evenly;gap:12px;padding:18px 3vw 0}
+.seat{position:relative;flex:1;max-width:300px;justify-content:start;gap:12px;border-top:3px solid var(--ink);padding:6px 0}
+.who{display:flex;gap:8px;align-items:center;font-size:18px}
+.portrait{width:48px;height:48px}
+.task{font-size:15px;gap:5px;white-space:nowrap;min-height:26px;justify-content:start}
+.task i{display:inline-block;border:1.6px solid;width:12px;height:12px;transform:rotate(45deg);margin:0 4px}
+.done i{background:#0d8361;color:white;transform:none;border:none;width:17px;height:17px;line-height:17px;text-align:center;font-style:normal}
+.fail i{background:#ac351c}
+.table{position:relative;min-height:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px}
+.art{position:absolute;z-index:-2;width:100%;height:100%;inset:0;pointer-events:none}
+.grain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply;opacity:.24;z-index:6}
+.turn{background:var(--ink);color:#fff6dc;padding:7px 20px;gap:10px;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%);font-size:17px}
+.trick{gap:14px;min-height:calc(var(--size)*1.48);position:relative}
+.play{transform:rotate(var(--rot));text-align:center;position:relative}
+.tag{display:inline-block;background:var(--ink);color:white;padding:3px 9px;font-size:14px;margin-top:6px}
+.lead .tag{background:#ba3018}
+.card{width:var(--size);aspect-ratio: .72;position:relative;border-radius:5%;background:var(--paper);color:var(--c);box-shadow:0 2px 0 #aca080,0 5px 9px #001b2380;isolation:isolate;display:block;container-type:inline-size}
+.card .face{position:absolute;inset:4%;width:92%;height:92%;z-index:-1}
+.rank{position:absolute;top:2%;left:3%;width:38%;background:var(--paper);display:grid;justify-items:center;padding-bottom:4%;font:1000 47cqw/.98 Arial,sans-serif;letter-spacing:-.06em;clip-path:polygon(0 0,100% 0,100% 85%,50% 100%,0 85%)}
+.suit{width:76%;aspect-ratio:1}
+.mini{width:44px;flex:none;margin-left:auto;transform:rotate(4deg);background:#fff5dc;color:var(--c);border:1px solid #766349;position:relative;padding:1px 2px;display:grid;justify-items:center;font:900 22px/1 Arial}
+.mini .suit{width:18px}
+.ping{display:block;font:bold 12px/18px sans-serif;color:white;background:#136743;padding:0 4px;white-space:nowrap}
+.card .ping{position:absolute;bottom:6%;left:0;right:0}
+.mine{font-size:17px;gap:22px;background:var(--paper);border-top:3px solid var(--ink);padding:6px;color:var(--ink);position:relative}
+.mine .task{font-size:inherit}.mine b{color:var(--hot)}
+.rack{background:#06464b;flex-direction:column;padding:16px 0 10px;gap:11px;border-top:5px solid #06323b}
+.hand{gap:12px;flex-wrap:wrap;width:100%}
+.hand .card{width:calc(var(--ht)*.72);transition:transform .15s}
+.locked{filter:grayscale(.88) brightness(.79)}.locked .rank{color:#111}
+.selected{transform:translateY(-12px);outline:3px solid #ffc350;z-index:2}
+.tools{gap:15px;color:#fff5db}
+.tools button,dialog button{padding:9px 18px;background:#c5371f;color:white;min-height:40px;font-size:16px}
+.tools span{font-size:14px}.tools button:disabled{background:#253d40;color:#d3dcda}
+dialog{border:4px solid var(--ink);width:min(370px,93vw);background:var(--paper);color:var(--ink);padding:20px}
+dialog::backdrop{background:#061c26ad}dialog button{margin:5px}dialog h2{margin:0 0 10px}
+#notice{position:absolute;bottom:6%;background:#0d674a;color:white;font-size:18px;padding:10px 16px;z-index:7}
+[hidden]{display:none!important}
+.B{background:#1b2726;color:#fff1cd;--paper:#ffefce;--ink:#25241e;--line:#f49b64;--hot:#90351a;font-family:Georgia,'SimSun',serif}
+.B main{background:repeating-linear-gradient(90deg,#212d29 0 6px,#23302c 6px 8px)}
+.B nav{background:#151d1c;border-bottom:2px solid #94765c}
+.B .seat{border-color:#af9368}.B .portrait{border-radius:50%;border:2px solid #bb956b}
+.B .turn,.B .tag{background:#121e1c;border:1px solid #cbad7c;clip-path:none}
+.B .lead .tag{background:#843719}
+.B .mine{background:#e0c18e;border-block:3px double #6b4a35}
+.B .rack{background:repeating-linear-gradient(#49322b 0 4px,#503931 4px 6px,#483326 6px 8px);border-color:#956948}
+.B .card{border-radius:10%;background:#fae9c5;box-shadow:0 3px #95785c,0 6px 8px #0009}
+.B .rank{font-family:Georgia;background:#fae9c5;clip-path:none;border-radius:0 0 50% 50%}
+.B .tools button:not(:disabled),.B dialog button{background:#136252;box-shadow:inset 0 0 0 2px #081f1c,0 2px #15100e}
+.B .trick{gap:5px}.B .play:nth-child(2),.B .play:nth-child(3){translate:0 10%}
+@media(min-width:960px) and (min-height:600px){
+.B main{grid-template-columns:21% 58% 21%;grid-template-rows:46px 1fr auto auto}
+.B nav,.B .rack,.B .mine{grid-column:1/-1}.B .crew{display:contents}
+.B .table{grid-column:2;grid-row:2;--size:min(11vw,14vh)}
+.B .seat{grid-row:2;grid-column:1;margin:0 1vw;align-self:center;transform:translateY(-75%);gap:.7vw}
+.B .seat:nth-child(2n){transform:translateY(75%)}.B .seat:nth-child(n+3){grid-column:3}
+.B .seat .who{flex-direction:column}
+}
+@media(max-width:959px){
+body{--size:min(19vw,14vh);--ht:min(18vh,21vw)}
+main{grid-template-rows:38px auto 1fr auto auto}
+nav{padding:0 6px;letter-spacing:0}nav strong,nav strong b{font-size:17px}nav button{font-size:13px}
+.crew{padding:7px 7px 0;gap:5px;display:grid;grid-template-columns:repeat(2,1fr)}
+.seat{gap:4px;padding:2px 0;border-width:2px;min-width:0;max-width:none}
+.who{flex-direction:column;font-size:13px;gap:0;min-width:34px}
+.portrait{width:31px;height:31px}.task{font-size:12px;gap:1px;min-height:25px}
+.task i{width:8px;height:8px}.done i{width:13px;height:13px;line-height:13px}
+.mini{width:32px;font-size:18px}.mini .suit{width:14px}.ping{padding:0 2px;line-height:15px}
+.trick{gap:7px}.turn{font-size:14px;padding:5px 14px;gap:6px}.table{gap:10px}
+.tag{font-size:12px;padding:3px 4px}
+.mine{gap:10px;font-size:14px;padding:4px}.rack{gap:9px;padding:12px 0 6px}
+.hand{gap:5px}.hand .card{width:min(calc(var(--ht)*.72),15vw)}
+.full .hand{display:grid;grid-template-columns:repeat(7,1fr);padding:0 6px;gap:6px 4px}
+.full .hand .card{width:100%;max-width:calc(11vh*.72);justify-self:center}
+.selected{transform:translateY(-7px)}
+.tools{gap:9px}.tools button{padding:7px 12px;font-size:14px}.tools span{font-size:12px}
+}
+@media(max-height:540px) and (orientation:landscape){
+body{--size:min(10vw,18vh);--ht:22vh}
+main,.B main{grid-template-columns:23% 54% 23%;grid-template-rows:32px 1fr auto auto}
+nav,.mine,.rack{grid-column:1/-1}.crew{display:contents}
+.table{grid-column:2;grid-row:2;gap:6px}.seat{grid-row:2;grid-column:1;margin:0 4px;align-self:center;transform:translateY(-59%);gap:1px}
+.seat:nth-child(2n){transform:translateY(59%)}.seat:nth-child(n+3){grid-column:3}
+.rack{flex-direction:row;justify-content:space-evenly;padding:8px 0 5px}
+.hand{width:auto}.tools{flex-direction:column;gap:3px}.mine{padding:0;font-size:13px}
+.full .hand{display:flex;width:74%;padding:0;gap:2px}.full .hand .card{max-width:none;width:4.9vw;min-height:49px}
+.full .tools{width:24%}.full .seat:nth-child(2){grid-column:3;transform:none}.full .seat:first-child{transform:none}
+}
+@media(min-width:960px){.full .hand .card{width:min(6vw,10vh)}}
+.A .table:before{content:"";position:absolute;background:#e96136;width:auto;height:min(83%,41vw);aspect-ratio:1;right:6%;top:5%;border-radius:50%;z-index:-3}
+.A .art{z-index:-2}
+.A main{background:#f3e8cc}
+.A .art>rect:first-child{display:none}
+.A .art>path:nth-of-type(-n+19){opacity:.8}
+.card .face{overflow:hidden}
+.task{min-height:27px}
+.mini{transform:none}
+.B .play:nth-child(2),.B .play:nth-child(3){translate:0 5%}
+.card .rank{font-variant-numeric:lining-nums}
+@media(min-width:960px){
+ .A .table:before{right:12%;height:85%}
+ .A .table{--size:min(12vw,16vh)}
+ .A .trick{gap:24px}
+ .A .play{transform:none}
+ .A .hand{gap:18px}
+ .B .seat{justify-content:space-around}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .full .hand{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;width:auto}
+ .full .hand .card{width:min(7vw,11.7vh)}
+ .full .rack{padding-top:5px}
+ .full .tools{width:28%}
+ .full .turn{font-size:13px;padding:3px 12px}
+ .full .table{--size:14vh}
+ .seat .who{min-width:32px}
+ .seat .task{letter-spacing:-.25px}
+ .A .table:before{height:72%}
+}
+@media(max-width:450px){
+ .turn{margin-top:-10px}
+ .table{gap:18px}
+ .B .trick{gap:8px}
+ .B .play{transform:rotate(calc(var(--rot)*.55))}
+ .tools button{padding:6px 8px}
+ .hand{gap:4px}
+}
+@media(min-width:960px) and (min-height:600px){
+.B.full .seat:first-child,.B.full .seat:nth-child(2){transform:none}
+.B.full .seat:nth-child(2){grid-column:3}
+}
+@media(max-width:520px) and (min-height:760px){
+ .table{--size:21vw}
+ .hand .card{height:clamp(82px,12vh,118px)}
+ .full .hand .card{height:auto}
+ .task{min-height:32px;font-size:14px}
+ .rack{padding:18px 0 12px}
+ .portrait{width:36px;height:36px}
+}
+@media(max-width:959px) and (min-height:541px){
+ .full .hand{max-width:670px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .full .selected{transform:translateY(-4px)}
+}
+</style>
+<body><main></main><dialog></dialog>
+<script>
+const $=s=>document.querySelector(s),root=$('main'),modal=$('dialog')
+let params=new URLSearchParams(location.search),B=params.get('art')==='B',full=params.has('full'),loss=false
+const many=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
+const svg=(vb,body,cls='')=>'<svg aria-hidden="true" class="'+cls+'" viewBox="'+vb+'" xmlns="http://www.w3.org/2000/svg">'+body+'</svg>'
+const suits=[
+'M0 10Q6 0 13 5T26 5V12Q20 18 13 12T0 17ZM0 21Q6 11 13 16T26 16V22Q20 28 13 22T0 27Z',
+'M13 0Q37 13 13 27Q-11 13 13 0M13 6L10 18L13 23L16 18Z',
+'M13 0L17 8L26 10L19 17L21 26L13 21L4 26L6 17L0 10L9 8Z',
+'M0 14A13 13 0 1 0 26 14A13 13 0 1 0 0 14M7 14A6 6 0 1 1 19 14A6 6 0 1 1 7 14',
+'M0 10L6 14H9V8H12V4H18V7H15V10C29 9 31 23 16 23H7L4 20L0 24Z']
+const colors=['#075ba0','#00744e','#b1265e','#a14f00','#19272e'],names=['蓝浪','绿叶','粉星','黄环','潜艇']
+const suit=i=>svg('-1 -1 28 30','<path fill-rule="evenodd" fill="currentColor" d="'+suits[i]+'"/>','suit')
+function creature(i){
+const eye='<circle cx="39" cy="61" r="4" fill="#fff5d6"/><circle cx="38" cy="60" r="2"/>'
+return [
+'<path d="M7 62Q16 39 47 46L55 30L61 46Q75 49 82 57L99 37L94 65L98 78L81 68Q57 79 31 72L12 66L27 64Z"/><path d="M50 63L74 86L62 65"/>'+eye,
+'<path d="M46 51Q26 8 65 27L61 53Q85 46 87 32Q95 56 78 62L95 76Q78 76 67 68Q55 76 56 93Q26 86 40 68C-3 86 4 47 46 51"/><ellipse cx="55" cy="56" rx="25" ry="18" fill="#e3c976"/><path d="M38 53L55 42L72 53L64 68H45Z"/><circle cx="17" cy="58" r="2" fill="white"/>',
+'<path d="M8 65Q15 37 54 39L93 13L74 53Q68 81 39 73Z"/>'+many(5,k=>'<path fill="none" stroke="currentColor" stroke-width="4" d="M45 61 Q'+(4+12*k)+' 85 '+(10+12*k)+' 90t18 7"/>')+eye,
+'<path d="M9 64Q23 43 42 48L71 32L66 49L90 42L79 59L98 74L69 67L64 85L45 73Q20 77 9 64"/>'+eye+'<path stroke="#ffe6a7" fill="none" stroke-width="4" d="M48 51l-1 17M58 50l-1 19"/>',
+'<path d="M5 60Q10 45 40 45V36H50V25H65V31H56V37H64V47L84 54L96 43V76L84 66Q15 88 5 60"/>'+many(3,j=>'<circle fill="#ffbb43" cx="'+(24+j*16)+'" cy="59" r="5"/>')
+][i]}
+function specimen(i,n){
+ const kind=i===4?4:[0,2,1,3,0,2,1,3,0][n-1]
+ const animal=creature(kind)
+ return '<g transform="translate(16 29) scale(.81)">'+animal+'</g>'
+}
+function face(i,n){
+const c=colors[i],light=['#7bc8e1','#85c494','#f1979d','#f0bf43','#95aca8'][i]
+let waves=many(7,j=>'<path d="M0 '+(100+j*7)+'q18 -12 36 -3t40 -2t30 0v50H0" fill="'+(j%2?c:light)+'"/>')
+let body=B?'<rect width="100" height="140" rx="9" fill="none" stroke="'+c+'" stroke-width="6"/><circle cx="54" cy="77" r="43" fill="'+light+'"/>'+many(28,j=>'<path transform="rotate('+j*360/28+' 54 77)" d="M54 31v7" stroke="'+c+'" stroke-width="2"/>')+'<g transform="translate(6 9) scale(.94)">'+specimen(i,n)+'</g><path d="M10 122H90M10 127H90" stroke="'+c+'" stroke-width="2"/>':
+'<rect width="100" height="140" fill="'+light+'"/><circle cx="73" cy="35" r="23" fill="#fff1c8"/>'+many(7,j=>'<path d="M0 '+(62+j*5)+'l100 -14" stroke="#ffefce" stroke-width="1.6"/>')+'<g transform="rotate('+(-13+n*2)+' 50 60) translate(0 0)">'+specimen(i,n)+'</g>'+waves
+return svg('0 0 100 140','<g fill="'+c+'">'+body+'</g>','face')}
+function card(id,cls=''){
+let [i,n]=id
+return '<div class="card '+cls+'" style="--c:'+colors[i]+'">'+face(+i,+n)+'<span class="rank">'+n+suit(i)+'</span></div>'}
+function sea(){
+let b=B?'<rect width="1000" height="500" fill="#192723"/>'+many(11,j=>'<path d="M0 '+(j*51)+'h1000" stroke="#36443c" stroke-width="4"/>')+
+'<ellipse cx="500" cy="250" rx="475" ry="243" fill="#483b2b" stroke="#0c1917" stroke-width="12"/><ellipse cx="500" cy="250" rx="456" ry="225" fill="#b49260" stroke="#e3bf84" stroke-width="4"/><ellipse cx="500" cy="250" rx="420" ry="201" fill="#074e48" stroke="#162b26" stroke-width="16"/>'+
+many(28,j=>{let a=j*Math.PI/14;return '<g transform="translate('+(500+439*Math.cos(a))+' '+(250+214*Math.sin(a))+') rotate('+j*47+')"><circle r="10" fill="#463628"/><circle cy="-2" r="8" fill="#e2c492"/><path d="M-6 -2h12" stroke="#433a2c" stroke-width="3"/></g>'})+
+'<clipPath id="port"><ellipse cx="500" cy="250" rx="411" ry="193"/></clipPath><g clip-path="url(#port)"><path fill="#11665c" d="M70 300L550 0H920L380 480Z"/>'+
+many(5,j=>'<g transform="translate('+[170,733,324,640,485][j]+' '+[150,96,335,306,35][j]+') scale('+[.92,.84,.54,.6,.4][j]+')"><path d="M0 80C-7 -25 144 -28 150 80Q125 66 104 81T53 80T0 80" fill="#ffd690"/>'+many(7,k=>'<path d="M'+(13+k*20)+' 78q-25 38 5 74t-9 '+(42+10*(k%3))+'" stroke="#ffaf75" fill="none" stroke-width="'+(k%2?3:7)+'"/>')+'<path d="M25 50Q70 -20 125 52Q57 31 25 50" fill="#f48b60"/></g>')+'</g>':
+'<rect width="1000" height="500" fill="#f3e8cc"/>'+
+many(19,j=>'<path d="M0 '+(15+j*17)+'L'+(600+j*29)+' '+(6+j*17)+'l-106 4H0Z" fill="#f3e8cc"/>')+
+'<path fill="#117d79" d="M0 190Q163 159 282 261T624 290T1000 189V500H0Z"/><path fill="#083f49" d="M0 120Q93 173 167 153L123 188Q302 151 378 280L284 245Q244 255 207 222Q255 337 432 358L195 437Q181 312 151 226Q79 202 58 151Z"/>'+
+many(14,j=>'<path d="M'+(65+j*14)+' '+(121+j*4)+'l-17 -21 7 22Z" fill="#106b68"/>')+
+many(6,j=>'<path d="M0 '+(318+j*35)+'Q137 '+(400+j*30)+' 314 '+(329+j*38)+'T737 '+(330+j*29)+'Q890 '+(303+j*33)+' 1000 '+(237+j*39)+'V550H0Z" fill="'+['#eeddb5','#118984','#073e48','#57bab0','#106966','#083941'][j]+'"/>')+
+many(4,j=>'<path transform="translate('+(325+j*53)+' '+[72,37,53,82][j]+')" d="M-28 0Q-12 -5 0 4Q12 -12 31 -10L1 12Z" fill="#082e35"/>')
+return svg('0 0 1000 500',b,'art').replace('<svg','<svg preserveAspectRatio="none"')}
+function portrait(i){
+let scarf=['#e97744','#208782','#c14832','#e6a735'][i]
+return svg('0 0 64 64','<circle cx="32" cy="32" r="31" fill="'+scarf+'"/><path fill="#112e32" d="M6 55Q9 43 20 42Q6 12 30 10T46 43Q58 45 59 55Q33 72 6 55"/><path fill="'+['#edaf75','#bc7551','#ffcf95','#e59a67'][i]+'" d="M16 25H49Q49 48 31 49Q15 44 16 25"/><path fill="#0b3235" d="M12 26Q12 5 33 5Q50 6 52 26L33 20L26 26Z"/><path fill="#fff0cd" d="M10 19L48 14L54 22L12 25Z"/><circle cx="25" cy="32" r="2"/><circle cx="39" cy="32" r="2"/>'+(i===2?'<path d="M15 27h34v6H15z" fill="#152c31"/><path d="M26 40q6 4 13 0" stroke="#271915" fill="none"/>':i===3?'<path d="M15 24Q0 29 12 49L18 38M44 27Q65 22 53 50L45 44" fill="#14282a"/><path d="M25 40h12" stroke="#7e3212"/>':i%2?'<path fill="#173435" d="M17 37Q34 46 47 35Q43 53 31 52Q22 51 17 37"/>':'<path d="M26 39Q32 45 38 38" fill="none" stroke="#432" stroke-width="2"/>'),'portrait')}
+const crew=['小满','阿岚','老周','南星']
+const jobs=[
+ ['7 收 5','用彩色 7 赢得包含另一张彩色 5 的一墩。'],['全奇数','赢一墩全部为奇数的彩色牌，不能含潜艇。'],
+ ['用 2 赢','用彩色 2 作为获胜牌赢一墩。'],['全偶数','赢一墩全部为偶数的彩色牌，不能含潜艇。'],
+ ['总和 <16','赢一墩点数和小于 16 的牌，不能含潜艇。'],['均小于 7','赢一墩，每张牌都小于 7，不能含潜艇。'],
+ ['总和 >31','赢一墩点数和超过 31 的牌，不能含潜艇。'],['连赢 2 墩','至少连续赢两墩，允许另外赢墩。'],
+ ['用 5 赢一墩','用彩色 5 作为获胜牌。只收走别人的 5 不算。'],['总和 22 / 23','赢一墩点数总和恰好为 22 或 23 的牌，不能含潜艇。']]
+let selected,hand,stage,busy,exposed,played,won
+const fullHand=['01','03','05','08','12','14','17','19','21','26','28','33','39','41']
+function init(){
+ hand=full?[...fullHand]:['05','08','12','26','39','41']
+ stage=full?'before':'play';busy=false;exposed='';selected='';won=false;played='';render()
+}
+function job(i,done=false){
+return '<button class="task '+(done?'done':'')+'" data-job="'+i+'"><i>'+(done?'✓':'')+'</i>'+jobs[i][0]+'</button>'}
+function small(id,msg){
+ return '<div class="mini" style="--c:'+colors[id[0]]+'">'+id[1]+suit(id[0])+'<span class="ping">'+msg+'</span></div>'}
+function seat(i){
+ return '<div class="seat" data-seat="'+i+'"><div class="who">'+portrait(i)+crew[i]+'</div><div>'+job(i*2,!full&&i<2)+job(i*2+1,!full&&i<2)+'</div>'+(!full?[small('18','最高'),'',small('22','最低'),small('36','唯一')][i]:'')+'</div>'}
+function opponents(){return full?['02','04']:['03','01',loss?'07':'04','02']}
+function legal(id){return stage==='play'&&(!hand.some(h=>h[0]==='0')||id[0]==='0')}
+function marker(id){
+ if(!id||id[0]==='4')return ''
+ let group=hand.filter(h=>h[0]===id[0])
+ return group.length===1?'唯一':group[0]===id?'最低':group.at(-1)===id?'最高':''
+}
+function render(){
+ document.body.className=(B?'B':'A')+(full?' full':'')
+ let before=stage==='before',end=stage==='end',eligible=before?!exposed&&!!marker(selected):!!selected
+ let info=end?'本次演示结束':before?(exposed?'声纳已公开':selected?(marker(selected)?'可提示'+marker(selected):'仅限高、低或唯一彩色牌'):'可选牌发声纳'):(selected?'已选'+names[selected[0]]+selected[1]:'只能跟蓝浪')
+ root.innerHTML='<nav><strong>深海任务 <b>'+(B?'II':'I')+'</b></strong><button data-action="art">'+(B?'换逐浪':'换潜望舱')+'</button><button data-action="mode">'+(full?'五人中局':'三人满手')+'</button><button data-action="demo">演示菜单</button></nav>'+
+ '<div class="crew">'+many(full?2:4,seat)+'</div><section class="table">'+sea()+
+ '<div class="turn">'+(before?'墩前通信　·　小满先出':end?'本墩结束':'第 '+(full?1:3)+' 墩　首出 <span style="width:24px;display:flex">'+suit(0)+'</span> 蓝浪　轮到你')+'</div>'+
+ '<div class="trick">'+(before||end?'':opponents().map((id,i)=>'<div class="play '+(!i?'lead':'')+'" style="--rot:'+((i-(full?.5:1.5))*(B?9:4))+'deg">'+card(id)+'<div class="tag">'+crew[i]+(!i?' · 首出':'')+'</div></div>').join(''))+'</div><div id="notice" hidden></div></section>'+
+ '<div class="mine"><b>我的任务</b>'+job(8,won)+job(9)+'</div>'+
+ '<section class="rack"><div class="hand">'+hand.map(id=>'<button aria-label="'+names[id[0]]+id[1]+'" data-card="'+id+'" '+(end||(before&&exposed)||(!before&&!legal(id))?'disabled':'')+' class="card '+(id===selected?'selected ': '')+(!before&&!legal(id)?'locked':'')+'" style="--c:'+colors[id[0]]+'">'+face(+id[0],+id[1])+'<span class="rank">'+id[1]+suit(id[0])+'</span>'+(id===exposed?'<span class="ping">'+marker(id)+'</span>':'')+'</button>').join('')+'</div>'+
+ '<div class="tools">'+(end?'<button data-action="reset">重新演示</button>':'<span>'+info+'</span>'+(before?'<button data-action="signal" '+(!eligible?'disabled':'')+'>发声纳</button><button data-action="start">开始出牌</button>':'<button data-action="play" '+(!eligible?'disabled':'')+'>确认出牌</button>'))+'</div></section>'+
+ '<svg class="grain" aria-hidden="true"><filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".61" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#paper)"/></svg>'
+}
+const box=e=>e.getBoundingClientRect()
+const pause=ms=>new Promise(ok=>setTimeout(ok,ms))
+function move(e,frames,duration=320){return e.animate(frames,{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?1:duration,easing:'ease-out',fill:'forwards'}).finished}
+function note(s,fail=false){
+ const e=$('#notice');e.textContent=s;e.hidden=false;e.style.background=fail?'#a32616':'#0b6549'
+ move(e,[{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'none'}],210)
+}
+async function play(){
+ if(!legal(selected))return
+ busy=true;played=selected
+ const from=$('.selected'),table=$('.trick'),a=box(from)
+ const me=document.createElement('div');me.className='play';me.innerHTML=card(played)+'<div class="tag">我</div>'
+ const old=[...table.children],rects=old.map(box)
+ const scale=Math.min(1,(table.parentElement.clientWidth-18)/(box(table).width+box(old[0]).width+16))
+ table.style.transform='scale('+scale+')'
+ table.append(me);let b=box(me.firstChild);from.style.visibility='hidden'
+ old.forEach((el,i)=>{const r=box(el);el.animate([{translate:(rects[i].x-r.x)/scale+'px 0'},{translate:'0px 0'}],{duration:205})})
+ await move(me,[{transform:'translate('+(a.left-b.left)/scale+'px,'+(a.top-b.top)/scale+'px) scale(.7) rotate(8deg)'},{transform:'none'}])
+ const win=+played[1]>Math.max(...opponents().map(x=>+x[1]))
+ const dest=box($(win?'.mine':'[data-seat="'+(loss?2:1)+'"]'))
+ $('.turn').innerText=(win?'你':loss?'老周':'阿岚')+'赢得这一墩'
+ await pause(570)
+ await Promise.all([...table.children].map((el,i)=>{
+ let r=box(el)
+ return move(el,[{opacity:1,transform:'none'},{opacity:.1,transform:'translate('+(dest.left+dest.width/2-r.left-r.width/2)/scale+'px,'+(dest.top+dest.height/2-r.top-r.height/2)/scale+'px) scale(.12) rotate(18deg)'}],320+i*25)
+ }))
+ won=win&&played==='05';hand=hand.filter(id=>id!==played);stage='end';selected='';render()
+ if(won||loss&&played==='05'){
+ let t=$('[data-job="8"]')
+ if(!won){t.classList.add('done','fail');t.firstChild.innerText='×'}
+ await move(t,[{transform:'scale(.92)'},{transform:'scale(1.14)'},{transform:'none'}])
+ note(won?'任务完成 · 用 5 赢一墩':'任务失败 · 你的最后一张 5 被老周收走',!won)
+ }else note((win?'你':full?'阿岚':'老周')+'收牌 · 任务仍在进行')
+ busy=false
+}
+function show(html){modal.innerHTML=html+'<button data-action="close">关闭</button>';modal.showModal()}
+document.addEventListener('click',async e=>{
+ const t=e.target.closest('button');if(!t||busy)return
+ const {card:id,job:j,action:k}=t.dataset
+ if(id){
+ if(exposed&&stage==='before')return
+ selected=selected===id?'':id
+ const old=$('.selected');if(old)old.classList.remove('selected')
+ if(selected)t.classList.add('selected')
+ let row=$('.tools'),before=stage==='before'
+ row.querySelector('span').textContent=before?(exposed?'声纳已公开':!selected?'可选牌发声纳':marker(id)?'可提示'+marker(id):'仅限高、低或唯一彩色牌'):selected?'已选'+names[id[0]]+id[1]:'只能跟蓝浪'
+ row.querySelector('button').disabled=!selected||before&&(!!exposed||!marker(id));return
+ }
+ if(j!==undefined)return show('<h2>'+jobs[j][0]+'</h2><p>'+jobs[j][1]+'</p>')
+ if(k==='demo')return show('<h2>试画 · '+(B?'潜望舱':'逐浪')+'</h2><p>选择演示局面。打出蓝浪 5 观察任务反馈。</p><button data-action="good">完成任务</button><button data-action="bad">任务失败</button><button data-action="sonar">墩前声纳</button>')
+ if(k==='play')return play()
+ if(k==='signal'){
+ if(exposed||!marker(selected))return
+ exposed=selected;selected='';render()
+ const chip=$('.hand .ping');move(chip,[{transform:'scale(.4)',opacity:0},{transform:'scale(1.2)'},{transform:'none',opacity:1}])
+ note('你公开了'+names[exposed[0]]+exposed[1]+' · '+marker(exposed));return
+ }
+ if(k==='start'){selected='';stage='play';render();return}
+ modal.close();if(k==='close')return
+ if(k==='art'){B=!B;init();return}
+ if(k==='mode'){full=!full;loss=false}
+ if(['bad','good','sonar'].includes(k)){full=false;loss=k==='bad'}
+ init();if(k==='sonar'){stage='before';render()}
+})
+init()
+</script></body></html>

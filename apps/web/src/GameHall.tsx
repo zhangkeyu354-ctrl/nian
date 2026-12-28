@@ -79,10 +79,10 @@ export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
   { key: "role", label: "身份推理", games: ["mq", "rose", "gc", "ab", "aw", "we", "avalon", "quest", "ll", "di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
   { key: "word", label: "文字猜词", games: ["ld", "we", "uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
-  { key: "card", label: "纸牌出牌", games: ["dy", "hg", "fn", "tg", "tt", "wl", "fv", "lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
-  { key: "strategy", label: "策略烧脑", games: ["dy", "clever", "tg", "bb", "tt", "wl", "lv", "mi", "ag", "gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
+  { key: "card", label: "纸牌出牌", games: ["ds", "dy", "hg", "fn", "tg", "tt", "wl", "fv", "lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
+  { key: "strategy", label: "策略烧脑", games: ["ds", "dy", "clever", "tg", "bb", "tt", "wl", "lv", "mi", "ag", "gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["hg", "clever", "fv", "lv", "mi", "ab", "aw", "rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
-  { key: "team", label: "合作组队", games: ["tg", "bb", "pq", "tt", "ld", "rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
+  { key: "team", label: "合作组队", games: ["ds", "tg", "bb", "pq", "tt", "ld", "rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
   { key: "duo", label: "两人也好玩", games: ["mz", "dy", "hg", "clever", "fn", "bb", "pq", "tt", "wl", "ld", "lv", "mi", "ab", "ag", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
@@ -127,6 +127,7 @@ export const GAMES: Game[] = [
   { id: "clever", added: "2026-12-26", title: "聪明绝顶", en: "Ganz schön clever", min: 1, max: 4, tag: "掷骰 · 连锁策略", time: "30 分钟", blurb: "六颗骰子，五色连锁。单人、同屏或邀请好友联机，挑战九张计分盘。", art: <img src="/clever/cover.svg" alt="" style={{width:"100%"}} />, bg: "#083c39", fill: true, online: "/clever/station.html", join: (code) => "/clever/table.html?room=" + encodeURIComponent(code.toUpperCase()) },
   { id: "dy", added: "2026-12-27", title: "小动物大眼萌", en: "Collect!", min: 2, max: 5, tag: "凑动物", time: "15 分钟", blurb: "翻一张大眼睛小动物，放到自己那列的左边或右边，再用它的本事叼走、挪动、换掉别人的牌。四张连着、凑齐七种，或者摆出三对就赢一轮，攒够两枚半冠赢下全场。人不够能加电脑，四个人还能两两一队。", art: img("/assets/hall/dy-card.webp"), bg: "#2b3a78", fill: true, online: "/?game=dy", join: (c) => "/?game=dy&room=" + c.toUpperCase() },
   { id: "fn", added: "2026-12-26", title: "方鸟", en: "CuBirds", min: 1, max: 5, tag: "凑鸟群", time: "20 分钟", blurb: "四排栏杆上站满了方方正正的小鸟。把手里同一种鸟放到一排的头或尾，夹在中间的全归你。攒够一群就能收藏，先收齐七种，或者两种各三只就赢。人不够能加电脑，也能一个人对罗宾。", art: img("/assets/hall/fn-card.webp"), bg: "#4fb0ea", fill: true, online: "/?game=fn", join: (c) => "/?game=fn&room=" + c.toUpperCase() },
+  { id: "ds", added: "2026-12-28", title: "深海任务", en: "The Crew: Mission Deep Sea", min: 3, max: 5, tag: "双人进独立桌", time: "5–20 分钟", blurb: "跟着首家出牌，把关键的一墩送给队友。每个人只能用一次声纳，公开一张手牌。双人请点「独立桌」，在封面选择「2 人」。派对支持 3–5 人。", art: img("/assets/hall/ds-card.webp"), bg: "#12348f", fill: true, online: "/deep-sea.html", join: (c) => "/deep-sea.html?room=" + encodeURIComponent(c.toLowerCase()) },
   { id: "tg", added: "2026-12-26", title: "纸牌帮", en: "The Gang", min: 3, max: 10, tag: "合作 · 德州扑克", time: "15–30 分钟", blurb: "一伙人合作的德州扑克。谁也不能说自己的牌，只能靠拿筹码告诉大家自己排第几，拿错了还能从别人手里换。从弱到强全排对，金库就开。有挑战、专家和八种牌局，人不够能加电脑。", art: img("/assets/hall/tg-card.webp"), bg: "#1d4a4e", fill: true, online: "/?game=tg", join: (c) => "/?game=tg&room=" + c.toUpperCase() },
   { id: "bb", added: "2026-12-25", title: "炸弹克星", en: "Bomb Busters", min: 2, max: 5, tag: "合作 · 推理", time: "10–30 分钟", blurb: "大家一起拆弹。自己的线自己看得见，队友的线要靠提示猜，两根一样的才能一起剪，剪到红线就爆炸。66 关，从只有六个数字的训练打起，一路加上红线、装备、约束和小机器人，人不够能加电脑。", art: img("/assets/hall/bb-card.webp"), bg: "#1f6b62", fill: true, online: "/?game=bb", join: (c) => "/?game=bb&room=" + c.toUpperCase() },
   { id: "pq", added: "2026-12-25", title: "动物礼仪师", en: "Petiquette", min: 2, max: 6, tag: "默契 · 找规律", time: "10–15 分钟", blurb: "墙上挂着五张戴帽子的动物肖像，还空着一格。你觉得该挂哪张？没有标准答案，和别人挂得一模一样才得分。也可以大家一起猜一个人的心思。人不够能加电脑。", art: img("/assets/hall/pq-card.webp"), bg: "#234a3d", fill: true, online: "/?game=pq", join: (c) => "/?game=pq&room=" + c.toUpperCase() },
@@ -494,14 +495,15 @@ function Detail({ g, origin, closing, onClose, publicRooms }: { g: Game; origin?
         </div>
         <p className="hall-blurb">{g.blurb}</p>
         <div className="hall-primary-row">
-          <a className="hall-primary" href={g.online} onClick={openGame} data-testid={"open-" + g.id}
+          <a className="hall-primary" href={g.id==="ds"?"/?party=new&choose=1&want=ds":g.online} onClick={openGame} data-testid={"open-" + g.id}
             aria-busy={czBusy || undefined} aria-disabled={czBusy || undefined}>
-            {czBusy ? "开房中…" : "开房间"}
+            {czBusy ? "开房中…" : g.id === "ds" ? "派对开房 · 3–5 人" : "开房间"}
           </a>
           <button type="button" className={"hall-fav tap" + (fav ? " on" : "")} aria-pressed={fav} aria-label={fav ? "取消收藏" : "收藏"} data-testid={"fav-" + g.id} onClick={() => { haptic("tap"); toggleFavorite(g.id); }}>
             <span aria-hidden="true">{fav ? "★" : "☆"}</span>{fav ? "已收藏" : "收藏"}
           </button>
         </div>
+        {g.id === "ds" && <a className="hall-primary" style={{display:"flex",justifyContent:"center",marginTop:8}} href="/deep-sea.html">独立桌 · 2–5 人</a>}
         {czError && <p role="alert" className="hall2-msg">{czError} <a href={g.online}>游戏入口</a></p>}
         {recruiting
           ? <a className="hall-recruit on" href={"/?party=" + recruiting.code + "&invite=1"}><b>有人在等人玩这款 · 加入</b><small>{recruiting.online} 人在房间里</small></a>
