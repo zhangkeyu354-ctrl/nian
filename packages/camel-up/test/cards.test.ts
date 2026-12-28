@@ -175,18 +175,50 @@ describe("2023 纸牌版（4 人）", () => {
     s = put(open(), { 3: [0], 6: [1, 5, 2], 7: [3, 4] }, [[0, 1]]);
     expect(play(s, 0, "deck", zero).track[6]).toEqual([1, 5, 2]);
   });
-  it("跑道已经接到头，黑骆驼最多搬到最后一格，不进终点格", () => {
-    const s = put(open(), {}, [[0, 0]]);
+  // Round Setup：跑道已经接满，领头前面不足三格时，黑驼站上终点格。
+  // https://www.rulespal.com/camel-up-the-card-game/rulebook
+  function nearFinish(leader: number) {
+    const s = put(open(), {}, [[0, 1]]);
     while (s.cells.length < 25) s.cells.push([s.cells.length]);
-    s.track = Array.from({ length: 27 }, () => []);
+    s.track = Array.from({ length: s.cells.length + 1 }, () => []);
     s.track[3] = [5];
     s.track[4] = [0];
     s.track[20] = [1, 2];
-    s.track[23] = [3, 4];
-    const t = play(s, 0, "deck", zero);
+    s.track[leader] = [3, 4];
+    return s;
+  }
+  it("满 24 格：领先在 21 格时黑驼在 24，领先在 22/23/24 格时黑驼站终点，不结束", () => {
+    for (const leader of [21, 22, 23, 24]) {
+      const t = play(nearFinish(leader), 0, "deck", zero);
+      expect(t.done).toBe(false);
+      expect(t.leg).toBe(2);
+      expect(t.track).toHaveLength(t.cells.length + 1);
+      expect(t.track[Math.min(leader + 3, t.cells.length)]).toEqual([5]);
+      expect(rank(t)).toEqual([4, 3, 2, 1, 0]);
+    }
+  });
+  it("黑驼站终点时普通参赛驼到达它背上，才立即结束比赛", () => {
+    const t = prep(play(nearFinish(23), 0, "deck", zero));
+    const finish = t.cells.length;
     expect(t.done).toBe(false);
-    expect(t.track[24]).toEqual([5]);
-    expect(t.track[25] ?? []).toEqual([]);
+    expect(t.track[finish]).toEqual([5]);
+    expect(finish - t.track.findIndex((r) => r.includes(4))).toBe(2);
+    t.deck = [[4, 2]];
+    const won = play(t, t.turn, "deck", zero);
+    expect(won.done).toBe(true);
+    expect(won.track[finish]).toEqual([5, 4]);
+    expect(rank(won)[0]).toBe(4);
+    expect(won.final!.place[4]).toBe(1);
+  });
+  it("黑驼从终点往回走时正常移动，不能靠它单独触发终局", () => {
+    const t = prep(play(nearFinish(23), 0, "deck", zero));
+    const finish = t.cells.length;
+    t.deck = [[4, 1], [5, 1]];
+    const next = play(t, t.turn, "deck", zero);
+    expect(next.done).toBe(false);
+    expect(next.track[finish - 1]).toEqual([5]);
+    expect(next.track[finish]).toEqual([]);
+    expect(rank(next)).toEqual([4, 3, 2, 1, 0]);
   });
 });
 it("随便出牌也都能打完，五只骆驼不多不少", () => {
