@@ -1,4 +1,4 @@
-import { CZ_ROUNDS, isCzHan, type CzCommand, type CzGuess, type CzPair, type CzPhase, type CzResult, type CzRoundLog } from "../../../packages/shared/src/cz-protocol.ts";
+import { CZ_ROUNDS, CZ_DEFAULT_TIMING, isCzHan, type CzTiming, type CzCommand, type CzGuess, type CzPair, type CzPhase, type CzResult, type CzRoundLog } from "../../../packages/shared/src/cz-protocol.ts";
 export type CzCard={id:string;center:string;seats:string[]};
 export type CzState={
   phase:CzPhase; round:number; deadline:number|null; card:CzCard;
@@ -6,10 +6,12 @@ export type CzState={
   totals:number[]; result:CzResult|null;
   /** Public per-round score summary for the final screen; absent in rooms saved before it existed. */
   log?:CzRoundLog[];
+  /** Optional for older room files. A match locks its timing at start. */
+  timing?:CzTiming;
 };
 /** With fewer than 6 players one unused hidden letter is revealed to everyone as a public clue (user ruling 2026-12-16: follow the rules video, not the rulebook's "fewer than 5"). */
 export const czOpenLetter=(card:CzCard,n:number):string|null=>n<6?card.seats[n]??null:null;
-export const CZ_TIME={ CLUES:90000, GUESS:120000, ROUND_END:30000 } as const;
+export const CZ_TIME={ CLUES:CZ_DEFAULT_TIMING.clueSeconds*1000, GUESS:CZ_DEFAULT_TIMING.guessSeconds*1000, ROUND_END:30000 } as const;
 export function validateDeck(input:unknown): CzCard[] {
   if(!Array.isArray(input)||input.length!==200) throw Error("猜字解底：题库必须有 200 张");
   const ids=new Set<string>(), centers=new Set<string>();
@@ -21,8 +23,8 @@ export function validateDeck(input:unknown): CzCard[] {
   }
   return input as CzCard[];
 }
-export function newCzRound(card:CzCard,round:number,totals:number[],now:number,log:CzRoundLog[]=[]):CzState{
-  return {card,round,totals:[...totals],log:[...log],phase:"CLUES",deadline:now+CZ_TIME.CLUES,
+export function newCzRound(card:CzCard,round:number,totals:number[],now:number,log:CzRoundLog[]=[], timing:Readonly<CzTiming>=CZ_DEFAULT_TIMING):CzState{
+  return {card,round,totals:[...totals],log:[...log],timing:{...timing},phase:"CLUES",deadline:now+timing.clueSeconds*1000,
     clues:totals.map(()=>null), guesses:totals.map(()=>null), continued:totals.map(()=>false),result:null};
 }
 function settle(s:CzState,now:number){
@@ -48,10 +50,10 @@ function settle(s:CzState,now:number){
   s.phase="ROUND_END";s.deadline=now+CZ_TIME.ROUND_END;
 }
 function advance(s:CzState,now:number,draw:()=>CzCard):CzState{
-  if(s.phase==="CLUES"){s.phase="GUESS";s.deadline=now+CZ_TIME.GUESS;}
+  if(s.phase==="CLUES"){s.phase="GUESS";s.deadline=now+(s.timing??CZ_DEFAULT_TIMING).guessSeconds*1000;}
   else if(s.phase==="GUESS"){settle(s,now);}
   else if(s.phase==="ROUND_END"){
-    if(s.round<CZ_ROUNDS)return newCzRound(draw(),s.round+1,s.totals,now,s.log);
+    if(s.round<CZ_ROUNDS)return newCzRound(draw(),s.round+1,s.totals,now,s.log,s.timing??CZ_DEFAULT_TIMING);
     s.phase="FINISHED";s.deadline=null;
   }
   return s;

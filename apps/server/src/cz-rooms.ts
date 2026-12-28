@@ -3,11 +3,11 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync, renameSync, rmSync
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { partyOwnsRoom,tokenRoomLifecycle } from "./token-room-lifecycle.ts";
-import { CZ_EVENTS, CZ_EMOTES, CZ_MIN, CZ_MAX, type CzCommand, type CzLobby, type CzSnapshot } from "../../../packages/shared/src/cz-protocol.ts";
+import { CZ_EVENTS, CZ_EMOTES, CZ_MIN, CZ_MAX, CZ_DEFAULT_TIMING, isCzTiming, type CzTiming, type CzCommand, type CzLobby, type CzSnapshot } from "../../../packages/shared/src/cz-protocol.ts";
 import { type CzState, type CzCard, actCz, newCzRound, timeoutCz, validateDeck, viewCz } from "./cz-engine.ts";
 
 type Player = {playerId:string;token:string;name:string};
-type File = {game:"cz";schema:1;code:string;hostId:string|null;players:Player[];match:number;version:number;used:string[];deckScope?:string;state:CzState|null};
+type File = {game:"cz";schema:1;code:string;hostId:string|null;players:Player[];match:number;version:number;used:string[];deckScope?:string;timing?:CzTiming;state:CzState|null};
 const fail=(message:string):never=>{throw Error(message);};
 const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const deck=validateDeck(JSON.parse(readFileSync(new URL("./cz-cards.json",import.meta.url),"utf8")));
@@ -17,6 +17,7 @@ export class CzRoom {
   constructor(public file:File, private cards:CzCard[]=deck, private drawScoped?:(scope:string,cards:CzCard[])=>CzCard){}
   get code(){return this.file.code;}
   get state(){return this.file.state;}
+  get timing():CzTiming{return {...(this.file.timing??this.state?.timing??CZ_DEFAULT_TIMING)};}
   idByToken(token?:unknown){return typeof token==="string"&&token?this.file.players.find(p=>p.token===token)?.playerId??null:null;}
   claim(names:unknown, partySeat=false){
     if(this.state&&this.state.phase!=="FINISHED")fail("游戏已开始，请等待下一场。");
@@ -48,7 +49,10 @@ export class CzRoom {
     if(action?.type==="START"){
       if(this.file.players.length<CZ_MIN||this.file.players.length>CZ_MAX)fail("本模式需要 3–6 人。");
       const card=this.draw(this.state?.card.id);
-      this.file.state=newCzRound(card,1,this.file.players.map(()=>0),now);this.file.match++;
+      this.file.state=newCzRound(card,1,this.file.players.map(()=>0),now,[],this.timing);this.file.match++;
+    }else if(action?.type==="SET_TIMING"){
+      if(!isCzTiming(action.timing))fail("提示和猜字时间只能选择 60、90、120 或 180 秒。");
+      this.file.timing={clueSeconds:action.timing.clueSeconds,guessSeconds:action.timing.guessSeconds};
     }else if(action?.type==="KICK"){
       if(action.playerId===this.file.hostId||!this.file.players.some(p=>p.playerId===action.playerId))fail("找不到可移除的座位。");
       this.file.players=this.file.players.filter(p=>p.playerId!==action.playerId);
@@ -73,7 +77,7 @@ export class CzRoom {
     const at=this.file.players.findIndex(p=>p.playerId===id);
     return {code:this.code,match:this.file.match,version:this.file.version,mySeat:at<0?null:id,serverNow:now,
       players:this.file.players.map(({playerId,name})=>({playerId,name,host:playerId===this.file.hostId})),
-      stage:this.state?"game":"lobby",view:this.state?viewCz(this.state,at):null};
+      stage:this.state?"game":"lobby",timing:this.timing,view:this.state?viewCz(this.state,at):null};
   }
 }
 function drawCzCard(cards:CzCard[],used:string[],last?:string){
@@ -243,7 +247,7 @@ export function attachCz(io:Server,dataDir:string,opts:{maxRooms:number;idleMs:n
     });
     on(CZ_EVENTS.lobby,req=>{
       const r=find(req.code), token=own(r,req.token);
-      if(partyOwnsRoom(io,"cz",r.code)&&(req.action as CzLobby)?.type!=="START")fail("请回房间管理本局。");
+      if(partyOwnsRoom(io,"cz",r.code)&&(req.action as CzLobby)?.type!=="START"&&(req.action as CzLobby)?.type!=="SET_TIMING")fail("请回房间管理本局。");
       r.lobby(token,req.action as CzLobby);update(r);return {};
     });
     on(CZ_EVENTS.command,req=>{

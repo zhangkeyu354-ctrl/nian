@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { coop, other, party, RANK, waiting, wordError, type View } from "../../../../packages/landmarks/src/engine.ts";
+import { coop, other, party, RANK, usesDoubleAmulets, waiting, wordError, type View } from "../../../../packages/landmarks/src/engine.ts";
 import type { LdAction, LdSnapshot } from "../../../../packages/landmarks/src/protocol.ts";
 import { Item, isItem, NAMES, TEAMS, useSeconds } from "./parts.tsx";
 import { cue } from "./sfx.ts";
@@ -16,7 +16,7 @@ export function Dock(p: Props) {
     ? <><h2>{who(v.objection)}觉得「{v.clue}」犯规</h2><p>方位、字形、谐音、字数都不能拿来暗示。</p><div className="ld-row"><button type="button" className="ld-btn" disabled={busy} data-testid="ld-keep" onClick={() => void go({ type: "ANSWER", redo: false })}>不犯规，继续</button><button type="button" className="ld-btn main" disabled={busy} data-testid="ld-redo" onClick={() => void go({ type: "ANSWER", redo: true })}>收回，换一个词</button></div></>
     : <><h2>「{v.clue}」算不算犯规？</h2><p>等{name(nav)}答复。收回的话会换一个词，不多扣水。</p></>;
   else if (v.phase === "write") body = me === nav ? <Write key={v.steps.length} v={v} go={go} busy={busy} aim={p.aim}/>
-    : <div className="ld-place"><span className="ld-plank" data-team={versus ? v.turn : undefined} aria-hidden="true">{[0, 1, 2].map(n => <i key={n} style={{ "--n": n } as CSSProperties}/>)}</span><div><h2>{name(nav)}正在想词</h2><p>{versus && !v.steps.length ? `护身符一共两枚：岛上藏着一枚，后出手的${TEAMS[other(v.first)]}手里先有一枚。` : versus && !mine ? `轮到${team}。他们放下的词，你们之后也能接着用。` : v.steps.length ? "先看看岛上有哪些词，等会儿一起猜他指哪里。" : v.map ? "你看过地图，这局不能再选位置。" : "向导看得到整张地图。他给一个词，你们把它放到意思相关的旧词旁边。"}</p></div></div>;
+    : <div className="ld-place"><span className="ld-plank" data-team={versus ? v.turn : undefined} aria-hidden="true">{[0, 1, 2].map(n => <i key={n} style={{ "--n": n } as CSSProperties}/>)}</span><div><h2>{name(nav)}正在想词</h2><p>{versus && !v.steps.length ? usesDoubleAmulets(v) ? "双枚在岛（自定义变体）：两枚都藏在岛上，两队开局均无。" : `护身符一共两枚：岛上藏着一枚，后出手的${TEAMS[other(v.first)]}手里先有一枚。` : versus && !mine ? `轮到${team}。他们放下的词，你们之后也能接着用。` : v.steps.length ? "先看看岛上有哪些词，等会儿一起猜他指哪里。" : v.map ? "你看过地图，这局不能再选位置。" : "向导看得到整张地图。他给一个词，你们把它放到意思相关的旧词旁边。"}</p></div></div>;
   else {
     const can = mine && !v.knows[me] && me >= 0, others = Object.entries(v.marks).filter(([i]) => +i !== me), agree = pick !== null ? others.filter(([, c]) => c === pick).length : 0, team_ = party(v, v.turn).length;
     body = <div className="ld-place"><span className="ld-plank" key={v.clue} data-new data-team={versus ? v.turn : undefined}><Word w={v.clue!}/></span><div>

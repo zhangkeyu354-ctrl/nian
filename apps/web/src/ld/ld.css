@@ -62,6 +62,15 @@
 .ld-modes b { display: block; font: 400 18px/1.3 var(--marker); } .ld-modes small { font-size: 13px; color: var(--soft); }
 .ld-app .ld-modes button[aria-pressed="true"] { background: #ffe9a8; box-shadow: inset 0 0 0 2.500px #b9771c, 0 3px 8px #5a3a1c33; }
 .ld-tip { font-size: 13px; color: var(--soft); }
+.ld-amulet-options { display: grid; gap: 7px; padding: 10px; border: 1px solid #d9c395; border-radius: 12px; background: #fff8e4; }
+.ld-amulet-options h3 { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+.ld-amulet-options > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.ld-app .ld-amulet-options button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; min-height: 62px; padding: 7px 9px; border-radius: 9px; background: #fffdf4; box-shadow: inset 0 0 0 1.5px #d9c395; line-height: 1.35; transition: transform .1s, background .1s; }
+.ld-amulet-options button b { font-size: 14px; }
+.ld-amulet-options button small { font-size: 12px; color: var(--soft); }
+.ld-app .ld-amulet-options button[aria-pressed="true"] { background: #ffe9a8; box-shadow: inset 0 0 0 2px #b9771c, 0 2px 6px #5a3a1c26; }
+.ld-app .ld-amulet-options button:active:not(:disabled) { transform: scale(.98); }
+.ld-app .ld-amulet-options button:disabled:not([aria-pressed="true"]) { opacity: .65; }
 .ld-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 8px; } .ld-people > li { min-width: 0; }
 .ld-app .ld-seat { width: 100%; min-height: 48px; padding: 5px 8px; display: flex; align-items: center; gap: 7px; border-radius: 10px; background: #fffdf4; box-shadow: inset 0 0 0 1px #dfcba0; }
 .ld-seat > span:not(.ld-role) { flex: 1; min-width: 0; line-height: 1.25; } .ld-seat > span > small { display: block; white-space: nowrap; }

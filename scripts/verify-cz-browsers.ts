@@ -303,14 +303,18 @@ try{
   if(process.env.CZ_E2E_MODE!=="ordinary"){
     const pp=await pages(Number(process.env.CZ_PARTY_N??6));
     await pp[0].goto(base+"/");
-    const partyOpen=pp[0].locator('.hall2-party-entry a[href="/?party=new"]');
+    const partyOpen=pp[0].locator('.hall2-party-entry a[href="/?party=new&choose=1"]');
     await hittable(partyOpen,"大厅开房间",true);
     await partyOpen.click();
+    await pp[0].getByRole("button",{name:"创建文字房",exact:true}).click();
     await pp[0].locator(".party-lobby").waitFor({timeout:15000});
     const pc=new URL(pp[0].url()).searchParams.get("party");
     assert(pc&&pc!=="new");
     for(const p of pp.slice(1)){
-      await p.goto(base+"/?party="+pc);
+      await p.goto(base+"/?party="+pc+"&invite=1&mode=text");
+      const join=p.getByRole("button",{name:"加入文字房",exact:true});
+      await join.or(p.locator(".party-lobby")).waitFor();
+      if(await join.isVisible())await join.click();
       await p.locator(".party-lobby").waitFor({timeout:15000});
     }
     await pp[0].locator('.party-games button[data-game="cz"]').click();
