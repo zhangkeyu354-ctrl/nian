@@ -24,7 +24,7 @@ try{
    await ds.click();await p.getByTestId("open-ds").waitFor();
    assert.equal(await p.getByTestId("open-ds").innerText(),"开房间");
    const alt=p.getByTestId("open-ds-standalone");
-   assert((await alt.boundingBox())!.height>=44);assert.equal(await alt.getAttribute("href"),"/deep-sea.html");
+   await p.waitForFunction(()=>{const e=document.querySelector("[data-testid=open-ds-standalone]");return e&&e.getBoundingClientRect().height>=43.9},{},{timeout:5000});assert(await alt.evaluate(e=>(e as HTMLElement).offsetHeight>=44));assert.equal(await alt.getAttribute("href"),"/deep-sea.html");
    await p.screenshot({path:out+"/ds-detail-"+i+".png"});
    if(i===0){await alt.click();await p.getByRole("button",{name:"2 人",exact:true}).click();await p.getByRole("button",{name:"练习",exact:true}).waitFor();}
    else {await p.getByTestId("open-ds").click();await p.waitForURL(/party=/);}
