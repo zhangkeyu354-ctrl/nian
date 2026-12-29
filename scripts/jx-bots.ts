@@ -58,7 +58,7 @@ export class Bot {
       c = { type: "SUBMIT", answers: pick3(v.topicIndex, this.r).map((text, k) => ({ cell: free[k], text })) };
     } else if (v.phase === "CALL" && v.active === me) c = v.callable.length ? { type: "CALL", cell: v.callable[Math.floor(this.r() * v.callable.length)] } : { type: "PASS_CALL" };
     else if (v.phase === "MATCH" && v.call) {
-      if (v.call.awaitConfirm) c = v.call.seat === me ? { type: "CONFIRM" } : null;
+      if (v.call.awaitConfirm) c = !v.call.reviewed?.includes(me) ? { type: "CONFIRM" } : null;
       else if (v.call.seat !== me && !v.call.done.includes(me)) c = { type: "CLAIM", cell: this.r() < 0.12 && open.length ? open[0] : null };
     } else if (v.phase === "VOTE" && v.call) {
       const k = v.call.claims.find((x) => x.challengedBy.length && x.seat !== me && !(me in x.votes));
