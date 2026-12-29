@@ -24,7 +24,7 @@ function setup(dir: string, n: number, mode: "standard" | "advanced" | "mixed", 
     for (let i = 0; i < n; i++) room.action(tokens[i], room.file.seq[room.file.players[i].id] + 1, { type: "READY" }, now);
     room.action(tokens[0], room.file.seq[room.file.players[0].id] + 1, { type: "START", seed: 3 }, now);
   }
-  const act = (seat: number, a: JXAction, when = now) => room.action(tokens[seat], room.file.seq[room.file.players[seat].id] + 1, a, when);
+  const act = (seat: number, a: JXAction, when = now, key?: string) => room.action(tokens[seat], room.file.seq[room.file.players[seat].id] + 1, a, when, key);
   const first = room.file.state!.firstPlayer, synonym = names.findIndex((_, i) => i !== first);
   for (let t = 0; t < 3; t++) {
     act((room.file.state!.firstPlayer + t) % n, { type: "CHOOSE_TOPIC", index: 0 });
@@ -157,4 +157,21 @@ it("9格恶意手速配对旧逻辑39分，新窗口可逐项质疑，实际0分
   }
   expect(scoreBoard(oldRoom.file.state!.boards[oldThief]).total).toBe(39);
   expect(scoreBoard(room.file.state!.boards[thief]).total).toBe(0);
+}));
+
+it("点击时的喊词标识拒绝跨局面迟到的认领，正确新喊词仍可操作", () => fixture(dir => {
+  const { get, act, at } = setup(dir, 4, "standard");
+  const room = get(), caller = room.file.state!.active;
+  act(caller, { type: "CALL", cell: 0 });
+  const staleKey = room.file.state!.round + ":" + room.file.state!.calledTexts.length;
+  const deadline = room.file.deadline!;
+  at(deadline); room.tick(deadline); // 无认领，普通结算
+  const next = room.file.state!.active;
+  act(next, { type: "CALL", cell: 1 });
+  const freshKey = room.file.state!.round + ":" + room.file.state!.calledTexts.length;
+  const claimant = (next + 1) % 4;
+  expect(() => act(claimant, { type: "CLAIM", cell: 2 }, deadline + 1, staleKey)).toThrow(/喊词已经结束/);
+  expect(room.file.state!.call!.claims).toHaveLength(0);
+  act(claimant, { type: "CLAIM", cell: 2 }, deadline + 2, freshKey);
+  expect(room.file.state!.call!.claims).toHaveLength(1);
 }));
