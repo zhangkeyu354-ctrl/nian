@@ -22,6 +22,7 @@ jobs:
           mkdir -p evidence
           PORT=3311 HOST=127.0.0.1 ASSET_CDN_BASE=off DBD_DATA_DIR="$RUNNER_TEMP/camel/rooms" CU_DATA_DIR="$RUNNER_TEMP/camel/camel" node --import tsx apps/server/src/main.ts > evidence/server.log 2>&1 &
           for i in {1..60}; do curl -fsS http://127.0.0.1:3311/camel.html >/dev/null && break; sleep 1; done
+          set -o pipefail
           node scripts/verify-camel-polish-party.mjs | tee evidence/run.log
       - uses: actions/upload-artifact@v4
         if: always()
