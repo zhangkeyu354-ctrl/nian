@@ -1,0 +1,89 @@
+name: DY round clock test proof (test-only)
+on:
+  push:
+    branches: [dot/proof-dy-round-clock-test-20261229]
+permissions:
+  contents: read
+jobs:
+  repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test-only candidate and typecheck
+        run: |
+          set -euo pipefail
+          npx vitest run apps/server/test/dy-rooms.test.ts packages/collect/test
+          npm run typecheck
+      - name: Generate identical deterministic deck/bot PRNG for original and repaired tests
+        run: |
+          set -euo pipefail
+          git show c12a75ad45c8ccca80657f850e1babffb6f1b63b:apps/server/test/dy-rooms.test.ts > /tmp/dy-old.ts
+          python3 - <<'PY'
+          from pathlib import Path
+          rng = '''
+          const seeded = vi.hoisted(() => {
+            let seed = 0;
+            return { start(n: number) { seed = n >>> 0; }, next(a: number, b?: number) {
+              seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+              const min = b === undefined ? 0 : a, max = b === undefined ? a : b;
+              return min + Math.floor(seed / 4294967296 * (max - min));
+            }};
+          });
+          vi.mock("node:crypto", async (original) => ({ ...await original<typeof import("node:crypto")>(), randomInt: seeded.next }));
+          '''
+          key = '  it("一轮打完：真人都看过就开下一轮，没人按也会自己往下走", () => {'
+          many = '  it.each(Array.from({ length: 96 }, (_, i) => i + 1))("一轮打完 seed=%i", {timeout: 20000}, (seed) => {\n    seeded.start(seed);'
+          old=Path('/tmp/dy-old.ts').read_text()
+          fix=Path('apps/server/test/dy-rooms.test.ts').read_text()
+          for tag, src in [('original',old), ('fixed',fix)]:
+              assert src.count(key)==1
+              src=src.replace('afterEach, describe, expect, it','afterEach, describe, expect, it, vi').replace('const cleanup:',rng+'\nconst cleanup:').replace(key,many)
+              if tag=='original':
+                  probe='f.wait(40_000); expect(f.state().round).toBe(r + 2);'
+                  diag='''f.wait(40_000);
+                    const actual = f.state().round;
+                    if (actual !== r + 2) {
+                      const left = f.room.snapshot().wait!.seconds;
+                      const at = f.now();
+                      for (let i=0; i<600 && f.state().round===actual; i++) f.wait(300);
+                      console.log("OLD_FAILURE seed=" + seed + " round=" + actual + " remaining=" + left + " advancedAfterMs=" + (f.now()-at) + " actualNext=" + f.state().round);
+                      expect(left).toBeGreaterThan(0);
+                      expect(f.state().round).toBe(r + 2);
+                    }
+                    expect(actual).toBe(r + 2);'''
+                  assert src.count(probe)==1
+                  src=src.replace(probe,diag)
+              Path('apps/server/test/dy-rooms-seeded-'+ tag +'.test.ts').write_text(src)
+          PY
+      - name: Original 40 second assumption reproduction (expected failure)
+        run: |
+          set -o pipefail
+          set +e
+          npx vitest run apps/server/test/dy-rooms-seeded-original.test.ts -t '一轮打完' |& tee /tmp/dy-before.log
+          status=$?
+          set -e
+          count=$(grep -Eo 'OLD_FAILURE seed=[0-9]+' /tmp/dy-before.log | sort -u | wc -l)
+          echo "Verified original failed seed count: $count; original exit: $status"
+          test "$status" -eq 1
+          test "$count" -ge 1
+          grep -F 'expected 2 to be 3' /tmp/dy-before.log
+      - name: Repaired assertions with same 96 seeds
+        run: |
+          set -euo pipefail
+          npx vitest run apps/server/test/dy-rooms-seeded-fixed.test.ts -t '一轮打完' | tee /tmp/dy-after.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dy-round-clock-reproduction
+          path: |
+            /tmp/dy-before.log
+            /tmp/dy-after.log
+          retention-days: 7
