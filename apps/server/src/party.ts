@@ -419,7 +419,8 @@ export function attachParty(io: Server, directory: string, adapters: PartyAdapte
     });
     handle("party:recruit-stop", req => { const { room, member } = auth(req); if (room.hostId !== member.id) throw Error("只有房主可以修改"); room.recruitGame = null; store.save(room); publish(room); return {}; });
     handle("party:looking", req => { const { room, member } = auth(req); if (room.hostId !== member.id || room.status.type !== "LOBBY") throw Error("只有房主可以选游戏"); if (req.game !== null && !store.adapters.has(req.game)) throw Error("游戏尚未接入房间"); room.selectedGame = req.game; store.save(room); notifyPublic(); socket.to("party:" + room.code).emit("party:looking", { game: req.game }); return {}; });
-    handle("party:chat", req => { const { room, member } = auth(req); if (room.status.type === "IN_GAME" && room.status.game === "di") throw Error("画里有鬼本局请使用分组聊天"); const value = String(req.text ?? "").trim().slice(0, 300); if (!value) throw Error("消息为空"); const list = store.chats.get(room.code) ?? []; list.push({ id: randomBytes(8).toString("hex"), memberId: member.id, text: value, at: Date.now() }); store.chats.set(room.code, list.slice(-50)); store.save(room); publish(room); return {}; });
+    // The published snapshot may reference the previous chat array; never mutate it before diffing.
+    handle("party:chat", req => { const { room, member } = auth(req); if (room.status.type === "IN_GAME" && room.status.game === "di") throw Error("画里有鬼本局请使用分组聊天"); const value = String(req.text ?? "").trim().slice(0, 300); if (!value) throw Error("消息为空"); const list = store.chats.get(room.code) ?? []; store.chats.set(room.code, [...list, { id: randomBytes(8).toString("hex"), memberId: member.id, text: value, at: Date.now() }].slice(-50)); store.save(room); publish(room); return {}; });
     handle("party:pause", req => {
       const { room, member } = auth(req);
       if (room.status.type !== "IN_GAME" || !member.activeSeat) throw Error("当前没有可暂离的座位");

@@ -173,6 +173,48 @@ it("sends only changed party fields and individual members after the initial sna
   expect(recovered.snapshot.version).toBe(version.version);
 });
 
+it.each(["text", "voice"] as const)("pushes every consecutive chat message to sender and peer in %s rooms, including rollover and reconnect", async mode => {
+  const { client } = await setup({result: () => null}); const a = await client(), b = await client();
+  const first = await emit(a, "party:create", { name: "甲", mode });
+  await emit(b, "party:entry-mode", { code: first.code });
+  const second = await emit(b, "party:join", { code: first.code, name: "乙", expectedMode: mode, expectedModeVersion: first.snapshot.modeVersion });
+  expect(second.ok).toBe(true);
+  const messages: string[] = [];
+  const patchesA: any[] = [], patchesB: any[] = [];
+  a.on("party:patch", patch => patchesA.push(patch));
+  b.on("party:patch", patch => patchesB.push(patch));
+  for (let i = 1; i <= 52; i++) {
+    const sender = i % 2 ? a : b, token = i % 2 ? first.token : second.token;
+    const text = `消息 ${i}`;
+    messages.push(text);
+    expect((await emit(sender, "party:chat", { code: first.code, token, text })).ok).toBe(true);
+    await expect.poll(() => patchesA.filter(p => p.chat).length, { timeout: 1000 }).toBe(i);
+    await expect.poll(() => patchesB.filter(p => p.chat).length, { timeout: 1000 }).toBe(i);
+    const latestA = patchesA.filter(p => p.chat).at(-1), latestB = patchesB.filter(p => p.chat).at(-1);
+    expect(latestA).toEqual(latestB);
+    expect(latestA.chat.map((m: {text: string}) => m.text)).toEqual(messages.slice(-50));
+    expect(latestA.chat.at(-1).memberId).toBe(i % 2 ? first.memberId : second.memberId);
+  }
+  b.disconnect();
+  const offlineText = "断线期间消息";
+  expect((await emit(a, "party:chat", { code: first.code, token: first.token, text: offlineText })).ok).toBe(true);
+  const c = await client();
+  const recovered = await emit(c, "party:join", { code: first.code, token: second.token, expectedMode: mode, expectedModeVersion: first.snapshot.modeVersion });
+  expect(recovered.ok).toBe(true);
+  expect(recovered.memberId).toBe(second.memberId);
+  expect(recovered.snapshot.chat.map((m: {text: string}) => m.text)).toEqual([...messages, offlineText].slice(-50));
+  const received = new Promise<any>(resolve => c.once("party:patch", resolve));
+  expect((await emit(a, "party:chat", { code: first.code, token: first.token, text: "重连成功" })).ok).toBe(true);
+  expect((await received).chat.at(-1).text).toBe("重连成功");
+  expect((await emit(a, "party:start", { code: first.code, token: first.token, game: "test" })).ok).toBe(true);
+  const inGame = new Promise<any>(resolve => {
+    const onPatch = (patch: any) => { if (patch.chat?.at(-1)?.text === "游戏中消息") { c.off("party:patch", onPatch); resolve(patch); } };
+    c.on("party:patch", onPatch);
+  });
+  expect((await emit(c, "party:chat", {code: first.code, token: second.token, text: "游戏中消息"})).ok).toBe(true);
+  expect((await inGame).chat.at(-1).text).toBe("游戏中消息");
+}, 20_000);
+
 it("shares the host's game preview without changing the room snapshot", async () => {
   const { client, store } = await setup(); const a = await client(), b = await client();
   const first = await emit(a, "party:create", { name: "甲" });
