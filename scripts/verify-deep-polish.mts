@@ -19,7 +19,9 @@ try{
    await p.screenshot({path:out+"/hall-"+i+".png"});
    await p.getByTestId("cart-mq").first().click();await p.getByTestId("open-mq").waitFor();
    assert.equal(await p.getByTestId("open-mq").innerText(),"开房间");await p.screenshot({path:out+"/ordinary-detail-"+i+".png"});
-   await p.goBack();await p.getByTestId("hall-detail").waitFor({state:"detached"});await ds.click();await p.getByTestId("open-ds").waitFor();
+   await p.goBack();await p.getByTestId("hall-detail").waitFor({state:"detached"});
+   if(i===0){await p.getByTestId("hall-players-2").click();await ds.waitFor();assert((await ds.innerText()).includes("2–5"));await p.screenshot({path:out+"/filter-duo.png"});}
+   await ds.click();await p.getByTestId("open-ds").waitFor();
    assert.equal(await p.getByTestId("open-ds").innerText(),"开房间");
    const alt=p.getByTestId("open-ds-standalone");
    assert((await alt.boundingBox())!.height>=44);assert.equal(await alt.getAttribute("href"),"/deep-sea.html");
