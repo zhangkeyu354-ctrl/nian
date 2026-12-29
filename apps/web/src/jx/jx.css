@@ -308,6 +308,9 @@ button.jx-cell:active { transform: scale(0.96); }
 .low .jx-topic h2 { font-size: 23px; } .low .jx-call.idle { padding: 11px 14px; } .low .jx-pick { gap: 7px; }
 .low .jx-face { font-size: 28px; } .low .jx-mini { display: none; } .low .jx-options { gap: 8px; } .low .jx-options button { min-height: 44px; font-size: 19px; } .low .jx-pick h2 { font-size: 18px; }
 .phase-choose.low .jx-options button { min-height: 42px; padding: 4px 12px; font-size: 18px; } .phase-choose.low .jx-pick h2 { padding: 2px 12px; font-size: 17px; }
+.phase-choose.low:not(.wide) .jx-pick { gap: 4px; }
+.phase-choose.low:not(.wide) .jx-options { gap: 6px; }
+.phase-choose.low:not(.wide) .jx-main > .jx-dock { min-height: 58px; padding-top: 2px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
 
 /* 横屏、平板横放、电脑：左边答题板，右边台子和操作 */
 .wide .jx-main { display: grid; grid-template-columns: 54% minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; column-gap: 16px; }
