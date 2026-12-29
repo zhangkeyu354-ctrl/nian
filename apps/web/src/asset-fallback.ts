@@ -8,11 +8,22 @@ declare const __ASSET_SHA__: string;
 const SHA = typeof __ASSET_SHA__ === "string" ? __ASSET_SHA__ : "main";
 const MIRROR = `https://gcore.jsdelivr.net/gh/zhangkeyu354-ctrl/nian@${SHA}/apps/web/public`;
 
+/** Server runtime marker: the new Tencent site deliberately serves assets itself. */
+export function usesDirectAssets() {
+  return typeof document !== "undefined" && !!document.querySelector('meta[name="site-asset-policy"][content="same-origin"]');
+}
+
 /** 第 n 次重试的地址；没有更多备用时返回 null */
 export function assetRetryUrl(original: string, n: number): string | null {
   let u: URL;
   try { u = new URL(original, location.href); } catch { return null; }
   if (u.origin !== location.origin || !/^\/(assets|fonts)\//.test(u.pathname)) return null;
+  if (usesDirectAssets()) {
+    if (n !== 1 && n !== 2) return null;
+    u.searchParams.set("direct", "1");
+    u.searchParams.set("retry", String(n));
+    return u.pathname + u.search;
+  }
   if (n === 1) return MIRROR + decodeURI(u.pathname).split("/").map(encodeURIComponent).join("/");
   if (n === 2) { u.searchParams.set("direct", "1"); return u.pathname + u.search; }
   return null;

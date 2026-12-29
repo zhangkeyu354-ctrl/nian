@@ -10,13 +10,14 @@
  * 3. 记住这台设备上能用的线路，下次直接从那条开始，3 天后再试默认线路。
  */
 import { useEffect, useRef, useState } from "react";
-import { assetRetryUrl } from "./asset-fallback.ts";
+import { assetRetryUrl, usesDirectAssets } from "./asset-fallback.ts";
 
 export const COVER_STALL_MS = 7000;
 const ROUTE_KEY = "hall:coverRoute";
 const DAY = 86_400_000;
 
 export function savedCoverRoute(): number {
+  if (usesDirectAssets()) return 0;
   try {
     const v = JSON.parse(localStorage.getItem(ROUTE_KEY) ?? "null");
     return v && v.n > 0 && v.n < 3 && Date.now() - v.t < 3 * DAY ? v.n : 0;
@@ -25,6 +26,7 @@ export function savedCoverRoute(): number {
   }
 }
 function saveRoute(n: number) {
+  if (usesDirectAssets()) return;
   try {
     if (n !== savedCoverRoute()) localStorage.setItem(ROUTE_KEY, JSON.stringify({ n, t: Date.now() }));
   } catch {}
@@ -35,11 +37,26 @@ export function coverSrcAt(src: string, stage: number) {
   return stage === 0 ? src : assetRetryUrl(src, stage) ?? `${src}${src.includes("?") ? "&" : "?"}retry=${stage}`;
 }
 
-export function useCoverImage(id: string) {
+export function useCoverImage(id: string, eager = true) {
   const [st, setSt] = useState(() => ({ id, stage: savedCoverRoute(), loaded: false }));
   const cur = st.id === id ? st : { id, stage: savedCoverRoute(), loaded: false };
   if (st.id !== id) setSt(cur);
   const ref = useRef<HTMLImageElement | null>(null);
+  // Safari 14 and similar engines ignore loading="lazy". Gate off-screen URLs explicitly,
+  // while all eager/visible slots are still loaded immediately.
+  const manualLazy = typeof HTMLImageElement !== "undefined" &&
+    !("loading" in HTMLImageElement.prototype) && typeof IntersectionObserver === "function";
+  const [visible, setVisible] = useState(!manualLazy || eager);
+  const canLoad = !manualLazy || eager || visible;
+  useEffect(() => {
+    const img = ref.current;
+    if (canLoad || !img) return;
+    const io = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setVisible(true);
+    }, { rootMargin: "200px" });
+    io.observe(img);
+    return () => io.disconnect();
+  }, [id, canLoad]);
   const onLoad = () => {
     setSt((s) => (s.id === id && !s.loaded ? { ...s, loaded: true } : s));
     saveRoute(cur.stage);
@@ -48,7 +65,7 @@ export function useCoverImage(id: string) {
   const onError = () => next(cur.stage);
   useEffect(() => {
     const img = ref.current;
-    if (!img || cur.loaded) return;
+    if (!img || cur.loaded || !canLoad) return;
     // 已经从缓存里加载好了（load 事件可能在挂上监听前就发生过）
     if (img.complete && img.naturalWidth > 0) {
       onLoad();
@@ -59,7 +76,7 @@ export function useCoverImage(id: string) {
       if (img.complete && img.naturalWidth > 0) onLoad();
     }, 400);
     // 最后一条线路（网站自己提供）不设超时，慢也让它加载完
-    if (cur.stage >= 2) return () => clearInterval(poll);
+    if (cur.stage >= 2 || usesDirectAssets()) return () => clearInterval(poll);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const arm = () => {
       if (!timer) timer = setTimeout(() => next(cur.stage), COVER_STALL_MS);
@@ -75,6 +92,6 @@ export function useCoverImage(id: string) {
       io?.disconnect();
       if (timer) clearTimeout(timer);
     };
-  }, [id, cur.stage, cur.loaded]);
-  return { stage: cur.stage, loaded: cur.loaded, failed: cur.stage >= 3, ref, onLoad, onError };
+  }, [id, cur.stage, cur.loaded, canLoad]);
+  return { stage: cur.stage, loaded: cur.loaded, failed: cur.stage >= 3, canLoad, ref, onLoad, onError };
 }

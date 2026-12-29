@@ -167,15 +167,24 @@ export function useJXRoom(credentials?: { code?: string; token?: string }) {
           : claim(name);
       }),
     claim: (name: string) => lock(() => claim(name)),
-    act: (action: JXAction) =>
-      lock(async () => {
+    act: (action: JXAction) => {
+      // 使用玩家真正看到的这一喊词，而不是排队/重连后的最新喊词。
+      const view = snapshot?.view;
+      const callKey = ["CLAIM", "CHALLENGE", "CONFIRM", "VOTE"].includes(action.type) && view?.call
+        ? view.round + ":" + view.calledTexts.length : undefined;
+      return lock(async () => {
         const s = latest.current;
         if (!s || !token.current) return false;
+        if (callKey !== undefined && (!s.view?.call || callKey !== s.view.round + ":" + s.view.calledTexts.length)) {
+          setError("这次喊词已结束，请查看最新状态");
+          return false;
+        }
         const a = await request(E.action, {
           code: s.code,
           token: token.current,
           version: s.version,
           seq: s.nextSeq,
+          ...(callKey !== undefined ? { callKey } : {}),
           action,
         });
         if (!a.ok) {
@@ -183,6 +192,7 @@ export function useJXRoom(credentials?: { code?: string; token?: string }) {
           if (!a.snapshot) await sync();
         }
         return a.ok;
-      }),
+      });
+    },
   };
 }
