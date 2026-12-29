@@ -1,0 +1,40 @@
+name: Deep Sea room and performance QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/web/public/deep-sea.html'
+      - 'apps/web/src/GameHall.tsx'
+      - 'scripts/verify-deep-polish.mts'
+  workflow_dispatch:
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          git fetch --depth=1 origin 43b9ced058134af6ee64516a169a4c55bead9160
+          git show FETCH_HEAD:apps/web/public/deep-sea.html > "$RUNNER_TEMP/ds-before.html"
+          PORT=3311 DBD_DATA_DIR="$RUNNER_TEMP/ds-room-isolated" npm run server > "$RUNNER_TEMP/ds-server.log" 2>&1 &
+          for i in {1..80}; do curl -fsS http://127.0.0.1:3311/ >/dev/null && break; sleep 1; done
+          DS_HOME=http://127.0.0.1:3311 DS_BEFORE="$RUNNER_TEMP/ds-before.html" npx tsx scripts/verify-deep-polish.mts
+          DS_URL=http://127.0.0.1:3311/deep-sea.html node scripts/verify-deep-rule-fix.mjs
+          DS_URL=http://127.0.0.1:3311/deep-sea.html npx tsx scripts/verify-deep-duo.mts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deep-sea-browser-evidence
+          path: |
+            test-results/deep-polish
+            test-results/deep-sea-rules
+            docs/deep-sea/打磨联机/duo-*.png
+            ${{ runner.temp }}/ds-server.log
