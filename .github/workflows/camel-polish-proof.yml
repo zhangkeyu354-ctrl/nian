@@ -1,0 +1,49 @@
+name: Camel polish evidence
+on:
+  push:
+    branches: [dot/camel-polish-20261229]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: '2'
+            n: 4
+          - mode: '1+long+spicy+camera+spots+pals+referee'
+            n: 4
+          - mode: '2016+trophies'
+            n: 4
+          - mode: '2023'
+            n: 4
+          - mode: '2021'
+            n: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Run real browsers
+        env:
+          CU_OUT: evidence
+          CU_MUTE: '1'
+        run: |
+          mkdir -p evidence
+          PORT=3311 HOST=127.0.0.1 ASSET_CDN_BASE=off DBD_DATA_DIR="$RUNNER_TEMP/camel/rooms" CU_DATA_DIR="$RUNNER_TEMP/camel/camel" node --import tsx apps/server/src/main.ts > evidence/server.log 2>&1 &
+          for i in {1..60}; do curl -fsS http://127.0.0.1:3311/camel.html >/dev/null && break; sleep 1; done
+          if [ "${{ matrix.mode }}" = 2021 ]; then
+            node scripts/verify-offseason.mjs ${{ matrix.n }} off 900 any | tee evidence/run.log
+          else
+            node scripts/verify-camel.mjs ${{ matrix.n }} camel 400 '${{ matrix.mode }}' | tee evidence/run.log
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: camel-proof-${{ strategy.job-index }}
+          path: evidence/
