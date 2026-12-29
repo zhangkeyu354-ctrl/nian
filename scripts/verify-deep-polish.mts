@@ -14,12 +14,12 @@ try{
    await p.goto(base+"/");
    const ds=p.getByTestId("cart-ds").first(),camel=p.getByTestId("cart-camel").first();
    await ds.waitFor();await camel.waitFor();
-   const top=await p.locator('[data-testid^="cart-"]').evaluateAll(els=>els.filter(el=>el.closest(".hall2-recent")===null&&el.closest(".hall-favs-wrap")===null).slice(0,2).map(el=>el.getAttribute("data-testid")));
+   const top=await p.locator('.hall2-grid [data-testid^="cart-"]').evaluateAll(els=>els.slice(0,2).map(el=>el.getAttribute("data-testid")));
    assert.deepEqual(top,["cart-camel","cart-ds"]);
    await p.screenshot({path:out+"/hall-"+i+".png"});
    await p.getByTestId("cart-mq").first().click();await p.getByTestId("open-mq").waitFor();
    assert.equal(await p.getByTestId("open-mq").innerText(),"开房间");await p.screenshot({path:out+"/ordinary-detail-"+i+".png"});
-   await p.goBack();await ds.click();await p.getByTestId("open-ds").waitFor();
+   await p.goBack();await p.getByTestId("hall-detail").waitFor({state:"detached"});await ds.click();await p.getByTestId("open-ds").waitFor();
    assert.equal(await p.getByTestId("open-ds").innerText(),"开房间");
    const alt=p.getByTestId("open-ds-standalone");
    assert((await alt.boundingBox())!.height>=44);assert.equal(await alt.getAttribute("href"),"/deep-sea.html");
