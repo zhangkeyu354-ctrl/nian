@@ -89,7 +89,7 @@ export function Game({ room, s, v }: { room: Room; s: JXSnapshot; v: View }) {
       <header ref={top} className={"jx-top" + (turnFlash ? " feel-turn-flash" : "")}>
         <a className="jx-chip" href="/">‹ 大厅</a>
         <div className="jx-status"><b>第 {v.round} 轮</b><span>{show ? "对一对" : phaseName[v.phase]}</span></div>
-        <Countdown deadline={show ? null : s.deadline} offset={room.offset.current} urgent={(v.phase === "MATCH" && !!v.call && v.call.seat !== me && !v.call.done.includes(me)) || v.phase === "VOTE"} />
+        <Countdown deadline={show ? null : s.deadline} offset={room.offset.current} urgent={(v.phase === "MATCH" && !!v.call && (v.call.awaitConfirm ? !v.call.reviewed?.includes(me) : v.call.seat !== me && !v.call.done.includes(me))) || v.phase === "VOTE"} />
         <button type="button" className="jx-chip" onClick={() => setPanel("rules")}>菜单</button>
       </header>
       {!ended && <Seats s={s} v={v} me={me} name={name} boards={boards} score={score} show={show} onPeek={(seat) => { cue("page"); setPanel({ seat }); }} />}
@@ -173,7 +173,10 @@ function Peek({ v, seat, boards, name, onClose, w, h, score }: { v: View; seat: 
 export function Frame({ wide, stageMin, stage, board, dock, className = "" }: { wide: boolean; stageMin: number; stage: ReactNode; board: (cw: number, ch: number) => ReactNode; dock: ReactNode; className?: string }) {
   const [ref, box] = useBox<HTMLDivElement>();
   // 屏幕矮的时候格子至少 38 高，写的字才看得清，剩下的给台子；小手机弹出键盘时再让一点
-  const { cw, ch } = wide ? boardSize(box.w * 0.54, box.h - 10, 210) : boardSize(box.w, Math.max((box.h < 280 ? 28 : 38) * 3 + FRAME.y, box.h - stageMin - (box.h < 560 ? 72 : 82)));
+  // 选题时仅预览答题板；小屏/键盘可用横向长格，给题面与操作区让出纵向空间。
+  const compact = !wide && ((className === "choosing" && box.h < 490) || (className === "writing" && box.h < 350));
+  const minCellH = compact || box.h < 280 ? 28 : 38;
+  const { cw, ch } = wide ? boardSize(box.w * 0.54, box.h - 10, 210) : boardSize(box.w, Math.max(minCellH * 3 + FRAME.y, box.h - stageMin - (box.h < 560 ? 72 : 82)), 168, compact);
   return (
     <div ref={ref} className={"jx-main " + className}>
       <section className="jx-stage">{stage}</section>
@@ -194,7 +197,7 @@ function Choose({ room, v, me, name, wide }: P) {
   useEffect(() => { cue("page"); setSent(null); }, [v.card?.id]);
   const pick = async (i: number) => { if (room.pending || sent !== null) return; setSent(i); cue("claim"); buzz(12); if (!(await room.act({ type: "CHOOSE_TOPIC", index: i }))) setSent(null); };
   return (
-    <Frame wide={wide} stageMin={252}
+    <Frame wide={wide} stageMin={252} className="choosing"
       stage={<div className="jx-pick" key={v.card?.id}>
         <h2>{mine ? `挑第 ${v.topicIndex + 1} 个话题` : <><Emblem i={v.chooser} />{name(v.chooser)}正在挑第 {v.topicIndex + 1} 个话题</>}</h2>
         <div className="jx-options">
@@ -297,7 +300,7 @@ function Write({ room, v, me, name, wide, code, typing }: P & { code: string; ty
 /* ---------- 喊、对、投票 ---------- */
 function Reveal({ room, v, me, name, wide, boards, root, show, skip }: P & { show: Show | null; skip: () => void }) {
   const call = show ? show.call : v.call, [pick, setPick] = useState<number | null>(null), [over, setOver] = useState(false);
-  useEffect(() => setPick(null), [v.phase, v.active, v.calledTexts.length, call?.seat]);
+  useEffect(() => setPick(null), [v.phase, v.active, v.calledTexts.length, call?.seat, v.call?.awaitConfirm]);
   // 有人喊：答案从他的座位蹦到台上
   const callId = v.call ? `${v.round}:${v.calledTexts.length}` : "", seenCall = useRef(callId);
   useEffect(() => {
@@ -311,7 +314,7 @@ function Reveal({ room, v, me, name, wide, boards, root, show, skip }: P & { sho
   useEffect(() => { if (votes > hadVotes.current) cue("vote"); hadVotes.current = votes; }, [votes]);
 
   const myTurn = !show && v.phase === "CALL" && v.active === me, mine = v.call?.claims.find((k) => k.seat === me);
-  const canClaim = !show && v.phase === "MATCH" && !!v.call && v.call.seat !== me && !mine?.auto, answered = !!v.call?.done.includes(me);
+  const canClaim = !show && v.phase === "MATCH" && !!v.call && !v.call.awaitConfirm && v.call.seat !== me && !mine?.auto, answered = !!v.call?.done.includes(me);
   const open = new Set(v.boards[me].map((c, i) => (c && c.mark === "open" ? i : -1)).filter((i) => i >= 0)), usable = myTurn ? new Set(v.callable) : canClaim ? open : undefined;
   const send = (a: Parameters<Room["act"]>[0]) => { if (!room.pending) void room.act(a); };
   const shout = (i: number) => { buzz(18); setPick(null); send({ type: "CALL", cell: i }); };
@@ -324,7 +327,16 @@ function Reveal({ room, v, me, name, wide, boards, root, show, skip }: P & { sho
     },
     canDrag: (i) => !!usable?.has(i),
     onOver: (el) => setOver(!!el?.closest(".jx-stage")),
-    onDrop: (i, el, dy) => { if (!el?.closest(".jx-stage") && dy > -110) return false; if (myTurn) shout(i); else { cue("claim"); setPick(null); send({ type: "CLAIM", cell: i }); } return true; },
+    onDrop: (i, el, dy) => {
+      if (!usable?.has(i)) return false; // 手势期间倒计时可能已进入下一阶段。
+      if (myTurn) {
+        if (!el?.closest(".jx-stage") && dy > -110) return false;
+        shout(i); return true;
+      }
+      // 手动配对：必须松在真实揭晓区，再用下方按钮明确确认，不因长距离上滑误提交。
+      if (!canClaim || !el?.closest(".jx-stage")) return false;
+      cue("pick"); setPick(i); return true;
+    },
   });
   const contested = v.phase === "VOTE" ? v.call?.claims.find((k) => k.challengedBy.length > 0 && k.seat !== me && !(me in k.votes)) : undefined;
   const last = v.history[v.history.length - 1], word = (seat: number, cell: number) => v.boards[seat][cell]?.text ?? "";
@@ -339,11 +351,11 @@ function Reveal({ room, v, me, name, wide, boards, root, show, skip }: P & { sho
     : <button type="button" className="jx-main-btn" disabled={room.pending} onClick={() => send({ type: "PASS_CALL" })}>没有能喊的了，跳过</button>;
   else if (contested) dock = <div className="jx-ballot"><p>「{word(contested.seat, contested.cell)}」和「{v.call!.text}」算一样吗？</p><button type="button" className="jx-main-btn" disabled={room.pending} onClick={() => send({ type: "VOTE", target: contested.seat, ok: true })}>算一样</button><button type="button" className="jx-second" disabled={room.pending} onClick={() => send({ type: "VOTE", target: contested.seat, ok: false })}>不算</button></div>;
   else if (v.phase === "VOTE") dock = <p className="jx-wait">你投好了，等其他人</p>;
-  else if (v.phase === "MATCH" && v.call?.awaitConfirm && v.call.seat === me) dock = <button type="button" className="jx-main-btn" disabled={room.pending} onClick={() => send({ type: "CONFIRM" })}>都算一样，继续</button>;
+  else if (v.phase === "MATCH" && v.call?.awaitConfirm && !v.call.reviewed?.includes(me)) dock = <button type="button" className="jx-main-btn" disabled={room.pending} onClick={() => send({ type: "CONFIRM" })}>看完了，继续</button>;
   else if (canClaim && pick !== null) dock = <button type="button" className="jx-main-btn" disabled={room.pending} onClick={() => { cue("claim"); send({ type: "CLAIM", cell: pick }); setPick(null); }}>「{word(me, pick)}」是同一个</button>;
   else if (canClaim && !answered) dock = <button type="button" className="jx-main-btn" disabled={room.pending} onClick={() => { cue("next"); send({ type: "CLAIM", cell: null }); }}>我没写这个</button>;
   else if (canClaim && mine) dock = <button type="button" className="jx-second" disabled={room.pending} onClick={() => { cue("back"); send({ type: "CLAIM", cell: null }); }}>算了，撤回「{word(me, mine.cell)}」</button>;
-  else dock = <p className="jx-wait">{v.phase === "CALL" ? `轮到${name(v.active)}喊，先想想下一个喊什么` : v.call?.awaitConfirm ? `等${name(v.call.seat)}确认` : waiting.length ? `等 ${listed(waiting.map(name))}` : "马上揭晓"}</p>;
+  else dock = <p className="jx-wait">{v.phase === "CALL" ? `轮到${name(v.active)}喊，先想想下一个喊什么` : v.call?.awaitConfirm ? `已看完 ${v.call.reviewed?.length ?? 0}/${v.players.length}，等大家确认` : waiting.length ? `等 ${listed(waiting.map(name))}` : "马上揭晓"}</p>;
 
   return (
     <Frame wide={wide} stageMin={236} className={"reveal" + (over ? " aim" : "")}
@@ -355,7 +367,7 @@ function Reveal({ room, v, me, name, wide, boards, root, show, skip }: P & { sho
               <div className="jx-saying"><Emblem i={v.call.seat} /><div className={"jx-shout t" + (v.boards[v.call.seat][v.call.cell]?.topic ?? 0)}><small>{nm(v.call.seat)}喊</small><Word text={v.call.text} /></div></div>
               <Claims v={v} me={me} name={nm} room={room} word={word} />
               {canClaim && !answered && pick === null && <p className="jx-tip">写了一样的意思？点自己板上那一格</p>}
-              {mine?.auto && v.phase !== "VOTE" && <p className="jx-tip">你也写了，自动算上</p>}
+              {v.call.awaitConfirm ? <p className="jx-tip">质疑时间 · {claims} 项已锁定{claims > 3 ? "（可滑动查看）" : ""}</p> : mine?.auto && v.phase !== "VOTE" && <p className="jx-tip">你也写了，自动算上</p>}
             </div>
           ) : (
             <div className={"jx-call idle" + (myTurn ? " mine" : "")}>
@@ -386,7 +398,8 @@ function Claims({ v, me, name, room, word }: { v: View; me: number; name: NameOf
         return (
           <li key={k.seat} className={hot ? "hot" : ""}>
             <Emblem i={k.seat} /><span>{name(k.seat)}写的「{word(k.seat, k.cell)}」</span>
-            {v.phase === "VOTE" && hot ? <em>算 {yes}，不算 {no}</em> : hot ? <em>有人质疑</em> : k.seat !== me && v.phase === "MATCH" ? <button type="button" className="jx-quiet" disabled={room.pending} onClick={() => void room.act({ type: "CHALLENGE", target: k.seat })}>不一样吧</button> : null}
+            {v.phase === "VOTE" && hot ? <em>算 {yes}，不算 {no}</em> : hot ? <em>有人质疑</em> : null}
+            {k.seat !== me && v.phase === "MATCH" && !hot && <button type="button" className="jx-quiet" disabled={room.pending} onClick={() => void room.act({ type: "CHALLENGE", target: k.seat })}>不一样吧</button>}
           </li>
         );
       })}

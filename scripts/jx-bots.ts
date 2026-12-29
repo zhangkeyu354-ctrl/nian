@@ -41,8 +41,8 @@ export class Bot {
     b.token = a.token; b.s = a.snapshot;
     return b;
   }
-  async act(action: object) {
-    const a = await this.socket.emitWithAck(E.action, { code: this.code, token: this.token, version: this.s!.version, seq: this.s!.nextSeq, action });
+  async act(action: object, callKey?: string) {
+    const a = await this.socket.emitWithAck(E.action, { code: this.code, token: this.token, version: this.s!.version, seq: this.s!.nextSeq, ...(callKey !== undefined ? { callKey } : {}), action });
     if (a.snapshot) this.s = a.snapshot;
     return a;
   }
@@ -58,7 +58,7 @@ export class Bot {
       c = { type: "SUBMIT", answers: pick3(v.topicIndex, this.r).map((text, k) => ({ cell: free[k], text })) };
     } else if (v.phase === "CALL" && v.active === me) c = v.callable.length ? { type: "CALL", cell: v.callable[Math.floor(this.r() * v.callable.length)] } : { type: "PASS_CALL" };
     else if (v.phase === "MATCH" && v.call) {
-      if (v.call.awaitConfirm) c = v.call.seat === me ? { type: "CONFIRM" } : null;
+      if (v.call.awaitConfirm) c = !v.call.reviewed?.includes(me) ? { type: "CONFIRM" } : null;
       else if (v.call.seat !== me && !v.call.done.includes(me)) c = { type: "CLAIM", cell: this.r() < 0.12 && open.length ? open[0] : null };
     } else if (v.phase === "VOTE" && v.call) {
       const k = v.call.claims.find((x) => x.challengedBy.length && x.seat !== me && !(me in x.votes));
@@ -67,7 +67,7 @@ export class Bot {
     if (!c) return;
     this.busy = true;
     await new Promise((r) => setTimeout(r, 60 + this.r() * 200));
-    if (!this.hold) await this.act(c);
+    if (!this.hold) await this.act(c, v.call && ["CLAIM", "CHALLENGE", "CONFIRM", "VOTE"].includes((c as {type?: string}).type ?? "") ? v.round + ":" + v.calledTexts.length : undefined);
     this.busy = false;
     if (!this.hold) setTimeout(() => void this.think(), 30);
   }
