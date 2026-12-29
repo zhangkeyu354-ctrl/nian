@@ -1,0 +1,45 @@
+name: JinxO fair review pre-merge
+on:
+  push:
+    branches: [dot/jinxo-fair-challenge-20261229]
+permissions:
+  contents: read
+jobs:
+  targeted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx vitest run packages/jinxo/test apps/server/test/jx-fair-review.test.ts apps/server/test/jx-topics.test.ts
+      - run: npm run typecheck && npm run build
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: |
+          PORT=3000 npm run server > /tmp/jx-server.log 2>&1 &
+          for i in $(seq 1 90); do if curl -fsS http://127.0.0.1:3000 >/dev/null; then break; fi; sleep 1; done
+          N=4 SHOTS=/tmp/jx-4 MS=300000 npm run verify:jx-browsers
+          N=6 PARTY=1 SHOTS=/tmp/jx-party MS=360000 npm run verify:jx-browsers
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jx-browser-evidence
+          path: |
+            /tmp/jx-4
+            /tmp/jx-party
+            /tmp/jx-server.log
+          retention-days: 7
