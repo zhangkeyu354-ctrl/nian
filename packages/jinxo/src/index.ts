@@ -42,8 +42,10 @@ export interface JXCall {
   text: string;
   claims: JXClaim[];
   done: number[]; // 已表态（认领或没有）的玩家
-  /** 有人认领了叫法不同的答案、全员已表态：等喊的人确认，期间其他人还可以质疑 */
+  /** 人工认领已锁定：进入独立质疑期，任何人均可提出异议。 */
   awaitConfirm?: boolean;
+  /** 独立质疑期中已经明确看完全部认领的座位。 */
+  reviewed?: number[];
   outcome?: "none" | "jinx" | "many";
 }
 export interface JXRoundScore {
@@ -194,8 +196,16 @@ function claimValid(s: JXState, k: JXClaim) {
 }
 function afterAllDone(s: JXState) {
   const c = s.call!;
+  if (c.claims.some((k) => !k.auto)) {
+    // 每次有效人工认领都拥有同一段完整的独立质疑期；认领锁定，不能再改/反复延时。
+    c.awaitConfirm = true;
+    c.reviewed = [];
+  } else resolveCall(s);
+}
+function finishReview(s: JXState) {
+  const c = s.call!;
+  c.awaitConfirm = false;
   if (needsVote(c)) s.phase = "VOTE";
-  else if (c.claims.some((k) => !k.auto)) c.awaitConfirm = true;
   else resolveCall(s);
 }
 function resolveCall(s: JXState) {
@@ -344,30 +354,28 @@ export function reduceJX(prev: JXState, c: JXCommand): JXState {
     case "CLAIM": {
       ensure(s.phase === "MATCH" && s.call, "现在不能认领");
       const call = s.call;
+      ensure(!call.awaitConfirm, "配对已锁定，现在是质疑期");
       ensure(c.seat !== call.seat, "这是你自己喊的答案");
       ensure(!call.claims.some((k) => k.seat === c.seat && k.auto), "你的答案已自动判撞");
+      const old = call.claims.find((k) => k.seat === c.seat);
       call.claims = call.claims.filter((k) => k.seat !== c.seat);
       if (c.cell !== null) {
         const cell = s.boards[c.seat][c.cell];
         ensure(Number.isInteger(c.cell) && cell && cell.mark === "open", "这个格子不能认领");
-        call.claims.push({ seat: c.seat, cell: c.cell, auto: false, challengedBy: [], votes: {} });
+        // 重发同一认领不能抹掉已经收到的异议。
+        call.claims.push(old?.cell === c.cell ? old : { seat: c.seat, cell: c.cell, auto: false, challengedBy: [], votes: {} });
       }
       if (!call.done.includes(c.seat)) call.done.push(c.seat);
-      call.awaitConfirm = false;
       if (call.done.length === s.players.length - 1) afterAllDone(s);
       break;
     }
     case "CHALLENGE": {
-      ensure((s.phase === "MATCH" || s.phase === "VOTE") && s.call, "现在不能质疑");
+      ensure(s.phase === "MATCH" && s.call, "现在不能质疑");
       const k = s.call.claims.find((x) => x.seat === c.target);
       ensure(k && !k.auto, "这个答案不能质疑");
       ensure(c.seat !== c.target, "不能质疑自己");
       if (!k.challengedBy.includes(c.seat)) k.challengedBy.push(c.seat);
       k.votes[c.seat] = false;
-      if (s.phase === "MATCH" && s.call.done.length === s.players.length - 1) {
-        s.call.awaitConfirm = false;
-        s.phase = "VOTE";
-      }
       break;
     }
     case "VOTE": {
@@ -382,8 +390,10 @@ export function reduceJX(prev: JXState, c: JXCommand): JXState {
     }
     case "CONFIRM": {
       ensure(s.phase === "MATCH" && s.call?.awaitConfirm, "现在不需要确认");
-      ensure(c.seat === s.call.seat, "由喊答案的人确认");
-      resolveCall(s);
+      s.call.reviewed ??= [];
+      if (!s.call.reviewed.includes(c.seat)) s.call.reviewed.push(c.seat);
+      // 只有全员明确看完才能提前结束；不能由喊题者单独结束，让别人来不及质疑。
+      if (s.call.reviewed.length === s.players.length) finishReview(s);
       break;
     }
     case "NEXT_ROUND": {
@@ -431,15 +441,16 @@ function startNextRound(s: JXState) {
   }
 }
 
-/** 对一对/投票超时：没表态的当作「没有」，没投的票不算，等确认的直接结算。 */
+/** 配对、独立质疑期、投票分别超时：每次只结束当前阶段，未投的票不计。 */
 export function timeoutJX(prev: JXState): JXState {
   const s = structuredClone(prev);
   avoidMap.set(s, avoidOf(prev));
   if (s.phase === "MATCH" && s.call) {
-    for (let i = 0; i < s.players.length; i++) if (i !== s.call.seat && !s.call.done.includes(i)) s.call.done.push(i);
-    if (s.call.awaitConfirm) resolveCall(s);
-    else afterAllDone(s);
-    if (s.phase === "MATCH" && s.call?.awaitConfirm) resolveCall(s);
+    if (s.call.awaitConfirm) finishReview(s);
+    else {
+      for (let i = 0; i < s.players.length; i++) if (i !== s.call.seat && !s.call.done.includes(i)) s.call.done.push(i);
+      afterAllDone(s);
+    }
   } else if (s.phase === "VOTE" && s.call) resolveCall(s);
   else if (s.phase === "ROUND_END") startNextRound(s);
   assertInvariantsJX(s);
