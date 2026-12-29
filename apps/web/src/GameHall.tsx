@@ -21,6 +21,8 @@ import { dialogDrag, sheetDrag } from "./feel/sheet-drag.ts";
 import { getSiteSound, setSiteSound } from "./feel/site-sound.ts";
 import { HomeScreenRow } from "./HomeScreen.tsx";
 import { favoriteGame, readPlays } from "./play-log.ts";
+import { AccountCard } from "./AccountCard.tsx";
+import { getAccount, accountEdit, subscribeAccount, accountPending } from "./account.ts";
 import { PersonalPlayHistory } from "./PersonalPlayHistory.tsx";
 
 /** 新大厅（方案 A：游戏机桌面）。每个游戏一张「卡带」，点开从底部升起详情。 */
@@ -88,13 +90,15 @@ export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
+// 深海独立桌能玩2人，但派对房仍需3人。此范围仅用于大厅展示与检索。
+const hallMin = (g: Pick<Game, "id" | "min">) => g.id === "ds" ? 2 : g.min;
 export function filterGames<T extends Pick<Game, "id" | "title" | "en" | "tag" | "min" | "max">>(list: T[], players: number | null, query: string, category: string | null = null): T[] {
   const q = norm(query);
   const inCat = category ? CATEGORIES.find((c) => c.key === category)?.games ?? [] : null;
   return list.filter((g) => {
     if (inCat && !inCat.includes(g.id)) return false;
     if (players === 1) { if (!SOLO_GAMES.includes(g.id)) return false; }
-    else if (players != null && !(players >= 8 ? g.max >= 8 : g.min <= players && players <= g.max)) return false;
+    else if (players != null && !(players >= 8 ? g.max >= 8 : hallMin(g) <= players && players <= g.max)) return false;
     return !q || [g.title, g.en ?? "", g.tag].some((f) => norm(f).includes(q));
   });
 }
@@ -121,6 +125,8 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
+  { id: "camel", title: "骆驼大赛", en: "Camel Up", min: 2, max: 10, tag: "竞速 · 预测", blurb: "骆驼叠在一起，上面的搭便车。抢票、使坏，悄悄押谁夺冠、谁垫底。五种玩法任选。", art: img("/assets/hall/camel-card.webp"), bg: "#eda443", fill: true, added: "2026-12-28", time: "20–30 分钟", online: "/camel.html", join: c => "/camel.html?room="+encodeURIComponent(c) },
+  { id: "ds", added: "2026-12-28", title: "深海任务", en: "The Crew: Mission Deep Sea", min: 3, max: 5, tag: "合作 · 吃墩", time: "5–20 分钟", blurb: "跟着首家出牌，把关键的一墩送给队友。每个人只能用一次声纳，公开一张手牌。3–5 人可直接开房；双人从独立桌开始。", art: img("/assets/hall/ds-card.webp"), bg: "#12348f", fill: true, online: "/deep-sea.html", join: (c) => "/deep-sea.html?room=" + encodeURIComponent(c.toLowerCase()) },
   { id: "mq", added: "2026-12-28", title: "化妆舞会", en: "Mascarade", min: 4, max: 12, tag: "身份推理 · 吹牛", time: "20–30 分钟", blurb: "面具换来换去，没人说得准自己是谁。说一句「我是国王」，没人反对就拿钱。先攒到 13 枚金币赢，人不够能加电脑。", art: img("/assets/hall/mq-card.webp"), bg: "#e6877f", fill: true, online: "/?game=mq", join: (c) => "/?game=mq&room=" + c.toUpperCase() },
   { id: "mz", added: "2026-12-27", title: "似帽非帽", en: "That's Not a Hat", min: 2, max: 8, tag: "记忆 · 送礼物", time: "10–15 分钟", blurb: "记住礼物，扣过来照箭头送。别人说这是牙刷，你信吗？不信就翻开，谁错谁留下。", art: img("/assets/hall/mz-card.webp"), bg: "#f6b52e", fill: true, online: "/?game=mz", join: (c) => "/?game=mz&room=" + c.toUpperCase() },
   { id: "rose", added: "2026-12-27", title: "血与刃的白蔷薇", en: "Blades & Rose", min: 5, max: 10, tag: "身份 · 暗出", time: "20–40 分钟", blurb: "金币交给谁，谁就发动水晶。暗中送出白蔷薇，别让它和血刃一起翻开。可加电脑。", art: img("/assets/rose/key.webp"), bg: "#191723", fill: true, online: "/?game=rose", join: (c) => "/?game=rose&room=" + c.toUpperCase() },
@@ -128,8 +134,6 @@ export const GAMES: Game[] = [
   { id: "clever", added: "2026-12-26", title: "聪明绝顶", en: "Ganz schön clever", min: 1, max: 4, tag: "掷骰 · 连锁策略", time: "30 分钟", blurb: "六颗骰子，五色连锁。单人、同屏或邀请好友联机，挑战九张计分盘。", art: <img src="/clever/cover.svg" alt="" style={{width:"100%"}} />, bg: "#083c39", fill: true, online: "/clever/station.html", join: (code) => "/clever/table.html?room=" + encodeURIComponent(code.toUpperCase()) },
   { id: "dy", added: "2026-12-27", title: "小动物大眼萌", en: "Collect!", min: 2, max: 5, tag: "凑动物", time: "15 分钟", blurb: "翻一张大眼睛小动物，放到自己那列的左边或右边，再用它的本事叼走、挪动、换掉别人的牌。四张连着、凑齐七种，或者摆出三对就赢一轮，攒够两枚半冠赢下全场。人不够能加电脑，四个人还能两两一队。", art: img("/assets/hall/dy-card.webp"), bg: "#2b3a78", fill: true, online: "/?game=dy", join: (c) => "/?game=dy&room=" + c.toUpperCase() },
   { id: "fn", added: "2026-12-26", title: "方鸟", en: "CuBirds", min: 1, max: 5, tag: "凑鸟群", time: "20 分钟", blurb: "四排栏杆上站满了方方正正的小鸟。把手里同一种鸟放到一排的头或尾，夹在中间的全归你。攒够一群就能收藏，先收齐七种，或者两种各三只就赢。人不够能加电脑，也能一个人对罗宾。", art: img("/assets/hall/fn-card.webp"), bg: "#4fb0ea", fill: true, online: "/?game=fn", join: (c) => "/?game=fn&room=" + c.toUpperCase() },
-  { id: "camel", title: "骆驼大赛", en: "Camel Up", min: 2, max: 10, tag: "竞速 · 预测", blurb: "骆驼叠在一起，上面的搭便车。抢票、使坏，悄悄押谁夺冠、谁垫底。五种玩法任选。", art: img("/assets/hall/camel-card.webp"), bg: "#eda443", fill: true, added: "2026-12-28", time: "20–30 分钟", online: "/camel.html", join: c => "/camel.html?room="+encodeURIComponent(c) },
-  { id: "ds", added: "2026-12-28", title: "深海任务", en: "The Crew: Mission Deep Sea", min: 3, max: 5, tag: "双人进独立桌", time: "5–20 分钟", blurb: "跟着首家出牌，把关键的一墩送给队友。每个人只能用一次声纳，公开一张手牌。双人请点「独立桌」，在封面选择「2 人」。派对支持 3–5 人。", art: img("/assets/hall/ds-card.webp"), bg: "#12348f", fill: true, online: "/deep-sea.html", join: (c) => "/deep-sea.html?room=" + encodeURIComponent(c.toLowerCase()) },
   { id: "tg", added: "2026-12-26", title: "纸牌帮", en: "The Gang", min: 3, max: 10, tag: "合作 · 德州扑克", time: "15–30 分钟", blurb: "一伙人合作的德州扑克。谁也不能说自己的牌，只能靠拿筹码告诉大家自己排第几，拿错了还能从别人手里换。从弱到强全排对，金库就开。有挑战、专家和八种牌局，人不够能加电脑。", art: img("/assets/hall/tg-card.webp"), bg: "#1d4a4e", fill: true, online: "/?game=tg", join: (c) => "/?game=tg&room=" + c.toUpperCase() },
   { id: "bb", added: "2026-12-25", title: "炸弹克星", en: "Bomb Busters", min: 2, max: 5, tag: "合作 · 推理", time: "10–30 分钟", blurb: "大家一起拆弹。自己的线自己看得见，队友的线要靠提示猜，两根一样的才能一起剪，剪到红线就爆炸。66 关，从只有六个数字的训练打起，一路加上红线、装备、约束和小机器人，人不够能加电脑。", art: img("/assets/hall/bb-card.webp"), bg: "#1f6b62", fill: true, online: "/?game=bb", join: (c) => "/?game=bb&room=" + c.toUpperCase() },
   { id: "pq", added: "2026-12-25", title: "动物礼仪师", en: "Petiquette", min: 2, max: 6, tag: "默契 · 找规律", time: "10–15 分钟", blurb: "墙上挂着五张戴帽子的动物肖像，还空着一格。你觉得该挂哪张？没有标准答案，和别人挂得一模一样才得分。也可以大家一起猜一个人的心思。人不够能加电脑。", art: img("/assets/hall/pq-card.webp"), bg: "#234a3d", fill: true, online: "/?game=pq", join: (c) => "/?game=pq&room=" + c.toUpperCase() },
@@ -230,6 +234,7 @@ const store = {
   },
 };
 const recentIds = (): string[] => {
+  const a=getAccount();if(a)return a.recent;if(accountPending())return [];
   try {
     return JSON.parse(store.get("hall:recent") ?? "[]");
   } catch {
@@ -242,10 +247,11 @@ const announceGame = (id: string) => {
   if (!g) return;
   try { sessionStorage.setItem("boot-game", JSON.stringify({ title: g.title, cover: coverSrcAt(coverUrl(id + "-card"), savedCoverRoute()), at: Date.now() })); } catch { /* 没有就用站标 */ }
 };
-const remember = (id: string) => store.set("hall:recent", JSON.stringify([id, ...recentIds().filter((x) => x !== id)].slice(0, 4)));
+const remember=(id:string)=>{if(accountPending())return;if(getAccount()){void accountEdit("profile",{game:id,recent:true}).catch(()=>window.dispatchEvent(new Event("account-save-failed")));return;}store.set("hall:recent",JSON.stringify([id,...recentIds().filter(x=>x!==id)].slice(0,4)));};
 
 const FAV_KEY = "hall:favs";
 const favIds = (): string[] => {
+  const a=getAccount();if(a)return a.favorites;if(accountPending())return [];
   try {
     const v = JSON.parse(store.get(FAV_KEY) ?? "[]");
     return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
@@ -256,6 +262,8 @@ const favIds = (): string[] => {
 const favListeners = new Set<() => void>();
 export function toggleFavorite(id: string) {
   const cur = favIds();
+  if(accountPending()){window.dispatchEvent(new Event("account-save-failed"));return;}
+  if(getAccount()){void accountEdit("profile",{game:id,favorite:!cur.includes(id)}).catch(()=>window.dispatchEvent(new Event("account-save-failed")));return;}
   store.set(FAV_KEY, JSON.stringify(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   favListeners.forEach((f) => f());
 }
@@ -263,8 +271,8 @@ export function useFavorites() {
   const [ids, setIds] = useState(favIds);
   useEffect(() => {
     const f = () => setIds(favIds());
-    favListeners.add(f);
-    return () => { favListeners.delete(f); };
+    favListeners.add(f);const unsub=subscribeAccount(f);f();
+    return()=>{favListeners.delete(f);unsub();};
   }, []);
   return ids;
 }
@@ -285,11 +293,11 @@ function Cover(props: { g: Game; kind: "card" | "wide"; eager?: boolean }) {
 }
 function ImageCover({ g, kind, eager = false }: { g: Game; kind: "card" | "wide"; eager?: boolean }) {
   const id = `${g.id}-${kind}`;
-  const c = useCoverImage(id);
+  const isEager = kind === "wide" || eager;
+  const c = useCoverImage(id, isEager);
   const hasCover = typeof __HALL_COVER_V__ !== "object" || !!__HALL_COVER_V__[id];
   if (!hasCover && g.art) return <>{g.art}</>;
   if (c.failed) return <span className="hall-cover-fallback"><b>{g.title}</b></span>;
-  const isEager = kind === "wide" || eager;
   return (
     <>
       {!c.loaded && <span className="hall-cover-placeholder" aria-hidden="true"><b>{g.title}</b></span>}
@@ -297,7 +305,7 @@ function ImageCover({ g, kind, eager = false }: { g: Game; kind: "card" | "wide"
         ref={c.ref}
         key={`${id}-${c.stage}`}
         className={`hall-cover-img${c.loaded ? " ready" : ""}`}
-        src={coverSrcAt(coverUrl(id), c.stage)}
+        src={c.canLoad ? coverSrcAt(coverUrl(id), c.stage) : undefined}
         alt=""
         decoding="async"
         loading={isEager ? "eager" : "lazy"}
@@ -332,7 +340,7 @@ function Cart({ g, onOpen, small, i = 0, eager = false, solo }: { g: Game; onOpe
         <b>{g.title}</b>
         {!small && (
           <small>
-            {solo && <>{solo === "native" ? "单人玩法" : "可加人机"} · </>}{g.min === g.max ? g.min : `${g.min}–${g.max}`} 人{!solo && <> · {g.tag}</>}
+            {solo && <>{solo === "native" ? "单人玩法" : "可加人机"} · </>}{hallMin(g) === g.max ? g.max : `${hallMin(g)}–${g.max}`} 人{!solo && <> · {g.tag}</>}
           </small>
         )}
       </span>
@@ -490,7 +498,7 @@ function Detail({ g, origin, closing, onClose, publicRooms }: { g: Game; origin?
           {g.en && <small>{g.en}</small>}
         </h2>
         <div className="hall-chips">
-          <span>👥 {g.min === g.max ? g.min : `${g.min}–${g.max}`} 人</span>
+          <span>👥 {hallMin(g) === g.max ? g.max : `${hallMin(g)}–${g.max}`} 人</span>
           <span>{g.tag}</span>
           {g.isBeta && <span>Beta 测试版</span>}
           {g.time && <span>⏱ {g.time}</span>}
@@ -499,13 +507,13 @@ function Detail({ g, origin, closing, onClose, publicRooms }: { g: Game; origin?
         <div className="hall-primary-row">
           <a className="hall-primary" href={g.id==="ds"?"/?party=new&choose=1&want=ds":g.online} onClick={openGame} data-testid={"open-" + g.id}
             aria-busy={czBusy || undefined} aria-disabled={czBusy || undefined}>
-            {czBusy ? "开房中…" : g.id === "ds" ? "派对开房 · 3–5 人" : "开房间"}
+            {czBusy ? "开房中…" : "开房间"}
           </a>
           <button type="button" className={"hall-fav tap" + (fav ? " on" : "")} aria-pressed={fav} aria-label={fav ? "取消收藏" : "收藏"} data-testid={"fav-" + g.id} onClick={() => { haptic("tap"); toggleFavorite(g.id); }}>
             <span aria-hidden="true">{fav ? "★" : "☆"}</span>{fav ? "已收藏" : "收藏"}
           </button>
         </div>
-        {g.id === "ds" && <a className="hall-primary" style={{display:"flex",justifyContent:"center",marginTop:8}} href="/deep-sea.html">独立桌 · 2–5 人</a>}
+        {g.id === "ds" && <a className="hall-ds-alt tap" data-testid="open-ds-standalone" href="/deep-sea.html"><b>独立桌 · 2–5 人</b><small>双人从这里开始 <span aria-hidden="true">›</span></small></a>}
         {czError && <p role="alert" className="hall2-msg">{czError} <a href={g.online}>游戏入口</a></p>}
         {recruiting
           ? <a className="hall-recruit on" href={"/?party=" + recruiting.code + "&invite=1"}><b>有人在等人玩这款 · 加入</b><small>{recruiting.online} 人在房间里</small></a>
@@ -912,7 +920,8 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
 export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const favs = useFavorites();
   const favGames = favs.map((id) => GAMES.find((g) => g.id === id)).filter(Boolean) as Game[];
-  const recent = useMemo(() => recentIds().map((id) => GAMES.find((g) => g.id === id)).filter(Boolean) as Game[], []);
+  const [currentAccount,setCurrentAccount]=useState(getAccount);const [recentList,setRecentList]=useState(recentIds);
+  const recent=useMemo(()=>recentList.map(id=>GAMES.find(g=>g.id===id)).filter(Boolean) as Game[],[recentList]);
   const [nick, setNick] = useState(getNickname);
   const [editing, setEditing] = useState(!getNickname());
   const [draft, setDraft] = useState(getNickname);
@@ -927,11 +936,11 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const latest = UPDATE_NOTICES[0]?.id ?? "";
   const [unread, setUnread] = useState(() => store.get("hall:seen") !== latest);
   const [hapticOn, setHapticOn] = useHapticSetting();
-  useEffect(() => { document.title = "我的 · 再来一局"; }, []);
-  const save = (e: React.FormEvent) => {
+  useEffect(()=>{document.title="我的 · 再来一局";const update=()=>{setCurrentAccount(getAccount());setRecentList(recentIds());setNick(getNickname());setDraft(getNickname());setEditing(!getNickname());};const unsub=subscribeAccount(update);update();return unsub;},[]);
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) return;
-    setNickname(draft);
+    if(getAccount()){try{await accountEdit("profile",{nickname:draft});}catch{window.dispatchEvent(new Event("account-save-failed"));return;}}else setNickname(draft);
     setNick(getNickname());
     setEditing(false);
     setSaved(true);
@@ -941,6 +950,7 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
   return (
     <main className="hall2 me-page" data-testid="me-page">
       <header className="me-head"><h1>我的</h1></header>
+      <AccountCard />
       <section className="me-card" aria-label="我的昵称">
         <span className="me-avatar" aria-hidden="true">{[...(nick || "?")][0]}</span>
         {editing ? (
@@ -965,7 +975,7 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
         return game ? <Cover g={game} kind="card" /> : <span>♟</span>;
       }} />
 
-      {plays.total > 0 && top && (
+      {!currentAccount && plays.total > 0 && top && (
         <details className="personal-history-legacy" data-testid="me-stats">
           <summary>旧版游玩记录 <b>{plays.total} 次</b><span>仅旧口径，不与新档案相加</span></summary>
           <section className="me-stats" aria-label="旧版粗略记录">
