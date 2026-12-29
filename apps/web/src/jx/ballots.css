@@ -1,0 +1,67 @@
+/* 选题/表决只摆当前的一叠票，不拿答题板占屏。短横屏只滚动选项，规则和题头保留。 */
+.jx-poll-zone { flex:1; min-height:0; display:flex; justify-content:center; align-items:center; padding:12px 0 calc(12px + env(safe-area-inset-bottom)); }
+.jx-poll { position:relative; display:flex; flex-direction:column; width:100%; max-width:740px; max-height:100%; min-height:0; border-radius:20px; background:var(--paper); box-shadow:0 5px 0 rgba(43,16,48,.28); overflow:hidden; }
+.jx-poll-head { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:14px 16px 10px; border-bottom:2px dashed #dfcfbe; }
+.jx-poll-head > div { min-width:0; }
+.jx-poll-head small,.jx-claim-info small { display:block; color:var(--soft); font-size:13px; font-weight:700; overflow-wrap:anywhere; }
+.jx-poll-head h2 { margin:3px 0 0; font-size:clamp(21px,3.3vw,32px); line-height:1.15; overflow-wrap:anywhere; }
+.jx-poll-count { flex:none; background:var(--ink); color:#fff; border-radius:20px; padding:5px 10px; font-weight:700; font-size:13px; font-variant-numeric:tabular-nums; }
+.jx-poll-scroll { min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:12px; }
+.jx-poll-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.jx-app .jx-poll-options button { display:flex; text-align:left; align-items:center; gap:8px; min-width:0; min-height:52px; padding:8px 10px; border:2px solid #e5dacd; border-radius:12px; background:#fff; font-size:16px; font-weight:700; line-height:1.32; overflow-wrap:anywhere; box-shadow:0 3px 0 #cfbcaa; transition:transform .09s,box-shadow .09s,background .12s,border-color .12s; }
+.jx-app .jx-poll-options button[aria-pressed=true] { background:#fff0a2; border-color:var(--ink); box-shadow:0 3px 0 var(--ink); }
+.jx-app .jx-poll-options button:active:not(:disabled) { transform:translateY(3px); box-shadow:none; }
+.jx-opt-no { flex:none; width:24px; height:24px; display:grid; place-items:center; background:#ae2743; color:#fff; border-radius:8px; font:700 12px/1 system-ui,sans-serif; }
+.jx-poll-options button:nth-child(3n + 2) .jx-opt-no { background:#087568; }
+.jx-poll-options button:nth-child(3n) .jx-opt-no { background:#7a2b91; }
+.jx-poll-options button[aria-pressed=true] .jx-opt-no { background:var(--ink); color:#fff; }
+.jx-poll-foot { flex:none; display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; padding:9px 15px 12px; border-top:1px solid #dfcfbe; font-size:13px; line-height:1.4; color:var(--soft); }
+.jx-poll-foot strong { color:var(--ink); }
+.jx-app .jx-claim-rule { padding:9px 14px 0; font-size:14px; line-height:1.4; }
+.jx-claim-rule b { color:#9f164b; white-space:nowrap; }
+.jx-claim-list { display:grid; gap:8px; }
+.jx-claim-list li { min-width:0; padding:10px; border-radius:12px; background:#f0e6d7; }
+.jx-claim-info { display:flex; align-items:center; gap:8px; }
+.jx-claim-info .jx-emb { flex:none; font-size:32px; }
+.jx-claim-info div { flex:1; min-width:0; }
+.jx-claim-info strong { display:block; font-size:17px; line-height:1.3; overflow-wrap:anywhere; }
+.jx-claim-info > span,.jx-own-claim { font-size:13px; color:var(--soft); }
+.jx-own-claim { margin-top:6px; }
+.jx-claim-actions { margin-top:8px; }
+.jx-app .jx-claim-actions button { min-height:44px; border-radius:9px; background:#fff; border:2px solid #dfcfbe; font-size:16px; font-weight:700; }
+.jx-app .jx-claim-actions button[aria-pressed=true] { border-color:var(--ink); background:#ffde67; }
+.jx-app .jx-claim-actions button[aria-pressed=true]::before { content:"✓ "; }
+.jx-vote-clock { display:inline-flex; align-items:center; gap:2px; background:var(--paper); border-radius:20px; padding-right:7px; font-size:12px; font-weight:700; }
+.jx-vote-clock .jx-timer { min-width:25px; padding:0 2px 0 6px; background:transparent; }
+.jx-vote-clock .jx-timer.low { color:#a8124f; }
+@media (min-width:700px) {
+  .jx-claim-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .jx-claim-list li:only-child { grid-column:1 / -1; }
+  .jx-poll-scroll { padding:14px 18px; }
+}
+@media (max-width:400px) {
+  .jx-app .jx-poll-options button { font-size:15px; gap:5px; padding:7px; }
+  .jx-opt-no { width:20px; height:22px; }
+}
+@media (max-height:500px) and (min-aspect-ratio:5/4) {
+  .jx-poll-zone { padding:5px 0 calc(7px + env(safe-area-inset-bottom)); }
+  .jx-poll { max-width:900px; border-radius:15px; }
+  .jx-poll-head { padding:5px 12px; }
+  .jx-poll-head > div { display:flex; align-items:baseline; gap:8px; }
+  .jx-poll-head h2 { font-size:20px; }
+  .jx-poll-scroll { padding:7px 10px; }
+  .jx-poll-options { grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; }
+  .jx-app .jx-poll-options button { min-height:45px; gap:5px; padding:5px; font-size:14px; }
+  .jx-opt-no { width:19px; height:21px; }
+  .jx-poll-foot { padding:5px 12px; }
+  .jx-claim-rule { font-size:13px; }
+}
+/* 320–360px 房主顶栏还有「暂离／解散房间」，收紧横向留白，不把动作挤到屏外。 */
+@media (max-width:360px) {
+  .jx-app.jx-game .jx-top { gap:2px; }
+  .jx-app.jx-game .jx-top .jx-chip { padding:0 4px; font-size:12px; }
+  .jx-app.jx-game .jx-status { padding:5px 5px 6px; gap:2px; }
+  .jx-app.jx-game .jx-status b { font-size:16px; }
+  .jx-app.jx-game .jx-vote-clock { padding-right:4px; gap:0; }
+  .jx-app.jx-game .jx-vote-clock .jx-timer { min-width:20px; padding-left:3px; }
+}

@@ -6,6 +6,7 @@ import advancedBank from "../data/topics-advanced.zh.json" with { type: "json" }
 export interface JXTopicCard {
   id: string;
   topics: string[];
+  sourceIds?: string[]; // 十选一时展示过的实体题卡，用于跨局避重
 }
 export const TOPIC_CARDS: JXTopicCard[] = topicBank as JXTopicCard[];
 /** 进阶题：偏门、难撞，看各人脑洞。房主自己选开不开，默认不开 */
@@ -76,6 +77,9 @@ export interface JXState {
   scores: JXRoundScore[][]; // [round-1][seat]
   doneBy: number | null; // 谁先写完（触发本轮结束）
   nextReady?: number[]; // 看完本轮结算、准备下一轮的玩家
+  topicBallot?: boolean;
+  topicVotes?: Record<number, number>; // 选题时只向客户端发送本人的选择
+  manualBallot?: boolean; // 新局人工配对需要表决；不改变旧存档的裁定
   topicMode?: JXTopicMode; // 没有就是标准题
   avoid?: string[]; // 开局时要避开的话题卡（房间出过的 + 在场所有人玩过的）
   swaps?: number[]; // 每人已换话题卡次数
@@ -83,6 +87,7 @@ export interface JXState {
   seq: number[];
 }
 export type JXCommand =
+  | { type: "TOPIC_VOTE"; seat: number; seq: number; index: number; cardId: string }
   | { type: "CHOOSE_TOPIC"; seat: number; seq: number; index: number }
   | { type: "SUBMIT"; seat: number; seq: number; answers: { cell: number; text: string }[] }
   | { type: "CALL"; seat: number; seq: number; cell: number }
@@ -110,7 +115,7 @@ export function normalize(text: string) {
     .toLowerCase()
     .replace(/[\s\p{P}\p{S}]/gu, "");
 }
-function drawCard(s: JXState, avoid: Set<string>) {
+function drawOne(s: JXState, avoid: Set<string>) {
   const mode = s.topicMode ?? "standard";
   let cards = mode === "advanced" ? ADVANCED_CARDS : TOPIC_CARDS;
   if (mode === "mixed") { // 两种题各一半，不按张数比例
@@ -124,13 +129,41 @@ function drawCard(s: JXState, avoid: Set<string>) {
   s.rng = n.rng;
   const card = from[Math.floor(n.value * from.length)];
   s.usedCards.push(card.id);
-  s.card = card;
+  return card;
+}
+function drawCard(s: JXState, avoid: Set<string>) {
+  const first = drawOne(s, avoid);
+  if (!s.topicBallot) { s.card = first; return; }
+  const cards = [first, ...Array.from({length: 3}, () => drawOne(s, avoid))];
+  const options = cards.flatMap(c => c.topics);
+  for (let i = options.length - 1; i > 0; i--) {
+    const roll = next(s.rng); s.rng = roll.rng;
+    const j = Math.floor(roll.value * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  s.card = { id: first.id, sourceIds: cards.map(c => c.id), topics: options.slice(0, 10) };
+  s.topicVotes = {};
+}
+function selectTopic(s: JXState, index: number) {
+  s.topics.push(s.card!.topics[index]); s.card = null;
+  s.topicVotes = undefined; s.pending = {}; s.phase = "WRITE";
+}
+function closeTopicBallot(s: JXState) {
+  const counts = s.card!.topics.map(() => 0);
+  for (const v of Object.values(s.topicVotes ?? {})) counts[v]++;
+  const max = Math.max(...counts), tied = counts.flatMap((n, i) => n === max ? [i] : []);
+  let index = tied[0];
+  if (tied.length > 1) {
+    const tie = next(s.rng); s.rng = tie.rng;
+    index = tied[Math.floor(tie.value * tied.length)];
+  }
+  selectTopic(s, index);
 }
 const avoidMap = new WeakMap<JXState, Set<string>>();
 const avoidOf = (s: JXState) => avoidMap.get(s) ?? new Set(s.avoid ?? []);
 export const SWAPS_PER_PLAYER = 2;
 
-export function createJX(names: string[], opts: { seed: number; avoid?: string[]; topicMode?: JXTopicMode }): JXState {
+export function createJX(names: string[], opts: { seed: number; avoid?: string[]; topicMode?: JXTopicMode; topicBallot?: boolean }): JXState {
   ensure(names.length >= 4 && names.length <= 8, "人数必须为 4–8 人");
   let rng = opts.seed >>> 0;
   const n = next(rng);
@@ -157,6 +190,7 @@ export function createJX(names: string[], opts: { seed: number; avoid?: string[]
     doneBy: null,
     seq: names.map(() => 0),
     avoid: opts.avoid ?? [],
+    manualBallot: true, topicBallot: opts.topicBallot === true,
     topicMode: opts.topicMode ?? "standard",
     swaps: names.map(() => 0),
   };
@@ -182,15 +216,19 @@ function startCalls(s: JXState) {
   s.call = null;
   s.doneBy = null;
 }
-function needsVote(c: JXCall) {
-  return c.claims.some((k) => k.challengedBy.length > 0);
+function needsVote(s: JXState, k: JXClaim) {
+  return !k.auto && (!!s.manualBallot || k.challengedBy.length > 0);
 }
 function voters(s: JXState, k: JXClaim) {
   return s.players.map((_, i) => i).filter((i) => i !== k.seat);
 }
+function allVotesIn(s: JXState, claims: JXClaim[]) {
+  return claims.every(k => voters(s, k).every(v => Object.hasOwn(k.votes, v)));
+}
 function claimValid(s: JXState, k: JXClaim) {
-  if (k.auto || k.challengedBy.length === 0) return true;
+  if (!needsVote(s, k)) return true;
   const yes = Object.values(k.votes).filter(Boolean).length;
+  if (s.manualBallot) return yes * 2 > voters(s, k).length;
   const no = Object.values(k.votes).filter((v) => !v).length;
   return yes >= no; // 平票算撞
 }
@@ -205,7 +243,8 @@ function afterAllDone(s: JXState) {
 function finishReview(s: JXState) {
   const c = s.call!;
   c.awaitConfirm = false;
-  if (needsVote(c)) s.phase = "VOTE";
+  const pending = c.claims.filter(k => needsVote(s, k));
+  if (pending.length && (!s.manualBallot || !allVotesIn(s, pending))) s.phase = "VOTE";
   else resolveCall(s);
 }
 function resolveCall(s: JXState) {
@@ -277,18 +316,25 @@ export function reduceJX(prev: JXState, c: JXCommand): JXState {
   ensure(c.seq === s.seq[c.seat] + 1, "操作序号不连续");
   s.seq[c.seat] = c.seq;
   switch (c.type) {
+    case "TOPIC_VOTE": {
+      ensure(s.phase === "CHOOSE" && s.topicBallot && s.card, "现在不是全员选题时间");
+      ensure(c.cardId === s.card.id, "已换到下一题，请重新选择");
+      ensure(Number.isInteger(c.index) && c.index >= 0 && c.index < s.card.topics.length, "话题无效");
+      (s.topicVotes ??= {})[c.seat] = c.index;
+      if (Object.keys(s.topicVotes).length === s.players.length) closeTopicBallot(s);
+      break;
+    }
     case "CHOOSE_TOPIC": {
       ensure(s.phase === "CHOOSE", "现在不是选话题的时候");
+      ensure(!s.topicBallot, "全员选题由投票决定");
       ensure(c.seat === chooser(s), "这次轮到别人选话题");
       ensure(s.card && Number.isInteger(c.index) && s.card.topics[c.index], "话题无效");
-      s.topics.push(s.card.topics[c.index]);
-      s.card = null;
-      s.pending = {};
-      s.phase = "WRITE";
+      selectTopic(s, c.index);
       break;
     }
     case "REDRAW_TOPIC": {
       ensure(s.phase === "CHOOSE" && s.card, "只有选话题时能换");
+      ensure(!s.topicBallot, "全员选题由投票决定");
       ensure(c.seat === chooser(s), "这次轮到别人选话题");
       s.swaps ??= s.players.map(() => 0);
       ensure(s.swaps[c.seat] < SWAPS_PER_PLAYER, `每人每局只能换 ${SWAPS_PER_PLAYER} 次`);
@@ -381,11 +427,12 @@ export function reduceJX(prev: JXState, c: JXCommand): JXState {
     case "VOTE": {
       ensure(s.phase === "VOTE" && s.call, "现在不是投票时间");
       const k = s.call.claims.find((x) => x.seat === c.target);
-      ensure(k && k.challengedBy.length > 0, "这个认领没有被质疑");
+      ensure(k && needsVote(s, k), "这个认领不需要投票");
+      ensure(typeof c.ok === "boolean", "请投有效票");
       ensure(voters(s, k).includes(c.seat), "你不能给自己的认领投票");
-      k.votes[c.seat] = !!c.ok;
-      const open = s.call.claims.filter((x) => x.challengedBy.length > 0);
-      if (open.every((x) => voters(s, x).every((v) => v in x.votes))) resolveCall(s);
+      k.votes[c.seat] = c.ok;
+      const open = s.call.claims.filter((x) => needsVote(s, x));
+      if (allVotesIn(s, open)) resolveCall(s);
       break;
     }
     case "CONFIRM": {
@@ -445,7 +492,8 @@ function startNextRound(s: JXState) {
 export function timeoutJX(prev: JXState): JXState {
   const s = structuredClone(prev);
   avoidMap.set(s, avoidOf(prev));
-  if (s.phase === "MATCH" && s.call) {
+  if (s.phase === "CHOOSE" && s.topicBallot) closeTopicBallot(s);
+  else if (s.phase === "MATCH" && s.call) {
     if (s.call.awaitConfirm) finishReview(s);
     else {
       for (let i = 0; i < s.players.length; i++) if (i !== s.call.seat && !s.call.done.includes(i)) s.call.done.push(i);
@@ -490,6 +538,8 @@ export function viewForJX(s: JXState, seat: number) {
     chooser: chooser(s),
     topicIndex: s.topicIndex,
     card: s.card,
+    topicBallot: !!s.topicBallot, topicVoted: Object.keys(s.topicVotes ?? {}).length, topicVote: s.topicVotes?.[seat] ?? null,
+    manualBallot: !!s.manualBallot,
     swapsLeft: s.players.map((_, i) => SWAPS_PER_PLAYER - (s.swaps?.[i] ?? 0)),
     topics: s.topics,
     boards,

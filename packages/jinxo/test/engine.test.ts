@@ -56,7 +56,7 @@ describe("JinxO 引擎", () => {
     expect(s.boards[0][1]).toMatchObject({ mark: "circle", star: false });
     expect(s.boards[2][1]!.mark).toBe("circle");
     for (const p of [1, 2, 3]) { s = act(s, p, { type: "CALL", cell: 7 }); passAll([]); }
-    // 座位 0 喊土豆：座位 3 认领马铃薯，没人质疑 → 算撞 JinxO
+    // 座位 0 喊土豆：座位 3 认领马铃薯，没人质疑也必须获足够赞成票才算 JinxO
     s = act(s, 0, { type: "CALL", cell: 3 });
     s = act(s, 3, { type: "CLAIM", cell: 3 });
     passAll([]);
@@ -64,6 +64,9 @@ describe("JinxO 引擎", () => {
     s = act(s, 0, { type: "CONFIRM" });
     expect(s.boards[3][3]!.mark).toBe("open");
     for (const p of [1, 2, 3]) s = act(s, p, { type: "CONFIRM" });
+    expect(s.phase).toBe("VOTE");
+    expect(() => act(s, 3, { type: "VOTE", target: 3, ok: true })).toThrow(/自己/);
+    for (const p of [0, 1, 2]) s = act(s, p, { type: "VOTE", target: 3, ok: p !== 1 });
     expect(s.boards[3][3]).toMatchObject({ mark: "circle", star: true });
     for (const p of [1, 2, 3]) { s = act(s, p, { type: "CALL", cell: 6 }); passAll([]); }
     // 座位 0 喊铅笔：座位 2 认领钢笔，座位 1 质疑 → 投票，1 和 3 投不算，0 投算 → 不算
@@ -103,7 +106,7 @@ describe("JinxO 引擎", () => {
     // 圈 5，星 1，第一行 +3，第一列 +1
     expect(scoreBoard(b)).toEqual({ circles: 5, crosses: 1, stars: 1, bonus: 4, total: 5 + 2 + 4 });
   });
-  it("掉线不卡：对一对超时当作没有，等确认超时直接结算，投票超时按已投的算", () => {
+  it("掉线不卡：复核后必须表决，超时未获过半赞成不算撞", () => {
     let s = createJX(names, { seed: 5 });
     s.firstPlayer = 0; s.active = 0;
     const words = [0, 1, 2, 3].map((p) => [0, 1, 2].map((t) => [0, 1, 2].map((k) => `p${p}t${t}k${k}`)));
@@ -115,8 +118,11 @@ describe("JinxO 引擎", () => {
     expect(s.call?.awaitConfirm).toBe(true);
     expect(s.boards[1][0]!.mark).toBe("open");
     s = timeoutJX(s); // 第二次超时才结束独立质疑期
+    expect(s.phase).toBe("VOTE");
+    s = act(s, 0, { type: "VOTE", target: 1, ok: true });
+    s = timeoutJX(s); // 一人赞成、两人弃权，不是过半
     expect(s.phase).toBe("CALL");
-    expect(s.boards[1][0]).toMatchObject({ mark: "circle", star: true });
+    expect(s.boards[1][0]).toMatchObject({ mark: "open", star: false });
     s = act(s, 1, { type: "CALL", cell: 8 });
     s = act(s, 2, { type: "CLAIM", cell: 8 });
     s = act(s, 3, { type: "CHALLENGE", target: 2 });

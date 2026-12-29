@@ -132,6 +132,14 @@ const step = async (p: Page): Promise<boolean> => {
     hold(false); await p.waitForTimeout(150); return true;
   }
   if (await has(p, ".phase-call .jx-dock >> text=没有能喊的了")) { await press(p, MAIN); return true; }
+  if (await has(p, ".jx-claim-votes")) {
+    const fresh = p.locator(".jx-claim-actions").filter({hasNot:p.locator('[aria-pressed="true"]')}).first();
+    if (await fresh.count()) {
+      await once(p, "24投票"); await fresh.getByRole("button",{name:r()<0.5 ? "算一样" : "不算",exact:true}).click();
+      did.add("投票"); hold(false); return true;
+    }
+    return false;
+  }
   if (await has(p, ".phase-vote .jx-ballot")) { await once(p, "24投票"); if (await press(p, r() < 0.5 ? "text=算一样" : "text=不算")) did.add("投票"); hold(false); return true; }
   if (await has(p, ".phase-match")) {
     if (await has(p, "text=不一样吧") && (!did.has("质疑") || !did.has("投票"))) { await once(p, "23有人认领"); if (await press(p, "text=不一样吧")) did.add("质疑"); hold(false); return true; }

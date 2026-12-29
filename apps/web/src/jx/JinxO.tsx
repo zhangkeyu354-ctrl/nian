@@ -24,7 +24,7 @@ export function JinxO(credentials: { code?: string; token?: string } = {}) {
   const room = useJXRoom(credentials);
   useRoomErrorToast(room.error);
   const s = room.snapshot;
-  useSeenSync("jx", { code: s?.code, seated: s?.mySeat != null, inGame: !!s?.view && s.view.phase !== "FINISHED" }, [s?.view?.card?.id], (ids) => room.act({ type: "SEEN", ids }));
+  useSeenSync("jx", { code: s?.code, seated: s?.mySeat != null, inGame: !!s?.view && s.view.phase !== "FINISHED" }, s?.view?.card?.sourceIds ?? [s?.view?.card?.id], (ids) => room.act({ type: "SEEN", ids }));
   const [name, setName] = useState(() => getNickname() || stored());
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
   const remember = (n: string) => { setName(n); setNickname(n); }; // 全站统一昵称
@@ -96,7 +96,9 @@ function Lobby({ room, s }: { room: Room; s: JXSnapshot }) {
         {host && <HostKickList players={s.players} me={me.id} onKick={(id) => room.act({ type: "KICK", target: s.players.findIndex((p) => p.id === id) })} />}
       </section>
       <section className="jx-panel">
-        <TopicPicker value={s.settings.topics} locked={!host} disabled={room.pending} onChange={(topics) => { cue("pick"); void room.act({ type: "SET_SETTINGS", count: s.settings.count, topics }); }} />
+        <TopicPicker value={s.settings.topics} ballot={s.settings.topicBallot} locked={!host} disabled={room.pending}
+          onChange={(topics) => { cue("pick"); void room.act({ type: "SET_SETTINGS", count: s.settings.count, topics }); }}
+          onBallotChange={(topicBallot) => { cue("pick"); void room.act({ type: "SET_SETTINGS", count: s.settings.count, topicBallot }); }} />
       </section>
       <Rules />
       <div className="jx-dock">

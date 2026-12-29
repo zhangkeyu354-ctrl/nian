@@ -42,7 +42,7 @@ function fixture(f: (dir: string) => void) {
   try { f(dir); } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 for (const mode of ["standard", "advanced", "mixed"] as const) for (const party of [false, true]) {
-  it(`45秒最后1毫秒认领、20秒独立质疑、30秒投票及重连：${mode} ${party ? "派对" : "独立桌"}`, () => fixture(dir => {
+  it(`45秒最后1毫秒认领、20秒独立质疑、20秒投票及重连：${mode} ${party ? "派对" : "独立桌"}`, () => fixture(dir => {
     const { get, act, at, reload, tokens } = setup(dir, 4, mode, party);
     let room = get(), caller = room.file.state!.active, claimant = (caller + 1) % 4, watcher = (caller + 2) % 4, voter = (caller + 3) % 4;
     const board = () => get().file.state!.boards;
@@ -144,6 +144,7 @@ it("9格恶意手速配对旧逻辑39分，新窗口可逐项质疑，实际0分
   expect(falseClaims).toBe(9);
   // 用同样8人同样9次恶意配对，模拟旧 timeout 的连跳两阶段：没有给任何人质疑机会。
   const old = setup(join(dir, "old"), 8, "advanced"), oldRoom = old.get(), oldThief = (oldRoom.file.state!.active + 7) % 8;
+  delete oldRoom.file.state!.manualBallot; // 历史存档仍用原判法作对照
   for (let i = 0; i < 9; i++) {
     const state = oldRoom.file.state!, caller = state.active, cell = caller === oldThief ? 7 : state.boards[caller].findIndex(x => x?.mark === "open");
     old.act(caller, { type: "CALL", cell });
@@ -174,4 +175,17 @@ it("点击时的喊词标识拒绝跨局面迟到的认领，正确新喊词仍�
   expect(room.file.state!.call!.claims).toHaveLength(0);
   act(claimant, { type: "CLAIM", cell: 2 }, deadline + 2, freshKey);
   expect(room.file.state!.call!.claims).toHaveLength(1);
+}));
+
+it("全部人已在质疑期明确投了不算，仍保留完整质疑窗口，之后不重复等第二次表决",()=>fixture(dir=>{
+  const {get,act,at}=setup(dir,4,"standard"), r=get(), caller=r.file.state!.active, claimant=(caller+1)%4;
+  act(caller,{type:"CALL",cell:0});
+  act(claimant,{type:"CLAIM",cell:0});
+  for (let i=0;i<4;i++) if (i!==caller && i!==claimant) act(i,{type:"CLAIM",cell:null});
+  const deadline=r.file.deadline!;
+  for (let i=0;i<4;i++) if (i!==claimant) act(i,{type:"CHALLENGE",target:claimant});
+  expect(r.file.state!.call?.awaitConfirm).toBe(true);
+  expect(r.file.deadline).toBe(deadline); at(deadline); r.tick(deadline);
+  expect(r.file.state!.phase).toBe("CALL");
+  expect(r.file.state!.boards[claimant][0]?.mark).toBe("open");
 }));

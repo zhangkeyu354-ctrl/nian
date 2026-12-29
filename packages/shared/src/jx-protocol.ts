@@ -10,13 +10,14 @@ export interface JXSettings {
   count: number;
   /** 题目：标准、混合、进阶；旧房间没有这项，按标准 */
   topics?: JXTopicMode;
+  topicBallot?: boolean;
 }
 type Payload<T> = T extends unknown ? Omit<T, "seat" | "seq"> : never;
 export type JXAction =
   | Payload<JXCommand>
   | { type: "READY" }
   | { type: "SEEN"; ids: string[] }
-  | { type: "SET_SETTINGS"; count: number; topics?: JXTopicMode }
+  | { type: "SET_SETTINGS"; count: number; topics?: JXTopicMode; topicBallot?: boolean }
   | { type: "START"; seed?: number }
   | { type: "SWAP_SEAT"; target: number }
   | { type: "LEAVE" }
