@@ -41,8 +41,8 @@ export class Bot {
     b.token = a.token; b.s = a.snapshot;
     return b;
   }
-  async act(action: object) {
-    const a = await this.socket.emitWithAck(E.action, { code: this.code, token: this.token, version: this.s!.version, seq: this.s!.nextSeq, action });
+  async act(action: object, callKey?: string) {
+    const a = await this.socket.emitWithAck(E.action, { code: this.code, token: this.token, version: this.s!.version, seq: this.s!.nextSeq, ...(callKey !== undefined ? { callKey } : {}), action });
     if (a.snapshot) this.s = a.snapshot;
     return a;
   }
@@ -67,7 +67,7 @@ export class Bot {
     if (!c) return;
     this.busy = true;
     await new Promise((r) => setTimeout(r, 60 + this.r() * 200));
-    if (!this.hold) await this.act(c);
+    if (!this.hold) await this.act(c, v.call && ["CLAIM", "CHALLENGE", "CONFIRM", "VOTE"].includes((c as {type?: string}).type ?? "") ? v.round + ":" + v.calledTexts.length : undefined);
     this.busy = false;
     if (!this.hold) setTimeout(() => void this.think(), 30);
   }
