@@ -63,7 +63,8 @@ export function think(v: View, me: number, r: Rnd): Move | null {
     s += (gap(v, n) - gap(v, mine)) * 2.5 + (mine === v.goal ? 12 : 0); if (!best || s > best.s) best = { m: { type: "PLAY", c, ...x }, s };
   }
   if (v.did) return best && best.s > 1 ? best.m : { type: "END" };
-  const drawn = (gap(v, n) - gap(v, n + 1)) * 2.5 + (n + 1 === v.goal ? 12 : 0) + 1.5; if (best && (v.must[me] || best.s > drawn)) return best.m; return { type: "DRAW" };
+  const lively = n < v.goal - 1 && !v.called[me] && r(100) < 45 ? 6 : 0; // 光摸牌不热闹，时不时扔一张
+  const drawn = (gap(v, n) - gap(v, n + 1)) * 2.5 + (n + 1 === v.goal ? 12 : 0) + 1.5; if (best && (v.must[me] || best.s + lively > drawn)) return best.m; return { type: "DRAW" };
 }
 /** 电脑想的办法万一行不通，换一个保底的走法；倒计时到点也用它 */
 export function safe(s: State, v: View, me: number): Move | null {
