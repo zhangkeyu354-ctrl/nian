@@ -138,9 +138,12 @@ const DO: Record<string, (s: State, w: number, t: number, n: number, p: Play | u
   spy: (s, w) => { const c = s.traps.flatMap((x, i) => { const d = i === w ? undefined : x.find(y => !y.up); return d ? [d.c] : []; }); if (c.length) tell(s, w, "偷看到的陷阱", c); },
   giveall: (s, w, t) => { const h = s.hands[w].splice(0); s.hands[t].push(...h); say(s, { k: "gift", w, t, n: h.length }); },
   goal: (s, w, _t, _n, p) => { s.goal = p?.v || 10; say(s, { k: "goal", by: w, n: s.goal }); },
+  // 还没有上一张行动牌可照抄，就什么也不发生
+  again: () => {},
   win: (s, w) => finish(s, w),
 };
-function finish(s: State, w: number) { s.win = w; s.ask = null; s.q = []; say(s, { k: "win", w }); }
+function finish(s: State, w: number) { for (const o of s.q) if (o[0] === "end") { const p = playOf(s, o[1]); if (p && p.c >= 0 && p.home !== "none") s.heap.push(p.c, ...p.extra); } else if (o[0] === "spring") s.heap.push(o[1]);
+  s.win = w; s.ask = null; s.q = []; say(s, { k: "win", w }); }
 function askDrop(s: State, need: Record<number, number>, g: Record<number, number> = {}) {
   for (const k of Object.keys(need)) { const w = +k; if (need[w] >= size(s, w)) { toss(s, w, [...s.hands[w]], g[w] ?? -1); delete need[w]; } }
   if (!Object.keys(need).length) return;
@@ -192,8 +195,8 @@ function load(s: State, p: Play, hits = def(p.d).fx?.(ctx(s, p)) ?? []) {
 
 // ───── 谁能反击 ─────
 export function answers(s: State, i: number, p: Play): number[] {
-  if (p.off) return []; const opp = p.by !== i, D = def(p.c), name = D.id, A = p.kind === "action", T = p.kind === "trap", K = p.kind === "counter", H = p.hits;
-  if (p.kind === "call") return opp ? s.traps[i].filter(t => t.c === id["BASE-004"]).map(t => t.c) : [];
+  if (p.off) return []; const opp = p.by !== i; if (p.kind === "call") return opp ? s.traps[i].filter(t => t.c === id["BASE-004"]).map(t => t.c) : [];
+  const D = def(p.c), name = D.id, A = p.kind === "action", T = p.kind === "trap", K = p.kind === "counter", H = p.hits;
   if (D.game || D.hard) return [];
   const on = H.some(h => h.w === i), stolen = H.some(h => h.k === "steal" && h.w === i && h.t !== i), dropped = H.some(h => h.k === "drop" && h.w === i), drawn = H.some(h => h.k === "draw" && h.w === i), solo = H.length > 0 && H.every(h => h.w === i), under = p.over === null ? undefined : playOf(s, p.over);
   const ok = (c: number): boolean => {
