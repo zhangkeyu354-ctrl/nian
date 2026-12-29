@@ -7,3 +7,9 @@
 .jx-mode .jx-mode-row button.jx-mode-pick.jx-mode-pick.jx-mode-pick { font: inherit; font-size: 16px; font-weight: 700; min-height: 44px; min-width: 0; margin: 0; padding: 0 6px; border: 0; border-radius: 11px; background: transparent; color: #2b1030; box-shadow: none; cursor: pointer; }
 .jx-mode .jx-mode-row button.jx-mode-pick.jx-mode-pick.jx-mode-pick[aria-checked="true"] { background: #ffd23f; box-shadow: 0 2px 0 rgba(43, 16, 48, 0.22); }
 .jx-mode .jx-mode-row button.jx-mode-pick:focus-visible { outline: 3px solid #2b1030; outline-offset: 1px; }
+
+.jx-settings { display: grid; gap: 14px; }
+.jx-settings .jx-mode + .jx-mode { border-top: 1px solid #dfcfbe; padding-top: 12px; }
+.jx-mode .jx-mode-pair { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.jx-mode .jx-mode-note { font-size: 13px; line-height: 1.5; color: #6b5565; margin: 8px 0 0; }
+.jx-party-settings { margin: 10px 0; padding: 14px; border-radius: 15px; background: #fffaf0; color-scheme: light; }

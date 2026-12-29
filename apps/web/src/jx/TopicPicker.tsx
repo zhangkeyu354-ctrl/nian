@@ -8,10 +8,14 @@ const MODES: { id: JXTopicMode; name: string; note: string }[] = [
   { id: "advanced", name: "进阶", note: "题目偏门，难撞，看大家的脑洞" },
 ];
 
-export function TopicPicker({ value = "standard", locked, disabled, onChange }: { value?: JXTopicMode; locked?: boolean; disabled?: boolean; onChange?: (m: JXTopicMode) => void }) {
+type Props = {
+  value?: JXTopicMode; ballot?: boolean; locked?: boolean; disabled?: boolean;
+  onChange?: (m: JXTopicMode) => void; onBallotChange?: (enabled: boolean) => void;
+};
+export function TopicPicker({ value = "standard", ballot = false, locked, disabled, onChange, onBallotChange }: Props) {
   const now = MODES.find((m) => m.id === value) ?? MODES[0];
   return (
-    <div className="jx-mode">
+    <div className="jx-settings"><div className="jx-mode">
       <div className="jx-mode-head"><b>题目{locked ? "：" + now.name : ""}</b><small aria-live="polite">{now.note}</small></div>
       {!locked && (
         <div className="jx-mode-row" role="radiogroup" aria-label="题目">
@@ -19,5 +23,12 @@ export function TopicPicker({ value = "standard", locked, disabled, onChange }: 
         </div>
       )}
     </div>
+    <div className="jx-mode">
+      <div className="jx-mode-head"><b>选题方式{locked ? "：" + (ballot ? "全员投票" : "轮流选题") : ""}</b></div>
+      {!locked && <div className="jx-mode-row jx-mode-pair" role="radiogroup" aria-label="选题方式">
+        {[false, true].map((on) => <button key={String(on)} type="button" role="radio" aria-checked={ballot === on} className="jx-mode-pick" disabled={disabled} onClick={() => ballot !== on && onBallotChange?.(on)}>{on ? "全员投票" : "轮流选题"}</button>)}
+      </div>}
+      <p className="jx-mode-note" aria-live="polite">{ballot ? "每次出 10 个话题，每人投 1 票；票最多的话题入选。" : "每次出 3 个话题，由一名玩家挑选，轮流坐庄。"}</p>
+    </div></div>
   );
 }

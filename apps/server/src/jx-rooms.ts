@@ -33,10 +33,11 @@ export interface JXRoomOptions { allowFixedSeed?: boolean; clock?: () => number 
 function ensure(value: unknown, message: string): asserts value {
   if (!value) throw Error(message);
 }
-export const JX_MATCH_MS = 45_000, JX_CONFIRM_MS = 20_000, JX_VOTE_MS = 30_000, JX_NEXT_MS = 60_000;
+export const JX_MATCH_MS = 45_000, JX_CONFIRM_MS = 20_000, JX_VOTE_MS = 20_000, JX_NEXT_MS = 60_000;
 const codePattern = /^[A-HJ-NP-Z2-9]{4}$/;
+export const JX_TOPIC_VOTE_MS = 40_000;
 const gameFields: Record<string, string[]> = {
-  CHOOSE_TOPIC: ["index"],
+  CHOOSE_TOPIC: ["index"], TOPIC_VOTE: ["index", "cardId"],
   SUBMIT: ["answers"],
   CALL: ["cell"],
   PASS_CALL: [],
@@ -49,7 +50,7 @@ const gameFields: Record<string, string[]> = {
 };
 const fields: Record<string, string[]> = {
   ...gameFields,
-  READY: [], SEEN: ["ids"], SET_SETTINGS: ["count", "topics"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
+  READY: [], SEEN: ["ids"], SET_SETTINGS: ["count", "topics", "topicBallot"], START: ["seed"], SWAP_SEAT: ["target"], LEAVE: [], KICK: ["target"], REMATCH: [],
 };
 function objectKeys(value: unknown, allowed: string[]) {
   ensure(value && typeof value === "object" && !Array.isArray(value), "请求格式不正确");
@@ -123,7 +124,7 @@ export class JXRoom {
       ensure(state?.call && callKey === state.round + ":" + state.calledTexts.length, "这次喊词已经结束，请同步状态");
     }
     // 不依赖每秒 tick 的调度误差：截止时刻起，旧阶段的配对/质疑/确认/投票一律拒绝。
-    if (this.file.deadline != null && ["CLAIM", "CHALLENGE", "CONFIRM", "VOTE"].includes(c.type)) {
+    if (this.file.deadline != null && ["TOPIC_VOTE", "CLAIM", "CHALLENGE", "CONFIRM", "VOTE"].includes(c.type)) {
       ensure(now < this.file.deadline, "本阶段时间已到，请等待下一阶段");
     }
     const seat = this.file.players.findIndex((p) => p.id === me.id);
@@ -151,7 +152,9 @@ export class JXRoom {
             ensure(Number.isInteger(n) && n >= 4 && n <= 8 && n >= this.file.players.length, "人数必须为 4–8 且不少于已入座人数");
             const topics = c.topics ?? this.file.settings.topics ?? "standard";
             ensure(isTopicMode(topics), "没有这种题目");
-            this.file.settings = { count: n, topics };
+            ensure(c.topicBallot === undefined || typeof c.topicBallot === "boolean", "选题方式无效");
+            const ballot = c.topicBallot ?? this.file.settings.topicBallot;
+            this.file.settings = { count: n, topics, ...(ballot ? { topicBallot: true } : {}) };
             break;
           }
           case "READY":
@@ -166,7 +169,7 @@ export class JXRoom {
           case "START": {
             ensure(this.file.players.length === this.file.settings.count && this.file.players.every((p) => p.ready), "人数未满或有人尚未准备");
             ensure(c.seed === undefined || this.options.allowFixedSeed, "生产房间不能指定种子");
-            this.file.state = createJX(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), topicMode: this.file.settings.topics, avoid: [...(this.file.usedCards ?? []), ...seenBy(this.file, this.file.players.map((p) => p.id))] });
+            this.file.state = createJX(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), topicMode: this.file.settings.topics, topicBallot: this.file.settings.topicBallot, avoid: [...(this.file.usedCards ?? []), ...seenBy(this.file, this.file.players.map((p) => p.id))] });
             this.remember();
             break;
           }
@@ -198,10 +201,10 @@ export class JXRoom {
     const st = this.file.state;
     if (st?.phase !== "FINISHED") this.showUntil = 0;
     else this.showUntil ||= now + finishMs(st.lastCall?.outcome);
-    const key = st && (st.phase === "MATCH" || st.phase === "VOTE" || (st.phase === "ROUND_END" && (st.nextReady?.length ?? 0) > 0)) ? `${st.round}:${st.history.length}:${st.phase}:${st.call?.awaitConfirm ? 1 : 0}` : "";
+    const key = st?.phase === "CHOOSE" && st.topicBallot ? "topic:" + st.card!.id : st && (st.phase === "MATCH" || st.phase === "VOTE" || (st.phase === "ROUND_END" && (st.nextReady?.length ?? 0) > 0)) ? `${st.round}:${st.history.length}:${st.phase}:${st.call?.awaitConfirm ? 1 : 0}` : "";
     if (key === (this.file.deadlineKey ?? "")) return;
     this.file.deadlineKey = key;
-    this.file.deadline = key ? now + (st!.phase === "ROUND_END" ? JX_NEXT_MS : st!.phase === "VOTE" ? JX_VOTE_MS : st!.call?.awaitConfirm ? JX_CONFIRM_MS : JX_MATCH_MS) : null;
+    this.file.deadline = key ? now + (st!.phase === "CHOOSE" ? JX_TOPIC_VOTE_MS : st!.phase === "ROUND_END" ? JX_NEXT_MS : st!.phase === "VOTE" ? (st!.manualBallot ? JX_VOTE_MS : 30_000) : st!.call?.awaitConfirm ? JX_CONFIRM_MS : JX_MATCH_MS) : null;
   }
   tick(now = this.options.clock?.() ?? Date.now()) {
     if (!this.file.deadline || now < this.file.deadline || !this.file.state) return false;

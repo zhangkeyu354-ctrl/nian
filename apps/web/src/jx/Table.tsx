@@ -9,6 +9,7 @@ import { CALL_SHOW } from "../../../../packages/jinxo/src/show.ts";
 import { Boom, Emblem, Scene, Ufo } from "./Art.tsx";
 import { Board, FRAME, Countdown, MiniBoard, Sheet, boardSize, calm, fitText, listed, rectOf, toss, useBox, useCellGesture, type Cell, type NameOf, type Room, type View } from "./parts.tsx";
 import { Final, RoundEnd } from "./Result.tsx";
+import { TopicBallot, ClaimVotes } from "./Ballots.tsx";
 import { RulesText } from "./rules.tsx";
 import { buzz, cue } from "./sfx.ts";
 
@@ -64,7 +65,7 @@ export function Game({ room, s, v }: { room: Room; s: JXSnapshot; v: View }) {
   const [panel, setPanel] = useState<null | "rules" | { seat: number }>(null);
   const kb = useKeyboard();
   const ended = !show && (v.phase === "ROUND_END" || v.phase === "FINISHED");
-  const myTurn = !show && ((v.phase === "CHOOSE" && v.chooser === me) || (v.phase === "CALL" && v.active === me));
+  const myTurn = !show && ((v.phase === "CHOOSE" && (v.topicBallot ? v.topicVote == null : v.chooser === me)) || (v.phase === "CALL" && v.active === me));
   const { turnFlash } = useTurnAlert(myTurn, { bannerRef: top, sound: false });
   useEffect(() => { if (myTurn) { cue("turn"); buzz([20, 50, 20]); } }, [myTurn]);
   useEffect(() => { fx.current = canvas.current && new Fx(canvas.current); return () => fx.current?.stop(); }, []);
@@ -82,25 +83,28 @@ export function Game({ room, s, v }: { room: Room; s: JXSnapshot; v: View }) {
   const past = v.scores.slice(0, v.round - 1), score = v.players.map((_, i) => past.reduce((a, r) => a + r[i].total, 0) + scoreBoard(boards[i]).total);
   const wide = box.w > box.h * 1.05 && box.w >= 560, typing = !wide && (kb > 0 || (box.h > 0 && box.h < 470 && v.phase === "WRITE"));
   const phase = show ? "show" : v.phase === "FINISHED" ? "round_end" : v.phase.toLowerCase();
+  const ballot = !show && ((v.phase === "CHOOSE" && v.topicBallot) || (v.phase === "VOTE" && v.manualBallot));
+  const voteNeeded = v.phase === "VOTE" && (!v.manualBallot || v.call?.claims.some(k => !k.auto && k.seat !== me && !(me in k.votes)));
   const common = { room, v, me, name, wide, boards, root };
   return (
     <main ref={root} data-round={v.round} className={`jx-app jx-game phase-${phase}${wide ? " wide" : ""}${typing ? " typing" : ""}${box.h < (wide ? 600 : 700) ? " low" : ""}${wide && box.h < 350 ? " tiny" : ""}${typing && box.h - kb < 280 ? " tight" : ""}`} style={{ "--kb": kb + "px" } as CSSProperties}>
       <Scene round={v.round} wide={wide} />
       <header ref={top} className={"jx-top" + (turnFlash ? " feel-turn-flash" : "")}>
         <a className="jx-chip" href="/">‹ 大厅</a>
-        <div className="jx-status"><b>第 {v.round} 轮</b><span>{show ? "对一对" : phaseName[v.phase]}</span></div>
-        <Countdown deadline={show ? null : s.deadline} offset={room.offset.current} urgent={(v.phase === "MATCH" && !!v.call && (v.call.awaitConfirm ? !v.call.reviewed?.includes(me) : v.call.seat !== me && !v.call.done.includes(me))) || v.phase === "VOTE"} />
+        <div className="jx-status"><b>第 {v.round} 轮</b><span>{show ? "对一对" : ballot ? (v.phase === "CHOOSE" ? "全员选题" : "认领表决") : phaseName[v.phase]}</span></div>
+        {!show && s.deadline != null && <span className={ballot ? "jx-vote-clock" : undefined}><Countdown deadline={s.deadline} offset={room.offset.current} urgent={(v.phase === "MATCH" && !!v.call && (v.call.awaitConfirm ? !v.call.reviewed?.includes(me) : v.call.seat !== me && !v.call.done.includes(me))) || voteNeeded || (ballot && v.phase === "CHOOSE" && v.topicVote == null)} />{ballot && <span aria-hidden="true">秒</span>}</span>}
         <button type="button" className="jx-chip" onClick={() => setPanel("rules")}>菜单</button>
       </header>
       {!ended && <Seats s={s} v={v} me={me} name={name} boards={boards} score={score} show={show} onPeek={(seat) => { cue("page"); setPanel({ seat }); }} />}
       {show ? <Reveal {...common} show={show} skip={skip} />
-        : v.phase === "CHOOSE" ? <Choose {...common} />
+        : v.phase === "CHOOSE" ? (v.topicBallot ? <TopicBallot room={room} v={v} /> : <Choose {...common} />)
+        : v.phase === "VOTE" && v.manualBallot ? <ClaimVotes room={room} v={v} me={me} />
         : v.phase === "WRITE" ? <Write key={v.round + ":" + v.topicIndex} {...common} code={s.code} typing={typing} />
         : ended ? <RoundEnd {...common} fx={fx} last={v.phase === "FINISHED"} onPodium={() => setPodium(true)} />
         : <Reveal {...common} show={null} skip={skip} />}
       <canvas ref={canvas} className="jx-fx" aria-hidden="true" />
       <RoundCard v={v} name={name} me={me} />
-      {panel === "rules" && <Sheet title="怎么玩" onClose={() => setPanel(null)}><SoundButton /><RulesText /></Sheet>}
+      {panel === "rules" && <Sheet title="怎么玩" onClose={() => setPanel(null)}><SoundButton /><RulesText manualBallot={v.manualBallot} /></Sheet>}
       {panel && panel !== "rules" && <Peek v={v} seat={panel.seat} boards={boards} name={name} onClose={() => setPanel(null)} w={box.w} h={box.h} score={score[panel.seat]} />}
     </main>
   );
@@ -131,14 +135,14 @@ function RoundCard({ v, name, me }: { v: View; name: NameOf; me: number }) {
     return () => clearTimeout(t);
   }, [v.round, v.phase]);
   if (!on || v.phase !== "CHOOSE") return null;
-  return <div className="jx-roundcard" role="status"><div><b>第 {v.round} 轮</b><span>{v.firstPlayer === me ? "你" : name(v.firstPlayer)}先选话题、先喊</span></div></div>;
+  return <div className="jx-roundcard" role="status"><div><b>第 {v.round} 轮</b><span>{v.topicBallot ? "全员选题，" : ""}{v.firstPlayer === me ? "你" : name(v.firstPlayer)}{v.topicBallot ? "先喊" : "先选话题、先喊"}</span></div></div>;
 }
 
 /* ---------- 座位 ---------- */
 /** 人多时座位窄，长名字缩小、最多三行，不截断 */
 export const nameSize = (text: string, n: number) => { const u = [...text].reduce((a, c) => a + (c.charCodeAt(0) < 0x2e80 ? 0.62 : 1), 0); return n >= 7 ? (u <= 3 ? 12 : u <= 9 ? 11 : 9.5) : u <= 9 ? 12 : 10.5; };
 function Seats({ s, v, me, name, boards, score, show, onPeek }: { s: JXSnapshot; v: View; me: number; name: NameOf; boards: View["boards"]; score: number[]; show: Show | null; onPeek: (i: number) => void }) {
-  const call = show?.call ?? v.call, turn = show ? show.call.seat : v.phase === "CHOOSE" ? v.chooser : v.phase === "WRITE" ? -1 : v.call ? v.call.seat : v.active;
+  const call = show?.call ?? v.call, turn = show ? show.call.seat : v.phase === "CHOOSE" ? (v.topicBallot ? -1 : v.chooser) : v.phase === "WRITE" ? -1 : v.call ? v.call.seat : v.active;
   return (
     <ul className={"jx-seats n" + v.players.length}>
       {v.players.map((_, i) => {
@@ -367,7 +371,7 @@ function Reveal({ room, v, me, name, wide, boards, root, show, skip }: P & { sho
               <div className="jx-saying"><Emblem i={v.call.seat} /><div className={"jx-shout t" + (v.boards[v.call.seat][v.call.cell]?.topic ?? 0)}><small>{nm(v.call.seat)}喊</small><Word text={v.call.text} /></div></div>
               <Claims v={v} me={me} name={nm} room={room} word={word} />
               {canClaim && !answered && pick === null && <p className="jx-tip">写了一样的意思？点自己板上那一格</p>}
-              {v.call.awaitConfirm ? <p className="jx-tip">质疑时间 · {claims} 项已锁定{claims > 3 ? "（可滑动查看）" : ""}</p> : mine?.auto && v.phase !== "VOTE" && <p className="jx-tip">你也写了，自动算上</p>}
+              {v.call.awaitConfirm ? <p className="jx-tip">{v.manualBallot ? "看完后投票" : "质疑时间"} · {claims} 项已锁定{claims > 3 ? "（可滑动查看）" : ""}</p> : mine?.auto && v.phase !== "VOTE" && <p className="jx-tip">你也写了，自动算上</p>}
             </div>
           ) : (
             <div className={"jx-call idle" + (myTurn ? " mine" : "")}>
@@ -398,8 +402,8 @@ function Claims({ v, me, name, room, word }: { v: View; me: number; name: NameOf
         return (
           <li key={k.seat} className={hot ? "hot" : ""}>
             <Emblem i={k.seat} /><span>{name(k.seat)}写的「{word(k.seat, k.cell)}」</span>
-            {v.phase === "VOTE" && hot ? <em>算 {yes}，不算 {no}</em> : hot ? <em>有人质疑</em> : null}
-            {k.seat !== me && v.phase === "MATCH" && !hot && <button type="button" className="jx-quiet" disabled={room.pending} onClick={() => void room.act({ type: "CHALLENGE", target: k.seat })}>不一样吧</button>}
+            {v.phase === "VOTE" && hot ? <em>算 {yes}，不算 {no}</em> : hot ? <em>{v.manualBallot && k.votes[me] === false ? "你已投不算" : "有人质疑"}</em> : null}
+            {k.seat !== me && v.phase === "MATCH" && (v.manualBallot ? !(me in k.votes) : !hot) && <button type="button" className="jx-quiet" disabled={room.pending} onClick={() => void room.act({ type: "CHALLENGE", target: k.seat })}>不一样吧</button>}
           </li>
         );
       })}

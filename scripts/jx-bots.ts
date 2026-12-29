@@ -52,7 +52,8 @@ export class Bot {
     if (!v || me == null || this.busy || this.hold) return;
     let c: object | null = null;
     const open = v.boards[me].map((x, i) => (x && x.mark === "open" ? i : -1)).filter((i) => i >= 0);
-    if (v.phase === "CHOOSE" && v.chooser === me) c = { type: "CHOOSE_TOPIC", index: Math.floor(this.r() * 3) };
+    if (v.phase === "CHOOSE" && v.topicBallot && v.topicVote == null && v.card) c = { type:"TOPIC_VOTE", cardId:v.card.id, index:Math.floor(this.r()*v.card.topics.length) };
+    else if (v.phase === "CHOOSE" && !v.topicBallot && v.chooser === me) c = { type: "CHOOSE_TOPIC", index: Math.floor(this.r() * 3) };
     else if (v.phase === "WRITE" && !v.submitted.includes(me)) {
       const free = v.boards[me].map((x, i) => (x ? -1 : i)).filter((i) => i >= 0).sort(() => this.r() - 0.5);
       c = { type: "SUBMIT", answers: pick3(v.topicIndex, this.r).map((text, k) => ({ cell: free[k], text })) };
@@ -61,7 +62,7 @@ export class Bot {
       if (v.call.awaitConfirm) c = !v.call.reviewed?.includes(me) ? { type: "CONFIRM" } : null;
       else if (v.call.seat !== me && !v.call.done.includes(me)) c = { type: "CLAIM", cell: this.r() < 0.12 && open.length ? open[0] : null };
     } else if (v.phase === "VOTE" && v.call) {
-      const k = v.call.claims.find((x) => x.challengedBy.length && x.seat !== me && !(me in x.votes));
+      const k = v.call.claims.find((x) => !x.auto && (v.manualBallot || x.challengedBy.length) && x.seat !== me && !(me in x.votes));
       if (k) c = { type: "VOTE", target: k.seat, ok: this.r() < 0.5 };
     } else if (v.phase === "ROUND_END" && !v.nextReady.includes(me)) c = { type: "NEXT_ROUND" };
     if (!c) return;
