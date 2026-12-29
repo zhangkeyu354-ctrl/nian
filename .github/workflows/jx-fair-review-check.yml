@@ -36,6 +36,7 @@ jobs:
       - run: |
           PORT=3000 npm run server > /tmp/jx-server.log 2>&1 &
           for i in $(seq 1 90); do if curl -fsS http://127.0.0.1:3000 >/dev/null; then break; fi; sleep 1; done
+          SHOTS=/tmp/jx-edge npx tsx scripts/verify-jx-fair-browser.ts
           N=4 SHOTS=/tmp/jx-4 MS=300000 npm run verify:jx-browsers
           N=6 PARTY=1 SHOTS=/tmp/jx-party MS=360000 npm run verify:jx-browsers
       - uses: actions/upload-artifact@v4
@@ -45,5 +46,6 @@ jobs:
           path: |
             /tmp/jx-4
             /tmp/jx-party
+            /tmp/jx-edge
             /tmp/jx-server.log
           retention-days: 7
