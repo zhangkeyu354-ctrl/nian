@@ -2,6 +2,10 @@ name: JinxO fair review pre-merge
 on:
   push:
     branches: [dot/jinxo-fair-challenge-20261229]
+    paths: [".github/workflows/jx-fair-review-check.yml"]
+concurrency:
+  group: jx-fair-review-pre-merge
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
