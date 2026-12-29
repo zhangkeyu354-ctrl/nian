@@ -29,8 +29,8 @@ try {
       for(const p of P){await roomType(p,'voice');await p.locator('.party-voice-choice-inline').getByRole('button',{name:'闭麦加入（只听）',exact:true}).click();}
     }
     await P[0].locator('.party-games button').filter({hasText:'骆驼大赛'}).first().click();
-    await P[0].getByRole('button',{name:'带大家进入游戏',exact:true}).click();
-    for(const p of P)await p.getByRole('button',{name:'我看懂了',exact:true}).click({timeout:20000});
+    await P[0].locator('.party-start-button').click();
+    for(const p of P){const intro=p.getByRole('button',{name:'我看懂了',exact:true}); await Promise.race([intro.waitFor({timeout:20000}),p.locator('iframe[title="骆驼大赛"]').waitFor({timeout:20000})]); if(await intro.isVisible())await intro.click();}
     const F=await Promise.all(P.map(frame));
     await Promise.all(F.map(f=>f.waitForSelector('#gate .seat',{timeout:15000})));
     await F[0].waitForFunction(()=>room.names.length===3);
@@ -58,4 +58,4 @@ try {
     console.log('PASS '+mode+' 3 browsers: actual party creation, join, start, immediate action feedback, synchronized state, refresh/seat recovery, no page errors');
     for(const p of P)await p.context().close();
   }
-}finally{await b.close();}
+}catch(e){for(const [i,c] of b.contexts().entries())for(const [j,p] of c.pages().entries()){console.log('FAIL UI',i,j,(await p.locator('body').innerText().catch(()=>'' )).slice(0,1500));await p.screenshot({path:out+'/fail-'+i+'-'+j+'.png'}).catch(()=>{});}throw e;}finally{await b.close();}
