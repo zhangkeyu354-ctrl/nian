@@ -31,7 +31,7 @@ else{
    try{restored.exec("PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA synchronous=FULL; BEGIN IMMEDIATE; DELETE FROM sessions; COMMIT;");}finally{restored.close();}
   }
   check(temp,mode==="--restore-copy");chmodSync(temp,0o600);
-  const fd=openSync(temp,"r");try{fsyncSync(fd);}finally{closeSync(fd);}
+  const fd=openSync(temp,"r+");try{fsyncSync(fd);}finally{closeSync(fd);}
   if(mode==="--restore-copy")linkSync(temp,file);else renameSync(temp,file);
   // Directory fsync is supported on Linux; Windows may reject it without affecting atomic rename.
   try{const dir=openSync(dirname(file),"r");try{fsyncSync(dir);}finally{closeSync(dir);}}catch{}
