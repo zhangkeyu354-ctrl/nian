@@ -41,9 +41,7 @@ try{
    await btn(h,"3 人").click();await btn(h,"练习").click();await btn(h,"一项任务").click();await h.waitForURL(/room=/);
    for(const guest of p.slice(1)){await guest.goto(h.url());await btn(guest,"入座").click();}
    await Promise.all(p.map(page=>page.locator("#bar").waitFor()));
-   const owner=await h.evaluate(()=> (g.turn+g.seat)%g.n);
-   if(!await btn(p[owner],"接任务").count()){const pass=btn(p[owner],"跳过");if(await pass.count())await pass.click();else await p[owner].locator("#strip [data-objective]").first().click();}
-   for(let tries=0;tries<3;tries++){const step=await h.evaluate(()=>({phase:g.phase,turn:(g.turn+g.seat)%g.n,v:version}));if(step.phase==="play")break;const actor=p[step.turn];const accept=btn(actor,"接任务");if(await accept.count())await accept.click();else if(await btn(actor,"跳过").count())await btn(actor,"跳过").click();else{await actor.locator("#strip [data-objective]").first().click();await accept.click();}await h.waitForFunction(v=>version>v,step.v);}
+   for(let tries=0;tries<3;tries++){const step=await h.evaluate(()=>({phase:g.phase,turn:(g.turn+g.seat)%g.n,v:version}));if(step.phase==="play")break;const actor=p[step.turn];const accept=btn(actor,"接任务");if(await accept.count())await accept.click();else if(await btn(actor,"跳过").count())await btn(actor,"跳过").click();else{await actor.locator("#strip [data-objective]").first().click();await accept.click();}await Promise.all(p.map(page=>page.waitForFunction(v=>version>v,step.v)));}
    await Promise.all(p.map(page=>page.waitForFunction(()=>g.phase==="play")));
    const turn=await h.evaluate(()=> (g.turn+g.seat)%g.n), who=p[turn];
    await who.locator("button.card:enabled:not(.off)").first().waitFor();
