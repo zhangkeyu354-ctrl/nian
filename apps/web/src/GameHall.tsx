@@ -65,7 +65,7 @@ export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
  * 新游戏若支持一人开局，请核验实际模式后登记；仅支持掉线托管不算人机补位。
  */
 export const NATIVE_SOLO_GAMES = ["clever", "fn", "sp", "mi", "ag", "gh", "nm", "ca", "hm"];
-export const BOT_SOLO_GAMES = ["mq", "mz", "rose", "dy", "hg", "tg", "bb", "pq", "tt", "wl", "gc", "fv", "lv", "ab", "aw", "rt", "lc", "az", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "itb", "fl", "hd", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const BOT_SOLO_GAMES = ["mt", "mq", "mz", "rose", "dy", "hg", "tg", "bb", "pq", "tt", "wl", "gc", "fv", "lv", "ab", "aw", "rt", "lc", "az", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "itb", "fl", "hd", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 export const SOLO_GAMES = [...NATIVE_SOLO_GAMES, ...BOT_SOLO_GAMES];
 export function soloKind(id: string): "native" | "bots" | null {
   return NATIVE_SOLO_GAMES.includes(id) ? "native" : BOT_SOLO_GAMES.includes(id) ? "bots" : null;
@@ -78,15 +78,15 @@ export function groupSoloGames<T extends Pick<Game, "id">>(list: T[]) {
  * 一款游戏可以在多个分类里。新游戏上线时记得在这里给它分类（测试会检查每款至少一类）。
  */
 export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
-  { key: "party", label: "派对聚会", games: ["mq", "mz", "dy", "hg", "pq", "gc", "ld", "fv", "lv", "ab", "aw", "we", "rt", "lc", "avalon", "quest", "ek", "di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
+  { key: "party", label: "派对聚会", games: ["mt", "mq", "mz", "dy", "hg", "pq", "gc", "ld", "fv", "lv", "ab", "aw", "we", "rt", "lc", "avalon", "quest", "ek", "di", "uc", "cz", "un", "hw", "tp", "tw", "dd", "ww", "md", "jx", "nd", "xb", "fa", "lt", "fl", "cn", "sc"] },
   { key: "role", label: "身份推理", games: ["mq", "rose", "gc", "ab", "aw", "we", "avalon", "quest", "ll", "di", "uc", "hd", "nn", "crime-scene", "ta", "wt", "fa", "dm", "ss", "lt", "ba", "xb"] },
   { key: "word", label: "文字猜词", games: ["ld", "we", "uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
-  { key: "card", label: "纸牌出牌", games: ["ds", "dy", "hg", "fn", "tg", "tt", "wl", "fv", "lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
+  { key: "card", label: "纸牌出牌", games: ["mt", "ds", "dy", "hg", "fn", "tg", "tt", "wl", "fv", "lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
   { key: "strategy", label: "策略烧脑", games: ["ds", "dy", "clever", "tg", "bb", "tt", "wl", "lv", "mi", "ag", "gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
-  { key: "luck", label: "运气手速", games: ["camel", "hg", "clever", "fv", "lv", "mi", "ab", "aw", "rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
+  { key: "luck", label: "运气手速", games: ["mt", "camel", "hg", "clever", "fv", "lv", "mi", "ab", "aw", "rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
   { key: "team", label: "合作组队", games: ["ds", "tg", "bb", "pq", "tt", "ld", "rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
-  { key: "duo", label: "两人也好玩", games: ["mz", "dy", "hg", "clever", "fn", "bb", "pq", "tt", "wl", "ld", "lv", "mi", "ab", "ag", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+  { key: "duo", label: "两人也好玩", games: ["mt", "mz", "dy", "hg", "clever", "fn", "bb", "pq", "tt", "wl", "ld", "lv", "mi", "ab", "ag", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
@@ -125,6 +125,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
+  { id: "mt", added: "2026-12-29", title: "吸爆松饼", en: "Muffin Time", min: 2, max: 8, tag: "派对 · 互坑", time: "10–20 分钟", blurb: "手里正好 10 张牌，就喊「松饼时间」，守到下一次轮到自己就赢。别人会想尽办法多塞你一张、少你一张：抽牌、换牌、埋陷阱、让你闭嘴。230 张怪牌，有的还要抢按、猜拳、投票。人不够能加电脑。", art: img("/assets/hall/mt-card.webp"), bg: "#1767b8", fill: true, online: "/?game=mt", join: (c) => "/?game=mt&room=" + c.toUpperCase() },
   { id: "camel", title: "骆驼大赛", en: "Camel Up", min: 2, max: 10, tag: "竞速 · 预测", blurb: "骆驼叠在一起，上面的搭便车。抢票、使坏，悄悄押谁夺冠、谁垫底。五种玩法任选。", art: img("/assets/hall/camel-card.webp"), bg: "#eda443", fill: true, added: "2026-12-28", time: "20–30 分钟", online: "/camel.html", join: c => "/camel.html?room="+encodeURIComponent(c) },
   { id: "ds", added: "2026-12-28", title: "深海任务", en: "The Crew: Mission Deep Sea", min: 3, max: 5, tag: "合作 · 吃墩", time: "5–20 分钟", blurb: "跟着首家出牌，把关键的一墩送给队友。每个人只能用一次声纳，公开一张手牌。3–5 人可直接开房；双人从独立桌开始。", art: img("/assets/hall/ds-card.webp"), bg: "#12348f", fill: true, online: "/deep-sea.html", join: (c) => "/deep-sea.html?room=" + encodeURIComponent(c.toLowerCase()) },
   { id: "mq", added: "2026-12-28", title: "化妆舞会", en: "Mascarade", min: 4, max: 12, tag: "身份推理 · 吹牛", time: "20–30 分钟", blurb: "面具换来换去，没人说得准自己是谁。说一句「我是国王」，没人反对就拿钱。先攒到 13 枚金币赢，人不够能加电脑。", art: img("/assets/hall/mq-card.webp"), bg: "#e6877f", fill: true, online: "/?game=mq", join: (c) => "/?game=mq&room=" + c.toUpperCase() },

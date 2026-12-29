@@ -6,7 +6,7 @@ const box = (root: HTMLElement, at: string) => { const e = root.querySelector(`[
 /** 牌在台面上飞：一条动静一段，一段接一段，来不及就挤一挤 */
 export function replay(root: HTMLElement, list: News[], me: number) {
   if (calm() || document.hidden) return; const layer = root.querySelector<HTMLElement>(".mt-fly"); if (!layer) return;
-  const slot = Math.min(260, 1500 / Math.max(1, list.length)), seat = (i: number | undefined) => i === undefined ? null : box(root, i === me ? "me" : "s" + i), wide = Math.max(34, Math.min(64, root.clientWidth * .1)); let at = 0;
+  const slot = Math.min(260, 1500 / Math.max(1, list.length)), seat = (i: number | undefined) => i === undefined ? null : box(root, i === me ? "me" : "s" + i), wide = Math.max(34, Math.min(64, root.clientWidth * .1, root.clientHeight * .12)); let at = 0;
   const send = (a: ReturnType<typeof seat>, b: ReturnType<typeof seat>, n: number, sound: () => void, face?: number[]) => {
     if (!a || !b || !n) return; const t0 = at; setTimeout(sound, t0 + 90); const k = Math.min(n, 6);
     for (let i = 0; i < k; i++) {
