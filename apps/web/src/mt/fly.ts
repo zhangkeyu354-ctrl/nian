@@ -4,6 +4,9 @@ import { src } from "./Card.tsx";
 import { cue } from "./sfx.ts";
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const box = (root: HTMLElement, at: string) => { const e = root.querySelector(`[data-at="${at}"]`); if (!e) return null; const r = e.getBoundingClientRect(), o = root.getBoundingClientRect(); return r.width ? { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height * .55 } : null; };
+let held: { x: number; y: number; w: number } | null = null;
+/** 自己出牌前记下这张牌在手里的位置，飞的时候从那里起手 */
+export const lift = (root: HTMLElement | null, c: number) => { const e = root?.querySelector(`[data-testid="mt-c${c}"]`); if (!root || !e) { held = null; return; } const r = e.getBoundingClientRect(), o = root.getBoundingClientRect(); held = { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height * .55, w: r.width }; };
 /** 牌在台面上飞：一条动静一段，一段接一段，来不及就挤一挤 */
 export function replay(root: HTMLElement, list: News[], me: number) {
   if (calm() || document.hidden) return; const layer = root.querySelector<HTMLElement>(".mt-fly"); if (!layer) return;
@@ -24,9 +27,12 @@ export function replay(root: HTMLElement, list: News[], me: number) {
     if (x.k === "draw") { send(box(root, "deck"), seat(x.w), x.n!, () => cue("draw")); hit(x.w, hop, at + 380); } else if (x.k === "steal") { send(seat(x.w), seat(x.t), x.n!, () => cue("grab")); hit(x.w, shake); } else if (x.k === "gift" || x.k === "scoop") send(seat(x.w), seat(x.t), x.n!, () => cue("grab"));
     else if (x.k === "drop") { send(seat(x.w), box(root, "heap"), x.cs?.length ?? 0, () => cue("drop"), x.cs); hit(x.w, shake); } else if (x.k === "swap" || x.k === "halves") { send(seat(x.w), seat(x.t), 3, () => cue("grab")); at -= slot; send(seat(x.t), seat(x.w), 3, () => cue("grab")); } else if (x.k === "bury") send(seat(x.w), box(root, "deck"), x.n!, () => cue("drop"));
     else if (x.k === "spin" || x.k === "pool") { const n = root.querySelectorAll("[data-at^='s']").length + 1; for (let i = 0; i < n; i++) { const t = at; send(seat(i), x.k === "pool" ? box(root, "deck") : seat((i + (x.n === 1 ? n - 1 : 1)) % n), 3, () => i || cue("grab")); at = t; } at += slot; }
-    else if (x.k === "set") setTimeout(() => cue("trap"), at); else if (x.k === "play") { // 从出牌的人手里甩到台面正中，落下时压一下
-      setTimeout(() => cue("play"), at + 200); const card = root.querySelector<HTMLElement>(".mt-land"), a = seat(x.by), b = card && box(root, "now"); hit(x.by, hop, at);
-      if (card && a && b) card.animate([{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(.35) rotate(-26deg)`, opacity: .2, easing: "cubic-bezier(.3, .1, .3, 1)" }, { transform: `translate(${(a.x - b.x) * .3}px, ${(a.y - b.y) * .3 - 46}px) scale(1.28) rotate(9deg)`, opacity: 1, offset: .55, easing: "cubic-bezier(.6, 0, .9, .5)" }, { transform: "scale(.93, .9)", offset: .8 }, { transform: "scale(1.03)", offset: .9 }, { transform: "none" }], { duration: 520, delay: at, fill: "backwards" }); at += slot;
+    else if (x.k === "set") { // 自己的从手里放下去，别人的在名牌下面冒出来
+      setTimeout(() => cue("trap"), at); const own = x.w === me, l = own ? root.querySelectorAll<HTMLElement>(".mt-traps button") : root.querySelector(`[data-at="s${x.w}"]`)?.closest(".mt-who")?.querySelectorAll<HTMLElement>(".mt-set > *"), e = l?.[l.length - 1], o = root.getBoundingClientRect(), r = e?.getBoundingClientRect();
+      if (e && r?.width) e.animate(own && held ? [{ transform: `translate(${held.x - (r.left - o.left + r.width / 2)}px, ${held.y - (r.top - o.top + r.height * .55)}px) scale(${held.w / r.width})`, easing: "cubic-bezier(.4, 0, .5, 1)" }, { transform: "scale(.9)", offset: .84 }, { transform: "none" }] : [{ transform: "translateY(-26px) scale(1.7) rotate(-14deg)", opacity: 0 }, { transform: "scale(.88)", opacity: 1, offset: .75 }, { transform: "none" }], { duration: 440, delay: at, fill: "backwards" }); if (own) held = null; at += slot * .5;
+    } else if (x.k === "play") { // 从出牌的人手里甩到台面正中，落下时压一下
+      setTimeout(() => cue("play"), at + 200); const card = root.querySelector<HTMLElement>(".mt-land"), own = x.by === me ? held : null, a = own ?? seat(x.by), b = card && box(root, "now"), z = own && card ? own.w / card.clientWidth : .35; if (own) held = null; hit(x.by, hop, at);
+      if (card && a && b) card.animate([{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${z}) rotate(${own ? 0 : -26}deg)`, opacity: own ? 1 : .2, easing: "cubic-bezier(.3, .1, .3, 1)" }, { transform: `translate(${(a.x - b.x) * .3}px, ${(a.y - b.y) * .3 - 46}px) scale(1.28) rotate(9deg)`, opacity: 1, offset: .55, easing: "cubic-bezier(.6, 0, .9, .5)" }, { transform: "scale(.93, .9)", offset: .8 }, { transform: "scale(1.03)", offset: .9 }, { transform: "none" }], { duration: 520, delay: at, fill: "backwards" }); at += slot;
     } else if (x.k === "blocked") { setTimeout(() => cue("block"), at); root.querySelector(".mt-now")?.animate(shake, { duration: 420, delay: at }); at += slot; } else if (x.k === "slip" || x.k === "chase") { hit(x.w, shake); setTimeout(() => cue("bad"), at); }
   }
 }

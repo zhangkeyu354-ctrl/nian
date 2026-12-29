@@ -4,7 +4,7 @@ import { flippable, playable, type Move, type News, type Params, type State } fr
 import { PHRASES, type MtAction, type MtSnapshot } from "../../../../packages/muffin-time/src/protocol.ts";
 import { Answer, Choose, Court, Game, Poll, Seat, toggle } from "./Asks.tsx";
 import { Back, Card, Pin, src } from "./Card.tsx";
-import { replay } from "./fly.ts";
+import { lift, replay } from "./fly.ts";
 import { Fuse, Icon, Puff, Sheet, useSeconds } from "./parts.tsx";
 import { fill, lacking, marks, People, Plan } from "./Plan.tsx";
 import { cue } from "./sfx.ts";
@@ -15,7 +15,7 @@ export function Table({ snap, me, go: run, busy, host, party, back, menu }: { sn
   const v = snap.view!, root = useRef<HTMLDivElement>(null), names = snap.players.map(p => short(p.name)), hand = useMemo(() => [...(v.hands[me] ?? [])].sort((a, b) => ORDER[CARDS[a].kind] - ORDER[CARDS[b].kind] || a - b), [v.hands[me]?.join()]), a = v.ask, myAsk = v.waiting.includes(me), left = useSeconds(snap.wait?.seconds, `${snap.wait?.total}:${v.asks}:${v.round}:${v.acts}:${v.set}`), total = snap.wait?.total ?? 0;
   const [on, setOn] = useState<number | null>(null), [x, setX] = useState<Params>({}), [drop, setDrop] = useState<number[]>([]), [out, setOut] = useState<number>(), [look, setLook] = useState<{ k: "trap"; c: number } | { k: "man"; i: number } | { k: "log" } | { k: "say" } | null>(null), [boom, setBoom] = useState<number | null>(null), [note, setNote] = useState<News | null>(null), [to, setTo] = useState<number>(), seen = useRef(v.seq);
   const mine = v.turn === me && !a && v.win === null && !v.busy, need = a?.k === "drop" ? a.need[me] ?? 0 : 0, n = me < 0 ? 0 : v.sizes[me], canCall = me >= 0 && v.win === null && n === v.goal && !v.called[me] && (!a || a.k === "window");
-  const go = async (m: Move) => { const ok = await run(m as MtAction); if (ok) { setOn(null); setX({}); setDrop([]); setOut(undefined); setLook(null); setTo(undefined); } return ok; };
+  const go = async (m: Move) => { if (m.type === "PLAY" || m.type === "SET") lift(root.current, m.c); const ok = await run(m as MtAction); if (ok) { setOn(null); setX({}); setDrop([]); setOut(undefined); setLook(null); setTo(undefined); } return ok; };
   useEffect(() => { if (on !== null && !hand.includes(on)) { setOn(null); setX({}); } setDrop(d => d.filter(c => hand.includes(c))); }, [hand]);
   // 新动静：牌飞起来，最新一句话写在台面上
   useEffect(() => {
