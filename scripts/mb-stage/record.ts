@@ -18,7 +18,7 @@ await p.addInitScript(() => addEventListener("pointerdown", e => { const d = doc
 p.on("websocket", ws => ws.on("framereceived", f => { const t = String(f.payload), i = t.indexOf("["); if (!/^4[23]/.test(t) || i < 0) return; try { const a = JSON.parse(t.slice(i)), s = a[0] === "mb:update" ? a[1] : a[0]?.snapshot; if (s?.settings) snap = s; } catch { /* 别的 */ } }));
 await p.goto(base + "/?game=mb"); await p.waitForTimeout(1500);
 const cdp = await p.context().newCDPSession(p), frames: [string, number][] = []; let n = 0; const dir = join(data, "f"); mkdirSync(dir);
-cdp.on("Page.screencastFrame", f => { const name = join(dir, `${String(n++).padStart(6, "0")}.jpg`); writeFileSync(name, Buffer.from(f.data, "base64")); frames.push([name, f.metadata.timestamp ?? Date.now() / 1000]); void cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }); });
+cdp.on("Page.screencastFrame", f => { const name = join(dir, `${String(n++).padStart(6, "0")}.jpg`); writeFileSync(name, Buffer.from(f.data, "base64")); frames.push([name, f.metadata.timestamp ?? Date.now() / 1000]); cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {}); });
 await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: width * k, maxHeight: height * k, everyNthFrame: 1 }); const t0 = Date.now(), wait = (ms: number) => p.waitForTimeout(ms), tap = (q: string, i = 0) => p.locator(q).nth(i).click({ timeout: 1500 }).then(() => true, () => false);
 await wait(1200); await p.getByRole("button", { name: "开一桌" }).click(); await wait(1200); await tap("[data-testid=mb-add-bot]"); await wait(1500); await tap("[data-testid=mb-start]");
 const mine = ".mb-row[data-mine] .mb-spot[data-can]", foe = ".mb-row:not([data-mine]) .mb-spot[data-can]"; let turn = 0;
