@@ -116,6 +116,10 @@ export class JXRoom {
     ensure(Number.isSafeInteger(seq) && seq > 0, "命令序号必须为正整数");
     if (seq <= this.file.seq[me.id]) return { changed: false };
     ensure(seq === this.file.seq[me.id] + 1, "命令序号不连续，请同步状态");
+    // 不依赖每秒 tick 的调度误差：截止时刻起，旧阶段的配对/质疑/确认/投票一律拒绝。
+    if (this.file.deadline != null && ["CLAIM", "CHALLENGE", "CONFIRM", "VOTE"].includes(c.type)) {
+      ensure(now < this.file.deadline, "本阶段时间已到，请等待下一阶段");
+    }
     const seat = this.file.players.findIndex((p) => p.id === me.id);
     const hostId = this.file.hostId ?? this.file.players[0]?.id;
     if (["SET_SETTINGS", "START", "REMATCH", "KICK"].includes(c.type)) ensure(me.id === hostId, "只有房主可以操作");
