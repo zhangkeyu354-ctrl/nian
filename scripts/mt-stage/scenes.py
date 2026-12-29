@@ -62,4 +62,8 @@ def _():
 def make(cid): kind, k, f = S[cid]; studio(kind, **k); f()
 if __name__ == "__main__":
     out, n, i = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); os.makedirs(out, exist_ok=True)
-    for c in (sys.argv[4:] or [x for x in S if x != "BACK"])[i::n]: make(c); shoot(os.path.join(out, c + ".png")); print("ok", c, flush=True)
+    import scenes2, traceback; S.update(scenes2.S2)
+    for c in (sys.argv[4:] or [x for x in S if x != "BACK"])[i::n]:
+        if os.path.exists(os.path.join(out, c + ".png")) and not sys.argv[4:]: continue
+        try: make(c); shoot(os.path.join(out, c + ".png")); print("ok", c, flush=True)
+        except Exception: print("坏", c, traceback.format_exc().splitlines()[-3:], flush=True)

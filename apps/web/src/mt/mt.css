@@ -148,7 +148,7 @@
 
 /* 局中的零碎 */
 .mt-fly { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; } .mt-fly img { position: absolute; left: 0; top: 0; border-radius: 9%; box-shadow: 0 6px 10px rgba(50, 20, 0, .4); will-change: transform; }
-.mt-land { display: block; animation: mt-land .42s var(--out); } @keyframes mt-land { from { transform: translateY(46%) scale(1.500) rotate(9deg); opacity: 0; } 62% { transform: scale(.95); opacity: 1; } } .mt-land[data-off] { filter: grayscale(.8) brightness(.8); transform: rotate(7deg); } .mt-rest { display: block; }
+.mt-land { display: block; transition: filter .3s, transform .3s; } .mt-land[data-off] { filter: grayscale(.8) brightness(.8); transform: rotate(7deg); } .mt-rest { display: block; }
 .mt-who > .mt-stuck { position: absolute; z-index: 2; top: 8%; width: 30%; transform: rotate(-8deg); } .mt-name { overflow: hidden; text-overflow: ellipsis; } .mt-name[data-aim] { outline: 3px solid #fff6df; box-shadow: 0 0 0 5px var(--tomato); }
 .mt-who[data-off] { opacity: .55; } .mt-call[data-say] { color: var(--ink); background: linear-gradient(#fffdf5, #f6e8c8); box-shadow: inset 0 0 0 1px rgba(150, 98, 30, .35), 0 2px 0 #c49a52, 0 6px 10px rgba(74, 20, 0, .35); font: 750 13px/1.3 var(--body); }
 .mt-traps button { position: relative; } .mt-traps button[data-live] .mt-card { box-shadow: 0 0 0 2px #fff6df, 0 0 0 4px var(--tomato), var(--drop); }
@@ -204,3 +204,8 @@
 .mt-boom h2[data-name] { font: 900 clamp(38px, 11cqw, 84px) / 1.1 var(--body); }
 /* 横着拿的手机：整体收小一档，按钮上的字别折行 */
 @container mt (min-aspect-ratio: 1 / 1) and (max-height: 480px) { .mt-in { --u: min(1cqw, 1.640cqh); grid-template-columns: calc(var(--u) * 21) minmax(0, 1fr) 176px; } .mt-bar { inset: 6px 10px auto; } .mt-bar button { width: 42px; height: 42px; } .mt-in .mt-pan { width: min(calc(var(--u) * 38), 100%); margin-top: -10px; } .mt-in .mt-now { width: calc(var(--u) * 9); } .mt-hand { padding-bottom: 8px; } .mt-dock { margin: 0 10px 8px 0; padding: 10px; gap: 7px; max-height: calc(100cqh - 60px); } .mt .mt-dock .mt-go { min-height: 44px; padding: 0 6px; font-size: 17px; } .mt .mt-dock .mt-go[data-idle] { font-size: 14px; } .mt .mt-dock .mt-alt { min-height: 38px; } .mt-tip { font-size: 13px; } .mt-focus .mt-card { width: 104px; } .mt-dock .mt-people .mt-puff { width: 36px; } .mt-one, .mt-one[data-small] { width: 120px; } .mt-front[data-lobby] .mt-dock { margin: 0 4cqw 0 0; } }
+.mt-fly img[data-face] { border: 3px solid #fff6e0; object-fit: cover; background: var(--a); } .mt-fly img[data-face="trap"] { background: var(--t); } .mt-fly img[data-face="counter"] { background: var(--c); }
+/* 彩纸：只在喊松饼时间和赢的时候撒一把 */
+.mt-paper { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } .mt-paper i { position: absolute; top: -6%; left: calc(var(--x) * 1%); width: 11px; height: 17px; border-radius: 2px; background: var(--k); animation: mt-paper var(--d) linear var(--w) infinite both; } @keyframes mt-paper { from { transform: translate3d(0, -4cqh, 0) rotate3d(1, .4, .2, 0deg); } to { transform: translate3d(var(--s), 112cqh, 0) rotate3d(1, .4, .2, var(--r)); } }
+.mt-boom h2, .mt-boom .mt-after { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .mt-paper { display: none; } }
