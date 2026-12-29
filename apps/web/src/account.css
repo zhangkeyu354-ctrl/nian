@@ -43,13 +43,15 @@
 .account-link { background:none; color:#e5c28b; border:0; text-decoration:none; box-shadow:none; }
 .account-primary:active,.account-secondary:active,.account-danger:active { transform:translateY(2px) scale(.99); box-shadow:0 1px 0 #120b06; }
 .account-link:active { transform:scale(.97); color:#ffdc9e; }
-.account-card :is(button,input):focus-visible { outline:2px solid #ffd38a; outline-offset:3px; }
+.account-card :is(button,input):focus-visible,.account-overlay :is(button,input):focus-visible { outline:2px solid #ffd38a; outline-offset:3px; }
 .account-guest { display:flex; width:100%; margin-top:5px; font-weight:650; font-size:13px; color:#c9b79b; }
 .account-error { color:#ffafa2; font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
 .account-card .account-error { margin:12px 0 3px; }
 
 /* 登录 / 注册 / 恢复 / 设置共用同一张暖色暗底面板。 */
 .account-overlay {
+  --account-ink:#f3e7d4; --account-mute:#c1b09a;
+  font-family:"PingFang SC","Noto Sans SC",system-ui,sans-serif;
   position:fixed; inset:0; z-index:10001; display:grid; place-items:center;
   padding:12px; padding-bottom:calc(12px + env(safe-area-inset-bottom,0px)); overflow:auto;
   background:rgba(14,10,7,.76); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px);
@@ -84,7 +86,7 @@
 .account-form input::placeholder { color:#ad9a82; }
 .account-form input:focus { border-color:#f6c35a; outline:2px solid #f6c35a35; outline-offset:1px; }
 .account-form input:-webkit-autofill { -webkit-text-fill-color:#f3e7d4; box-shadow:0 0 0 1000px #241c15 inset; }
-.account-card button:disabled { opacity:.55; cursor:default; transform:none; }
+.account-card button:disabled,.account-overlay button:disabled { opacity:.55; cursor:default; transform:none; }
 .account-recovery { display:block; padding:12px; border:1px dashed #f2b5446b; border-radius:12px; background:#19140f; color:#ffdb92; font-size:15px; line-height:1.5; overflow-wrap:anywhere; user-select:all; }
 @keyframes account-enter { from {opacity:0;transform:translateY(10px) scale(.98)} to {opacity:1;transform:none} }
 @media(max-width:360px) {
