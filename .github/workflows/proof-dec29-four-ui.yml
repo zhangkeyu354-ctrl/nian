@@ -1,0 +1,59 @@
+name: Four-feature integration acceptance (proof branch only)
+on:
+  push:
+    branches: [dot/proof-dec29-four-ui]
+permissions:
+  contents: read
+concurrency:
+  group: four-feature-integration-proof
+  cancel-in-progress: true
+jobs:
+  integrated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ASSET_CDN_BASE: "off"
+      FEEDBACK_GITHUB_TOKEN: ""
+      FEEDBACK_GITHUB_REPO: ""
+      HOST: 127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Typecheck, targeted rules/server/account tests and production build
+        run: |
+          set -euo pipefail
+          npm run typecheck
+          npx vitest run packages/jinxo/test packages/camel-up/test packages/deep-sea/test apps/server/test/jx-fair-review.test.ts apps/server/test/jx-party-result.test.ts apps/server/test/jx-topics.test.ts apps/server/test/accounts.test.ts
+          npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Check all 80 hall cards and four separate migration notices
+        run: |
+          set -euo pipefail
+          npm run verify:lobby | tee "$RUNNER_TEMP/four-hall.log"
+          grep -F '大厅与房间显示检查通过（80 款游戏）' "$RUNNER_TEMP/four-hall.log"
+          node --input-type=module -e 'import assert from "node:assert/strict"; import {UPDATE_NOTICES as n} from "./apps/web/src/update-notices.ts";for(const id of ["2026-12-29-ds-room-polish","2026-12-29-camel-table-polish","2026-12-29-jinx-fair-review","2026-12-29-account-hall-theme"]){const hit=n.filter(x=>x.id===id&&!x.dev);assert.equal(hit.length,1,id);assert(!hit[0].text.includes("\\n"));console.log("PUBLIC_NOTICE",id)}'
+      - name: Independent account sessions and game progress survive new hall integration
+        run: ACCOUNT_MODES=none npx tsx scripts/verify-accounts.mts
+      - name: Integrated mobile and desktop hall, independent table and party flow
+        run: |
+          set -euo pipefail
+          export PORT=3311 DBD_DATA_DIR="$RUNNER_TEMP/integration-room-data"
+          npm run server >"$RUNNER_TEMP/local-server.log" 2>&1 & srv=$!
+          trap 'kill "$srv" || true' EXIT
+          ready=0
+          for i in $(seq 1 75); do if curl -fsS "http://127.0.0.1:3311/api/health?lite=1" >/dev/null; then ready=1; break; fi; sleep 1; done
+          test "$ready" = 1
+          npx tsx scripts/verify-deep-polish.mts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: four-feature-integration-evidence
+          path: |
+            docs/lobby-check/*.png
+            test-results/deep-polish/*.png
+            ${{ runner.temp }}/four-hall.log
+          retention-days: 7
