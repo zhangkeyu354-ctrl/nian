@@ -119,6 +119,7 @@ button.mb-count::after { content: ""; position: absolute; inset: -8px -7px -6px;
 @container mb (max-aspect-ratio: 1 / 1) { .mb-side:not([data-mine]) { gap: 5px; } .mb-side:not([data-mine]) .mb-bugs img { width: 26px; } .mb-side:not([data-mine]) .mb-bugs img[data-used] { width: 21px; } .mb-side:not([data-mine]) .mb-who b { font-size: 13.500px; } }
 /* 矮屏手机（派对房里的 360×640）要拿主意时，把场上的牌留出来看 */
 @container mb (max-aspect-ratio: 1 / 1) and (max-height: 700px) {
+  .mb-mid { height: 62px; } .mb-hand { padding: 12px 12px 9px; } .mb-hand[data-many] { display: flex; gap: 6px; } .mb-hand[data-many] > .mb-spot { flex: 0 1 58px; width: auto; min-width: 0; margin: 0; }
   .mb-in[data-drawer] .mb-mid { height: 34px; } .mb-in[data-drawer] .mb-mid .mb-say { font-size: 12px; padding: 4px 12px 5px; }
   .mb-in[data-drawer] .mb-dock { padding-top: 9px; } .mb-drawer { gap: 12px; } .mb-drawer[data-one] { grid-template-columns: 31% minmax(0, 1fr); } .mb-drawer:not([data-one]) { gap: 4px; } .mb-shelf { padding: 24px 16px 6px; } .mb-shelf > .mb-spot { flex-basis: 29%; }
   .mb-choice { grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 9px; } .mb-choice > p, .mb-choice > .mb-info, .mb-choice > .mb-go:last-child { grid-column: 1 / -1; } .mb-choice p { font-size: 14.500px; line-height: 1.35; } .mb-choice .mb-info { padding: 7px 10px; } .mb-choice .mb-info p { font-size: 13px; } .mb .mb-drawer .mb-go, .mb .mb-drawer .mb-alt { min-height: 46px; padding: 0 6px; font-size: 18px; }
