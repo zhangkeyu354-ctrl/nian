@@ -1,5 +1,5 @@
 import { CARDS } from "../../../../packages/muffin-time/src/cards.ts";
-import type { News } from "../../../../packages/muffin-time/src/engine.ts";
+import type { News, View } from "../../../../packages/muffin-time/src/engine.ts";
 export const short = (name: string) => name.replace(/^电脑·/, "");
 export const POSES = ["比耶", "叉腰", "捂脸", "举手", "鬼脸", "思考"], RPS = ["石头", "剪刀", "布"], ARM = ["行动", "陷阱", "反击"];
 export const nameOf = (c: number) => `「${CARDS[c].name}」`;
@@ -18,3 +18,9 @@ export function line(x: News, who: (i: number | undefined) => string): string {
     default: return "";
   }
 }
+
+/** 还在生效的牌：打出去以后要管一圈，得一直写在台面上 */
+export const lasting = (v: View, who: (i: number) => string, me: number): string[] => {
+  const t = (i: number) => `到${who(i)}下一回合`, own = (i: number) => i === me ? "只有你能" : `只有${who(i)}能`;
+  return [...v.ends.map(e => e.k === "shoot" ? `${t(e.by)}手里还有牌，${who(e.by)}就赢` : `${t(e.by)}，手牌最${e.k === "most" ? "多" : "少"}的人赢`), ...v.nowin.map(i => `${t(i)}前，${own(i)}赢`), ...v.noact.map(i => `${t(i)}前，${own(i)}打行动牌`), ...v.nocounter.map(i => `${t(i)}前，谁都不能反击`), ...v.open.map(i => `${t(i)}前，手牌都亮着`)];
+};

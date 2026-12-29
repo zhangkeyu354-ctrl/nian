@@ -140,10 +140,12 @@ const DO: Record<string, (s: State, w: number, t: number, n: number, p: Play | u
   goal: (s, w, _t, _n, p) => { s.goal = p?.v || 10; say(s, { k: "goal", by: w, n: s.goal }); },
   // 还没有上一张行动牌可照抄，就什么也不发生
   again: () => {},
-  win: (s, w) => finish(s, w),
+  win: (s, w, _t, _n, p) => finish(s, w, p?.c),
 };
-function finish(s: State, w: number) { for (const o of s.q) if (o[0] === "end") { const p = playOf(s, o[1]); if (p && p.c >= 0 && p.home !== "none") s.heap.push(p.c, ...p.extra); } else if (o[0] === "spring") s.heap.push(o[1]);
-  s.win = w; s.ask = null; s.q = []; say(s, { k: "win", w }); }
+/** 这三张是先打出去、等一圈才算赢的 */
+const MOST = id["BASE-108"], LEAST = id["BASE-119"], SHOOT = id["PIE-039"];
+function finish(s: State, w: number, by?: number) { for (const o of s.q) if (o[0] === "end") { const p = playOf(s, o[1]); if (p && p.c >= 0 && p.home !== "none") s.heap.push(p.c, ...p.extra); } else if (o[0] === "spring") s.heap.push(o[1]);
+  s.win = w; s.ask = null; s.q = []; say(s, { k: "win", w, ...(by === undefined || by < 0 ? {} : { c: by }) }); }
 function askDrop(s: State, need: Record<number, number>, g: Record<number, number> = {}) {
   for (const k of Object.keys(need)) { const w = +k; if (need[w] >= size(s, w)) { toss(s, w, [...s.hands[w]], g[w] ?? -1); delete need[w]; } }
   if (!Object.keys(need).length) return;
@@ -296,8 +298,8 @@ function begin(s: State, w: number) {
   s.nowin = past(s.nowin); s.noact = past(s.noact); s.nocounter = past(s.nocounter); s.open = past(s.open); s.safe = past(s.safe); s.vows = s.vows.filter(v => v.by !== w);
   say(s, { k: "turn", w }); const free = (i: number) => s.nowin.every(b => b === i);
   for (const e of s.ends.filter(e => e.by === w)) {
-    if (e.k === "shoot") { s.ends.splice(s.ends.indexOf(e), 1); if (size(s, w) && free(w)) return finish(s, w); continue; }
-    const v = s.hands.map(h => h.length), m = Math[e.k === "most" ? "max" : "min"](...v), l = v.map((x, i) => x === m ? i : -1).filter(i => i >= 0); if (l.length === 1 && free(l[0])) return finish(s, l[0]); say(s, { k: "tie", s: e.k });
+    if (e.k === "shoot") { s.ends.splice(s.ends.indexOf(e), 1); if (size(s, w) && free(w)) return finish(s, w, SHOOT); continue; }
+    const v = s.hands.map(h => h.length), m = Math[e.k === "most" ? "max" : "min"](...v), l = v.map((x, i) => x === m ? i : -1).filter(i => i >= 0); if (l.length === 1 && free(l[0])) return finish(s, l[0], e.k === "most" ? MOST : LEAST); say(s, { k: "tie", s: e.k });
   }
   if (s.called[w] && size(s, w) === s.goal) { if (free(w)) return finish(s, w); say(s, { k: "held", w }); }
   for (const x of s.sticks.filter(x => x.by === w)) { s.sticks.splice(s.sticks.indexOf(x), 1); s.q.push(["spring", x.c, w, -1]); }
