@@ -1,0 +1,31 @@
+name: Camel initial full edition evidence
+on:
+  push:
+    branches: [dot/camel-polish-initial-proof]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Real 6-player initial full expansion race
+        env:
+          CU_OUT: evidence
+        run: |
+          mkdir -p evidence
+          PORT=3311 HOST=127.0.0.1 ASSET_CDN_BASE=off DBD_DATA_DIR="$RUNNER_TEMP/camel/rooms" CU_DATA_DIR="$RUNNER_TEMP/camel/camel" node --import tsx apps/server/src/main.ts > evidence/server.log 2>&1 &
+          for i in {1..60}; do curl -fsS http://127.0.0.1:3311/camel.html >/dev/null && break; sleep 1; done
+          set -o pipefail
+          node scripts/verify-camel.mjs 6 initial 400 '1+long+spicy+camera+spots+pals+referee' | tee evidence/run.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: camel-initial-proof
+          path: evidence/
