@@ -135,7 +135,7 @@ const step = async (p: Page): Promise<boolean> => {
   if (await has(p, ".phase-vote .jx-ballot")) { await once(p, "24投票"); if (await press(p, r() < 0.5 ? "text=算一样" : "text=不算")) did.add("投票"); hold(false); return true; }
   if (await has(p, ".phase-match")) {
     if (await has(p, "text=不一样吧") && (!did.has("质疑") || !did.has("投票"))) { await once(p, "23有人认领"); if (await press(p, "text=不一样吧")) did.add("质疑"); hold(false); return true; }
-    if (await has(p, "text=都算一样，继续")) { await once(p, "25等我确认"); await press(p, MAIN); hold(false); return true; }
+    if (await has(p, "text=看完了，继续")) { await once(p, "25等我确认"); await press(p, MAIN); hold(false); return true; }
     if (await has(p, "text=我没写这个")) {
       await once(p, "22别人喊");
       if (!did.has("认领") || r() < 0.08) { await press(p, ".jx-cell.hot"); await p.waitForTimeout(100); await once(p, "22认领选好", 150); if (await press(p, MAIN)) did.add("认领"); }
