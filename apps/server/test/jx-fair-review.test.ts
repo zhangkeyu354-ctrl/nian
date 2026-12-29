@@ -25,9 +25,10 @@ function setup(dir: string, n: number, mode: "standard" | "advanced" | "mixed", 
     room.action(tokens[0], room.file.seq[room.file.players[0].id] + 1, { type: "START", seed: 3 }, now);
   }
   const act = (seat: number, a: JXAction, when = now) => room.action(tokens[seat], room.file.seq[room.file.players[seat].id] + 1, a, when);
+  const first = room.file.state!.firstPlayer, synonym = names.findIndex((_, i) => i !== first);
   for (let t = 0; t < 3; t++) {
     act((room.file.state!.firstPlayer + t) % n, { type: "CHOOSE_TOPIC", index: 0 });
-    for (let p = 0; p < n; p++) act(p, { type: "SUBMIT", answers: [0,1,2].map(k => ({ cell: t * 3 + k, text: p === 0 && t === 0 && k === 0 ? "土豆" : p === 1 && t === 0 && k === 0 ? "马铃薯" : `词${p}-${t}-${k}` })) });
+    for (let p = 0; p < n; p++) act(p, { type: "SUBMIT", answers: [0,1,2].map(k => ({ cell: t * 3 + k, text: p === first && t === 0 && k === 0 ? "土豆" : p === synonym && t === 0 && k === 0 ? "马铃薯" : `词${p}-${t}-${k}` })) });
   }
   const at = (x: number) => { now = x; };
   const get = () => room;
@@ -93,6 +94,8 @@ it("7名配对者最后一毫秒快速认领、所有异议都有窗口；正好
   // 使用第一位喊题者真实文字；其他座位的未公开格不应暴露。
   const caller = room.file.state!.active, rest = room.file.players.map((_, i) => i).filter(i => i !== caller), valid = rest[0];
   act(caller, { type: "CALL", cell: 0 });
+  expect(room.file.state!.call?.text).toBe("土豆");
+  expect(room.file.state!.boards[valid][0]?.text).toBe("马铃薯");
   const end = room.file.deadline!;
   at(end - 1);
   for (const p of rest) act(p, { type: "CLAIM", cell: 0 });
@@ -118,10 +121,10 @@ it("9格恶意手速配对旧逻辑39分，新窗口可逐项质疑，实际0分
   const room = get(), initial = room.file.state!.active, thief = (initial + 7) % 8;
   let falseClaims = 0;
   for (let i = 0; i < 9; i++) {
-    const st = room.file.state!, caller = st.active, cell = st.boards[caller].findIndex(x => x?.mark === "open");
+    const st = room.file.state!, caller = st.active, cell = caller === thief ? 7 : st.boards[caller].findIndex(x => x?.mark === "open");
     act(caller, { type: "CALL", cell });
     const claimant = caller === thief ? (caller + 1) % 8 : thief;
-    const targetCell = caller === thief ? st.boards[claimant].findIndex(x => x?.mark === "open") : st.boards[thief].findIndex(x => x?.mark === "open");
+    const targetCell = caller === thief ? st.boards[claimant].findIndex(x => x?.mark === "open") : i;
     const deadline = room.file.deadline!;
     at(deadline - 1);
     act(claimant, { type: "CLAIM", cell: targetCell });
@@ -142,10 +145,10 @@ it("9格恶意手速配对旧逻辑39分，新窗口可逐项质疑，实际0分
   // 用同样8人同样9次恶意配对，模拟旧 timeout 的连跳两阶段：没有给任何人质疑机会。
   const old = setup(join(dir, "old"), 8, "advanced"), oldRoom = old.get(), oldThief = (oldRoom.file.state!.active + 7) % 8;
   for (let i = 0; i < 9; i++) {
-    const state = oldRoom.file.state!, caller = state.active, cell = state.boards[caller].findIndex(x => x?.mark === "open");
+    const state = oldRoom.file.state!, caller = state.active, cell = caller === oldThief ? 7 : state.boards[caller].findIndex(x => x?.mark === "open");
     old.act(caller, { type: "CALL", cell });
     const claimant = caller === oldThief ? (caller + 1) % 8 : oldThief;
-    const target = state.boards[claimant].findIndex(x => x?.mark === "open");
+    const target = caller === oldThief ? state.boards[claimant].findIndex(x => x?.mark === "open") : i;
     const deadline = oldRoom.file.deadline!;
     old.at(deadline - 1); old.act(claimant, { type: "CLAIM", cell: target });
     old.at(deadline); oldRoom.tick(deadline);
