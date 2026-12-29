@@ -1,17 +1,102 @@
-.account-card{padding:18px;border-radius:24px;background:var(--card,#fff);border:1px solid #c6ddd1;box-shadow:0 4px 20px #24473609;margin-bottom:18px;color:#243e32}
-.account-top{display:flex;align-items:center;gap:12px}.account-top>div{min-width:0;flex:1}.account-top b{display:block;font-size:17px;overflow-wrap:anywhere}.account-top small{display:block;font-size:13px;color:#5c7467;margin-top:4px;overflow-wrap:anywhere}
-.account-emblem{width:46px;height:46px;flex:none;border-radius:15px;background:#e2f2e9;color:#297452;display:grid;place-items:center}.account-emblem svg{width:28px;height:28px}
-.account-tag{font-size:11px;font-weight:700;color:#297452;background:#e2f2e9;padding:5px 9px;border-radius:99px;white-space:nowrap}
-.account-desc{font-size:13px;line-height:1.65;margin:13px 0;color:#52685a}.account-actions{display:flex;gap:8px}.account-actions button{flex:1;min-width:0}
-.account-primary,.account-secondary,.account-danger,.account-link{border:0;border-radius:12px;padding:10px 14px;min-height:44px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;transition:transform .13s,background .13s;touch-action:manipulation}
-.account-primary{color:#fff;background:#286e50}.account-secondary{color:#286e50;background:#eff7f1;border:1px solid #c7ddd0}.account-danger{color:#a32d35;background:#fff0f1;border:1px solid #efc4c8}.account-link{background:none;color:#286e50}.account-primary:active,.account-secondary:active,.account-danger:active,.account-link:active{transform:scale(.97)}
-.account-error{color:#9f2837;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
-.account-overlay{position:fixed;inset:0;z-index:10001;background:#182e28a8;display:grid;place-items:center;padding:12px;overflow:auto}
-.account-sheet{animation:account-enter .22s cubic-bezier(.2,.8,.2,1);padding:20px;border-radius:24px;width:min(100%,400px);max-height:calc(100dvh - 24px);overflow:auto;background:#fff;color:#243e32;box-shadow:0 20px 60px #10282040;display:grid;gap:12px}
-.account-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.account-sheet-head h3{margin:0;font-size:20px}.account-close{width:44px;height:44px;border:0;border-radius:100%;background:#eef5f0;color:#243e32;font-size:24px;cursor:pointer;flex:none}
-.account-sheet p,.account-sheet small{font-size:13px;line-height:1.55;margin:0}.account-form{display:grid;gap:13px}.account-form label{display:grid;gap:6px;font-size:13px;font-weight:700}.account-form input{font:inherit;font-weight:400;font-size:16px;min-height:46px;width:100%;padding:10px 12px;border-radius:10px;border:1px solid #b6cbbf;background:#f8fbf9;color:#243e32}.account-form button:disabled,.account-actions button:disabled{opacity:.6}
-.account-recovery{font-size:15px;overflow-wrap:anywhere;user-select:all;display:block;padding:12px;background:#eff7f1;border:1px dashed #83af94;border-radius:12px}
-@keyframes account-enter{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.account-sheet{animation:none}.account-primary,.account-secondary,.account-danger,.account-link{transition:none}}
+/* 账号与云端档案：沿用大厅「我的」页的深棕面板、暖白字与金色实体按钮。 */
+.me-page .account-card {
+  --account-ink: #f3e7d4;
+  --account-mute: #c1b09a;
+  --account-gold: #f6c35a;
+  --account-line: #f2b54430;
+  --account-dark: #211a14;
+  margin: 4px 0 18px;
+  padding: 14px 15px 10px;
+  border: 1px solid var(--account-line);
+  border-radius: 20px;
+  background: linear-gradient(135deg,#34291e,#271f18);
+  box-shadow: inset 0 1px 0 #ffffff14,0 4px 0 #0d0a08,0 12px 24px #0006;
+  color: var(--account-ink);
+}
+.account-top { display:flex; align-items:center; gap:11px; }
+.account-top>div { min-width:0; flex:1; }
+.account-top b { display:block; font-size:16px; line-height:1.3; font-weight:800; overflow-wrap:anywhere; }
+.account-top small { display:block; font-size:12px; line-height:1.4; color:var(--account-mute); margin-top:3px; overflow-wrap:anywhere; }
+.account-emblem {
+  width:44px; height:44px; flex:none; border-radius:13px; display:grid; place-items:center;
+  background:linear-gradient(180deg,#ffd98f,#e3a849);
+  color:#2b2118; box-shadow:inset 0 1px 0 #fff7dd,0 3px 0 #8a5f2a;
+}
+.account-emblem svg { width:25px; height:25px; stroke-width:1.9; }
+.account-tag { font-size:11px; line-height:1.4; font-weight:700; color:#f6ce86; background:#f2b54414; border:1px solid #f2b54435; padding:4px 8px; border-radius:99px; white-space:nowrap; }
+.account-desc { margin:11px 0 12px; font-size:13px; line-height:1.5; color:var(--account-mute); overflow-wrap:anywhere; }
+.account-actions { display:flex; gap:10px; align-items:stretch; }
+.account-actions button { flex:1; min-width:0; }
+.account-primary,.account-secondary,.account-danger,.account-link {
+  box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; text-align:center;
+  min-height:44px; padding:9px 12px; border:1px solid transparent; border-radius:12px;
+  font:inherit; font-size:14px; line-height:1.4; font-weight:750; cursor:pointer;
+  transition:transform .14s,box-shadow .14s,background .14s; touch-action:manipulation;
+  overflow-wrap:anywhere;
+}
+.account-primary {
+  color:#2a1d05; background:linear-gradient(180deg,#f9cd6c,#e9a531);
+  border-color:#f6cc76; box-shadow:inset 0 1px 0 #fff6d5a3,0 3px 0 #9c6a1a;
+}
+.account-secondary { color:#f6c35a; background:#f2b5441a; border-color:#f2b54455; box-shadow:0 3px 0 #100b07; }
+.account-danger { color:#ffb0a6; background:#b5443d20; border-color:#d9665e66; box-shadow:0 3px 0 #100b07; }
+.account-link { background:none; color:#e5c28b; border:0; text-decoration:none; box-shadow:none; }
+.account-primary:active,.account-secondary:active,.account-danger:active { transform:translateY(2px) scale(.99); box-shadow:0 1px 0 #120b06; }
+.account-link:active { transform:scale(.97); color:#ffdc9e; }
+.account-card :is(button,input):focus-visible { outline:2px solid #ffd38a; outline-offset:3px; }
+.account-guest { display:flex; width:100%; margin-top:5px; font-weight:650; font-size:13px; color:#c9b79b; }
+.account-error { color:#ffafa2; font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
+.account-card .account-error { margin:12px 0 3px; }
 
-.account-guest{display:block;width:100%;margin-top:6px;font-weight:600}
+/* 登录 / 注册 / 恢复 / 设置共用同一张暖色暗底面板。 */
+.account-overlay {
+  position:fixed; inset:0; z-index:10001; display:grid; place-items:center;
+  padding:12px; padding-bottom:calc(12px + env(safe-area-inset-bottom,0px)); overflow:auto;
+  background:rgba(14,10,7,.76); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px);
+}
+.account-sheet {
+  box-sizing:border-box; width:min(100%,400px); max-height:calc(100vh - 24px);
+  max-height:calc(100dvh - 24px - env(safe-area-inset-bottom,0px)); overflow:auto;
+  padding:18px; border:1px solid #f2b54443; border-radius:22px;
+  background:linear-gradient(145deg,#352a20,#211b17 78%);
+  color:var(--account-ink,#f3e7d4); color-scheme:dark;
+  box-shadow:inset 0 1px 0 #ffffff18,0 5px 0 #110c08,0 20px 60px #0009;
+  display:grid; gap:13px; animation:account-enter .24s cubic-bezier(.2,.8,.2,1);
+}
+.account-sheet-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.account-sheet .account-sheet-head h3 { display:block; margin:0; font-family:inherit; letter-spacing:.04em; font-size:21px; font-weight:800; color:#f3e7d4; text-shadow:none; }
+.account-sheet .account-sheet-head h3::after { content:none; }
+.account-close {
+  display:grid; place-items:center; flex:none; width:44px; height:44px; padding:0;
+  border:1px solid #ffffff1f; border-radius:12px; background:#17110d75; color:#e9cfab;
+  font:inherit; font-size:24px; cursor:pointer;
+}
+.account-close:active { transform:scale(.95); }
+.account-sheet p,.account-sheet small { font-size:13px; color:var(--account-mute,#c1b09a); line-height:1.55; margin:0; overflow-wrap:anywhere; }
+.account-sheet .account-error { color:#ffafa2; }
+.account-form { display:grid; gap:13px; }
+.account-form label { display:grid; gap:6px; color:#e4ceae; font-size:13px; font-weight:700; }
+.account-form input {
+  box-sizing:border-box; width:100%; min-width:0; min-height:46px; padding:10px 12px;
+  border:1px solid #ffffff26; border-radius:12px; background:#0000004d; color:#f3e7d4;
+  font:inherit; font-weight:400; font-size:16px; caret-color:#ffd38a;
+}
+.account-form input::placeholder { color:#ad9a82; }
+.account-form input:focus { border-color:#f6c35a; outline:2px solid #f6c35a35; outline-offset:1px; }
+.account-form input:-webkit-autofill { -webkit-text-fill-color:#f3e7d4; box-shadow:0 0 0 1000px #241c15 inset; }
+.account-card button:disabled { opacity:.55; cursor:default; transform:none; }
+.account-recovery { display:block; padding:12px; border:1px dashed #f2b5446b; border-radius:12px; background:#19140f; color:#ffdb92; font-size:15px; line-height:1.5; overflow-wrap:anywhere; user-select:all; }
+@keyframes account-enter { from {opacity:0;transform:translateY(10px) scale(.98)} to {opacity:1;transform:none} }
+@media(max-width:360px) {
+  .me-page .account-card { padding:13px 12px 8px; }
+  .account-top { gap:9px; }
+  .account-top b { font-size:15px; }
+  .account-emblem { width:40px;height:40px; }
+  .account-actions { gap:7px; }
+  .account-primary,.account-secondary,.account-danger { padding:9px 8px; }
+  .account-sheet { padding:16px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .account-sheet { animation:none; }
+  .account-primary,.account-secondary,.account-danger,.account-link,.account-close { transition:none; }
+}
