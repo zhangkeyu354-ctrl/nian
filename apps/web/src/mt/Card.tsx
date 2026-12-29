@@ -10,7 +10,7 @@ export const Pin = ({ kind }: { kind: Kind }) => <img className="mt-pin" src={sr
 export const Card = memo(function Card({ c, big, dim, on, style }: { c: number; big?: boolean; dim?: boolean; on?: boolean; style?: CSSProperties }) {
   const f = CARDS[c], len = [...f.name].reduce((n, x) => n + (/[ -~…]/.test(x) ? .6 : 1), 0);
   return <span className="mt-card" data-kind={f.kind} data-big={big || undefined} data-dim={dim || undefined} data-on={on || undefined} style={style} aria-label={`${KIND_NAME[f.kind]}：${f.name}。${f.text}`}>
-    <img className="mt-art" src={src("c/" + f.id)} alt="" loading="lazy" draggable={false}/>
+    <img className="mt-art" src={src("c/" + f.id)} alt="" loading="lazy" draggable={false} onError={e => { e.currentTarget.src = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="; }}/>
     <b className="mt-title" style={{ "--len": Math.max(4.4, len) } as CSSProperties}>{f.name}</b>
     <span className="mt-cup" style={{ backgroundImage: `url(${src("band-" + f.kind[0])})` }}>{big ? <em>{f.text}</em> : <i style={{ "--len": Math.max(4.6, [...f.tag].length) } as CSSProperties}>{f.tag}</i>}<Pin kind={f.kind}/></span>
   </span>;

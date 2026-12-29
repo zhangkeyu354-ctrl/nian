@@ -1,0 +1,28 @@
+import type { News } from "../../../../packages/muffin-time/src/engine.ts";
+import { src } from "./Card.tsx";
+import { cue } from "./sfx.ts";
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const box = (root: HTMLElement, at: string) => { const e = root.querySelector(`[data-at="${at}"]`); if (!e) return null; const r = e.getBoundingClientRect(), o = root.getBoundingClientRect(); return r.width ? { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height * .55 } : null; };
+/** 牌在台面上飞：一条动静一段，一段接一段，来不及就挤一挤 */
+export function replay(root: HTMLElement, list: News[], me: number) {
+  if (calm() || document.hidden) return; const layer = root.querySelector<HTMLElement>(".mt-fly"); if (!layer) return;
+  const slot = Math.min(260, 1500 / Math.max(1, list.length)), seat = (i: number | undefined) => i === undefined ? null : box(root, i === me ? "me" : "s" + i), wide = Math.max(34, Math.min(64, root.clientWidth * .1)); let at = 0;
+  const send = (a: ReturnType<typeof seat>, b: ReturnType<typeof seat>, n: number, sound: () => void, face?: number[]) => {
+    if (!a || !b || !n) return; const t0 = at; setTimeout(sound, t0 + 90); const k = Math.min(n, 6);
+    for (let i = 0; i < k; i++) {
+      const e = document.createElement("img"); e.src = src("back"); e.alt = ""; e.style.width = wide + "px"; layer.append(e); void face;
+      const s = (i - (k - 1) / 2) * 9, up = Math.min(90, Math.hypot(b.x - a.x, b.y - a.y) * .28), p = (x: number, y: number, z: number, r: number) => `translate(${x - wide / 2}px, ${y - wide * .7}px) scale(${z}) rotate(${r}deg)`;
+      const m = e.animate([{ transform: p(a.x + s, a.y, .55, s), opacity: 0 }, { transform: p(a.x + s, a.y - 16, 1, s * .6), opacity: 1, offset: .16, easing: "cubic-bezier(.4, 0, .3, 1)" }, { transform: p((a.x + b.x) / 2 + s, (a.y + b.y) / 2 - up, 1.12, 8 - s), opacity: 1, offset: .56, easing: "cubic-bezier(.4, 0, .5, 1)" }, { transform: p(b.x + s * .4, b.y, .62, -s), opacity: 1, offset: .94 }, { transform: p(b.x, b.y, .5, 0), opacity: 0 }], { duration: 520 + up, delay: t0 + i * 46, fill: "both" });
+      m.onfinish = m.oncancel = () => e.remove();
+    }
+    at += slot;
+  };
+  const hit = (i: number | undefined, how: Keyframe[], delay = at) => { const e = i === undefined ? null : root.querySelector(`[data-at="${i === me ? "me" : "s" + i}"] img`); e?.animate(how, { duration: 420, delay, easing: "ease-out" }); };
+  const shake = [{ transform: "none" }, { transform: "translateX(-7px) rotate(-5deg)" }, { transform: "translateX(6px) rotate(4deg)" }, { transform: "translateX(-3px)" }, { transform: "none" }], hop = [{ transform: "none" }, { transform: "scale(1.12, .84)" }, { transform: "translateY(-14%) scale(.92, 1.12)" }, { transform: "scale(1.05, .95)" }, { transform: "none" }];
+  for (const x of list) {
+    if (x.k === "draw") { send(box(root, "deck"), seat(x.w), x.n!, () => cue("draw")); hit(x.w, hop, at + 380); } else if (x.k === "steal") { send(seat(x.w), seat(x.t), x.n!, () => cue("grab")); hit(x.w, shake); } else if (x.k === "gift" || x.k === "scoop") send(seat(x.w), seat(x.t), x.n!, () => cue("grab"));
+    else if (x.k === "drop") { send(seat(x.w), box(root, "heap"), x.cs?.length ?? 0, () => cue("drop")); hit(x.w, shake); } else if (x.k === "swap" || x.k === "halves") { send(seat(x.w), seat(x.t), 3, () => cue("grab")); at -= slot; send(seat(x.t), seat(x.w), 3, () => cue("grab")); } else if (x.k === "bury") send(seat(x.w), box(root, "deck"), x.n!, () => cue("drop"));
+    else if (x.k === "spin" || x.k === "pool") { const n = root.querySelectorAll("[data-at^='s']").length + 1; for (let i = 0; i < n; i++) { const t = at; send(seat(i), x.k === "pool" ? box(root, "deck") : seat((i + (x.n === 1 ? n - 1 : 1)) % n), 3, () => i || cue("grab")); at = t; } at += slot; }
+    else if (x.k === "set") setTimeout(() => cue("trap"), at); else if (x.k === "blocked") setTimeout(() => cue("block"), at); else if (x.k === "play") setTimeout(() => cue("play"), at); else if (x.k === "slip" || x.k === "chase") { hit(x.w, shake); setTimeout(() => cue("bad"), at); }
+  }
+}
