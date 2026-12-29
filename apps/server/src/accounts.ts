@@ -1,3 +1,4 @@
+import { entryPolicy } from "./entry-policy.ts";
 import { randomBytes, randomUUID, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { mkdirSync, chmodSync } from "node:fs";
 import { dirname } from "node:path";
@@ -31,23 +32,9 @@ async function body(req:IncomingMessage){
  for await(const p of req){size+=p.length;if(size>512*1024)fail(413,"本次同步内容过大，请分批导入");chunks.push(Buffer.from(p));}
  try{return object(JSON.parse(Buffer.concat(chunks).toString("utf8")));}catch{return fail(400,"请求格式错误");}
 }
-function originOK(req:IncomingMessage,publicUrl:string){
- if(!req.headers.origin||req.headers["sec-fetch-site"]==="cross-site")return false;
- try{
- const u=new URL(req.headers.origin);
- if(u.protocol!=="https:"&&!(u.protocol==="http:"&&["localhost","127.0.0.1","[::1]"].includes(u.hostname)))return false;
- // Configured public URL is authoritative; localhost and direct test sites use Host.
- return publicUrl?u.origin===new URL(publicUrl).origin:u.host===req.headers.host;
- }catch{return false;}
-}
-function ip(req:IncomingMessage){
- const peer=req.socket.remoteAddress??"unknown";
- // Reverse proxy is local; use the rightmost appended XFF rather than the attacker-controlled first entry.
- return ["127.0.0.1","::1","::ffff:127.0.0.1"].includes(peer)&&req.headers["x-forwarded-for"]?String(req.headers["x-forwarded-for"]).split(",").at(-1)!.trim().slice(0,128):peer;
-}
 function validPacket(v:unknown):v is HistoryPacket{const p=object(v);return typeof p.id==="string"&&UUID.test(p.id)&&typeof p.epoch==="string"&&UUID.test(p.epoch)&&typeof p.game==="string"&&GAME.test(p.game)&&typeof p.startedAt==="number"&&Number.isSafeInteger(p.startedAt)&&p.startedAt>0&&typeof p.at==="number"&&Number.isSafeInteger(p.at)&&p.at>=p.startedAt&&p.at<=Date.now()+300_000&&typeof p.ms==="number"&&Number.isSafeInteger(p.ms)&&p.ms>=0&&p.ms<=Math.min(48*3600_000,p.at-p.startedAt+5000)&&["active","finished","interrupted"].includes(String(p.status));}
 type A={id:string;username:string;salt:string;digest:string;recovery:string;nickname:string};
-export function createAccounts(file:string,publicUrl=""){
+export function createAccounts(file:string,publicUrl="",entry=entryPolicy(publicUrl)){
  mkdirSync(dirname(file),{recursive:true,mode:0o700});const db=new DatabaseSync(file);chmodSync(file,0o600);
  db.exec("PRAGMA foreign_keys=ON; PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;"+
  "CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,username TEXT UNIQUE NOT NULL,salt TEXT NOT NULL,digest TEXT NOT NULL,recovery TEXT NOT NULL,nickname TEXT NOT NULL DEFAULT '');"+
@@ -61,7 +48,7 @@ export function createAccounts(file:string,publicUrl=""){
  const tx=(f:()=>void)=>{db.exec("BEGIN IMMEDIATE");try{f();db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}};
  const limits=new Map<string,{count:number;expires:number}>();
  function quota(key:string,max:number,period:number){const now=Date.now();if(limits.size>6000){for(const [k,v]of limits)if(v.expires<=now)limits.delete(k);if(limits.size>6000&&!limits.has(key))fail(429,"操作过于频繁，请稍后再试");}const old=limits.get(key),v=old&&old.expires>now?old:{count:0,expires:now+period};if(++v.count>max)fail(429,"操作过于频繁，请稍后再试");limits.set(key,v);}
- function authQuota(req:IncomingMessage,name:string){quota("auth:global",120,60_000);quota("auth:ip:"+ip(req),12,300_000);quota("auth:user:"+sha(name),8,300_000);}
+ function authQuota(req:IncomingMessage,name:string){quota("auth:global",120,60_000);quota("auth:ip:"+entry.clientIP(req),12,300_000);quota("auth:user:"+sha(name),8,300_000);}
  function signIn(res:ServerResponse,id:string){const t=token(),now=Date.now();q("DELETE FROM sessions WHERE expires<=?").run(now);q("INSERT INTO sessions VALUES(?,?,?)").run(sha(t),id,now+AGE);q("DELETE FROM sessions WHERE uid=? AND token NOT IN(SELECT token FROM sessions WHERE uid=? ORDER BY expires DESC LIMIT 12)").run(id,id);res.setHeader("set-cookie",cookie(t));}
  function book(id:string){const row=q("SELECT book FROM progress WHERE uid=?").get(id);return row?cleanBook(JSON.parse(String(row.book)),TOKEN_IDS):emptyBook();}
  function saveBook(id:string,raw:unknown){const next=mergeBook(book(id),cleanBook(raw,TOKEN_IDS));q("INSERT INTO progress VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET book=excluded.book").run(id,JSON.stringify(next));}
@@ -93,11 +80,12 @@ export function createAccounts(file:string,publicUrl=""){
  async function handle(req:IncomingMessage,res:ServerResponse,path:string){
  const reply=(status:number,value:unknown)=>{res.statusCode=status;res.setHeader("content-type","application/json; charset=utf-8");res.setHeader("cache-control","no-store, private");res.setHeader("vary","Cookie");res.end(JSON.stringify(value));};
  try{
+ if(entry.claimed(req)&&!entry.alias(req))fail(403,"Unknown backup entry");
  const uid=sessionAccount(req.headers.cookie);
  if(path==="/api/account/me"&&req.method==="GET"){reply(200,{account:uid?me(uid):null});return;}
  if(path==="/api/account/history/revision"&&req.method==="GET"){if(!uid||req.headers["x-account-id"]!==uid)fail(401,"请先登录");quota("revision-read:"+uid,80,60_000);reply(200,{revision:Number(q("SELECT rev FROM history_revision WHERE uid=?").get(uid)?.rev??0)});return;}
  if(path==="/api/account/history"&&req.method==="GET"){if(!uid||req.headers["x-account-id"]!==uid)fail(401,"请先登录");quota("read:"+uid,80,60_000);const rawCursor=new URL(req.url??"/","http://x").searchParams.get("cursor");let cursor:null|[number,string,string]=null;if(rawCursor){try{const v=JSON.parse(rawCursor);if(!Array.isArray(v)||v.length!==3||!Number.isSafeInteger(v[0])||typeof v[1]!=="string"||!UUID.test(v[1])||typeof v[2]!=="string"||!UUID.test(v[2]))fail(400,"分页参数错误");cursor=v as [number,string,string];}catch{fail(400,"分页参数错误");}}const fields="SELECT id,epoch,game,startedAt,at,ms,status,verified FROM history WHERE uid=?";const order=" ORDER BY startedAt DESC,id,epoch LIMIT 1001";const rows=cursor?q(fields+" AND (startedAt<? OR (startedAt=? AND (id>? OR (id=? AND epoch>?))))"+order).all(uid,cursor[0],cursor[0],cursor[1],cursor[1],cursor[2]):q(fields+order).all(uid);const tail=rows[999];reply(200,{history:rows.slice(0,1000),nextCursor:rows.length>1000?JSON.stringify([tail.startedAt,tail.id,tail.epoch]):null});return;}
- if(req.method!=="POST")fail(405,"请求方式错误");if(!originOK(req,publicUrl))fail(403,"请从本站 HTTPS 页面操作");
+ if(req.method!=="POST")fail(405,"请求方式错误");if(!entry.originOK(req))fail(403,"请从本站 HTTPS 页面操作");
  const data=await body(req),name=username(data.username);
  if(["/api/account/register","/api/account/login","/api/account/recover"].includes(path)){
  if(!USER.test(name)||!validPassword(data.password))fail(400,"账号为4–24位英文字母、数字或下划线；密码至少10位（最多128字节）");

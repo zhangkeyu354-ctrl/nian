@@ -62,7 +62,7 @@ export function createFeedback(file: string) {
     }
   }
 
-  async function handle(req: IncomingMessage, res: ServerResponse, url: URL) {
+  async function handle(req: IncomingMessage, res: ServerResponse, url: URL, trustedIp?: string) {
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader("cache-control", "no-store");
     if (req.method === "GET") {
@@ -80,7 +80,7 @@ export function createFeedback(file: string) {
       res.end("{}");
       return;
     }
-    const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",")[0].trim();
+    const ip = trustedIp ?? req.socket.remoteAddress ?? "unknown";
     const now = Date.now();
     const recent = (hits.get(ip) ?? []).filter((t) => now - t < 10 * 60_000);
     if (recent.length >= 5) {

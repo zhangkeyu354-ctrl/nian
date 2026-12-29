@@ -1,0 +1,26 @@
+# Import these two header snippets inside alternative *existing* reverse_proxy
+# handlers for the canonical main host. Only the actual edge TCP peer matches
+# the trusted one (Caddy remote_ip; do NOT enable broad trusted_proxies).
+(primary_from_edge) {
+	header_up Host {$PRIMARY_AUTHORITY}
+	header_up X-Forwarded-For {remote_host}
+}
+(primary_direct) {
+	header_up Host {$PRIMARY_AUTHORITY}
+	header_up X-Forwarded-For {remote_host}
+	header_up -X-ZL-Entry-Origin
+	header_up -X-ZL-Client-IP
+}
+# Import primary_routes in place of the final default reverse_proxy only;
+# keep existing compression, special routes, static serving and body limits.
+(primary_routes) {
+    @trusted_backup_peer remote_ip {$EDGE_EGRESS_IP}
+    route {
+        reverse_proxy @trusted_backup_peer {$LOOPBACK_APP} {
+            import primary_from_edge
+        }
+        reverse_proxy {$LOOPBACK_APP} {
+            import primary_direct
+        }
+    }
+}
