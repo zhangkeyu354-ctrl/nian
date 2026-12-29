@@ -108,7 +108,7 @@ export class JXRoom {
       return { token: p.token, playerId: p.id };
     });
   }
-  action(token: string, seq: number, c: JXAction, now = this.options.clock?.() ?? Date.now()) {
+  action(token: string, seq: number, c: JXAction, now = this.options.clock?.() ?? Date.now(), callKey?: unknown) {
     const me = this.me(token);
     ensure(me, "入座凭证无效");
     ensure(c && typeof c === "object" && typeof c.type === "string" && Object.hasOwn(fields, c.type), "无法识别的游戏操作");
@@ -116,6 +116,12 @@ export class JXRoom {
     ensure(Number.isSafeInteger(seq) && seq > 0, "命令序号必须为正整数");
     if (seq <= this.file.seq[me.id]) return { changed: false };
     ensure(seq === this.file.seq[me.id] + 1, "命令序号不连续，请同步状态");
+    // 新客户端将点击时的喊词标识随请求带来，拒绝弱网延迟跨到下一次喊词。
+    // 老客户端没有此字段，仍兼容；既有服务端阶段截止和认领锁定始终生效。
+    if (callKey !== undefined && ["CLAIM", "CHALLENGE", "CONFIRM", "VOTE"].includes(c.type)) {
+      const state = this.file.state;
+      ensure(state?.call && callKey === state.round + ":" + state.calledTexts.length, "这次喊词已经结束，请同步状态");
+    }
     // 不依赖每秒 tick 的调度误差：截止时刻起，旧阶段的配对/质疑/确认/投票一律拒绝。
     if (this.file.deadline != null && ["CLAIM", "CHALLENGE", "CONFIRM", "VOTE"].includes(c.type)) {
       ensure(now < this.file.deadline, "本阶段时间已到，请等待下一阶段");
@@ -376,7 +382,7 @@ export function attachJinxO(
     });
     handle(
       JX_EVENTS.action,
-      ["code", "token", "version", "seq", "action"],
+      ["code", "token", "version", "seq", "action", "callKey"],
       (req: any) => {
         const r = find(req.code);
         ensure(
@@ -386,7 +392,7 @@ export function attachJinxO(
           "请用原座位凭证重新连接房间",
         );
         
-        const result = r.action(req.token, req.seq, req.action, clock());
+        const result = r.action(req.token, req.seq, req.action, clock(), req.callKey);
         if (!r.me(req.token)) leave();
         if (result.changed) broadcast(r);
         return { ...result, snapshot: r.snapshot(req.token, clock()) };
