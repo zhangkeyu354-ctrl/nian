@@ -173,7 +173,10 @@ function Peek({ v, seat, boards, name, onClose, w, h, score }: { v: View; seat: 
 export function Frame({ wide, stageMin, stage, board, dock, className = "" }: { wide: boolean; stageMin: number; stage: ReactNode; board: (cw: number, ch: number) => ReactNode; dock: ReactNode; className?: string }) {
   const [ref, box] = useBox<HTMLDivElement>();
   // 屏幕矮的时候格子至少 38 高，写的字才看得清，剩下的给台子；小手机弹出键盘时再让一点
-  const { cw, ch } = wide ? boardSize(box.w * 0.54, box.h - 10, 210) : boardSize(box.w, Math.max((box.h < 280 ? 28 : 38) * 3 + FRAME.y, box.h - stageMin - (box.h < 560 ? 72 : 82)));
+  // 选题时仅预览答题板；小屏/键盘可用横向长格，给题面与操作区让出纵向空间。
+  const compact = !wide && ((className === "choosing" && box.h < 490) || (className === "writing" && box.h < 350));
+  const minCellH = compact || box.h < 280 ? 28 : 38;
+  const { cw, ch } = wide ? boardSize(box.w * 0.54, box.h - 10, 210) : boardSize(box.w, Math.max(minCellH * 3 + FRAME.y, box.h - stageMin - (box.h < 560 ? 72 : 82)), 168, compact);
   return (
     <div ref={ref} className={"jx-main " + className}>
       <section className="jx-stage">{stage}</section>
@@ -194,7 +197,7 @@ function Choose({ room, v, me, name, wide }: P) {
   useEffect(() => { cue("page"); setSent(null); }, [v.card?.id]);
   const pick = async (i: number) => { if (room.pending || sent !== null) return; setSent(i); cue("claim"); buzz(12); if (!(await room.act({ type: "CHOOSE_TOPIC", index: i }))) setSent(null); };
   return (
-    <Frame wide={wide} stageMin={252}
+    <Frame wide={wide} stageMin={252} className="choosing"
       stage={<div className="jx-pick" key={v.card?.id}>
         <h2>{mine ? `挑第 ${v.topicIndex + 1} 个话题` : <><Emblem i={v.chooser} />{name(v.chooser)}正在挑第 {v.topicIndex + 1} 个话题</>}</h2>
         <div className="jx-options">
