@@ -90,13 +90,15 @@ export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
+// 深海独立桌能玩2人，但派对房仍需3人。此范围仅用于大厅展示与检索。
+const hallMin = (g: Pick<Game, "id" | "min">) => g.id === "ds" ? 2 : g.min;
 export function filterGames<T extends Pick<Game, "id" | "title" | "en" | "tag" | "min" | "max">>(list: T[], players: number | null, query: string, category: string | null = null): T[] {
   const q = norm(query);
   const inCat = category ? CATEGORIES.find((c) => c.key === category)?.games ?? [] : null;
   return list.filter((g) => {
     if (inCat && !inCat.includes(g.id)) return false;
     if (players === 1) { if (!SOLO_GAMES.includes(g.id)) return false; }
-    else if (players != null && !(players >= 8 ? g.max >= 8 : g.min <= players && players <= g.max)) return false;
+    else if (players != null && !(players >= 8 ? g.max >= 8 : hallMin(g) <= players && players <= g.max)) return false;
     return !q || [g.title, g.en ?? "", g.tag].some((f) => norm(f).includes(q));
   });
 }
@@ -338,7 +340,7 @@ function Cart({ g, onOpen, small, i = 0, eager = false, solo }: { g: Game; onOpe
         <b>{g.title}</b>
         {!small && (
           <small>
-            {solo && <>{solo === "native" ? "单人玩法" : "可加人机"} · </>}{g.min === g.max ? g.min : `${g.min}–${g.max}`} 人{!solo && <> · {g.tag}</>}
+            {solo && <>{solo === "native" ? "单人玩法" : "可加人机"} · </>}{hallMin(g) === g.max ? g.max : `${hallMin(g)}–${g.max}`} 人{!solo && <> · {g.tag}</>}
           </small>
         )}
       </span>
@@ -496,7 +498,7 @@ function Detail({ g, origin, closing, onClose, publicRooms }: { g: Game; origin?
           {g.en && <small>{g.en}</small>}
         </h2>
         <div className="hall-chips">
-          <span>👥 {g.min === g.max ? g.min : `${g.min}–${g.max}`} 人</span>
+          <span>👥 {hallMin(g) === g.max ? g.max : `${hallMin(g)}–${g.max}`} 人</span>
           <span>{g.tag}</span>
           {g.isBeta && <span>Beta 测试版</span>}
           {g.time && <span>⏱ {g.time}</span>}
