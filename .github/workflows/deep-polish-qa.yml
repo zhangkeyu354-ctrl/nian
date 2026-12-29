@@ -26,9 +26,12 @@ jobs:
           git show FETCH_HEAD:apps/web/public/deep-sea.html > "$RUNNER_TEMP/ds-before.html"
           PORT=3311 DBD_DATA_DIR="$RUNNER_TEMP/ds-room-isolated" npm run server > "$RUNNER_TEMP/ds-server.log" 2>&1 &
           for i in {1..80}; do curl -fsS http://127.0.0.1:3311/ >/dev/null && break; sleep 1; done
-          DS_HOME=http://127.0.0.1:3311 DS_BEFORE="$RUNNER_TEMP/ds-before.html" npx tsx scripts/verify-deep-polish.mts
-          DS_URL=http://127.0.0.1:3311/deep-sea.html node scripts/verify-deep-rule-fix.mjs
-          DS_URL=http://127.0.0.1:3311/deep-sea.html npx tsx scripts/verify-deep-duo.mts
+          FAIL=0
+          DS_HOME=http://127.0.0.1:3311 DS_BEFORE="$RUNNER_TEMP/ds-before.html" npx tsx scripts/verify-deep-polish.mts || FAIL=1
+          DS_URL=http://127.0.0.1:3311/deep-sea.html node scripts/verify-deep-rule-fix.mjs || FAIL=1
+          DS_URL=http://127.0.0.1:3311/deep-sea.html npx tsx scripts/verify-deep-duo.mts || FAIL=1
+          DS_URL=http://127.0.0.1:3311 node scripts/verify-deep-duo-rescue.mjs || FAIL=1
+          exit "$FAIL"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -36,5 +39,6 @@ jobs:
           path: |
             test-results/deep-polish
             test-results/deep-sea-rules
+            test-results/ds-duo
             docs/deep-sea/打磨联机/duo-*.png
             ${{ runner.temp }}/ds-server.log
