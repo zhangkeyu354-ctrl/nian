@@ -49,13 +49,5 @@ const detail = {
   g6:'<path fill="#b9f0b4" d="M65 124q-11-17-5-30 12 6 10 19 0-26 20-35-1 22-16 35l17-9-10 18Z"/>'
 };
 const face = c => { const s = c[0], n = +c[1], S = SUIT[s]; return `<svg viewBox="0 0 100 140"><rect width="100" height="140" fill="${S.bg}"/><svg x="0" y="0" width="100" height="140" viewBox="${(n - 1) * 100} 0 100 140"><use href="#pan-${s}"/></svg>${detail[c]||""}<g transform="translate(7 7) scale(1.02)">${digit(n, S.num)}</g><g transform="translate(11 67) scale(.96)">${GLYPH[s](S.num)}</g></svg>`; };
-// 潜水的人。眼睛会看向正在出牌的人（--ex/--ey）
-const K = '#15191e', EY = (x, y, d = 9, r = 3.4) => `<g class="ey"><circle cx="${x - d}" cy="${y}" r="${r}" fill="${K}"/><circle cx="${x + d}" cy="${y}" r="${r}" fill="${K}"/></g>`;
-const HEAD = [
-  `<path d="M12 60L16 48H48L52 60Z" fill="#c4470f"/><circle cx="32" cy="29" r="24" fill="#ff6a3d"/><circle cx="6" cy="30" r="5" fill="#c4470f"/><circle cx="58" cy="30" r="5" fill="#c4470f"/><circle cx="32" cy="30" r="16" fill="#fffaf0"/>${EY(32, 30, 6)}`,
-  `<path d="M54 40V8H60V46C60 54 52 56 46 54" fill="none" stroke="#f8bb1a" stroke-width="6"/><circle cx="30" cy="36" r="23" fill="#8a5a3c"/><path d="M7 32C8 6 52 6 53 32Z" fill="${K}"/><path d="M9 26H51V38C51 46 38 47 30 40C22 47 9 46 9 38Z" fill="#f8bb1a"/><path d="M14 30H46V36C44 41 36 40 30 34C24 40 16 41 14 36Z" fill="#fffaf0"/>${EY(30, 34, 10, 3)}`,
-  `<path d="M10 6H54L49 58H15Z" fill="#7fb7c9"/><path d="M9 6H55L54 15H10Z" fill="#3d7288"/><path d="M13 48H51L50 58H14Z" fill="#3d7288"/><rect x="16" y="21" width="32" height="18" fill="#fffaf0"/>${EY(32, 30, 8)}`,
-  `<path d="M14 52H50V60H14Z" fill="#a3154a"/><circle cx="32" cy="29" r="25" fill="#cdeee6"/><path d="M8 34H56A25 25 0 0 1 8 34Z" fill="#79c9ba"/><path d="M14 34C22 22 36 22 44 32L53 24V46L44 38C36 48 22 46 14 34Z" fill="#f2557f"/><circle cx="24" cy="33" r="5" fill="#fffaf0"/><g class="ey"><circle cx="24" cy="33" r="2.600" fill="${K}"/></g>`,
-  `<path d="M32 0C38 6 41 12 42 18C54 24 58 40 56 60H8C6 40 12 22 30 16C31 10 31 6 32 0Z" fill="#5c6f86"/><path d="M14 38C14 26 50 26 50 38C50 52 14 52 14 38Z" fill="#fffaf0"/><path d="M15 34l5 7l5-9l5 7l4-8l5 8l4-7l6 8c-2-14-32-14-34-6Z" fill="#5c6f86"/>${EY(32, 43, 8)}`,
-];
-const head = i => `<svg viewBox="0 0 64 62" class="head">${HEAD[i]}</svg>`;
+// 五个船员：立体渲染的小图，来源见 docs/deep-sea/船舱版/
+const head = i => `<img class="head" src="/deep/crew${i}.webp" alt="" draggable="false">`;
