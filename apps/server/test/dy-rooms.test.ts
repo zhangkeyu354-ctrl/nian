@@ -49,8 +49,41 @@ describe("小动物大眼萌房间", () => {
     f.room.connections.set(f.ids[1], 1); expect(f.room.snapshot().players[1].auto).toBeUndefined(); f.room.connections.clear(); f.wait(400); const w = f.room.file.version; f.wait(900_000, 5000); expect(f.room.file.version).toBe(w);
   });
   it("一轮打完：真人都看过就开下一轮，没人按也会自己往下走", () => {
-    const f = offline(["甲", "乙"], 1); f.play(() => f.state().step === "round"); const r = f.state().round; /* 测试里真人出手不等演出，先把欠下的演出放完 */ while (f.room.snapshot().wait!.seconds >= DY_LIMIT.round) f.wait(300); f.room.command(f.ids[0], { type: "READY" }, true); f.wait(6000); expect(f.state().round).toBe(r); f.room.command(f.ids[1], { type: "READY" }, true); f.wait(1500); expect(f.state().round).toBe(r + 1);
-    f.play(() => f.state().step === "round" || f.state().step === "over"); if (f.state().step === "round") { f.wait(40_000); expect(f.state().round).toBe(r + 2); }
+    const f = offline(["甲", "乙"], 1);
+    // 测试可瞬间提交多条合法操作，服务器仍会等积累的演出结束才开始回合倒计时。
+    // 用公开的倒计时来观察演出结束；设上限，避免真实卡住时测试无限等待。
+    const waitForCountdown = (f: ReturnType<typeof offline>) => {
+      const round = f.state().round;
+      for (let i = 0; f.room.snapshot().wait!.seconds >= DY_LIMIT.round; i++) {
+        expect(i, "回合演出迟迟未完成").toBeLessThan(600);
+        f.wait(300);
+        expect(f.state().round).toBe(round);
+      }
+      const timer = f.room.snapshot().wait!;
+      expect(timer.total).toBe(DY_LIMIT.round);
+      expect(timer.seconds).toBe(DY_LIMIT.round - 1);
+      return timer.seconds;
+    };
+    f.play(() => f.state().step === "round");
+    const r = f.state().round;
+    waitForCountdown(f);
+    f.room.command(f.ids[0], { type: "READY" }, true);
+    f.wait(6000); expect(f.state().round).toBe(r);
+    f.room.command(f.ids[1], { type: "READY" }, true);
+    f.wait(1500); expect(f.state().round).toBe(r + 1);
+
+    f.play(() => f.state().step === "round" || f.state().step === "over");
+    // 两胜即结束，随机牌局可能第2轮直接终局。即便如此，也必测一次无人确认的自动换轮。
+    const timed = f.state().step === "round" ? f : offline(["甲", "乙"], 1);
+    if (timed !== f) timed.play(() => timed.state().step === "round");
+    const round = timed.state().round;
+    const seconds = waitForCountdown(timed);
+    expect(timed.state().ready).toEqual([]);
+    timed.wait((seconds - 2) * 1000);
+    expect(timed.state().round).toBe(round);
+    expect(timed.room.snapshot().wait!.seconds).toBeGreaterThan(0);
+    timed.wait(3000);
+    expect(timed.state().round).toBe(round + 1);
   });
   it("重启接回原样；派对再来一局沿用玩法", () => { const f = offline(["甲", "乙"], 1, { mantis: true, pace: "slow" }); f.play(); const again = new DyRooms(f.dir, f.now); expect(again.get(f.room.code)!.file.state).toEqual(f.state()); const p = collectParty(f.store), made = p.start([{ name: "甲" }, { name: "乙" }] as never, { addBots: 1, hostIndex: 0, settings: p.replaySettings!(f.room.code) } as never) as { code: string }; expect(f.store.get(made.code)!.file.settings).toMatchObject({ mantis: true, pace: "slow" }); });
 });
