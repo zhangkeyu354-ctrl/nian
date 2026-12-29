@@ -310,12 +310,12 @@ function drawControls(){
   const lead=g.trick[0],my=state==='me'&&g.turn===0,ok=my?g.legal:[],played=g.trick.some(q=>q[0]===0),mid=L.ay+L.ah/2;
   const s0=lead&&lead[1],suitName=s0?glyph(s0[0],18,s0[0]==='s'?'#fffaf0':null)+(s0[0]==='s'?'潜艇':SUIT[s0[0]].name+'色'):'';
   const need=s0&&ok.length&&suit(ok[0])===suit(s0)&&ok.every(c=>suit(c)===suit(s0));
-  const text=isDraft()||g.phase==='play'&&g.held?'':g.phase==='vote'?'求救表决中':g.phase==='exchange'?(g.ownGift?'已交牌，等待队友':'选一张彩色牌交给队友'):state==='sonar'?L.big?'点一张亮着的牌，让大家知道它是最高、最低还是唯一':'点一张亮着的牌':over(g)?'':my?(s0?need?'轮到你，要跟'+suitName:'没有'+suitName+'，出什么都行':'轮到你先出'):state==='take'?NAME[g.turn]+'赢下这一墩':'等'+NAME[g.turn]+'出牌';
+  const text=isDraft()||g.phase==='play'&&g.held?'':g.phase==='vote'?'求救表决中':g.phase==='exchange'?(g.ownGift?'已交牌，等待队友':'选一张彩色牌交给队友'):state==='sonar'?'点一张亮着的牌':over(g)?'':my?(s0?need?'轮到你，要跟'+suitName:'没有'+suitName+'，出什么都行':'轮到你先出'):state==='take'?NAME[g.turn]+'赢下这一墩':'等'+NAME[g.turn]+'出牌';
   const objective=over(g)?'':g.mission===21?'各家 1 最多差一张':g.mission===23?'首墩赢家须始终领先':g.mission===27?'最后一张须为黄 5':g.mission===8?'各家 9 相差须小于 2':g.mission===12?'粉色和潜艇不能首出':'';
   const say=add('div','',objective&&!s0&&state!=='sonar'&&g.phase==='play'?(my?'你先出':NAME[g.turn]+'先出')+' · '+objective:text);say.id='say';
   const nameOf=c=>suit(c)==='s'?'潜艇 '+rank(c):SUIT[c[0]].name+' '+rank(c),main=my&&sel?['打出 '+nameOf(sel),()=>go(sel),'go']:state==='sonar'?['不发了',()=>{state=g.turn===0?'me':'wait';draw()},'sub']:null,son=!sel&&state!=='sonar'&&g.marks.length?g.comm==='cur'?'亮一张牌':g.comm==='share'?'共用声纳 × '+g.remaining:'发声纳':'';
   const sideTask=!L.low&&!L.mineRow&&split(0)[0].length,free=L.big?290*L.v:sideTask||son?W-2*Math.max(sideTask?Math.min(124*L.u,W/2-81)+14:0,son?84:0):W-24;
-  if(L.low)Object.assign(say.style,{left:'10px',bottom:'26px',width:'112px',textAlign:'left'});
+  if(L.low)Object.assign(say.style,{left:'5px',bottom:'26px',width:'112px',textAlign:'left'});
   else if(played)Object.assign(say.style,{left:px(W/2+L.mw/2+12),width:px(L.big?230*L.v:W/2-L.mw/2-20),top:px(mid),transform:'translateY(-50%)',fontSize:L.big?'':'15px',textAlign:'left'});
   else Object.assign(say.style,{left:px((W-free)/2),width:px(free),top:px(mid-(main?26:0)),transform:'translateY(-50%)',fontSize:free<200?'16px':''});
   if(!L.wide&&free<260)say.innerHTML=say.innerHTML.replace('，','<br>');
