@@ -61,8 +61,9 @@ describe("JinxO 引擎", () => {
     s = act(s, 3, { type: "CLAIM", cell: 3 });
     passAll([]);
     expect(s.call!.awaitConfirm).toBe(true);
-    expect(() => act(s, 2, { type: "CONFIRM" })).toThrow();
     s = act(s, 0, { type: "CONFIRM" });
+    expect(s.boards[3][3]!.mark).toBe("open");
+    for (const p of [1, 2, 3]) s = act(s, p, { type: "CONFIRM" });
     expect(s.boards[3][3]).toMatchObject({ mark: "circle", star: true });
     for (const p of [1, 2, 3]) { s = act(s, p, { type: "CALL", cell: 6 }); passAll([]); }
     // 座位 0 喊铅笔：座位 2 认领钢笔，座位 1 质疑 → 投票，1 和 3 投不算，0 投算 → 不算
@@ -70,6 +71,8 @@ describe("JinxO 引擎", () => {
     s = act(s, 2, { type: "CLAIM", cell: 4 });
     s = act(s, 1, { type: "CHALLENGE", target: 2 });
     passAll([]);
+    expect(s.call?.awaitConfirm).toBe(true);
+    for (const p of [0, 1, 2, 3]) s = act(s, p, { type: "CONFIRM" });
     expect(s.phase).toBe("VOTE");
     s = act(s, 0, { type: "VOTE", target: 2, ok: true });
     s = act(s, 3, { type: "VOTE", target: 2, ok: false });
@@ -108,7 +111,10 @@ describe("JinxO 引擎", () => {
     s = fillRound(s, words);
     s = act(s, 0, { type: "CALL", cell: 0 });
     s = act(s, 1, { type: "CLAIM", cell: 0 });
-    s = timeoutJX(s); // 2、3 没表态
+    s = timeoutJX(s); // 2、3 没表态；第一次超时只结束配对
+    expect(s.call?.awaitConfirm).toBe(true);
+    expect(s.boards[1][0]!.mark).toBe("open");
+    s = timeoutJX(s); // 第二次超时才结束独立质疑期
     expect(s.phase).toBe("CALL");
     expect(s.boards[1][0]).toMatchObject({ mark: "circle", star: true });
     s = act(s, 1, { type: "CALL", cell: 8 });
@@ -116,6 +122,8 @@ describe("JinxO 引擎", () => {
     s = act(s, 3, { type: "CHALLENGE", target: 2 });
     s = act(s, 0, { type: "CLAIM", cell: null });
     s = act(s, 3, { type: "CLAIM", cell: null });
+    expect(s.call?.awaitConfirm).toBe(true);
+    s = timeoutJX(s);
     expect(s.phase).toBe("VOTE");
     s = timeoutJX(s); // 只有质疑人的「不算」
     expect(s.boards[1][8]!.mark).toBe("cross");
