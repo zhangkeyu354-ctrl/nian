@@ -44,6 +44,24 @@ jobs:
                 await page.goto('http://127.0.0.1:3418/?view=me');
                 const card=page.getByTestId('account-card'), login=page.getByTestId('account-login');
                 await login.waitFor();
+                await page.locator('#boot').waitFor({state:'detached'});
+                await page.evaluate(()=>document.fonts.ready);
+                async function shot(stage,target) {
+                  // Wait for native CSS transitions/animations on this surface and its ancestors;
+                  // a Playwright "visible" locator can still be at the first transparent frame.
+                  await target.evaluate(async el=>{
+                    const chain=[];
+                    for(let n=el;n;n=n.parentElement) chain.push(n);
+                    const collect=()=>[...new Set([...chain.flatMap(n=>n.getAnimations()),...el.getAnimations({subtree:true})])]
+                      .filter(a=>a.playState!=='finished'&&Number.isFinite(a.effect?.getComputedTiming().endTime));
+                    for(let i=0;i<3;i++){
+                      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+                      await Promise.all(collect().map(a=>a.finished.catch(()=>{})));
+                    }
+                    for(const n of chain) if(Number(getComputedStyle(n).opacity)<.98)throw Error('Unsettled '+n.className);
+                  });
+                  await page.screenshot({path:prefix+'-'+stage+'.png',animations:'disabled',caret:'hide'});
+                }
                 const cardCss=await card.evaluate(e=>({bg:getComputedStyle(e).backgroundImage,color:getComputedStyle(e).color,box:e.getBoundingClientRect().toJSON(),vw:innerWidth}));
                 assert(cardCss.bg.includes('52, 41, 30'),JSON.stringify(cardCss));
                 assert.equal(cardCss.color,'rgb(243, 231, 212)');
@@ -51,18 +69,18 @@ jobs:
                 if(width<500)assert(cardCss.box.height<=240,JSON.stringify(cardCss.box));
                 const buttons=await card.locator('button').evaluateAll(es=>es.map(e=>({label:e.textContent,height:e.getBoundingClientRect().height,width:e.getBoundingClientRect().width})));
                 assert(buttons.every(b=>b.height>=43&&b.width>=44),JSON.stringify(buttons));
-                await page.screenshot({path:prefix+'-guest.png'});
+                await shot('guest',card);
                 await login.click();
                 const dialog=page.getByRole('dialog');await dialog.waitFor();
                 const box=await dialog.boundingBox();assert(box&&box.x>=0&&box.x+box.width<=width+1&&box.y>=0&&box.y+box.height<=height+1,JSON.stringify(box));
                 await page.getByTestId('account-username').fill('visual_test');await page.getByTestId('account-password').fill('temporary-example');
-                await page.screenshot({path:prefix+'-login.png'});
+                await shot('login',dialog);
                 await page.getByRole('button',{name:'忘记密码？使用恢复码'}).click();
                 await page.getByRole('heading',{name:'恢复账号'}).waitFor();
-                await page.screenshot({path:prefix+'-recover.png'});
+                await shot('recover',dialog);
                 await page.getByRole('button',{name:'关闭'}).click();await page.getByTestId('account-register').click();
                 await page.getByRole('heading',{name:'创建账号'}).waitFor();
-                await page.screenshot({path:prefix+'-register.png'});
+                await shot('register',dialog);
                 await page.getByRole('button',{name:'关闭'}).click();
                 assert.deepEqual(errors,[]);
                 results.push({name,width,height,cardHeight:Math.round(cardCss.box.height),buttonHeights:buttons.map(b=>b.height),dialog:box});await page.close();
