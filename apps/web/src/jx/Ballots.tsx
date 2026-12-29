@@ -52,8 +52,8 @@ export function ClaimVotes({ room, v, me }: { room: Room; v: View; me: number })
           return <li key={k.seat} data-claim-seat={k.seat}>
             <div className="jx-claim-info"><Emblem i={k.seat} /><div><small>{own ? "你" : v.players[k.seat].name}认领</small><strong>「{answer}」</strong></div><span>已投 {n}/{eligible}</span></div>
             {own ? <div className="jx-own-claim">自己的认领不投票</div> : <div className="jx-ballot jx-claim-actions" role="group" aria-label={"判定「" + answer + "」"}>
-              <button type="button" aria-pressed={k.votes[me] === true} disabled={room.pending} onClick={() => vote(true)}>算一样</button>
-              <button type="button" aria-pressed={k.votes[me] === false} disabled={room.pending} onClick={() => vote(false)}>不算</button>
+              <button type="button" aria-label="算一样" aria-pressed={k.votes[me] === true} disabled={room.pending} onClick={() => vote(true)}>算一样</button>
+              <button type="button" aria-label="不算" aria-pressed={k.votes[me] === false} disabled={room.pending} onClick={() => vote(false)}>不算</button>
             </div>}
           </li>;
         })}

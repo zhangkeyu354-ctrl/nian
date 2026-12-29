@@ -28,7 +28,7 @@ export function TopicPicker({ value = "standard", ballot = false, locked, disabl
       {!locked && <div className="jx-mode-row jx-mode-pair" role="radiogroup" aria-label="选题方式">
         {[false, true].map((on) => <button key={String(on)} type="button" role="radio" aria-checked={ballot === on} className="jx-mode-pick" disabled={disabled} onClick={() => ballot !== on && onBallotChange?.(on)}>{on ? "全员投票" : "轮流选题"}</button>)}
       </div>}
-      <p className="jx-mode-note" aria-live="polite">{ballot ? "每次出 10 个话题，每人投 1 票；票最多的话题入选。" : "每次出 3 个话题，由一名玩家挑选，轮流坐庄。"}</p>
+      <p className="jx-mode-note" aria-live="polite">{ballot ? "每次出 10 个话题，每人投 1 票；票最多的话题入选。" : "每次出 3 个话题，这次你挑，下个话题换下一位挑。"}</p>
     </div></div>
   );
 }

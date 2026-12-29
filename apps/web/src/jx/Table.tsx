@@ -127,9 +127,10 @@ function useKeyboard() {
 }
 /** 新一轮开始：天色换了，报一下第几轮 */
 function RoundCard({ v, name, me }: { v: View; name: NameOf; me: number }) {
-  const boot = useRef(v.phase === "CHOOSE" && v.round === 1 && v.topicIndex === 0 ? 0 : v.round), [on, set] = useState(false);
+  const boot = useRef(v.phase === "CHOOSE" && v.round === 1 && v.topicIndex === 0 && (!v.topicBallot || !v.topicVoted) ? 0 : v.round), [on, set] = useState(false);
   useEffect(() => {
-    if (v.round === boot.current || v.phase !== "CHOOSE" || calm()) return;
+    if (v.phase !== "CHOOSE") { set(false); return; }
+    if (v.round === boot.current || calm()) return;
     boot.current = v.round; set(true); cue("round");
     const t = setTimeout(() => set(false), 1700);
     return () => clearTimeout(t);
