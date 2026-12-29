@@ -761,3 +761,11 @@ html:has(.hall-with-nav) { background: #120e0b; }
 @media(prefers-reduced-motion:reduce){.personal-history-panel,.personal-history-match,.personal-history-bar i{animation:none!important}.personal-history-tab-indicator,.personal-history button,.history-chevron{transition:none!important}}
 [data-motion=off] .personal-history-panel,[data-motion=off] .personal-history-match,[data-motion=off] .personal-history-bar i{animation:none!important}
 [data-motion=off] .personal-history-tab-indicator,[data-motion=off] .personal-history button,[data-motion=off] .history-chevron{transition:none!important}
+
+/* 双人独立桌是普通开房入口的补充，不与主按钮争抢。 */
+.hall-ds-alt { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; box-sizing:border-box; padding:9px 13px; margin-top:12px; border-radius:14px; border:1px solid #ffffff24; background:#ffffff08; color:#e8dccb; text-decoration:none; transition:transform .13s ease, background .13s ease; }
+.hall-ds-alt b { font-size:14px; }
+.hall-ds-alt small { font-size:12px; color:#cbbb9f; text-align:right; }
+.hall-ds-alt:active { transform:scale(.98); background:#ffffff14; }
+.hall-ds-alt:focus-visible { outline:2px solid #f6c35a; outline-offset:3px; }
+@media (prefers-reduced-motion: reduce) { .hall-ds-alt { transition:none; } }

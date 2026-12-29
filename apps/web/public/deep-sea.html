@@ -15,10 +15,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .pic u{text-decoration:none;display:block;width:15px;height:20px;border-radius:2px;font-size:15px;line-height:20px;text-align:center;color:#fffaf0;background:var(--c)}.pic u.any{color:var(--ink);background:linear-gradient(90deg,#f2557f 25%,#f8bb1a 0 50%,#2aa866 0 75%,#3d82f2 0) bottom/100% 5px no-repeat #dcd8cb;line-height:16px}.pic q{quotes:none;font-size:15px;line-height:20px}.pic s{display:block}
 .task.ok{background:var(--ink);color:var(--pap)}.task.ok .pic{opacity:1}.task.ok::after{content:"";position:absolute;right:7px;top:9px;width:17px;height:9px;border:solid #f8bb1a;border-width:0 0 5px 5px;transform:rotate(-45deg)}.task.line{padding-block:3px}.task.line .pic{display:none}.task.line.ok{color:#f8bb1a}.task.line.ok::after{display:none}.task.ok .pic{filter:saturate(.6) brightness(.7)}.task.no{background:#c4321f;color:#fff;transform:rotate(-4deg)}.task.no span{text-decoration:line-through}
 .pop{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}@keyframes pop{0%{transform:scale(1.5) rotate(-7deg)}55%{transform:scale(.94)}}
-.card{position:absolute;left:0;top:0;width:100px;height:140px;transform-origin:0 0;transition:transform .38s cubic-bezier(.2,.8,.25,1),filter .2s;padding:0}.card>.in{position:absolute;inset:0;border-radius:5px;overflow:hidden;box-shadow:0 0 0 2.5px var(--pap),0 5px 0 2px rgba(8,22,30,.32);transition:transform .16s cubic-bezier(.3,1.5,.5,1)}.card svg{display:block;width:100%;height:100%}
-.card.off{filter:brightness(.56) saturate(.7)}.card.sel>.in{transform:translateY(-22px)}.card.win>.in{animation:win .55s cubic-bezier(.3,1.4,.5,1)}@keyframes win{40%{transform:scale(1.16) rotate(-2deg)}}
+.card{position:absolute;left:0;top:0;width:100px;height:140px;transform-origin:0 0;transition:transform .32s cubic-bezier(.2,.8,.25,1);padding:0}.card>.in{position:absolute;inset:0;border-radius:5px;overflow:hidden;box-shadow:0 0 0 2.5px var(--pap),0 5px 0 2px rgba(8,22,30,.32);transition:transform .16s cubic-bezier(.2,.9,.28,1.2)}.card svg{display:block;width:100%;height:100%}
+.card.off>.in::after{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;background:#10151d70}.card.sel>.in{transform:translateY(-22px)}.card.win>.in{animation:win .55s cubic-bezier(.3,1.4,.5,1)}@keyframes win{40%{transform:scale(1.16) rotate(-2deg)}}
 .card .tok{font-size:18px;font-style:normal;text-align:left;padding-left:9px;line-height:25px;bottom:0;margin:0;z-index:2}.lab{position:absolute;left:0;right:0;bottom:0;background:var(--pap);color:var(--ink);font-size:19px;text-align:left;padding:4px 0 4px 9px}
-.no{}.shake{animation:sh .3s}@keyframes sh{25%{margin-left:-6px}75%{margin-left:6px}}
+.no{}.card.shake>.in{animation:sh .22s}@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .slot{position:absolute;border:2px dashed var(--fg);border-radius:5px;opacity:.38}.tag{position:absolute;font-size:13px;white-space:nowrap;transform:translateX(-50%);background:var(--ink);color:var(--pap);padding:1px 8px 2px;pointer-events:none}
 #say{position:absolute;font-size:18px;line-height:1.25}#say svg{vertical-align:-3px;margin:0 2px}
 .btn{position:absolute;height:48px;min-width:132px;padding:0 26px;font-size:18px;background:var(--ink);color:var(--pap);clip-path:polygon(11px 0,calc(100% - 11px) 0,100% 100%,0 100%);transition:transform .1s;white-space:nowrap}.btn:active{transform:translateY(3px)}.btn.lt{background:#ff6a3d;color:var(--ink)}.dark .btn:not(.lt){background:var(--pap);color:var(--ink)}
@@ -53,6 +53,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #bar{gap:10px}
 @media(max-width:380px){#bar b{font-size:16px}#bar{gap:7px;padding-inline:7px}#bar button{font-size:13px}}
 @media(max-height:460px){.strip .task{width:90px;min-height:38px}.strip{gap:4px}.strip .btn{height:35px}.strip p{font-size:13px}}
+
+/* Interaction feedback only: no timing or scoring rule change. */
+#gate[aria-busy="true"] .choices button{opacity:.62;cursor:progress;transform:none}
+#ui.sending [data-turn-action],#ui.sending #strip .btn,#ui.sending #end .btn{opacity:.78;cursor:progress}
+#ui .btn:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#gate .cover .whale,.card.shake>.in{animation:none!important}}
 </style><body><div id="sea"></div><div id="ui"></div><style>
 #gate{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;color:var(--pap);background:#12348f;overflow:hidden;isolation:isolate}
 #gate>h1{font-size:clamp(36px,7vw,76px);letter-spacing:.05em;line-height:1.05}
@@ -63,7 +69,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #gate .fleet .head{width:50px}
 #gate .fleet .away{opacity:.48}
 #gate .cover{width:min(1090px,101vw);height:min(33vh,310px);display:block;overflow:visible}
-#gate .cover .whale{animation:surface 3s cubic-bezier(.17,.58,.29,1)}
+#gate .cover .whale{animation:surface .8s cubic-bezier(.17,.58,.29,1)}
 @keyframes surface{from{transform:translate(-270px,44px)}}
 #gate .choices{max-height:42dvh;overflow:auto;display:flex;flex-wrap:wrap;justify-content:center}
 @media(max-width:390px){#gate .choices.people .btn{min-width:clamp(58px,19vw,74px);padding-inline:8px}}
@@ -275,7 +281,9 @@ function layout() {
 }
 const place = (e, q, rot = 0) => { e.style.transform = `translate(${q.x}px,${q.y}px) scale(${q.s}) rotate(${rot}deg)`; if (q.z) e.style.zIndex = q.z; };
 // ---------- 海：每打完一墩下潜一层，桌面变深；底下那头鲸从尾巴看到头，最后一墩睁眼 ----------
+let seaKey='';
 function sea() {
+  const key=[W,H,g.total,g.done.length].join(':');if(seaKey===key)return;seaKey=key;
   const d = Math.min(g.total - 1, g.done.length), t = g.total > 1 ? d / (g.total - 1) : 0, i = Math.round(t * 7), c = DEEP[i], S = document.body.style; S.setProperty('--tb', c[0]); S.setProperty('--ts', c[1]); S.setProperty('--tr', c[2]); S.setProperty('--fg', i < 3 ? '#15191e' : '#fffaf0'); document.body.classList.toggle('dark', i > 2);
   const box = $('#sea'); if (!box.firstChild) box.innerHTML = '<div class="ray"></div><div class="ray"></div><div class="ray"></div><svg viewBox="0 0 915 160" preserveAspectRatio="none"><use href="#whale"/><circle cx="858" cy="74" r="13" style="fill:#f8bb1a"/><ellipse cx="860" cy="74" rx="4.500" ry="8" style="fill:#07222b"/><path id="lid" d="M840 56H880V92H840Z"/></svg>';
   [...box.querySelectorAll('.ray')].forEach((e, j) => { e.style.left = [8, 38, 74][j] + '%'; e.style.width = [17, 9, 20][j] + '%'; e.style.transform = `skewX(${[-14, -9, -16][j]}deg) scaleY(${Math.max(0, 1 - t * 1.5)})`; });
@@ -342,6 +350,15 @@ function draw() {
   // 手牌
   const hd = g.hand; hd.forEach((c, i) => { const e = cardEl(c), so = state === 'sonar' ? sonOf(hd, c) : null; e.disabled = false; e.classList.toggle('off', (g.phase==='exchange'&&c[0]==='s') || (my && !ok.includes(c)) || (state === 'sonar' && !so)); e.classList.toggle('sel', sel === c || !!so); const q = L.hand(i, hd.length);
     e.classList.toggle('upper',!L.wide && g.total>8 && hd.length>Math.ceil(g.total/2) && i<Math.ceil(hd.length/2)); place(e, q); $('.lab', e)?.remove(); $('.tok', e)?.remove(); if (so) $('.in', e).append(el('span', 'lab', word[so])); const extra=g.extra?.[seat].find(m=>m[0]===c);if(extra)$('.in',e).append(el('i','tok',word[extra[1]]));if (sonar[0]?.[0] === c) $('.in', e).append(el('i', 'tok', word[sonar[0][1]])); });
+  drawControls();
+  // 眼神
+  const act = g.turn; for (let p = 1; p < g.n; p++) { const h = ui.querySelectorAll('.seat .who>.head')[p - 1], a = act === 0 ? [0, 3.5] : act === p ? [0, 3.5] : [L.col(act) > L.col(p) ? 3 : -3, 1]; h.style.setProperty('--ex', a[0] + 'px'); h.style.setProperty('--ey', a[1] + 'px'); }
+}
+// Local selection updates only the prompt and action controls, leaving all seat/task/card DOM intact.
+function drawControls(){
+  $('#say')?.remove();ui.querySelectorAll('[data-turn-action]').forEach(e=>e.remove());
+  const lead=g.trick[0],my=state==='me'&&g.turn===0,ok=my?g.legal:[],px=v=>v+'px';
+  const add=(t,c,h,s={})=>{const e=el(t,'x '+c,h);Object.assign(e.style,s);ui.append(e);return e;};
   // 一句话 + 按钮
   const s0 = lead && lead[1], suitName = s0 ? glyph(s0[0], 18, s0[0] === 's' && !document.body.classList.contains('dark') ? SUIT.s.bg : s0[0] === 's' ? '#fffaf0' : null) + (s0[0] === 's' ? '潜艇' : SUIT[s0[0]].name + '色') : '';
   const need = s0 && ok.length && suit(ok[0]) === suit(s0) && ok.every(c => suit(c) === suit(s0));
@@ -352,14 +369,18 @@ function draw() {
   if(['draft','claim','share','vote','exchange'].includes(g.phase)||g.phase==='play'&&g.held){
     draftUI()
   }
-  B.forEach(([t, f, k],idx) => { const b = add('button', 'btn ' + k, t); b.onclick = f; b.style.zIndex = 300;
+  B.forEach(([t, f, k],idx) => { const b = add('button', 'btn ' + k, t); b.dataset.turnAction='1'; b.onclick = f; b.style.zIndex = 300;
     if(B.length>1){
       b.style.minWidth='100px';b.style.padding='0 12px';
       if(!L.wide){b.style.bottom='9px';b.style.left='calc(50% + '+(idx?6:-106)+'px)';return;}
       b.style.right='6px';b.style.height='40px';b.style.bottom=(idx?4:48)+'px';return;
     } if (L.wide) { b.style.right = L.low ? '6px' : '26px'; b.style.bottom = (L.low ? 34 : L.hh / 2 - 14) + 'px'; if (L.low) { b.style.minWidth = '112px'; b.style.padding = '0 14px'; b.style.fontSize = '16px'; } } else { b.style.bottom = '9px'; b.style.left = '50%'; b.style.marginLeft = -b.offsetWidth / 2 + 'px'; } });
-  // 眼神
-  const act = g.turn; for (let p = 1; p < g.n; p++) { const h = ui.querySelectorAll('.seat .who>.head')[p - 1], a = act === 0 ? [0, 3.5] : act === p ? [0, 3.5] : [L.col(act) > L.col(p) ? 3 : -3, 1]; h.style.setProperty('--ex', a[0] + 'px'); h.style.setProperty('--ey', a[1] + 'px'); }
+}
+function selectHand(c){
+  const previous=sel;sel=sel===c?null:c;
+  if(previous)document.getElementById('c-'+previous)?.classList.remove('sel');
+  if(sel)document.getElementById('c-'+sel)?.classList.add('sel');
+  drawControls();
 }
 function tip(at, t) { $('#tip')?.remove(); const e = el('div', '', t); e.id = 'tip'; ui.append(e); const b = at.getBoundingClientRect(); e.style.left = Math.max(8, Math.min(W - e.offsetWidth - 8, b.left)) + 'px'; e.style.top = (b.bottom + e.offsetHeight + 8 > H ? b.top - e.offsetHeight - 6 : b.bottom + 6) + 'px'; clearTimeout(tip.t); tip.t = setTimeout(() => e.remove(), 2600); }
 function ping(x, y) { const R = Math.max(W, H) * .62, e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('class', 'ping'); e.style.zIndex = 400; e.innerHTML = `<g transform="translate(${x} ${y})">${'<circle r="' + R + '"/>'.repeat(1)}<circle r="${R}"/><circle r="${R}"/></g>`; ui.append(e); setTimeout(() => e.remove(), 1700); }
@@ -625,8 +646,10 @@ function rules(){
 }
 function gate(title,line,buttons,places){
  const waiting=!!places
- ui.innerHTML='<section id="gate"><h1></h1>'+cover(waiting)+'<p></p><div class="fleet"></div><div class="choices"></div><div class="options"><button id="help">玩法与声音</button></div></section>'
- $('#gate h1').textContent=title;$('#gate p').textContent=line;$('#help').onclick=rules
+ // Keep the cover in place when moving between setup/waiting steps; do not restart its entrance animation.
+ if(!$('#gate'))ui.innerHTML='<section id="gate"><h1></h1>'+cover(waiting)+'<p></p><div class="fleet"></div><div class="choices"></div><div class="options"></div></section>'
+ const node=$('#gate');node.removeAttribute('aria-busy');$('.cover',node).classList.toggle('small',waiting);
+ $('#gate h1').textContent=title;$('#gate p').textContent=line;$('.fleet',node).innerHTML='';$('.choices',node).innerHTML='';$('.choices',node).className='choices';$('.options',node).innerHTML='<button id="help">玩法与声音</button>';$('#help').onclick=rules;node.querySelector('.swap')?.remove()
  if(waiting)for(let i=0;i<places.n;i++){
    const label=places.online[i]?i===seat?'你':names[i]:i<places.online.length?'离线':'空位'
    $('.fleet').append(el('span',places.online[i]?'':'away',head(i)+label))
@@ -650,17 +673,19 @@ let picked=4,swapOn=false;
 function savedKey(){try{return sessionStorage.getItem('ds:'+code)||localStorage.getItem('ds:'+code)||undefined}catch{}}
 function enter(n,practice=false,mission,timed=false){
  if(dsOwner===undefined)dsOwner=dsAccount?.accountId||dsHint||null;
- entry={n,practice,mission,timed,swap:n===2&&swapOn};socket.connect()
+ entry={n,practice,mission,timed,swap:n===2&&swapOn};
+ const gateNode=$('#gate');if(gateNode){gateNode.setAttribute('aria-busy','true');gateNode.querySelectorAll('.choices button').forEach(b=>b.disabled=true);notice('正在连接牌桌…')}
+ socket.connect()
 }
 socket.on('connect',()=>{
  socket.emit('enter',{...entry,code,recover,key:partyKey||(code?savedKey():undefined)},r=>{
   if(r.error){notice('');gate(r.error,'',[['返回',()=>location.assign(location.pathname)]]);return}
   code=r.code;seat=r.seat;if(!party)try{sessionStorage.setItem('ds:'+code,r.key);localStorage.setItem('ds:'+code,r.key)}catch{}
   recover=undefined;recovery=r.recovery;$('#backup').hidden=!recovery
-  if(!party)history.replaceState(null,'','?room='+code);notice('');pending=false
+  if(!party)history.replaceState(null,'','?room='+code);notice('');finishPending()
  })
 })
-socket.on('disconnect',why=>notice(why==='io server disconnect'?'座位已在另一个页面打开':'连接中断，正在重连'))
+socket.on('disconnect',why=>{finishPending();notice(why==='io server disconnect'?'座位已在另一个页面打开':'连接中断，正在重连')})
 socket.on('connect_error',()=>notice('暂时无法连接服务器，正在重试'))
 function partnerCards(){
  const box=$('#partner'),m=g.partner,swap=g.phase==='exchange',to=names[(2+g.direction+3)%3],active=m.controls&&(swap||g.phase==='play'&&!g.held)
@@ -680,11 +705,18 @@ function partnerCards(){
  })
  if(!box.open)box.showModal()
 }
+let pendingNotice;
+function finishPending(){
+ pending=false;clearTimeout(pendingNotice);ui.classList.remove('sending');ui.removeAttribute('aria-busy');
+ if($('#status').textContent==='正在同步操作…')notice('');
+}
 function send(action,card,partner=false,more={}){
- if(!socket.connected||pending)return
- pending=true
+ if(!socket.connected){notice('连接中断，正在重连');return}
+ if(pending)return;
+ pending=true;ui.classList.add('sending');ui.setAttribute('aria-busy','true');
+ pendingNotice=setTimeout(()=>{if(pending&&$('#status').hidden)notice('正在同步操作…')},300)
  socket.timeout(6000).emit('act',{action,card,partner,version,step:snapshot.step,...more},(err,accepted)=>{
-  pending=false
+  finishPending()
   if(err){socket.disconnect().connect();return}
   if(!accepted){if(g.phase!=='exchange')sel=null;draw();tip($('#bar'),'桌面已更新，请重选')}
  })
@@ -694,7 +726,7 @@ function tap(c){
  if(g.phase==='exchange'){
   if(g.ownGift)return
   if(c[0]==='s')return tip(cardEl(c),'不能传潜艇')
-  sel=sel===c?null:c;draw();return
+  selectHand(c);return
  }
  if(state==='sonar'){
   if(sonOf(g.hand,c))send('signal',c)
@@ -708,7 +740,7 @@ function tap(c){
   return tip(e,'这一墩要跟'+SUIT[g.trick[0][1][0]].name)
  }
  if(sel===c)return go(c)
- sel=c;draw()
+ selectHand(c)
 }
 function go(c){if(g.legal.includes(c))send('play',c)}
 async function gather(id){
@@ -722,6 +754,7 @@ async function gather(id){
  },CALM?0:i*45))
 }
 socket.on('table',data=>{
+ const previousOnline=snapshot?.online,previousNames=snapshot?.names;
  snapshot=data
  if(data.n===2)names[2]='托诺娅'
  if(data.names)names.splice(0,data.n,...data.names)
@@ -729,7 +762,7 @@ socket.on('table',data=>{
   gate('深海任务 · '+names[seat],(data.mission?'日志第 '+data.mission+' 关':data.practice?'多任务':'单任务')+' · '+data.online.filter(Boolean).length+' / '+data.n+' 人已就位，满员后开局'+(data.swap?'。可以求救换牌':''),[['复制邀请链接',invite]],data)
   return
  }
- if(version===data.version&&g){if(!over()&&g.phase!=='take')draw();return}
+ if(version===data.version&&g){if(!over()&&g.phase!=='take'&&(JSON.stringify(previousOnline)!==JSON.stringify(data.online)||JSON.stringify(previousNames)!==JSON.stringify(data.names)))draw();return}
  const prev=g;version=data.version;const d=data.game
  const rel=i=>(i-seat+d.n)%d.n
  NAME=Array.from({length:d.n},(_,i)=>i?names[(i+seat)%d.n]:'你')
@@ -779,7 +812,7 @@ socket.on('table',data=>{
   const r=node.getBoundingClientRect();ping(r.x+r.width/2,r.y+r.height/2)
  })
 })
-addEventListener('resize',()=>{if(g){draw();if(over())end(g.phase==='won')}})
+let resizeFrame=0;addEventListener('resize',()=>{if(!g||resizeFrame)return;resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;if(W===innerWidth&&H===innerHeight)return;draw();if(over())end(g.phase==='won')})})
 if(party){
  window.addEventListener('message',e=>{
   if(e.origin!==location.origin||e.source!==parent||!e.data?.ds||partyKey)return

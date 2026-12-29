@@ -49,9 +49,9 @@ function ringPath(w: number, h: number) {
 /** 答题板外框占的地方：格子之外还要留多少宽和高（右边、下边是加分圆牌） */
 export const FRAME = { x: 54, y: 52 };
 /** W×H 里能放多大的格子 */
-export function boardSize(W: number, H: number, maxW = 168) {
+export function boardSize(W: number, H: number, maxW = 168, compact = false) {
   let cw = Math.min(maxW, (W - FRAME.x) / 3), ch = Math.min(cw * 0.92, (H - FRAME.y) / 3);
-  cw = Math.min(cw, ch * 1.9);
+  if (!compact) cw = Math.min(cw, ch * 1.9);
   return { cw: Math.max(40, Math.floor(cw)), ch: Math.max(28, Math.floor(ch)) };
 }
 
