@@ -97,6 +97,12 @@ export const catalog: Catalog = {
     {section:"base",name:"深海任务",kind:"physical",note:"合作方提供的英文规则书第 3–22 页及航海日志第 8、10、15、16、18、21 页。",sources:[]},
     {section:"house",name:"本站开放范围",kind:"site",note:"航海日志 32 关和自由练习都能玩，派对从第 1 关开始，再开一局就接着打。96 种任务的文字与难度依据网友整理的资料，与规则书、日志或实物冲突时以后者为准。双人由船长操作托诺娅，规则书没写清双人怎么求救换牌，暂不开放。",sources:[]},
   ],
+  mb: [
+    { section: "base", name: "基本规则 · 2 人", kind: "official", note: "回合、夺心魔虫、攻击和挡、五种本领的结算，照出版社「初遇」英文规则书和官方问答。", sources: [{ title: "Nerdlab · Mindbug First Contact 英文规则书", url: "https://mindbug.me/wp-content/uploads/2022/02/mindbug_rulebook-V6.pdf", locator: "全文" }, { title: "Nerdlab · 官方问答", url: "https://mindbug.me/faq/", locator: "剧毒、坚韧、猎手" }] },
+    { section: "base", name: "先手、同时阵亡的先后", kind: "official", note: "力量大的先手、几个效果同时发生由当前回合的人排先后，照出版社后来的合订规则书。", sources: [{ title: "Nerdlab · Mindbug Battlefruits 英文规则书", url: "https://mindbug.me/wp-content/uploads/2025/08/mindbug-rulebook-BATTLEFRUITS-KINGDOM-AND-GALAXY-ENGLISH-120x170mm.pdf", locator: "第 8–11、20–27 页" }] },
+    { section: "base", name: "44 种生物：初遇 32 种、新仆从 12 种", kind: "community", note: "每张牌的力量和效果照玩家整理的牌表，和资料包逐张对过。中文牌名和说明是本站写的，插图是本站自己做的。", sources: [{ title: "Ryan Ascherr · Mindbug 牌表", url: "https://ryanascherr.github.io/mindbug/", locator: "First Contact、New Servants" }] },
+    { section: "house", name: "网上改的地方", kind: "site", note: "生命可以选 3 或 5，夺心魔虫可以选 1–3 只，牌也可以只用初遇。默认是规则书的 3 条命、2 只，两包一起洗。", sources: [] },
+  ],
   tg: [
     { section: "base", name: "基础规则、挑战牌、专家牌 · 3–6 人", kind: "official", note: "筹码、亮牌、金库、警报、10 张挑战和 10 位专家，照出版社英文规则书。中文牌名是本站译的。", sources: [{ title: "KOSMOS · The Gang 英文规则书", url: "https://cdn.shopify.com/s/files/1/0104/6331/3977/files/683887_TheGang_Manual-Web_051624.pdf?v=1780594213", locator: "全文" }] },
     { section: "base", name: "7–10 人和撤退筹码", kind: "official", note: "0 星筹码、撤退筹码的枚数和放法，照出版社多人扩充的规则书。", sources: [{ title: "KOSMOS · The Gang 7–10 人规则书", url: "https://cdn.shopify.com/s/files/1/0104/6331/3977/files/683891-TheGang710-Manual.pdf?v=1780594137", locator: "全文" }] },
