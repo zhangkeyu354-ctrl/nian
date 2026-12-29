@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>深海任务样张</title><style>
+@font-face{font-family:Hun;src:url(Huninn-Regular.woff2)}*{box-sizing:border-box;margin:0}
+body{font:15px/1.25 Hun,sans-serif;color:#fff6e2;overflow:hidden;background:#082331}
+#s{position:relative;width:100vw;height:100vh;overflow:hidden;background-size:100% 100%}
+#s::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(#082331 27px,#08233188 60px,transparent 15%),linear-gradient(transparent 62%,#04141fb0)}
+#s>*{position:absolute;z-index:2}
+.top{left:12px;right:12px;top:9px;display:flex;align-items:center;gap:12px;font-size:14px}.top b{font-weight:400;font-size:20px;margin-right:auto;text-shadow:0 2px 4px #0008}.top i{font-style:normal;background:#06222fbb;border:1px solid #fff3;border-radius:16px;padding:5px 12px}
+.dep{display:flex;gap:3px}.dep u{width:22px;height:22px;border-radius:50%;background:#04182699;box-shadow:inset 0 0 0 1.5px #ffffff40;overflow:hidden;text-decoration:none;display:grid;place-items:center;font-size:11px;color:#fff8}.dep u img{width:26px;margin-top:-2px}.dep u.now{background:var(--ac);color:#241503;box-shadow:0 0 0 2px #fff6e2;font-size:13px}
+.who{width:92px;text-align:center;transform:translateX(-50%)}.who img{width:100%;display:block;filter:drop-shadow(0 5px 6px #0009)}.who span{position:relative;display:inline-block;margin-top:-17px;padding:2px 10px 3px;font-size:13px;background:var(--pl);border-radius:4px;color:var(--pt);box-shadow:0 2px 4px #0007,inset 0 0 0 1px #fff5;white-space:nowrap}
+.who.on img{filter:drop-shadow(0 0 0 #000) drop-shadow(0 0 9px #ffdf7a)}.who.on span{background:#ffc53d;color:#2a1700}
+.son{position:absolute;right:-13px;top:14px;width:33px;height:46px;border-radius:4px;overflow:hidden;transform:rotate(8deg);box-shadow:0 0 0 2px #fffaf0,0 3px 6px #0009}.son svg{width:100%;display:block}.sonl{position:absolute;right:-13px;top:61px;font-size:11px;background:#35d07f;color:#05281a;border-radius:8px;padding:0 6px;z-index:3}
+.task{width:118px;height:60px;transform:translateX(-50%);display:grid;grid-template-columns:50px 1fr;color:#2b2013;background:linear-gradient(#fff9e9,#f0dfb8);border-radius:7px;box-shadow:0 1px 0 #fff inset,0 5px 9px #000a,0 0 0 1px #9a7a42;overflow:hidden;font-size:12.5px;line-height:1.2;text-align:left}
+.task .ic{background:radial-gradient(circle at 50% 20%,#2f9cb8,#0b4567);color:#fff7e4;display:grid;place-items:center;font-size:20px;position:relative;letter-spacing:-.5px;text-shadow:0 2px 0 #06304a}.task .ic small{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-size:10px;opacity:.85;letter-spacing:0;text-shadow:none}
+.task p{align-self:center;padding:0 5px 0 7px}.task .mc{display:flex;gap:3px;margin-top:-9px}.task .mc b{font-weight:400;width:19px;height:27px;border-radius:3px;background:#fffaf0;color:#123c58;display:grid;place-items:center;font-size:16px;text-shadow:none;box-shadow:0 2px 3px #0006}.task .mc b+b{margin-left:-2px;transform:translateY(3px) rotate(6deg)}
+.task.ok .ic{background:radial-gradient(circle at 50% 20%,#50d68c,#0f7a4b)}.task.ok::after{content:"✓";position:absolute;left:31px;top:3px;width:17px;height:17px;border-radius:50%;background:#1b9a5d;color:#fff;font:700 12px/17px sans-serif;text-align:center}
+.task.me{box-shadow:0 0 0 2.5px #ffc53d,0 5px 9px #000a}
+.c{width:var(--w);height:calc(var(--w)*1.4)}.c svg{width:100%;display:block;border-radius:6%/4.3%;box-shadow:0 0 0 2.5px #fffaf0}
+.tb{perspective:900px;transform:translateX(-50%)}.tb svg{transform:rotateX(24deg) rotate(var(--r));box-shadow:0 0 0 2.5px #fffaf0,0 4px 0 1px #cdbb95,0 14px 16px #0009}
+.tag{transform:translateX(-50%);font-size:12px;border-radius:9px;padding:2px 9px;background:#ffc53d;color:#2a1700;box-shadow:0 2px 5px #0008;z-index:4!important}
+.h svg{box-shadow:0 0 0 2px #fffaf0,0 -2px 9px #0007}.h.x{filter:brightness(.5) saturate(.75)}.h.up{z-index:9!important}.h.up svg{box-shadow:0 0 0 3px #ffc53d,0 10px 20px #000b}
+.btn{height:50px;border-radius:12px;padding:0 26px;font:20px/47px Hun;color:#3a1800;background:linear-gradient(#ffd566,#f59d22);box-shadow:inset 0 2px 0 #fff3b8,0 4px 0 #a5570c,0 9px 14px #0009;transform:translateX(-50%);white-space:nowrap}
+.say{font-size:19px;text-shadow:0 2px 5px #000d;transform:translateX(-50%);white-space:nowrap}
+.sb{width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#5fe3a2,#0f8a55);box-shadow:0 0 0 3px #e9c27a,0 4px 8px #000a;display:grid;place-items:center;color:#042c1b;font-size:13px}
+.cab{--pl:linear-gradient(#e7bd6d,#b4792f);--pt:#2f1a05;--ac:#ffc53d}.ree{--pl:linear-gradient(#f7ecd0,#d9c499);--pt:#17333d;--ac:#ff9f7a}
+.ree .task .ic{background:radial-gradient(circle at 50% 15%,#ff9d83,#c43c62);text-shadow:0 2px 0 #8b2348}.ree .task{border-radius:14px 7px 14px 7px;box-shadow:0 1px 0 #fff inset,0 5px 9px #0246}.ree .task.ok .ic{background:radial-gradient(circle at 50% 20%,#50d68c,#0f7a4b)}
+</style><body><div id="s"></div><div id="d"></div><script src="art.js"></script><script>
+const q=new URLSearchParams(location.search),T=q.get('t')||'cabin',X=q.has('x'),W=innerWidth,H=innerHeight,M=W<700,s=document.getElementById('s');document.getElementById('d').innerHTML=defs();
+s.className=T=='cabin'?'cab':'ree';s.style.backgroundImage=`url(f/${T}-${M?(X?'x':'m'):'d'}.webp)`;if(M){s.style.backgroundPosition='0 100%';s.style.backgroundSize='100% 100%';const b=document.createElement('div');b.style.cssText=`inset:28px 0 -28px;z-index:0;background:${s.style.backgroundImage} 0 0/100% 100%`;s.style.backgroundImage='none';s.append(b)}
+const add=(c,h,x,y,st='')=>{const e=document.createElement('div');e.className=c;e.innerHTML=h;e.style.cssText=`left:${x}px;top:${y}px;`+st;s.append(e);return e},im=k=>`<img src="f/crew${k}.webp">`;
+const now=X?10:5,win=[1,0,2,1,0,0,2,3,1];
+add('top',`<b>深海任务</b>${M?'':'<div class="dep"></div>'}<i>第 6 关</i><i>规则</i>`,12,9,'right:12px');
+const dep=Array.from({length:10},(_,i)=>i+1<now?`<u>${im(win[i])}</u>`:`<u class="${i+1==now?'now':''}">${i+1}</u>`).join('');
+if(M)add('dep',dep,W/2-123.5,46);else document.querySelector('.dep').innerHTML=dep;
+const ic=(a,b)=>`<div class="ic">${a}<small>${b}</small></div>`,TK=[[ic('<div class="mc"><b>1</b><b>2</b></div>','连赢'),'连赢两墩'],[ic('＜12','合计'),'一墩合计小于 12'],[ic('22/23','合计').replace('class="ic"','class="ic" style="font-size:16px"'),'一墩合计 22 或 23'],[ic('＞28','合计'),'一墩合计大于 28']];
+const N=['我','阿岚','老周','南星'],card=(c,x,y,w,r)=>add('c tb',face(c),x,y,`--w:${w}px;--r:${r}deg`);
+const tk=(k,x,y,ok,me)=>add('task'+(ok?' ok':'')+(me?' me':''),TK[k][0]+`<p>${TK[k][1]}</p>`,x,y);
+if(M){const xs=[67,195,323];xs.forEach((x,i)=>{const e=add('who'+(i==2&&!X?'':''),im(i+1)+`<span>${N[i+1]}${i==1?' · 船长':''}</span>`,x,158);if(i==0&&!X)e.insertAdjacentHTML('beforeend',`<div class="son">${face('b7')}</div><div class="sonl">最高</div>`);tk(i+1,x,274,X?i!=2:i==1)});
+ const p=X?['y5','y9','b3']:['g3','g8','g1'];p.forEach((c,i)=>card(c,xs[i],345,74,[-3,2,4][i]));add('tag','最大',xs[1],441);
+ tk(0,67,474,X,1);add('say','轮到你',208,470);add('btn','打出 '+(X?'黄 7':'绿 9'),208,499);add('sb','声纳',322,482);
+ const h=X?['y7']:['p3','p6','y7','g4','g9','s2'],n=h.length,w=X?120:96,per=X?4:3;h.forEach((c,i)=>{const up=X||c=='g9',row=i/per|0,k=Math.min(per,n);add('c h'+(up?' up':c[0]!='g'?' x':''),face(c),X?W/2-60:W/2-(k*122)/2+(i%per)*122+10,X?600:580+row*116-(up?14:0),`--w:${X?120:102}px`)});
+}else{const xs=[.2,.5,.8].map(v=>v*W);xs.forEach((x,i)=>{const e=add('who',im(i+1)+`<span style="font-size:17px">${N[i+1]}${i==1?' · 船长':''}</span>`,x-64,86,'width:128px');if(i==0)e.insertAdjacentHTML('beforeend',`<div class="son" style="width:44px;height:62px">${face('b7')}</div><div class="sonl" style="top:78px;font-size:13px">最高</div>`);tk(i+1,x+88,138,i==1).style.cssText+='width:158px;height:74px;grid-template-columns:62px 1fr;font-size:15px'});
+ ['g3','g8','g1'].forEach((c,i)=>card(c,xs[i],236,112,[-3,2,4][i]));add('tag','最大',xs[1],382,'font-size:15px');
+ tk(0,W/2-330,452,0,1).style.cssText+='width:168px;height:78px;grid-template-columns:66px 1fr;font-size:16px';add('say','轮到你',W/2,424,'font-size:24px');add('btn','打出 绿 9',W/2,464);add('sb','声纳',W/2+150,462);
+ const h=['p3','p6','y7','g4','g9','s2'];h.forEach((c,i)=>{const up=c=='g9';add('c h'+(up?' up':c[0]!='g'?' x':''),face(c),W/2-6*68+i*136+8,(up?540:562),'--w:120px')})}
+</script>
