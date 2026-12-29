@@ -211,3 +211,4 @@
 @media (prefers-reduced-motion: reduce) { .mt-paper { display: none; } }
 .mt-rule { margin: 0; grid-column: 1 / -1; display: grid; gap: 4px; justify-items: center; } .mt-rule span { padding: 5px 12px; border-radius: 99px; background: #fbe0c4; color: #8c2415; font-size: 13.500px; font-weight: 750; line-height: 1.3; text-align: center; text-wrap: balance; }
 @container mt (max-height: 700px) { .mt-rule span:not(:last-child), .mt-rule + .mt-tip { display: none; } .mt-rule span { padding: 3px 11px; } }
+.mt-now { pointer-events: none; }
