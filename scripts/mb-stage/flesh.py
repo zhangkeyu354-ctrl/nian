@@ -287,7 +287,7 @@ def sea(col="#2c8fa8", z=.0, y0=-5, y1=8.6, wave=.05, foam=None):
     n, k = 160, 130; V = []
     for j in range(k):
         for i in range(n): x, y = -8 + 16 * i / (n - 1), y0 + (y1 - y0) * j / (k - 1); V.append((x, y, z + wave * (math.sin(y * 3.4 + math.sin(x * .9) * 1.2) * .6 + noise.noise(Vector((x * 1.4, y * 2.2, 1))) * 1.1)))
-    F = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(k - 1) for i in range(n - 1)]; m = paint(col, .08, .12, 2, .25); m.node_tree.nodes["Principled BSDF"].inputs["Coat Weight"].default_value = .6; return mesh(V, F, m, True)
+    F = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(k - 1) for i in range(n - 1)]; m = paint(col, .24, .12, 2, .25); m.node_tree.nodes["Principled BSDF"].inputs["Coat Weight"].default_value = .12; return mesh(V, F, m, True)
 
 # ── 机位和灯 ──
 W, TOP, BOT = 4.6, 4.05, -.55
