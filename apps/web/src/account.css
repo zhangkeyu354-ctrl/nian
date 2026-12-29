@@ -102,3 +102,23 @@
   .account-sheet { animation:none; }
   .account-primary,.account-secondary,.account-danger,.account-link,.account-close { transition:none; }
 }
+
+/* Portaled controls must not fall back to the site's generic blue-green hover.
+   Touch browsers can retain :hover after a tap, so scope these on every device. */
+:is(.account-card,.account-overlay) button.account-primary:hover:not(:disabled) {
+  color:#2a1d05; background:linear-gradient(180deg,#ffda87,#efb146); border-color:#ffdc91;
+}
+:is(.account-card,.account-overlay) button.account-secondary:hover:not(:disabled) {
+  color:#ffe0a1; background:#4b3823; border-color:#b28747;
+}
+:is(.account-card,.account-overlay) button.account-link:hover:not(:disabled) {
+  color:#ffdc9e; background:transparent;
+}
+.account-overlay button.account-close:hover:not(:disabled) { background:#413125; color:#ffe0ae; }
+.account-overlay button.account-danger:hover:not(:disabled) { background:#492825; color:#ffb9ac; }
+/* Keep the entire recovery action visible on short landscape screens without shrinking tap targets. */
+@media (max-height:440px) and (min-width:500px) {
+  .account-sheet { gap:7px; padding:10px 16px; }
+  .account-form { gap:7px; }
+  .account-form label { gap:3px; }
+}
