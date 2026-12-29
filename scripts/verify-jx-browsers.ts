@@ -138,7 +138,26 @@ const step = async (p: Page): Promise<boolean> => {
     if (await has(p, "text=看完了，继续")) { await once(p, "25等我确认"); await press(p, MAIN); hold(false); return true; }
     if (await has(p, "text=我没写这个")) {
       await once(p, "22别人喊");
-      if (!did.has("认领") || r() < 0.08) { await press(p, ".jx-cell.hot"); await p.waitForTimeout(100); await once(p, "22认领选好", 150); if (await press(p, MAIN)) did.add("认领"); }
+      if (!did.has("认领") || r() < 0.08) {
+        if (!did.has("误滑不认领")) {
+          hold(true);
+          // 往上滑超过110像素，但故意在舞台外松手；不能因此认领。
+          const start = await p.locator(".jx-cell.hot").first().boundingBox();
+          if (!start) throw Error("没有可认领格");
+          await p.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+          await p.mouse.down();
+          await p.mouse.move(1, 1, { steps: 7 });
+          await p.mouse.up(); await p.waitForTimeout(250);
+          if (await has(p, "text=我没写这个") && !(await has(p, ".jx-cell.picked"))) did.add("误滑不认领");
+          else problems.add("误滑产生了认领/选中");
+          // 有效目标拖选：依然等待明确按钮，不自动提交。
+          await drag(p, ".jx-cell.hot", ".jx-stage"); await p.waitForTimeout(250);
+          if ((await has(p, ".jx-cell.picked")) && (await has(p, MAIN))) did.add("拖选待确认");
+          else problems.add("有效拖选未等待确认");
+          await once(p, "22拖选待确认", 150);
+        } else await press(p, ".jx-cell.hot");
+        await p.waitForTimeout(100); await once(p, "22认领选好", 150); if (await press(p, MAIN)) did.add("认领");
+      }
       else await press(p, MAIN);
       hold(false); return true;
     }
@@ -180,7 +199,7 @@ else {
     await press(A, "text=再来一局"); await A.waitForSelector(".jx-lobby").then(() => did.add("再来一局"), () => problems.add("再来一局没有反应"));
   }
 }
-["直接写", "回车接着写", "拖着换位置", "刷新后草稿还在", "拖着喊", "点两下喊", "认领", "看别人的板", "第三轮先看成绩", PARTY ? "派对总结算" : "再来一局", ...(N >= 6 ? ["投票"] : [])].filter((x) => over && !did.has(x)).forEach((x) => problems.add("没做成：" + x));
+["直接写", "回车接着写", "拖着换位置", "刷新后草稿还在", "拖着喊", "点两下喊", "认领", "误滑不认领", "拖选待确认", "看别人的板", "第三轮先看成绩", PARTY ? "派对总结算" : "再来一局", ...(N >= 6 ? ["投票"] : [])].filter((x) => over && !did.has(x)).forEach((x) => problems.add("没做成：" + x));
 bots.forEach((b) => b.socket.close()); await browser.close();
 console.log(`${N} 人，${Math.round((Date.now() - t0) / 1000)} 秒；演出 ${JSON.stringify(shows)}；操作：${[...did].join("、")}`);
 console.log(problems.size ? "问题：\n" + [...problems].join("\n") : "PASS");
