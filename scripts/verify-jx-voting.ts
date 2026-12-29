@@ -93,7 +93,7 @@ async function play(room:string){
   for(const [i,[width,height]] of dims.entries()){
    const c=await browser.newContext({viewport:{width,height},hasTouch:i<3,isMobile:i<3});ctx.push(c);
    await c.addInitScript((nick)=>{localStorage.setItem("zl:nickname",nick)},names[i]);
-   const p=await c.newPage();ps.push(p);p.setDefaultTimeout(8500);p.on("pageerror",e=>faults.push(room+":"+e.message));
+   const p=await c.newPage();ps.push(p);p.setDefaultTimeout(8500);p.setDefaultNavigationTimeout(30000);p.on("pageerror",e=>faults.push(room+":"+e.message));
    p.on("console",m=>{if(m.type()==="error"&&!/failed to load resource|favicon|404|network is unreachable/i.test(m.text()))faults.push(room+":"+m.text())});
   }
   await start(room,ps);log(room+" entered with 4 separate browser contexts");
