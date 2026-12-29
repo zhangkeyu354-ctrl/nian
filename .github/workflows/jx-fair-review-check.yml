@@ -1,13 +1,13 @@
-name: JinxO fair review pre-merge
+name: JinxO final fair review and small-screen pre-merge
 on:
   push:
     branches: [dot/jinxo-fair-challenge-20261229]
     paths: [".github/workflows/jx-fair-review-check.yml"]
-concurrency:
-  group: jx-fair-review-pre-merge
-  cancel-in-progress: true
 permissions:
   contents: read
+concurrency:
+  group: jx-fair-ui-final-check
+  cancel-in-progress: true
 jobs:
   targeted:
     runs-on: ubuntu-latest
@@ -21,9 +21,40 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx vitest run packages/jinxo/test apps/server/test/jx-fair-review.test.ts apps/server/test/jx-topics.test.ts
       - run: npm run typecheck && npm run build
-  browser:
+  baseline:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cp scripts/verify-jx-small-layout.ts /tmp/jx-layout.ts
+          git fetch --depth=1 origin 43b9ced058134af6ee64516a169a4c55bead9160
+          git checkout --detach 43b9ced058134af6ee64516a169a4c55bead9160
+          cp /tmp/jx-layout.ts scripts/verify-jx-small-layout.ts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: |
+          PORT=3000 npm run server > /tmp/jx-server.log 2>&1 &
+          for i in $(seq 1 90); do if curl -fsS http://127.0.0.1:3000 >/dev/null; then break; fi; sleep 1; done
+          JX_BASELINE=1 SHOTS=/tmp/jx-small npx tsx scripts/verify-jx-small-layout.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jx-layout-baseline
+          path: /tmp/jx-small
+          retention-days: 7
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [edge-layout, ordinary-4, text-party-6]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,16 +67,20 @@ jobs:
       - run: |
           PORT=3000 npm run server > /tmp/jx-server.log 2>&1 &
           for i in $(seq 1 90); do if curl -fsS http://127.0.0.1:3000 >/dev/null; then break; fi; sleep 1; done
-          SHOTS=/tmp/jx-edge npx tsx scripts/verify-jx-fair-browser.ts
-          N=4 SHOTS=/tmp/jx-4 MS=300000 npm run verify:jx-browsers
-          N=6 PARTY=1 SHOTS=/tmp/jx-party MS=360000 npm run verify:jx-browsers
+          case "${{ matrix.case }}" in
+            edge-layout) SHOTS=/tmp/jx-small npx tsx scripts/verify-jx-small-layout.ts
+                         SHOTS=/tmp/jx-edge npx tsx scripts/verify-jx-fair-browser.ts ;;
+            ordinary-4) N=4 SHOTS=/tmp/jx-4 MS=300000 npm run verify:jx-browsers ;;
+            text-party-6) N=6 PARTY=1 SHOTS=/tmp/jx-party MS=360000 npm run verify:jx-browsers ;;
+          esac
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: jx-browser-evidence
+          name: jx-browser-${{ matrix.case }}
           path: |
             /tmp/jx-4
             /tmp/jx-party
             /tmp/jx-edge
+            /tmp/jx-small
             /tmp/jx-server.log
           retention-days: 7
