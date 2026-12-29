@@ -324,7 +324,16 @@ function Reveal({ room, v, me, name, wide, boards, root, show, skip }: P & { sho
     },
     canDrag: (i) => !!usable?.has(i),
     onOver: (el) => setOver(!!el?.closest(".jx-stage")),
-    onDrop: (i, el, dy) => { if (!el?.closest(".jx-stage") && dy > -110) return false; if (myTurn) shout(i); else { cue("claim"); setPick(null); send({ type: "CLAIM", cell: i }); } return true; },
+    onDrop: (i, el, dy) => {
+      if (!usable?.has(i)) return false; // 手势期间倒计时可能已进入下一阶段。
+      if (myTurn) {
+        if (!el?.closest(".jx-stage") && dy > -110) return false;
+        shout(i); return true;
+      }
+      // 手动配对：必须松在真实揭晓区，再用下方按钮明确确认，不因长距离上滑误提交。
+      if (!canClaim || !el?.closest(".jx-stage")) return false;
+      cue("pick"); setPick(i); return true;
+    },
   });
   const contested = v.phase === "VOTE" ? v.call?.claims.find((k) => k.challengedBy.length > 0 && k.seat !== me && !(me in k.votes)) : undefined;
   const last = v.history[v.history.length - 1], word = (seat: number, cell: number) => v.boards[seat][cell]?.text ?? "";
@@ -355,7 +364,7 @@ function Reveal({ room, v, me, name, wide, boards, root, show, skip }: P & { sho
               <div className="jx-saying"><Emblem i={v.call.seat} /><div className={"jx-shout t" + (v.boards[v.call.seat][v.call.cell]?.topic ?? 0)}><small>{nm(v.call.seat)}喊</small><Word text={v.call.text} /></div></div>
               <Claims v={v} me={me} name={nm} room={room} word={word} />
               {canClaim && !answered && pick === null && <p className="jx-tip">写了一样的意思？点自己板上那一格</p>}
-              {v.call.awaitConfirm ? <p className="jx-tip">质疑时间 · 配对已锁定</p> : mine?.auto && v.phase !== "VOTE" && <p className="jx-tip">你也写了，自动算上</p>}
+              {v.call.awaitConfirm ? <p className="jx-tip">质疑时间 · {claims} 项已锁定{claims > 3 ? "（可滑动查看）" : ""}</p> : mine?.auto && v.phase !== "VOTE" && <p className="jx-tip">你也写了，自动算上</p>}
             </div>
           ) : (
             <div className={"jx-call idle" + (myTurn ? " mine" : "")}>
