@@ -101,7 +101,7 @@
   .mt-dock { grid-area: 1 / 3 / 4 / 4; align-self: end; margin: 0 calc(var(--u) * 1.500) calc(var(--u) * 1.700) 0; padding: 14px; border-radius: 22px; box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(196, 154, 82, .6), 0 3px 0 #c49a52, 0 18px 34px rgba(60, 28, 0, .4); } .mt-dock .mt-go { grid-column: 1 / -1; } .mt-dock .mt-alt { grid-column: 1 / -1; min-height: 46px; }
   .mt-focus { display: block; grid-column: 1 / -1; } .mt-focus .mt-card { width: min(100%, calc(var(--u) * 16)); margin: 0 auto; }
   .mt-veil { grid-template: auto minmax(0, 1fr) / 1fr min(46%, 620px); } .mt-head { grid-column: 1 / -1; padding-top: 22px; font-size: 26px; } .mt-duel > .mt-card { width: min(80cqw, 60cqh); } .mt-answer { align-self: center; margin-right: 4cqw; border-radius: 26px; padding: 22px; } .mt-row .mt-card { width: 150px; }
-  .mt-boom { background-position: 50% 42%; } .mt-boom .mt-puff { width: min(62cqh, 60cqw); margin-bottom: 3cqh; } .mt-boom h2 { padding-top: 6cqh; font-size: clamp(56px, 15cqh, 150px); } .mt-boom .mt-puff > b { font-size: 11cqh; }
+  .mt-boom { background-position: 50% 42%; } .mt-boom .mt-puff { width: min(62cqh, 60cqw); margin-bottom: 3cqh; } .mt-boom h2 { padding-top: 6cqh; font-size: clamp(56px, 15cqh, 150px); } .mt-boom h2 small { font-size: clamp(16px, 2.8cqh, 26px); } .mt-boom .mt-puff > b { font-size: 11cqh; }
 }
 @media (prefers-reduced-motion: reduce) { .mt * { animation: none !important; transition: none !important; } }
 
