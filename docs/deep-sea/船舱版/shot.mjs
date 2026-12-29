@@ -1,0 +1,1 @@
+import {chromium} from "file:///E:/DBD-deep-sea/node_modules/playwright/index.mjs";const b=await chromium.launch();const p=await b.newPage({viewport:{width:1700,height:2000}});await p.goto("file:///D:/claude-tmp/dsv/tex.html");for(const i of["sea","map","deep"])await p.locator("#"+i).screenshot({path:`D:/claude-tmp/dsv/${i}.png`});await b.close()
