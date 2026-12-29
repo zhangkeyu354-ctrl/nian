@@ -3,12 +3,12 @@ from props import *
 Y, N, RD, CR, TL, PK, GR, BR = "#f6c02f", "#2b3350", "#d8432f", "#fbf4e4", "#37b0a4", "#f08aa0", "#3f9a4c", "#8a5a34"
 FONT = os.environ.get("MT_FONT", "/tmp/k.ttf")
 def txt(s, at, k=.5, col=CR, rot=0, thick=.05, y=0):
-    c = bpy.data.curves.new("t", "FONT"); c.body = s; c.font = bpy.data.fonts.load(FONT, check_existing=True); c.size = k; c.align_x = "CENTER"; c.align_y = "CENTER"; c.extrude = thick; c.bevel_depth = .008; c.materials.append(lacq(col))
-    with G(at): o = bpy.data.objects.new("t", c); bpy.context.scene.collection.objects.link(o); o.rotation_euler = (pi / 2, rot, y)
+    c = bpy.data.curves.new("t", "FONT"); c.body = s; c.font = bpy.data.fonts.load(FONT, check_existing=True); c.size = k; c.align_x = "CENTER"; c.align_y = "CENTER"; c.extrude = thick; c.bevel_depth = min(.008, thick * .3); c.materials.append(lacq(col))
+    with G(at): o = bpy.data.objects.new("t", c); bpy.context.scene.collection.objects.link(o); o.rotation_euler = (pi / 2, rot, y); bpy.context.view_layer.update(); b = o.bound_box; q = [(min(p[i] for p in b) + max(p[i] for p in b)) / 2 for i in (0, 1)]; c.offset_x, c.offset_y = -q[0], -q[1]  # 按字形居中，不按字宽
 def rr(w, h, r, n=6): return [(sx * (w / 2 - r) + r * math.cos(a), sy * (h / 2 - r) + r * math.sin(a)) for sx, sy, a0 in ((1, 1, 0), (-1, 1, pi / 2), (-1, -1, pi), (1, -1, 3 * pi / 2)) for a in [a0 + pi / 2 / n * i for i in range(n + 1)]]
 def bub(at, s="！", w=.9, h=.7, tail=-1, col=CR, ink=N, k=None):
     """对话泡：tail 是尾巴朝哪边"""
-    with G(at): m = lacq(col); plate(rr(w, h, h * .32), .09, m, bevel=.03); plate([(tail * w * .06, -h * .42), (tail * w * .3, -h * .42), (tail * w * .36, -h * .78)], .08, m, bevel=.015); s and txt(s, (0, -.10, -.01), k or h * .62, ink, thick=.02)
+    with G(at): m = lacq(col); plate(rr(w, h, h * .32), .09, m, bevel=.03); plate([(tail * w * .06, -h * .42), (tail * w * .3, -h * .42), (tail * w * .36, -h * .78)], .08, m, bevel=.015); s and txt(s, (0, -.075, 0), max(k or 0, min(h * .92, w * .92 / len(s))), ink, thick=.006)
 def heart(at, k=.4, col="#e23b4e", rot=0): plate([(k * .062 * 16 * math.sin(t) ** 3, k * .062 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))) for t in [i * 2 * pi / 40 for i in range(40)]], .16, lacq(col), at[0], at[1], at[2], .05, (0, rot, 0))
 def tophat(at=(0, 0, 0), k=1, col="#23262f", band=RD, rot=(0, 0, 0)):
     with G(at, rot, k): m = mat("felt" + col, col, .7); cyl(0, 0, 0, .46, .05, m, .02, n=56); lathe([(.29, .03), (.27, .3), (.31, .52), (.3, .55), (0, .56)], m, n=56); cyl(0, 0, .05, .3, .1, lacq(band), .01, n=56)
@@ -98,7 +98,7 @@ def gun(at, k=1, q=1):
     """水枪"""
     with G(at, (0, 0, 0 if q > 0 else pi), k): box(.1, 0, 0, .8, .2, .24, lacq(GR), .05); box(-.16, 0, -.34, .2, .17, .38, lacq(GR), .04, (0, .2, 0)); xcyl(.58, 0, .12, .07, .24, lacq("#f08a2a"), .02); cyl(.05, 0, .24, .14, .24, mat("tank", "#8fd0ee", .1, 0, 1), .04)
 def stone(at, k=1, s=""):
-    with G(at, k=k): plate([(-.45, 0), (.45, 0), (.45, .7)] + [(math.cos(a) * .45, .7 + math.sin(a) * .45) for a in [i * pi / 12 for i in range(13)]] + [(-.45, .7)], .24, paint("#9aa1a8", .9, .06, 5, .4), bevel=.04); s and txt(s, (0, -.16, .62), .42, "#4d545c", thick=.02)
+    with G(at, k=k): plate([(-.45, 0), (.45, 0), (.45, .7)] + [(math.cos(a) * .45, .7 + math.sin(a) * .45) for a in [i * pi / 12 for i in range(13)]] + [(-.45, .7)], .24, paint("#9aa1a8", .9, .06, 5, .4), bevel=.04); s and txt(s, (0, -.15, .64), .56, "#4d545c", thick=.008)
 def tree(at, k=1):
     with G(at, k=k): cyl(0, 0, 0, .13, .7, wood(BR), .02, n=24); g = paint("#4aa552", .9, .1, 10, .4); [ball(x, y, z, r, g, sub=4) for x, y, z, r in ((0, 0, 1.15, .48), (-.36, -.05, .92, .34), (.36, -.05, .95, .35), (0, -.1, 1.52, .32))]; [ball(x, -.44, z, .08, lacq(RD)) for x, z in ((-.2, 1.2), (.22, 1.0), (.05, 1.45))]
 def turtle(at, k=1, mine=True):
