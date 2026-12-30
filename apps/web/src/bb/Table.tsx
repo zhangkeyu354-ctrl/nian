@@ -8,7 +8,8 @@ import { Sheet, useSeconds } from "./parts.tsx";
 import { doubt, makePlan, NONE, toggle, type Mode, type Picked } from "./plan.ts";
 import { cue } from "./sfx.ts";
 import type { Focus, Pop } from "./stage.ts";
-import { say, sideText, tagSay, thinking, type Name } from "./words.ts";
+import { say, sideText, spotOf, tagSay, thinking, type Name } from "./words.ts";
+import { publicSignals } from "./signals.ts";
 
 interface Lens { stand: number; id: number; x: number; y: number }
 /** 钳子先架在线上等着：我选好了，或者有人正在报数。真剪的时候由 stage 接过去合上。 */
@@ -22,14 +23,14 @@ function Hover({ root, ids, text, grip }: { root: RefObject<HTMLElement | null>;
 }
 type State3 = "ok" | "on" | "dim" | "same" | undefined;
 /** 一排线。手指按住能左右滑着挑，松手才算点；滑到外面再松手就不算。 */
-function Row({ v, i, tall, state, focus, tap, look, lens }: { v: View; i: number; tall?: boolean; state: (id: number) => State3; focus: Focus | null; tap: (id: number) => void; look: (l: Lens | null) => void; lens: Lens | null }) {
+function Row({ v, i, tall, state, focus, post, tap, look, lens }: { v: View; i: number; tall?: boolean; state: (id: number) => State3; focus: Focus | null; post: Set<number>; tap: (id: number) => void; look: (l: Lens | null) => void; lens: Lens | null }) {
   const s = v.stands[i], ref = useRef<HTMLDivElement>(null), held = useRef<number | null>(null), index = new Map(s.wires.map((w, k) => [w.id, k])), hot = v.danger || 0;
   const find = (e: Press) => { let best: { id: number; r: DOMRect } | null = null, far = 1e9; ref.current?.querySelectorAll<HTMLElement>("[data-wire]").forEach(n => { const r = n.getBoundingClientRect(), d = Math.abs(e.clientX - r.left - r.width / 2); if (d < far) { far = d; best = { id: Number(n.dataset.wire), r }; } }); return best as { id: number; r: DOMRect } | null; };
   const out = (e: Press) => { const r = ref.current!.getBoundingClientRect(); return e.clientY < r.top - 44 || e.clientY > r.bottom + 34; };
   const move = (e: Press) => { if (out(e)) { if (held.current! >= 0) cue("drop"); held.current = -1; look(null); return; } const f = find(e); if (f && f.id !== held.current) { if (held.current !== null) { cue("tap"); haptic("tap"); } held.current = f.id; } if (f) look({ stand: i, id: f.id, x: f.r.left + f.r.width / 2, y: f.r.top }); }, end = () => { held.current = null; look(null); };
   return <div className="bb-row" ref={ref} data-tall={tall || undefined} style={{ "--n": s.wires.length } as CSSProperties} role="group" aria-label="线架"
     onPointerDown={e => { if (e.button) return; try { ref.current?.setPointerCapture(e.pointerId); } catch { /* 老浏览器 */ } move(e); }} onPointerMove={e => { if (held.current !== null) move(e); }} onPointerUp={() => { const id = held.current; end(); if (id !== null && id >= 0) tap(id); }} onPointerCancel={end}>
-    {s.wires.map((w, k) => { const f = focus?.ids.includes(w.id); return <span key={w.id} className="bb-slot" data-focus={f ? focus!.tone : undefined} data-lens={lens?.id === w.id || undefined}><Tile w={w} tall={tall} pos={k} state={state(w.id)} danger={hot > 0 && w.v === hot && w.c === "b"} press={() => tap(w.id)}/></span>; })}
+    {s.wires.map((w, k) => { const f = focus?.ids.includes(w.id); return <span key={w.id} className="bb-slot" data-focus={f ? focus!.tone : undefined} data-postit={post.has(w.id) && w.tags.some(t => !w.cut || t.k === "cnt") || undefined} data-lens={lens?.id === w.id || undefined}><Tile w={w} tall={tall} pos={k} state={state(w.id)} danger={hot > 0 && w.v === hot && w.c === "b"} press={() => tap(w.id)}/></span>; })}
     {s.links.map(l => { const a = index.get(l.a), b = index.get(l.b); return a === undefined || b === undefined ? null : <span key={l.a + "-" + l.b} className="bb-tie" data-k={l.k} data-tie={l.a + "-" + l.b} style={{ left: `calc(var(--tw) * ${(a + b + 1) / 2})` }} aria-label={l.k === "eq" ? "这两根一样" : "这两根不一样"}>{l.k === "eq" ? "＝" : "≠"}</span>; })}
   </div>;
 }
@@ -84,7 +85,8 @@ export function Table({ snap, me, go, busy, note, pop, focus, playing, skip }: {
   // 新手也看得懂：先点了队友的线，再点自己的也行
   const picked = new Set([...pick.own, ...pick.their, ...(mode?.k === "solo" ? mode.fast ? mode.solo.slots.slice(0, 2) : mode.solo.slots : [])]), own0 = pick.own[0] !== undefined ? v.stands.flatMap(s => s.wires).find(w => w.id === pick.own[0]) : undefined;
   const state = (mine: boolean) => (id: number): State3 => { if (picked.has(id)) return "on"; if (!plan) return; const cut = v.stands.some(s => s.wires.some(w => w.id === id && w.cut)); const l = mine ? plan.own : plan.their; if (!l) return plan.stands && mine ? "ok" : mine && plan.their ? "dim" : undefined; if (!l.has(id)) return cut ? undefined : "dim"; if (own0 && !mode && !ask) { const w = v.stands.flatMap(s => s.wires).find(q => q.id === id)!; if (mine && w.c === own0.c && (w.c === "y" || w.v === own0.v)) return "same"; } return "ok"; };
-  const row = (i: number, tall: boolean) => <Row v={v} i={i} tall={tall} state={state(tall)} focus={focus} tap={id => tap(id, tall)} look={setLens} lens={lens}/>;
+  const aids = publicSignals(v), posted = new Set(aids.post.filter(p => !p.spoken).map(p => p.id));
+  const row = (i: number, tall: boolean) => <Row v={v} i={i} tall={tall} state={state(tall)} focus={focus} post={posted} tap={id => tap(id, tall)} look={setLens} lens={lens}/>;
   const others = Array.from({ length: v.n }, (_, k) => me < 0 ? k : (me + 1 + k) % v.n).filter(i => i !== me).flatMap(i => v.players[i].stands.map((s, k) => ({ i, s, k, two: v.players[i].stands.length > 1 })));
   const seatPick = (i: number) => { if (!plan?.seats?.includes(i)) return; cue("pick"); setRaw(r => { const max = plan.seatMax ?? 1, has = r.seats.includes(i); return { ...r, seats: has ? r.seats.filter(x => x !== i) : [...r.seats, i].slice(-max) }; }); };
   const plate = (i: number, first: boolean, stand?: number) => { const p = snap.players[i], q = v.players[i], pickable = first && plan?.seats?.includes(i); return <div className="bb-who" style={seatStyle(i)} data-doer={first && !v.ask && v.step !== "free" && (v.asking ? v.asking.seat : v.doer) === i || undefined} data-out={!q.alive || undefined} data-pick={pickable || undefined} data-on={pickable && pick.seats.includes(i) || undefined} onClick={pickable ? () => seatPick(i) : undefined}>
@@ -110,6 +112,15 @@ export function Table({ snap, me, go, busy, note, pop, focus, playing, skip }: {
     {grid ? <div className="bb-stands bb-gridbox"><Grid v={v} picks={ask.picks} on={pick.pick} pick={k => { cue("pick"); setRaw(r => ({ ...r, pick: k })); }}/></div> :
     <div className="bb-stands" style={{ "--r": others.length } as CSSProperties}>{others.map(({ i, s, k, two }) => <article key={s} className="bb-stand" data-stand={s} data-seat={i} data-doer={v.doer === i && v.step === "turn" || undefined} data-tagged={v.stands[s].wires.some(w => w.tags.length) || undefined}>{plate(i, k === 0, s)}{row(s, false)}{two && <span className="sr">{k ? "下面那架" : "上面那架"}</span>}</article>)}</div>}
     <div className="bb-dock" data-ask={ask ? ask.k : undefined}>
+      {(aids.radar || aids.post.length > 0) && <div className="bb-public-signals" aria-label="本次公开提示">
+        {aids.radar && <div className="bb-public-radar" data-testid="bb-radar-result" aria-label={`雷达 ${aids.radar.value}：${aids.radar.yes.map((yes, i) => name(i) + (yes ? "有" : "无")).join("、")}`}>
+          <strong><Pic src={gearPic("8")}/> 雷达 {aids.radar.value}</strong>
+          {aids.radar.yes.map((yes, i) => <span key={i} className="bb-radar-seat" data-seat={i} data-has={yes ? "yes" : "no"} title={name(i)}><Hat i={i}/><b>{name(i)}</b><i>{yes ? "有" : "无"}</i></span>)}
+        </div>}
+        {aids.post.map(p => <div className="bb-public-post" key={p.seq} data-testid="bb-post-result" data-wire-id={p.id} data-spoken={p.spoken || undefined}>
+          <Pic src={gearPic("4")}/><span><strong>便签</strong> · {spotOf(v, p.id, name)}{p.spoken && (v.id === 50 ? "（本关不在线上贴提示）" : "（没有实体提示牌，请自己记住）")}</span>
+        </div>)}
+      </div>}
       <div className="bb-line" onClick={() => { if (playing) skip(); }}><p role="status" data-testid="bb-title" data-sure={!!sure || undefined}><span key={title}>{title}</span></p>{!playing && wait && wait.kind !== "brief" && wait.total > 0 && <span className="bb-count2" data-low={sec <= 10 || undefined} role="img" aria-label={`还有 ${sec} 秒`}><Seg text={String(sec)}/></span>}{me >= 0 && <button type="button" className="bb-talk" aria-label="给大家看表情" aria-expanded={card === "talk"} onClick={() => { cue("tap"); setCard(card === "talk" ? null : "talk"); }}>说</button>}</div>
       {card === "talk" && <div className="bb-emotes" role="group" aria-label="表情">{EMOTES.filter(e => ![44, 49, 63].includes(v.id) || e === "赞").map(e => <button type="button" key={e} onClick={() => { setCard(null); void go({ type: "EMOTE", emote: e }); }}>{e}</button>)}</div>}
       {plan?.vals && <div className="bb-vals" role="group" aria-label="选数字">{plan.vals.map(n => <button type="button" key={n} aria-pressed={pick.val === n} data-y={n === YEL || undefined} onClick={() => { cue("pick"); setRaw(r => ({ ...r, val: n })); }}>{n === YEL ? "黄" : say(n)}</button>)}</div>}

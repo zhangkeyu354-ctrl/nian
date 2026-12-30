@@ -1,5 +1,5 @@
 /** 电脑玩家。只看这个座位自己能看到的局面，不碰底牌。 */
-import { blockVal, GRID68, GRID70, mission, pairsFor, RED, sums, wiresOf, YEL, type Answer, type Ask, type ConsId, type GearId, type Move, type Rnd, type StandView, type State, type View, type WireView } from "./engine.ts";
+import { blockVal, GRID68, GRID70, mission, pairsFor, radarSeats, RED, sums, wiresOf, YEL, type Answer, type Ask, type ConsId, type GearId, type Move, type Rnd, type StandView, type State, type View, type WireView } from "./engine.ts";
 
 /** 一根线可能是什么：key 是排序用的数，val 是报出来的数（13 黄、14 红） */
 interface Kind { key: number; val: number; left: number; odds: number }
@@ -22,9 +22,9 @@ export interface Read { /** p[i][数字] 这一架第 i 根是这个数字的可
 /** 一架线的可能性：按大小排好的线，从左到右数一遍所有排法 */
 export function readStand(v: View, s: StandView, all = kinds(v), more: { at: number; val: number } | null = null): Read {
   const L = s.wires, line = L.map((_, i) => i).filter(i => !L[i].x && !L[i].flip), p = L.map(() => Array(15).fill(0) as number[]), pool = all.reduce((a, k) => a + k.left * k.odds, 0) || 1, owner = v.players[s.seat], single = owner.stands.length === 1;
-  const none = new Set(owner.stands.flatMap(i => v.stands[i].side.filter(t => t.k === "none").map(t => t.v))), redAt = s.side.filter(t => t.k === "red").map(t => t.v + .5), here = v.stands.indexOf(s), no = new Set<number>(), yes = new Set<number>();
-  // 雷达报过的还算数：没有就是没有；有的话，只要之后没在这一架剪过这个数字
-  for (let i = v.events.length - 1, cut = new Set<number>(); i >= 0; i--) { const e = v.events[i]; if (["swap", "hook", "grab", "deal"].includes(e.t)) break; if (e.t === "cut" && (e.wires as { stand: number }[]).some(w => w.stand === here)) cut.add(e.val as number); if (e.t === "radar") { const n = e.v as number; if (!(e.yes as boolean[])[here]) no.add(n); else if (!cut.has(n)) yes.add(n); } }
+  const none = new Set(owner.stands.flatMap(i => v.stands[i].side.filter(t => t.k === "none").map(t => t.v))), redAt = s.side.filter(t => t.k === "red").map(t => t.v + .5), no = new Set<number>(), yes = new Set<number>();
+  // 雷达的「没有」适用于整个人；「有」不能推到双架中的任一架。
+  for (let i = v.events.length - 1, cut = new Set<number>(); i >= 0; i--) { const e = v.events[i]; if (["swap", "hook", "grab", "deal"].includes(e.t)) break; if (e.t === "cut" && (e.wires as { stand: number }[]).some(w => v.stands[w.stand]?.seat === s.seat)) cut.add(e.val as number); if (e.t === "radar") { const n = e.v as number; if (!radarSeats(e, v.players)[s.seat]) no.add(n); else if (single && !cut.has(n)) yes.add(n); } }
   if (single) for (const c of owner.claims) yes.add(c);
   const fixed = L.map((w, i) => w.c !== undefined ? { key: w.v } : more?.at === i ? { val: more.val } : tagged(w) ? { val: tagged(w) } : null);
   L.forEach((w, i) => { if (w.c !== undefined) p[i][valOf(w)] = 1; else if (!line.includes(i)) for (const k of all) if (!(w.x && v.id === 35 && k.val > 12)) p[i][k.val] += k.left * k.odds / pool; });

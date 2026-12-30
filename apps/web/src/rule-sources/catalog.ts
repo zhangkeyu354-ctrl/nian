@@ -103,6 +103,11 @@ export const catalog: Catalog = {
     { section: "base", name: "44 种生物：初遇 32 种、新仆从 12 种", kind: "community", note: "每张牌的力量和效果照玩家整理的牌表，和资料包逐张对过。中文牌名和说明是本站写的，插图是本站自己做的。", sources: [{ title: "Ryan Ascherr · Mindbug 牌表", url: "https://ryanascherr.github.io/mindbug/", locator: "First Contact、New Servants" }] },
     { section: "house", name: "网上改的地方", kind: "site", note: "生命可以选 3 或 5，夺心魔虫可以选 1–3 只，牌也可以只用初遇。默认是规则书的 3 条命、2 只，两包一起洗。", sources: [] },
   ],
+  mt: [
+    { section: "base", name: "基本规则 · 2–8 人", kind: "official", note: "布 1 张陷阱、摸牌或出牌、正好 10 张喊「松饼时间」，照出版社 2019 年英文规则书。中文牌名和效果是本站自己写的。", sources: [{ title: "Big Potato · Muffin Time 英文规则书（2019）", url: "https://www.ehgaming.com/wp-content/uploads/2020/10/Muffin-Time-card-game-rules.pdf", locator: "全文" }] },
+    { section: "base", name: "230 张牌：基础 120、派对 40、彩虹 40、众筹 30", kind: "community", note: "每张牌的效果照玩家对着实物整理的牌表。几版写法不一样的，按最早的英文版。2026 年黄盒新加的 50 张没有完整牌面，没有放进来。", sources: [{ title: "RTenjo · 实物盘点牌表", url: "https://www.reddit.com/r/TomSka/comments/hrjq1h/asdf_movie_muffin_time_card_game_card_list_facts/", locator: "全表" }] },
+    { section: "house", name: "网上改的地方", kind: "site", note: "比身高、比脚大这类牌，换成不涉及隐私的小问题。干瞪眼、抢东西改成按钮抢按。要抓别人说话、动作的陷阱，靠自己点开指认，对方不认就全桌投票。开局可以关掉这些真人互动牌。", sources: [] },
+  ],
   tg: [
     { section: "base", name: "基础规则、挑战牌、专家牌 · 3–6 人", kind: "official", note: "筹码、亮牌、金库、警报、10 张挑战和 10 位专家，照出版社英文规则书。中文牌名是本站译的。", sources: [{ title: "KOSMOS · The Gang 英文规则书", url: "https://cdn.shopify.com/s/files/1/0104/6331/3977/files/683887_TheGang_Manual-Web_051624.pdf?v=1780594213", locator: "全文" }] },
     { section: "base", name: "7–10 人和撤退筹码", kind: "official", note: "0 星筹码、撤退筹码的枚数和放法，照出版社多人扩充的规则书。", sources: [{ title: "KOSMOS · The Gang 7–10 人规则书", url: "https://cdn.shopify.com/s/files/1/0104/6331/3977/files/683891-TheGang710-Manual.pdf?v=1780594137", locator: "全文" }] },

@@ -1,4 +1,4 @@
-import { CHALLENGES, CONS, GEARS, MISSIONS, mission, RED, ROLES, YEL, type Ask, type ConsId, type Ev, type GearId, type Role, type Tag, type View } from "../../../../packages/bomb-busters/src/engine.ts";
+import { CHALLENGES, CONS, GEARS, MISSIONS, mission, radarSeats, RED, ROLES, YEL, type Ask, type ConsId, type Ev, type GearId, type Role, type Tag, type View } from "../../../../packages/bomb-busters/src/engine.ts";
 
 export const say = (v: number) => v === YEL ? "黄线" : v === RED ? "红线" : String(v);
 export type Name = (i: number) => string;
@@ -24,7 +24,7 @@ export function tell(e: Ev, v: View, name: Name): string | null {
     case "hint": { const t = e.tag as Tag, w = spot(v, e.stand as number, e.at as number, name); return e.said ? `${w}${tagSay(t)}${v.id === 50 ? "，自己记住" : "，提示牌用完了，自己记住"}` : `${who}说：${w}${tagSay(t)}`; }
     case "aside": return `${who}公开：${sideText(e.tag as { k: string; v: number })}`; case "dial": return (e.d as number) > 0 ? `引爆盘退回 ${e.d} 格` : `引爆盘走了 ${-(e.d as number)} 格${(e.left as number) > 0 ? `，还剩 ${e.left} 格` : ""}`;
     case "valid": return `${n} 全部剪完`; case "open": return `「${gear(e.id)}」能用了`; case "newGear": return `多了一件「${gear(e.id)}」`; case "again": return "所有用过的装备都能再用一次"; case "use": return `${who}用了「${gear(e.id)}」${e.seats ? `，${(e.seats as number[]).map(name).join("和")}的随身装备又能用了` : ""}`; case "skill": return `${who}用了「${ROLES[e.role as Role].name}」`;
-    case "radar": { const l = (e.yes as boolean[]).flatMap((y, i) => y ? [i] : []), who2 = [...new Set(l.map(i => v.stands[i].seat))]; return who2.length ? `雷达找 ${n}：${who2.map(name).join("、")}有` : `雷达找 ${n}：谁都没有`; }
+    case "radar": { const yes = radarSeats(e, v.players), who2 = yes.flatMap((y, i) => y ? [name(i)] : []), no = yes.flatMap((y, i) => !y ? [name(i)] : []); return `雷达找 ${n}：${who2.length ? who2.join("、") + "有" : "无人有"}${no.length && who2.length ? "；" + no.join("、") + "没有" : ""}`; }
     case "tie": return `${who}挂了标签：这两根${e.k === "eq" ? "一样" : "不一样"}`; case "offer": return `${who}想和${name(e.q as number)}换一根线`; case "swap": return `${who}和${name(e.q as number)}换了一根线`; case "hook": return `${who}从${name(e.q as number)}那里勾来一根线`; case "grab": return `${who}从纳诺那里拿到一根线`; case "coffee": return `${who}喝咖啡，下一个是${name(e.q as number)}`;
     case "nano": return `纳诺走到 ${e.pos || "起点"}`; case "walk": return `纳诺走到 ${n}`; case "turnaround": return `纳诺转向${e.dir === 1 ? "右边" : "左边"}`; case "top": return n ? `翻开数字牌 ${n}` : null; case "who": return `${who}点名：${name(e.q as number)}来剪 ${n}`; case "snip": return `${who}抢到了，来剪 ${n}`; case "nothave": return `${who}没有 ${n}`;
     case "num": return `数字牌 ${n} 翻过去`; case "math": return `${e.a} ${(e.a as number) + (e.b as number) === n ? "加" : "减"} ${e.b} 等于 ${n}`; case "oxy": return e.full ? "氧气补满了" : e.lost ? `${who}剪完了，剩下的氧气作废` : e.to !== undefined ? `${who}交给${name(e.to as number)} ${-n} 瓶氧气` : n < 0 ? `${who}用掉 ${-n} 瓶氧气` : `${who}拿到 ${n} 瓶氧气`;

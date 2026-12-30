@@ -23,8 +23,9 @@ export function deviceFromCookie(header: string | undefined, today: string): Dev
 }
 
 /** 浏览器不让存 cookie 时的替代：网络地址加浏览器型号，只在内存里打乱后用来去重，不保存 */
-export const stranger = (headers: Record<string, unknown>, address: string): Device =>
-  ({ id: "?" + String(headers["x-forwarded-for"] ?? address).split(",")[0].trim() + "|" + String(headers["user-agent"] ?? ""), first: "" });
+// clientIP 必须来自入口可信代理策略，不能从客户端提供的 XFF 自行推断。
+export const stranger = (headers: Record<string, unknown>, clientIP: string): Device =>
+  ({ id: "?" + clientIP + "|" + String(headers["user-agent"] ?? ""), first: "" });
 export const isStranger = (d: Device) => d.id.startsWith("?");
 
 export const deviceCookie = (d: Device) => `zl_d=${d.id}.${d.first}; Path=/; Max-Age=34560000; SameSite=Lax`;

@@ -14,7 +14,8 @@ import { Rules } from "./Rules.tsx";
 import { cue, isMuted, primeAudio, setMuted } from "./sfx.ts";
 import { useStaged } from "./stage.ts";
 import { Brief, Table } from "./Table.tsx";
-import { people, tell, type Name } from "./words.ts";
+import { people, type Name } from "./words.ts";
+import { EventLog } from "./EventLog.tsx";
 
 const MIN = 2, MAX = 5;
 
@@ -91,20 +92,21 @@ function Order({ snap, me, go, busy }: { snap: BbSnapshot; me: number; go: (a: B
 
 function Room({ code, token }: { code: string; token?: string }) {
   const net = useBbRoom(code, token), root = useRef<HTMLElement>(null), { snap, note, pop, focus, playing, skip } = useStaged(net.snap, root), party = !!token, [busy, setBusy] = useState(false), lock = useRef(false), [back, setBack] = useState(getNickname() || ""), [menu, setMenu] = useState(false);
-  const me = snap?.players.findIndex(p => p.id === snap.mySeat) ?? -1, host = !!snap?.players[me]?.host, s = snap?.view, empty = !!snap && !s && me < 0 && !party && net.online, name = (i: number) => i === me ? "你" : short(snap?.players[i]?.name ?? "");
+  const me = snap?.players.findIndex(p => p.id === snap.mySeat) ?? -1, host = !!snap?.players[me]?.host, s = snap?.view, empty = !!snap && !s && me < 0 && !party && net.online;
   useEffect(() => { const mine = getNickname(); if (empty && mine && sitNow(code)) void net.claim(mine).then(err => { if (err) rejectFeedback(err); }); }, [empty]);
   const go = async (a: BbAction) => {
     if (lock.current) return false; lock.current = true; setBusy(true);
     try { const err = await net.act(a); if (err) { cue("bad"); rejectFeedback(err); } return !err; } finally { lock.current = false; setBusy(false); }
   };
-  const over = s?.step === "over" && !playing, log = menu && s ? (net.snap?.view ?? s).events.flatMap(e => { const t = tell(e, s, name); return t ? [{ n: e.n, t, big: e.t === "turn" }] : []; }).reverse() : [];
+  const over = s?.step === "over" && !playing;
   return <TokenRoomLifecycle socket={net.socket} game="bb" code={code} host={!party && host} party={party} tokenKey={seatKey(code)} buttonClass="bb-btn" actionTarget="#bb-room-actions" mySeatId={snap?.mySeat ?? null} players={snap?.players} inGame={!!s}>
-    <Shell code={code} party={party} root={root} stage={!s ? "lobby" : over ? "over" : s.step === "brief" ? "brief" : "play"} live={!!s && !over} sub={s && !over ? `第 ${s.id} 关` : undefined} tools={snap && (!party || s) ? <button type="button" className="bb-tool" onClick={() => { cue("flip"); setMenu(true); }}>{party ? "记录" : "房间"}</button> : null}>
+    <Shell code={code} party={party} root={root} stage={!s ? "lobby" : over ? "over" : s.step === "brief" ? "brief" : "play"} live={!!s && !over} sub={s && !over ? `第 ${s.id} 关` : undefined} tools={snap && (!party || s) ? <button type="button" className={"bb-tool" + (s ? " bb-record-tool" : "")} data-testid="bb-record-button" aria-label={s ? "本局记录" : "房间"} onClick={() => { cue("flip"); setMenu(true); }}>{s ? "记录" : "房间"}</button> : null}>
       {snap && !net.online && <p className="bb-offline" role="status">网络断了，正在重连<button type="button" onClick={() => void net.retry()}>重试</button></p>}
       {net.error && <p className="bb-error" role="alert">{net.error}{!snap && <a href="/?game=bb">去开新的一桌</a>}</p>}
       {!snap ? !net.error && <p className="bb-loading" role="status">正在找座位…</p> : !s ? <Lobby snap={snap} me={me} host={host} party={party} net={net} go={go} busy={busy || !net.online}/>   : s.step === "brief" ? <Order snap={snap} me={me} go={go} busy={busy || !net.online}/> : over ? <Final snap={snap} me={me} host={host} party={party} go={go} busy={busy || !net.online}/> : <Table snap={snap} me={me} go={go} busy={busy || !net.online} note={note} pop={pop} focus={focus} playing={playing} skip={skip}/>}
       {s && me < 0 && !party && <form className="bb-return" onSubmit={e => { e.preventDefault(); if (back.trim()) void net.claim(back.trim()).then(err => { if (err) rejectFeedback(err); }); }}><span>你在旁观</span><input value={back} maxLength={NICKNAME_MAX} aria-label="接回座位的昵称" onChange={e => setBack(e.target.value)}/><button className="bb-btn" disabled={!back.trim()}>接回座位</button></form>}
-      {menu && snap && <Sheet title={party ? "这局的记录" : "房间"} close={() => setMenu(false)}>{!party && <p><b>房号 {code}</b><br/>{snap.players.map(p => short(p.name) + (p.host ? "（房主）" : "") + (p.online ? "" : "，离线")).join("、")}</p>}{s && <>{!party && <h3>这局的记录</h3>}<ul className="bb-log">{log.map(l => <li key={l.n} data-turn={l.big || undefined}>{l.t}</li>)}{!log.length && <li>还没有人动过</li>}</ul></>}<p className="bb-tip">断线 45 秒后由电脑代打，回来就能接着玩</p></Sheet>}
+      {menu && snap && <Sheet title={s ? "本局拆弹记录" : "房间"} close={() => setMenu(false)}>{s && <EventLog v={net.snap?.view ?? s} players={net.snap?.players ?? snap.players} me={me}/>}
+        {!party && (s ? <details className="bb-log-room"><summary>房间信息 · {code}</summary><p>{snap.players.map(p => short(p.name) + (p.host ? "（房主）" : "") + (p.online ? "" : "，离线")).join("、")}</p></details> : <p><b>房号 {code}</b><br/>{snap.players.map(p => short(p.name) + (p.host ? "（房主）" : "") + (p.online ? "" : "，离线")).join("、")}</p>)}<p className="bb-tip">断线 45 秒后由电脑代打，回来就能接着玩</p></Sheet>}
       <div id="bb-room-actions" data-open={menu && !party || !s || undefined}/>
     </Shell></TokenRoomLifecycle>;
 }
