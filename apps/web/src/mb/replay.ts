@@ -20,14 +20,14 @@ export function useReplay(v: View): { at: Beat; q: News | null; done: boolean } 
 const mid = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
 /** 牌换了地方就自己滑过去：量旧位置，再从旧位置动到新位置。第一次露面的从它该来的地方出来 */
 export function useGlide(root: RefObject<HTMLElement | null>, at: Beat, q: News | null) {
-  const was = useRef(new Map<string, DOMRect>()), first = useRef(true);
+  const was = useRef(new Map<string, DOMRect>()), first = useRef(true), size = useRef("");
   useLayoutEffect(() => {
-    const box = root.current; if (!box) return; const now = new Map<string, DOMRect>(), spot = (k: string) => box.querySelector(`[data-at="${k}"]`)?.getBoundingClientRect(), quiet = calm() || first.current; first.current = false;
+    const box = root.current; if (!box) return; const now = new Map<string, DOMRect>(), spot = (k: string) => box.querySelector(`[data-at="${k}"]`)?.getBoundingClientRect(), wh = `${box.clientWidth}x${box.clientHeight}`, turned = size.current !== wh, quiet = calm() || first.current || turned; first.current = false; size.current = wh; // 转屏、拉窗口：旧位置作废，直接就位
     for (const e of box.querySelectorAll<HTMLElement>("[data-c]")) {
       // 正在动的牌量到的是半路上的大小，拿来当落点会越算越大：先停下来量真正的位置，没挪窝就接着原来的动
       const c = e.dataset.c!, runs = e.getAnimations().filter(a => a.constructor === Animation && a.playState === "running"), seen = runs.length ? e.getBoundingClientRect() : undefined, at = runs.map(a => a.currentTime); for (const a of runs) a.cancel();
       const to = e.getBoundingClientRect(); if (!to.width) continue; now.set(c, to); const last = was.current.get(c);
-      if (runs.length && (quiet || last && Math.abs(last.x - to.x) + Math.abs(last.y - to.y) + Math.abs(last.width - to.width) < 3)) { runs.forEach((a, i) => { a.play(); a.currentTime = at[i]; }); continue; } if (quiet) continue;
+      if (turned) continue; if (runs.length && (quiet || last && Math.abs(last.x - to.x) + Math.abs(last.y - to.y) + Math.abs(last.width - to.width) < 3)) { runs.forEach((a, i) => { a.play(); a.currentTime = at[i]; }); continue; } if (quiet) continue;
       const old = last && (seen ?? last), from = old ?? (q?.k === "revive" ? spot("pile" + q.by) : e.dataset.from ? spot(e.dataset.from) : undefined); if (!from || !from.width) continue; const a = mid(from), b = mid(to), dx = a.x - b.x, dy = a.y - b.y, k = old ? Math.min(3, Math.max(.3, old.width / to.width)) : .45; if (Math.abs(dx) + Math.abs(dy) < 3 && Math.abs(k - 1) < .03) continue;
       const far = Math.hypot(dx, dy); e.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})`, zIndex: 6 }, { transform: `translate(${dx * .3}px, ${dy * .3 - Math.min(26, far * .1)}px) scale(${(k + 1) / 2 + .1})`, zIndex: 6, offset: .55 }, { transform: "none", zIndex: 6 }], { duration: Math.min(620, 280 + far * .5), easing: "cubic-bezier(.3, .1, .2, 1)" });
     }
