@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { ANG, topo, type Board } from "../../../../packages/catan/src/board.ts";
 import { COST, type Build, type Five, type News, type View } from "../../../../packages/catan/src/engine.ts";
-import { isLand } from "../../../../packages/catan/src/sea.ts";
+import { isLand, WONDER } from "../../../../packages/catan/src/sea.ts";
 import type { Stage, Voy } from "./stage.ts";
 /** 画面上现在摆着的样子。服务器一次给最终结果，这里按动静一条条演过去，数字跟着变。 */
 export interface Voy2 extends Voy { bonus: number[]; cloth: number[]; level: number[] }
@@ -17,7 +17,7 @@ export function reduce(s: Shown, q: News, me: number, towns: number[] = [], fort
     case "reveal": n.board = { ...s.board, hexes: s.board.hexes.map((h, i) => i === q.h ? { ...h, t: q.t, n: q.n } : h) }; if (q.r !== undefined) { const a = [0, 0, 0, 0, 0]; a[q.r] = 1; give(q.by, a); } break; case "pick": give(q.by, q.cs); break; case "pirate": w.pirate = q.h; break;
     case "fleet": w.pirate = q.path.at(-1)!; for (const h of q.hits) if (h.cs) give(h.p, h.cs, -1); break; case "isle": w.bonus[q.by] += q.n; break; case "chip": delete w.chips[q.e]; if (q.what === "vp") w.bonus[q.by]++; if (q.what === "dev") n.dev[q.by]++; break;
     case "port": { const t = topo(s.board.hexes), h = t.edges[q.e].hs.find(x => isLand(s.board.hexes[x].t))!; if (!s.board.ports.some(p => p.e === q.e)) n.board = { ...s.board, ports: [...s.board.ports, { e: q.e, t: q.t, d: ANG[t.he[h].indexOf(q.e)] }] }; break; }
-    case "cloth": for (const x of q.list) { w.cloth[x.p] += x.n; const i = towns.indexOf(x.v); if (i >= 0) w.stock[i] = Math.max(0, w.stock[i] - x.n); } break; case "lift": w.cloth[q.to]--; w.cloth[q.by]++; break; case "war": w.war.push(q.e); break; case "level": w.level[q.by] = q.n; break;
+    case "cloth": for (const x of q.list) { w.cloth[x.p] += x.n; const i = towns.indexOf(x.v); if (i >= 0) w.stock[i] = Math.max(0, w.stock[i] - x.n); } break; case "lift": w.cloth[q.to]--; w.cloth[q.by]++; break; case "war": w.war.push(q.e); break; case "level": w.level[q.by] = q.n; give(q.by, WONDER[q.w].cost, -1); break;
     case "raid": for (const e of q.lost) delete w.ships[e]; w.war = w.war.filter(e => !q.lost.includes(e)); w.lairs[q.by] = q.left; if (!q.left && q.war > q.d) n.builds = [...s.builds, { v: forts[q.by], by: q.by, city: false }]; if (w.lairs.every(x => !x)) w.pirate = null; break;
   }
   switch (q.k) {
@@ -45,7 +45,7 @@ export function useReplay(v: View, stage: RefObject<Stage | null>, ready: boolea
     void (async () => {
       while (alive.current && last.current < newest.current.seq) {
         const now = newest.current, list = now.news.filter(x => x.id > last.current); if (!list.length || list[0].id !== last.current + 1 || list.length > 34 || document.hidden) { last.current = now.seq; setAt(settle(now)); stage.current?.setShown(settle(now)); break; }
-        const x = list[0], put = () => setAt(s => { const n = reduce(s, x, now.me, now.sv?.sea.towns.map(t => t.v), now.sv?.sea.forts); stage.current?.setShown(n); return n; }); last.current = x.id; setQ(x); let hit = false; await ((window as { ctFast?: boolean }).ctFast /* 验收脚本用：不演，直接到结果 */ ? new Promise<void>(ok => setTimeout(ok, x.k === "dev" || x.k === "longest" || x.k === "army" ? 500 : 15)) : stage.current?.play(x, now.me, () => { if (!hit) { hit = true; put(); } }) ?? Promise.resolve()); if (!hit) put();
+        const x = list[0], put = () => setAt(s => { const n = reduce(s, x, now.me, now.sv?.sea.towns.map(t => t.v), now.sv?.sea.forts); stage.current?.setShown(n); return n; }); last.current = x.id; if (stage.current) stage.current.follow = !!list[1] && ["reveal", "isle", "chip", "war", "fleet"].includes(list[1].k) && list[1].by === x.by; setQ(x); let hit = false; await ((window as { ctFast?: boolean }).ctFast /* 验收脚本用：不演，直接到结果 */ ? new Promise<void>(ok => setTimeout(ok, x.k === "dev" || x.k === "longest" || x.k === "army" ? 500 : 15)) : stage.current?.play(x, now.me, () => { if (!hit) { hit = true; put(); } }) ?? Promise.resolve()); if (!hit) put();
       }
       running.current = false; if (!alive.current) return; setQ(null); setAt(settle(newest.current)); setDone(true);
     })();
