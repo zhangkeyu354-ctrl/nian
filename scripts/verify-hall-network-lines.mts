@@ -90,6 +90,7 @@ for (const [name, engine, sizes] of [
         await dialog.getByText("请长按上方网址复制",{exact:true}).waitFor();
         assert.equal(await dialog.locator("input").first().evaluate(e=>e.selectionEnd),backups[0].length+1);
       }
+      await page.screenshot({path:prefix+"-copy.png",animations:"disabled",caret:"hide"});
       assert(page.url().includes("marker=dummy-local-record"));
       await dialog.getByRole("button",{name:"关闭",exact:true}).click();
       assert(!(await dialog.isVisible()));
