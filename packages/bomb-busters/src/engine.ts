@@ -418,7 +418,12 @@ const betterFor = (s: State, seat: number) => { for (let k = 1; k <= s.n; k++) {
 function flipTop(s: State) { if (!s.draw.length) s.draw = mixed(s, seq(12).filter(v => cutOf(s, v) < 4)); s.top = s.draw.pop() ?? null; ev(s, "top", s.actor, { v: s.top }); }
 let dice: Rnd = n => Math.floor(Math.random() * n);
 const mixed = <T>(_s: State, l: T[]) => shuffle([...l], dice);
-function radar(s: State, seat: number, v: number) { ev(s, "radar", seat, { v, yes: s.stands.map(x => x.wires.some(w => !w.cut && free(w) && w.c === "b" && w.v === v)) }); }
+/** 雷达只公布每个人手里有无，不能拆分到同一人的两架。旧存档的逐架事件在公开视图中聚合。 */
+export function radarSeats(e: Ev, players: Pick<Player, "stands">[]): boolean[] {
+  const yes = Array.isArray(e.yes) ? e.yes : [];
+  return players.map((p, i) => e.scope === "seat" ? !!yes[i] : p.stands.some(j => !!yes[j]));
+}
+function radar(s: State, seat: number, v: number) { ev(s, "radar", seat, { v, scope: "seat", yes: s.players.map((_, i) => wiresAt(s, i).some(w => !w.cut && free(w) && w.c === "b" && w.v === v)) }); }
 /** 谁来接着走。路过队长就算过了一轮。 */
 function advance(s: State) {
   if (s.step === "over" || checkWin(s)) return; const from = s.actor; s.last = s.doer; if (s.id === 45) return begin(s, s.captain); if (s.id === 10) return begin(s, from);
@@ -687,7 +692,7 @@ export function viewFor(s: State, me: number): View {
     players: players.map((p, i) => ({ ...p, cons: hideCons && i !== me ? null : p.cons, cards: s.id === 29 && i !== me && !over ? p.cards.map(() => ({ v: null, up: false })) : p.cards, alive: alive(s, i), skill: i === me ? skillWhy(s, i) : null })),
     gear: gear.map(g => ({ id: g.down ? null : g.id, open: g.open, used: g.used, ...(g.lock ? { lock: g.lock } : {}), why: g.down ? "还没翻开" : usable(s, me, g.id) })), deckLeft: s.id === 23 ? deck.length : draw.length,
     nano: nano && { pos: nano.pos, dir: nano.dir, held: nano.wires.length }, cons: { cur: cons.cur, left: cons.deck.length, pair: cons.pair, extra: cons.extra, off: cons.off, dead: cons.dead },
-    ask: ask && ask.seat === me ? ask : null, asking: ask && { seat: ask.seat, k: ask.k, ...(ask.v !== undefined && ask.k !== "pickHint" ? { v: ask.v } : {}) }, bet: bet?.by ?? null, betVal: bet && bet.by === me ? bet.v : null, events, weak: seen && weak === me && !cons.dead, roles: seen && s.step === "brief" ? rolesFor(s, me) : [], goal: s.id === 23 && s.step === "setup" ? 0 : s.goal,
+    ask: ask && ask.seat === me ? ask : null, asking: ask && { seat: ask.seat, k: ask.k, ...(ask.v !== undefined && ask.k !== "pickHint" ? { v: ask.v } : {}) }, bet: bet?.by ?? null, betVal: bet && bet.by === me ? bet.v : null, events: events.map(e => e.t === "radar" ? { n: e.n, t: e.t, p: e.p, v: e.v, scope: "seat", yes: radarSeats(e, players) } : e), weak: seen && weak === me && !cons.dead, roles: seen && s.step === "brief" ? rolesFor(s, me) : [], goal: s.id === 23 && s.step === "setup" ? 0 : s.goal,
     can: !seen || over || s.step === "brief" ? null : { turn, solos: turn ? solos(s, me) : [], fast: turn && usable(s, me, "9-9") === null ? fastOf(s, me) : [], red: turn && mayRed(s, me), specials: turn ? specials(s, me) : [], stuck, pass: turn ? stuck ?? (mayPass(s) ? "dial" : null) : null, snip: s.step === "snip" && alive(s, me) && (mayRed(s, me) || leftAt(s, me).some(w => valOf(w) === s.top)), name: s.step === "snip" && me === s.captain, cons: s.id === 32 && me === s.captain && s.step === "turn" && !s.acted && !s.ask && !!s.cons.cur || s.id === 61 && alive(s, me) && !s.ask && s.step === "turn" && s.cons.deck.length > 0, accuse: s.id === 34 && turn && !s.cons.dead && !s.accused && s.weak !== me, coffee: turn && is(s, 69, 70) && s.coffee > 0 && living(s).length > 1, foul: s.id === 25 && me === s.captain && s.step === "turn" && !s.ask, rule: ruleOf(s, me) },
   };
 }
