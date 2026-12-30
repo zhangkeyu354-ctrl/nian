@@ -28,7 +28,7 @@ export type KnightMove =
   | { type: "RECRUIT" | "PROMOTE" | "ACTIVATE" | "WALL"; v: number } | { type: "MARCH"; v: number; to: number } | { type: "CHASE"; v: number; what: "robber" | "pirate" } | { type: "IMPROVE"; t: Track; v?: number } | { type: "HARBOR"; p: number; r: Res }
   | { type: "CARD"; card: Prog; d?: [number, number]; t?: Track; v?: number; vs?: number[]; h?: number; hs?: [number, number]; p?: number; r?: Res; e?: number } | { type: "REPLY"; v?: number; is?: number[]; cs?: Five; r?: Res; t?: Track; lv?: 1 | 2 | 3 };
 export type KnightNews =
-  | { k: "draw"; p: number; t: Track; card?: Prog; open?: boolean } | { k: "siege"; cities: number; force: number[]; win: boolean; medal: number | null; tie: number[]; first: boolean; robber: number } | { k: "sack"; v: number; p: number; wall: boolean }
+  | { k: "draw"; p: number; t: Track; card?: Prog; open?: boolean } | { k: "siege"; cities: number; force: number[]; win: boolean; medal: number | null; tie: number[]; first: boolean; robber: number; /** 出力更少、但只有大都会，所以轮不到的人 */ safe?: number[] } | { k: "sack"; v: number; p: number; wall: boolean }
   | { k: "improve"; t: Track; n: number; crane?: boolean } | { k: "metro"; t: Track; v: number; from: number | null } | { k: "wall"; v: number; free?: boolean } | { k: "recruit" | "activate"; v: number; free?: boolean } | { k: "promote"; v: number; lv: number; free?: boolean }
   | { k: "march"; v: number; to: number; lv: number; hit: number | null } | { k: "flee"; p: number; v: number; to: number | null; lv: number } | { k: "chase"; v: number; what: "robber" | "pirate" } | { k: "toss"; p: number; n: number }
   | { k: "prog"; card: Prog; t?: Track; r?: Res; p?: number; hs?: [number, number]; h?: number; e?: number; d?: [number, number]; n?: number; take?: number[]; vs?: number[] } | { k: "gift"; p: number; r: Res } | { k: "give"; p: number; to: number; n: number; cs?: Five } | { k: "half"; p: number; cs: Five }
@@ -86,8 +86,9 @@ function siege(s: State, p: number, r: Rng) {
   const c = s.ck!, cities = s.builds.filter(b => b.city && b.by < s.n).length, force = s.players.map((_, i) => sum(c.knights.filter(k => k.by === i && k.on).map(k => k.lv))), win = sum(force) >= cities, first = c.raids === 0, order = Array.from({ length: s.n }, (_, i) => (p + i) % s.n), top = Math.max(...force);
   const best = win && top > 0 ? order.filter(i => force[i] === top) : [], medal = best.length === 1 && c.medals > 0 ? best[0] : null; if (medal !== null) { c.medal[medal]++; c.medals--; }
   c.raids++; c.barb = 0; if (first) { s.board.robber = c.home.robber; if (s.sv) s.sv.pirate = c.home.pirate; }
-  say(s, p, { k: "siege", cities, force, win, medal, tie: best.length > 1 ? best : [], first, robber: first ? s.board.robber : -1 });
-  if (!win) { const prey = (i: number) => s.builds.filter(b => b.by === i && b.city && !c.metro.some(m => m?.v === b.v)).map(b => b.v); for (const f of [...new Set(force)].sort((a, b) => a - b)) { const hit = order.filter(i => force[i] === f && prey(i).length); if (!hit.length) continue; for (const i of hit) if (prey(i).length === 1) sack(s, i, prey(i)[0]); else c.asks.push({ p: i, b: 0, k: "pillage" }); break; } }
+  const prey = (i: number) => s.builds.filter(b => b.by === i && b.city && !c.metro.some(m => m?.v === b.v)).map(b => b.v), low = Math.min(...order.filter(i => prey(i).length).map(i => force[i])), safe = win ? [] : order.filter(i => force[i] <= low && !prey(i).length && c.metro.some(m => m?.p === i));
+  say(s, p, { k: "siege", cities, force, win, medal, tie: best.length > 1 ? best : [], first, robber: first ? s.board.robber : -1, ...(safe.length ? { safe } : {}) });
+  if (!win) { for (const f of [...new Set(force)].sort((a, b) => a - b)) { const hit = order.filter(i => force[i] === f && prey(i).length); if (!hit.length) continue; for (const i of hit) if (prey(i).length === 1) sack(s, i, prey(i)[0]); else c.asks.push({ p: i, b: 0, k: "pillage" }); break; } }
   else if (best.length > 1 && c.decks.some(d => d.length)) best.forEach((i, k) => c.asks.push({ p: i, b: k, k: "draw" }));
   for (const k of c.knights) k.on = false; void r;
 }
