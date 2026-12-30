@@ -133,3 +133,33 @@ describe("整局", () => {
     }
   });
 });
+
+describe("公开装备反馈（2026-12-30）", () => {
+  it("两架合并成玩家有无，自己的红黄线及特殊X线不算", () => {
+    const s=table(4,[["1 2","3 8"],["1 r7.5","8x y7.1"]]);
+    gear(s,"8");go(s,0,{type:"GEAR",id:"8",val:8});
+    expect(evs(s,"radar")[0]).toMatchObject({scope:"seat",yes:[true,false]});
+    for(const me of [-1,0,1])expect(viewFor(s,me).events.find(e=>e.t==="radar")).toMatchObject({scope:"seat",yes:[true,false]});
+  });
+  it("旧存档逐架雷达公开前聚合，不发送双架位置", () => {
+    const s=table(4,[["1 2","3 8"],["1 2","4 5"]]);
+    s.events.push({n:++s.seq,t:"radar",p:1,v:8,yes:[false,true,false,false]});
+    for(const me of [-1,0,1])expect(viewFor(s,me).events.at(-1)).toEqual({n:s.seq,t:"radar",p:1,v:8,scope:"seat",yes:[true,false]});
+    expect(s.events.at(-1)?.yes).toEqual([false,true,false,false]); // 旧存档原始事件无需迁移
+  });
+  it("便利贴在所有玩家与观战的同一个线位可见", () => {
+    const s=table(4,[["1 2","3 8"],["1 2","4 5"],["3 6"]]);
+    gear(s,"4"); const id=at(s,1,1);go(s,0,{type:"GEAR",id:"4",slots:[id]});
+    for(const me of [-1,0,1,2]){
+      const v=viewFor(s,me),w=v.stands[1].wires[1];
+      expect(w.id).toBe(id);expect(w.tags).toContainEqual({k:"n",v:8});expect(v.events.at(-1)).toMatchObject({t:"hint",p:0,stand:1,at:1,id,why:"gear",tag:{k:"n",v:8}});
+      if(me!==0)expect(w.v).toBeUndefined();
+    }
+  });
+  it("提示牌库存不足时保留原口头说明，不凭空生成实体提示", () => {
+    const s=table(4,[["1 2","3 8"],["1 2","4 5"]]);gear(s,"4");s.tokens[8]=0;
+    const id=at(s,1,1);go(s,0,{type:"GEAR",id:"4",slots:[id]});
+    expect(s.stands[1].wires[1].tags).toEqual([]);expect(s.tokens[8]).toBe(0);
+    expect(evs(s,"hint").at(-1)).toMatchObject({id,said:true,tag:{k:"n",v:8}});
+  });
+});
