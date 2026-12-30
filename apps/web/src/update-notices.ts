@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean; source?: { label: string; url: string } }> = [
+  { id: "2026-12-30-mt", date: "2026-12-30", game: "吸爆松饼", title: "新游戏：吸爆松饼", text: "· 2–8 人互坑，一局 10 到 20 分钟，人不够能加电脑\n· 手里正好 10 张牌就喊「松饼时间」，守到下一次轮到自己就赢\n· 230 张牌：抽别人的牌、埋陷阱、反击，还有抢按、猜拳和投票\n· 不方便开麦，开局前可以关掉「真人互动牌」" },
+  { id: "2026-12-30-mt-dev", dev: true, date: "2026-12-30", game: "吸爆松饼", title: "吸爆松饼首版（Claude）", text: "代号 mt。规则 packages/muffin-time：cards.ts 是 230 张牌表，engine.ts 用一串步骤结算，要人决定的都走 ask，bot.ts 只看自己看得到的。房间 mt-rooms.ts，派对 party-adapters/mt.ts。画面在 apps/web/src/mt：Table 是牌桌，Plan 选目标，Asks 是各种提问和小游戏，fly.ts 让牌飞。松饼、牌面、台面、封面由 scripts/mt-stage 的 Blender 脚本渲染，改了文案要重跑 scripts/mt-stage/font.py。大厅标题字体改到 title-v26。裁定见 docs/muffin-time/规则.md，整局检查 npm run verify:mt-browsers。没做：2026 黄盒新加的 50 张，没有完整牌面。" },
   { id: "2026-12-30-bb-aid-records", date: "2026-12-30", game: "炸弹克星", title: "炸弹克星：装备提示与拆弹记录更清楚", text: "· 便利贴用在谁的哪根线上，全桌能看到明确反馈；修复第24、40关已剪线的合法数量便签不显示；提示牌不足时仍按原规则口头公布，不凭空补牌。\n· 雷达只标每位玩家有无该数字，不标具体线架；结果保留至下一次实际剪线，剪错不会提前清掉。\n· 牌桌顶部「记录」直接打开拆弹记录，操作人、剪中/剪错及线位分条显示，方便复盘。", source: { label: "官方FAQ（提示牌、雷达）", url: "https://www.cocktailgames.com/nos-jeux/bomb-busters-faq/" } },
   { id: "2026-12-30-backup-unified-stats", date: "2026-12-30", game: "全站", title: "优化主站和备用线路人数统计", text: "· 主站和备用线路共用一份人数统计，改善备用线路高峰期访客漏计。\n· 继续按浏览器设备与牌桌统计；同一网址内重复打开会去重，不同网址的游客设备记录独立。已有历史数据不重算。" },
   { id: "2026-12-30-backup-network-line", date: "2026-12-30", game: "全站", title: "大厅新增备用线路", text: "· 网络不稳定时，可从大厅右上角「备用线路」尝试不同的访问入口；备用入口也可切回主站。\n· 两边使用同一服务器，账号需分别登录，游客本机记录不跨网址共享；建议结束对局后再切换。实际连接速度因网络而异。" },
