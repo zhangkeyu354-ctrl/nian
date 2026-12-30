@@ -248,3 +248,7 @@
 @container mt (max-width: 340px) { .mt-bar button { width: 38px; height: 38px; } .mt-bar .mt-turn { left: 50px; right: 92px; } }
 /* 横着的矮屏：弹出来的题目左边放牌、右边放答案，不用往下滑 */
 @container mt (min-aspect-ratio: 1 / 1) and (max-height: 480px) { .mt-mask .mt-stack2:has(> .mt-one) { grid-template-columns: 150px minmax(0, 1fr); gap: 10px 20px; align-content: center; } .mt-mask .mt-stack2 > .mt-one { grid-column: 1; grid-row: 1 / span 7; align-self: start; width: 150px; } .mt-mask .mt-stack2:has(> .mt-one) > :not(.mt-one) { grid-column: 2; } .mt-sheet { max-height: 96cqh; } .mt-sheet > header { min-height: 48px; padding: 8px 14px 0 20px; } .mt-body { padding: 6px 18px 14px; } .mt-opts { gap: 10px; } .mt .mt-opts .mt-alt { min-height: 46px; } }
+.mt-card[data-long] .mt-cup em { font-size: 5.700cqw; line-height: 1.36; }
+/* 自己头上贴的牌：自己也看得见 */
+.mt-me { position: relative; } .mt-me > .mt-stuck { position: absolute; z-index: 2; left: 30px; top: -10px; width: 30px; transform: rotate(-8deg); pointer-events: none; } @container mt (min-aspect-ratio: 1 / 1) { .mt-me > .mt-stuck { left: 50%; top: calc(var(--u) * -1.200); width: calc(var(--u) * 4); margin-left: calc(var(--u) * -1); } }
+@container mt (max-width: 340px) { .mt-others { gap: 0 1px; padding: 0 2px; } .mt-others[data-many] .mt-name { font-size: 10px; padding: 2px 3px 3px; } }

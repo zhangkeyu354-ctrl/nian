@@ -22,5 +22,5 @@ export function line(x: News, who: (i: number | undefined) => string): string {
 /** 还在生效的牌：打出去以后要管一圈，得一直写在台面上 */
 export const lasting = (v: View, who: (i: number) => string, me: number): string[] => {
   const t = (i: number) => `到${who(i)}下一回合`, own = (i: number) => i === me ? "只有你能" : `只有${who(i)}能`;
-  return [...v.ends.map(e => e.k === "shoot" ? `${t(e.by)}手里还有牌，${who(e.by)}就赢` : `${t(e.by)}，手牌最${e.k === "most" ? "多" : "少"}的人赢`), ...v.nowin.map(i => `${t(i)}前，${own(i)}赢`), ...v.noact.map(i => `${t(i)}前，${own(i)}打行动牌`), ...v.nocounter.map(i => `${t(i)}前，谁都不能反击`), ...v.open.map(i => `${t(i)}前，手牌都亮着`)];
+  return [...v.ends.map(e => e.k === "shoot" ? `${t(e.by)}手里还有牌，${who(e.by)}就赢` : `${t(e.by)}，手牌最${e.k === "most" ? "多" : "少"}的人赢`), ...v.nowin.map(i => `${t(i)}前，${own(i)}赢`), ...v.noact.map(i => `${t(i)}前，${own(i)}打行动牌`), ...v.nocounter.map(i => `${t(i)}前，谁都不能反击`), ...v.open.map(i => `${t(i)}前，手牌都亮着`), ...v.vows.map(q => q.by === me ? `${who(q.who)}要说宝宝腔。没说就点${who(q.who)}的松饼抓` : `到${who(q.by)}下一回合前，${who(q.who)}只能用宝宝腔说话`), ...v.sticks.filter(q => q.by === me).map(() => "你头上贴着牌，撑到下一回合没人说破就生效")];
 };

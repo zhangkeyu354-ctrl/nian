@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { src } from "./Card.tsx";
 export const grow = (n: number) => n >= 10 ? 4 : n >= 8 ? 3 : n >= 5 ? 2 : n >= 3 ? 1 : 0;
 /** 松饼小人：第几个座位就是第几种口味，手牌越多胀得越高，张数印在纸杯上 */
@@ -13,7 +13,7 @@ export function Sheet({ title, close, children, wide }: { title: string; close?:
 /** 服务器给的秒数，自己往下数 */
 export function useSeconds(from: number | undefined, key: string) {
   const [now, setNow] = useState(from ?? 0);
-  useEffect(() => { if (from === undefined) return; setNow(from); const end = Date.now() + from * 1000, t = setInterval(() => setNow(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 250); return () => clearInterval(t); }, [from, key]);
+  useLayoutEffect(() => { if (from === undefined) return; setNow(from); const end = Date.now() + from * 1000, t = setInterval(() => setNow(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 250); return () => clearInterval(t); }, [from, key]);
   return now;
 }
 export const Fuse = ({ left, total }: { left: number; total: number }) => <div className="mt-timer" role="timer" aria-label={`还剩 ${left} 秒`} data-hot={left <= 4 || undefined}><span className="mt-fuse" data-hot={left <= 4 || undefined}><i style={{ transform: `scaleX(${total ? Math.max(0, left - 1) / total : 0})` }}/></span>{total > 0 && <b>{Math.max(0, left)} 秒</b>}</div>;
