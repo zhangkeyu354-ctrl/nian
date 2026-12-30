@@ -20,13 +20,13 @@ async function startServer(){
 }
 async function stopServer(){if(!server)return;const p=server;server=undefined;if(p.exitCode===null){const exit=new Promise(r=>p.once("exit",r));p.kill("SIGTERM");await exit;}}
 const browser=await chromium.launch();
-const errors:string[]=[];
+const errors:string[]=[];const allPages:Page[]=[];
 const rng=(seed:number)=>(n:number)=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n);};
 const still=(p:Page)=>p.locator(".bb-table:not([data-playing])").waitFor({timeout:15000});
 const shot=async(p:Page,n:string)=>{await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(280);await p.screenshot({path:out+"/"+n+".png",animations:"disabled"});};
 async function page(name:string,width:number,height:number,reduce=false){
   const c=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,hasTouch:width<700,reducedMotion:reduce?"reduce":"no-preference",isMobile:width<700});
-  const p=await c.newPage();p.setDefaultTimeout(14000);p.on("pageerror",e=>errors.push(name+":"+e.message));
+  const p=await c.newPage();allPages.push(p);p.setDefaultTimeout(14000);p.on("pageerror",e=>errors.push(name+":"+e.message));
   await p.addInitScript("try{localStorage.setItem('party-name',"+JSON.stringify(name)+")}catch{};globalThis.__bbPace=.15");
   return p;
 }
@@ -47,14 +47,16 @@ async function make(mode:Mode):Promise<Created>{
     for(const [i,p] of [b,c].entries()){await p.goto(base+"/?game=bb&room="+code);await p.locator(".bb-sit input").fill(names[i+1]);await p.locator(".bb-sit .bb-btn").click();await a.locator(".bb-people b").filter({hasText:names[i+1]}).waitFor();}
   }else{
     await a.goto(base+"/?party=new&choose=1");
-    await a.getByRole("button",{name:mode==="text"?"创建文字房":"创建语音房",exact:true}).click();
+    if(mode==="voice"){await a.locator(".entry-opt-voice").click();await a.getByRole("button",{name:"闭麦加入（只听）",exact:true}).click();}
+    else await a.getByRole("button",{name:"创建文字房",exact:true}).click();
     await a.locator(".party-lobby").waitFor({timeout:20000});await listenIfAsked(a);
     const party=new URL(a.url()).searchParams.get("party")!;
     for(const p of [b,c]){
       await p.goto(base+"/?party="+party+"&invite=1");
-      const join=p.getByRole("button",{name:mode==="text"?"加入文字房":"加入语音房",exact:true});await join.click();
+      const join=p.getByRole("button",{name:mode==="text"?"加入文字房":"闭麦加入（只听）",exact:true});await join.click();
       await p.locator(".party-lobby").waitFor({timeout:20000});await listenIfAsked(p);
     }
+    await a.locator(".party-seat-strip .party-avatar-v2").nth(2).waitFor();
     const game=a.locator('.party-games button[data-game="bb"]');await game.scrollIntoViewIfNeeded();await game.click();
     await a.locator(".party-detail .party-start-button").click();
     for(const p of pages){const confirm=p.getByRole("button",{name:"我看懂了"});if(await confirm.count()&&await confirm.isVisible())await confirm.click();await p.locator(".bb-lobby").waitFor({timeout:20000});}
@@ -109,7 +111,7 @@ function prepare(room:Created){
   assert(used,"deterministic equipment fixture not found");file.state=used.s;file.match=(file.match||0)+1;file.version++;file.updatedAt=Date.now();file.settings.mission=used.s.id;file.clock=null;
   writeFileSync(path,JSON.stringify(file));return used;
 }
-async function chooseWire(p:Page,id:number){const l=p.locator('[data-wire="'+id+'"] .bb-body');await l.scrollIntoViewIfNeeded();const b=await l.boundingBox();assert(b);await p.mouse.click(b.x+b.width/2,b.y+b.height/2);}
+async function chooseWire(p:Page,id:number){const l=p.locator('[data-wire="'+id+'"] .bb-body');await l.scrollIntoViewIfNeeded();const b=await l.boundingBox();assert(b);if((p.viewportSize()?.width??1366)<700) await p.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);else await p.mouse.click(b.x+b.width/2,b.y+b.height/2);}
 async function go(p:Page){const button=p.getByTestId("bb-go");await button.click();const again=p.getByTestId("bb-rethink");if(await again.count()){await p.waitForTimeout(500);await button.click();}}
 async function equip(p:Page,id:string){await still(p);await p.locator('.bb-gear[data-gear="'+id+'"]').click();await p.locator(".bb-gearcard ~ .main").click();}
 async function checkMark(p:Page,f:ReturnType<typeof prepare>,spoken:boolean){
@@ -141,4 +143,5 @@ try{
   }
   const p=await page("公告",390,844);await p.goto(base+"/");await p.getByTestId("hall-notices").waitFor();await p.locator("#boot").waitFor({state:"detached"});await p.getByTestId("hall-notices").click();await p.getByRole("heading",{name:"炸弹克星：装备提示与拆弹记录更清楚"}).waitFor();await shot(p,"hall-announcement");await p.context().close();
   assert.deepEqual(errors,[]);
-}finally{await browser.close();await stopServer();}
+}catch(e){for(const [i,p] of allPages.entries())if(!p.isClosed())await p.screenshot({path:out+"/error-"+i+".png"}).catch(()=>{});throw e;}
+finally{await browser.close();await stopServer();}
