@@ -11,7 +11,7 @@ import { spanOf, type CtSnapshot } from "../../packages/catan/src/protocol.ts";
 import { MAP_IDS, WONDER, type MapId, type Wonder } from "../../packages/catan/src/sea.ts";
 import { wind } from "./film.ts";
 import { clock, touch } from "./play.ts";
-const [out, size, ...want] = process.argv.slice(2), [W, H] = size.split("x").map(Number), FPS = Number(process.env.CT_FPS ?? 30), STEP = Number(process.env.CT_STEP ?? 500), film = out.endsWith(".mp4"), phone = W < 900, PORT = 7100 + Math.floor(Math.random() * 800), base = `http://127.0.0.1:${PORT}`, data = mkdtempSync(join(tmpdir(), "ct-show-")), N = 4; if (!film) mkdirSync(out, { recursive: true });
+const [out, size, ...want] = process.argv.slice(2), [W, H] = size.split("x").map(Number), FPS = Number(process.env.CT_FPS ?? 30), STEP = Number(process.env.CT_STEP ?? 500), film = out.endsWith(".mp4"), phone = W < 900, PORT = 7100 + Math.floor(Math.random() * 800), base = `http://127.0.0.1:${PORT}`, data = mkdtempSync(join(tmpdir(), "ct-show-")), N = Number(process.env.CT_N ?? 4); if (!film) mkdirSync(out, { recursive: true });
 const dice = (seed: number) => (n: number) => { seed = Math.imul(seed ^ seed >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; return ((seed ^ seed >>> 13) >>> 0) % n; };
 type Moment = { map: MapId; round: number; ok: (q: News[], m: Move, s: State) => boolean; random?: boolean; /** 找到以后再改一改局面：最后一个巢穴、盖到第几级 */ fix?: (s: State, m: Move) => void };
 const has = (q: News[], k: News["k"], f: (x: never) => boolean = () => true) => q.some(x => x.k === k && f(x as never));
@@ -26,6 +26,7 @@ const MOMENTS: Record<string, Moment> = {
 MOMENTS.last = { ...MOMENTS.raid, fix: s => { const p = waiting(s)[0]; s.sv!.lairs = s.sv!.lairs.map((n, i) => i === p ? 1 : Math.max(1, n)); s.sv!.bonus[p] = 0; } };
 MOMENTS.sea7 = { ...MOMENTS.raid, fix: s => { const p = waiting(s)[0]; s.sv!.lairs = s.sv!.lairs.map((n, i) => i === p ? 1 : Math.max(1, n)); s.sv!.bonus[p] = 9; } };
 for (const k of Object.keys(WONDER) as Wonder[]) for (const n of [1, 2, 3, 4]) MOMENTS[`${k}${n}`] = { ...MOMENTS.level, fix: s => { s.sv!.wonders = { [k]: { p: 0, n: n - 1 } }; s.players[0].res = s.players[0].res.map((x, i) => Math.max(x, WONDER[k].cost[i] ?? 0)) as Five; } };
+MOMENTS.longest = { map: "base", round: 4, ok: (q, m) => m.type === "ROAD" && has(q, "longest", (x: { n: number }) => x.n > 4) }; MOMENTS.lay = { map: "base", round: 0, ok: (_, m, s) => m.type === "ROAD" && s.step > 1 }; MOMENTS.city0 = { map: "base", round: 4, ok: (_, m, s) => m.type === "CITY" && waiting(s)[0] === 0 };
 for (const k of MAP_IDS) MOMENTS["open-" + k] = { map: k, round: 0, ok: () => true };
 function find(q: Moment): { s: State; m: Move; r: (n: number) => number } {
   for (let seed = 11; seed < 4000; seed++) {
@@ -38,7 +39,7 @@ function find(q: Moment): { s: State; m: Move; r: (n: number) => number } {
   throw Error("没找到这种局面");
 }
 let state: State, ws: WebSocketRoute | null = null, version = 1, match = 1, roll: (n: number) => number = dice(1);
-const NAMES = ["阿满", "电脑·老船长", "电脑·木匠阿福", "电脑·牧羊姑娘"], snap = (): CtSnapshot => ({ code: "KATA", version: ++version, mySeat: "me", match, settings: { random: true, goal: 10, pace: "normal", map: state.opts.map }, chat: [], players: NAMES.map((name, i) => ({ id: i ? "bot-" + i : "me", name, online: true, host: !i, ...(i ? { bot: true } : {}) })), view: viewFor(state, 0), wait: { seconds: 90, total: 120, offline: [] }, since: null });
+const NAMES = ["阿满", "电脑·老船长", "电脑·木匠阿福", "电脑·牧羊姑娘", "电脑·砖厂老板", "电脑·磨坊主"].slice(0, N), snap = (): CtSnapshot => ({ code: "KATA", version: ++version, mySeat: "me", match, settings: { random: true, goal: 10, pace: "normal", map: state.opts.map }, chat: [], players: NAMES.map((name, i) => ({ id: i ? "bot-" + i : "me", name, online: true, host: !i, ...(i ? { bot: true } : {}) })), view: viewFor(state, 0), wait: { seconds: 90, total: 120, offline: [] }, since: null });
 const push = () => ws?.send("42" + JSON.stringify(["ct:update", snap()]));
 const server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], { env: { ...process.env, PORT: String(PORT), HOST: "127.0.0.1", WT_DISABLE: "1", CT_DATA_DIR: join(data, "ct"), DBD_DATA_DIR: join(data, "dbd"), PARTY_DATA_DIR: join(data, "party") }, stdio: "ignore" }); process.on("exit", () => server.kill("SIGKILL")); process.on("SIGTERM", () => process.exit(1));
 const list = want.map(k => { const f = find(MOMENTS[k]); if (MOMENTS[k].fix) { MOMENTS[k].fix!(f.s, f.m); } return { k, ...f }; }); console.log("局面找好", list.map(x => x.k + ":第" + x.s.round + "轮 " + x.m.type).join("，")); state = list[0].s;
@@ -53,7 +54,7 @@ const adv = async (ms: number) => { for (const end = T + ms; T < end - 1;) await
 const see = <R>(f: () => R) => p.evaluate(f), tap = async (q: string, ms = 600) => { await p.locator(q).first().click({ timeout: 2500 }); await adv(ms); };
 await p.goto(`${base}/?game=ct&room=KATA`);
 for (const [i, x] of list.entries()) {
-  state = x.s; roll = x.r; tag = x.k; if (i) { match++; await see(() => { (window as unknown as { ctStage: unknown }).ctStage = null; }); push(); } if (x.k.startsWith("open")) { state = setup(N, { random: true, goal: 10, map: MOMENTS[x.k].map }, dice(5)); }
+  state = x.s; roll = x.r; tag = x.k; if (x.k.startsWith("open")) { state = setup(N, { random: true, goal: 10, map: MOMENTS[x.k].map }, dice(5)); } if (i) { match++; await see(() => { (window as unknown as { ctStage: unknown }).ctStage = null; }); push(); }
   for (let k = 0; k < 120 && !await see(() => !!(window as unknown as { ctStage?: unknown }).ctStage); k++) { await adv(100); await new Promise(r => setTimeout(r, 20)); }
   if (!process.env.CT_FLAT) { await see(() => { void (window as unknown as { ctStage: { prep(): Promise<void> } }).ctStage.prep(); }); for (let k = 0; k < 250 && !await see(() => !!(window as unknown as { ctStage: { close: { ready: boolean } | null } }).ctStage.close?.ready); k++) { await adv(50); await new Promise(r => setTimeout(r, 40)); } }
   if (!x.k.startsWith("open")) await adv(900); if (ff) { goal = 0; if (!rec) dark = 1; } rec = true; shot = -1e9; console.log("镜头", x.k, await see(() => { const c = (window as unknown as { ctStage: Record<string, unknown> }).ctStage; return JSON.stringify([c.tight, c.wide, c.wholeK, c.fitK, c.box, c.pad, c.w, c.h]); })); const at = state.seq, m = x.m, mine = waiting(state)[0] === 0, ui = { SHIP: "ship", CITY: "city", SETTLE: "settle", ROAD: "road" }[m.type as "SHIP"]; await adv(x.k.startsWith("open") ? 5200 : 700);

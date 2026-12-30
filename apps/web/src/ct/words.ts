@@ -1,5 +1,6 @@
 import { WONDER, type MapId } from "../../../../packages/catan/src/sea.ts";
 import { LAND, RES, type Res } from "../../../../packages/catan/src/board.ts";
+import type { Prog } from "../../../../packages/catan/src/knights.ts";
 import type { Dev, News, View } from "../../../../packages/catan/src/engine.ts";
 export const short = (n: string) => n.replace(/^电脑·/, "");
 export const DEV: Record<Dev, { name: string; text: string; use: string }> = {
@@ -9,6 +10,11 @@ export const DEV: Record<Dev, { name: string; text: string; use: string }> = {
   mono: { name: "垄断", text: "说一种资源，所有人手里的这种都归你。", use: "全部收走" },
   vp: { name: "名胜", text: "直接算 1 分，别人看不到。凑够分数时自动亮出来。", use: "" },
 };
+/** 城市与骑士的牌名、三条发展线。中文名等授权版核对，见 docs/catan/规则核对表.md */
+export const PROGS: Record<Prog, string> = { alchemy: "炼金术", crane: "起重机", engineer: "工程学", invent: "发明", irrigate: "灌溉", medicine: "医药", mining: "采矿", roads: "筑路", smith: "锻造", print: "印刷术", harbor: "商业港口", guild: "行会会费", merchant: "商人", fleet: "商船队", resmono: "资源垄断", trademono: "贸易垄断", charter: "宪法", diplomat: "外交", warlord: "鼓舞士气", spy: "间谍", intrigue: "阴谋", sabotage: "破坏", tax: "税收", treason: "背叛", wedding: "婚礼" };
+export const TRACK = ["科学", "贸易", "政治"] as const;
+export const STEP = [["学校", "图书馆", "引水渠", "剧院", "大学"], ["市场", "贸易所", "商人行会", "银行", "大交易所"], ["市政厅", "大使馆", "要塞", "法院", "最高议会"]] as const;
+export const RANK = ["", "普通骑士", "强壮骑士", "无敌骑士"] as const;
 export const pack = (a: readonly number[]) => a.flatMap((n, r) => n ? [`${n} ${RES[r]}`] : []).join("、");
 /** 每个剧本一句话，再加几条和基础版不一样的地方 */
 export const STORY: Record<MapId, { blurb: string; more: string[] }> = {
@@ -30,7 +36,7 @@ export function line(q: News, v: View, who: (i: number) => string): string {
   const w = who(q.by);
   switch (q.k) {
     case "open": return v.phase === "port" ? `${w}先放港口` : v.opts.random || v.sv ? `${w}先摆` : "新手固定图"; case "place": return q.ships ? "每人一座村庄、一条船已经摆好" : "每人两座村庄、两段路已经摆好"; case "turn": return q.pair ? `${w}可以顺便建造` : `轮到${w}`; case "roll": return `${w}掷出 ${q.d[0] + q.d[1]}`;
-    case "gain": { const by = new Map<number, number[]>(); for (const x of q.list) { const a = by.get(x.p) ?? [0, 0, 0, 0, 0]; a[x.r] += x.n; by.set(x.p, a); } const s = [...by].map(([p, a]) => `${who(p)}得 ${pack(a)}`).join("；"); return (s || "这次没人有收获") + (q.short?.length ? `。${q.short.map(r => RES[r]).join("、")}不够分` : ""); }
+    case "gain": { const by = new Map<number, number[]>(); for (const x of q.list) { const a = by.get(x.p) ?? [0, 0, 0, 0, 0, 0, 0, 0]; a[x.r] += x.n; by.set(x.p, a); } const s = [...by].map(([p, a]) => `${who(p)}得 ${pack(a)}`).join("；"); return (s || "这次没人有收获") + (q.short?.length ? `。${q.short.map(r => RES[r]).join("、")}不够分` : ""); }
     case "road": return `${w}铺了一段路`; case "settle": return `${w}盖了一座村庄`; case "city": return `${w}把村庄升成了城市`; case "buy": return q.card ? `你买到「${DEV[q.card].name}」` : `${w}买了一张发展牌`;
     case "dev": return q.card === "plenty" ? `${w}用「丰收年」拿了${q.r!.map(r => RES[r]).join("和")}` : q.card === "mono" ? `${w}用「垄断」收走 ${q.take!.reduce((a, b) => a + b, 0)} 张${RES[q.r![0]]}` : `${w}用了「${DEV[q.card].name}」`;
     case "discard": return `${w}弃掉 ${pack(q.cs)}`; case "robber": return `${w}把强盗放到${LAND[v.board.hexes[q.h].t]}${v.board.hexes[q.h].n || ""}`; case "steal": return `${w}偷了${who(q.to)} 1 张${q.r === undefined ? "资源" : RES[q.r]}`;
@@ -42,5 +48,12 @@ export function line(q: News, v: View, who: (i: number) => string): string {
     case "lift": return `${w}偷了${who(q.to)} 1 块布`; case "war": return `${w}有了一条战船`; case "wonder": return `${w}开始盖${WONDER[q.w].name}`; case "level": return `${w}把${WONDER[q.w].name}盖到了第 ${q.n} 级`;
     case "fleet": return `海盗船队走了 ${q.d} 步${q.hits.length ? "，" + q.hits.map(h => h.cs ? `${who(h.p)}被抢${pack(h.cs) ? "走 " + pack(h.cs) : "，手里没牌"}` : h.war > q.d ? `${who(h.p)}打退了海盗，任选 1 张` : `${who(h.p)}和海盗打平`).join("；") : ""}`;
     case "raid": return q.war > q.d ? q.left ? `${w}打掉一个巢穴，还剩 ${q.left} 个` : `${w}夺回了堡垒` : `${w}攻打堡垒，海盗掷出 ${q.d}，沉了 ${q.lost.length} 条船`;
+    // ---------- 城市与骑士 ----------
+    case "draw": return `${who(q.p)}抽到${q.card ? `「${PROGS[q.card]}」` : `一张${TRACK[q.t]}进步牌`}${q.open ? "，算 1 分" : ""}`; case "siege": return q.win ? `蛮族来袭，骑士守住了：${q.force.reduce((a, b) => a + b, 0)} 比 ${q.cities}${q.medal !== null ? `，${who(q.medal)}成为卡坦守护者，得 1 分` : ""}` : `蛮族来袭，没守住：${q.force.reduce((a, b) => a + b, 0)} 比 ${q.cities}`;
+    case "sack": return q.wall ? `${who(q.p)}的城市和城墙一起被毁，变回村庄` : `${who(q.p)}的一座城市变回了村庄`; case "improve": return `${w}建起了${STEP[q.t][q.n - 1]}`; case "metro": return q.from === null ? `${w}建成了${TRACK[q.t]}大都会，多 2 分` : `${w}把${TRACK[q.t]}大都会从${who(q.from)}那里抢了过来`;
+    case "wall": return `${w}筑起一道城墙，手牌上限多 2 张`; case "recruit": return `${w}招募了一名骑士`; case "activate": return `${w}唤醒了一名骑士`; case "promote": return `${w}把骑士升成了${RANK[q.lv]}`; case "march": return q.hit === null ? `${w}调动了一名骑士` : `${w}的骑士赶走了${who(q.hit)}的骑士`;
+    case "flee": return q.to === null ? `${who(q.p)}的骑士没地方去，回到了手边` : `${who(q.p)}的骑士退到了别处`; case "chase": return `${w}的骑士赶走了${q.what === "robber" ? "强盗" : "海盗"}`; case "toss": return `${who(q.p)}弃掉了 ${q.n} 张进步牌`; case "prog": return `${w}用了「${PROGS[q.card]}」`;
+    case "gift": return `${who(q.p)}用引水渠拿了 1 ${RES[q.r]}`; case "give": return `${who(q.p)}给了${who(q.to)} ${q.cs ? pack(q.cs) : `${q.n} 张牌`}`; case "half": return `${who(q.p)}弃掉 ${pack(q.cs)}`; case "swap": return q.get === null ? `${who(q.p)}没有商品，${RES[q.r]}还给${w}` : `${w}用 1 ${RES[q.r]}和${who(q.p)}换到 1 ${RES[q.get]}`;
+    case "spied": return q.got ? `${w}从${who(q.p)}那里拿走了${q.card ? `「${PROGS[q.card]}」` : "一张进步牌"}` : `${w}看了${who(q.p)}的进步牌，没有拿`; case "betray": return `${who(q.p)}的一名${RANK[q.lv]}叛变了`; case "defect": return `${w}白得一名${RANK[q.lv]}`;
   }
 }

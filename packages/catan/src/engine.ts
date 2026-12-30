@@ -150,7 +150,7 @@ export function setup(n: number, opts: Opts, r: Rng): State {
   if (opts.ck) enlist(s, r); say(s, first, { k: "open" }); if (opts.random || opts.ck) return s;
   // 固定图：村庄和路照规则书摆好，直接领开局资源。5 人时没人用的那个颜色只摆村庄、不摆路，占着位置（by 等于人数，不属于任何人）
   const t = T(s), all = starts(big ? "big" : "small"); all.slice(0, big ? 6 : n).forEach((two, p) => two.forEach(q => { s.builds.push({ v: q.v, by: p, city: false }); if (p < n) s.roads[q.e] = p; }));
-  say(s, first, { k: "place", builds: s.builds.map(b => ({ ...b })), roads: { ...s.roads } });
+  checkRoads(s); say(s, first, { k: "place", builds: s.builds.map(b => ({ ...b })), roads: { ...s.roads } });
   const list = all.slice(0, n).flatMap((two, p) => t.verts[two[1].v].hs.flatMap(h => { const q = YIELD[board.hexes[h].t]; return q === null ? [] : [{ p, h, v: two[1].v, r: q, n: 1 }]; }));
   gain(s, list); say(s, first, { k: "gain", list, start: true }); s.step = 2 * n; begin(s, first); return s;
 }
@@ -339,7 +339,7 @@ export function produce(s: State, p: number) {
 function placed(s: State, p: number) {
   const t = T(s), k = rounds(s), gold = s.sv && s.step >= (k - 1) * s.n ? t.verts[s.last!].hs.filter(h => s.board.hexes[h].t === "G").length : 0;
   if (s.step >= (k - 1) * s.n) { const list = t.verts[s.last!].hs.flatMap(h => { const q = YIELD[s.board.hexes[h].t]; return q === null ? [] : [{ p, h, v: s.last!, r: q, n: 1 }]; }); gain(s, list); say(s, p, { k: "gain", list, start: true }); }
-  if (s.sv) s.sv.gold[p] += gold; s.last = null; s.step++; if (s.step === k * s.n) { if (s.sv) checkRoads(s); begin(s, s.first); } else { const i = s.step % s.n; s.turn = (s.first + (Math.floor(s.step / s.n) % 2 ? s.n - 1 - i : i)) % s.n; } askGold(s);
+  if (s.sv) s.sv.gold[p] += gold; s.last = null; checkRoads(s); s.step++; if (s.step === k * s.n) { begin(s, s.first); } else { const i = s.step % s.n; s.turn = (s.first + (Math.floor(s.step / s.n) % 2 ? s.n - 1 - i : i)) % s.n; } askGold(s);
 }
 export function steal(s: State, p: number, q: number, r: Rng) { const you = s.players[q], pool = you.res.flatMap((n, i) => Array(n).fill(i) as Res[]), x = pool[r(pool.length)]; you.res[x]--; you.lost++; s.players[p].res[x]++; s.players[p].stolen++; s.victims = []; s.phase = s.back; say(s, p, { k: "steal", to: q, r: x }); }
 export interface Seat { cards: number; dev: number; knights: number; open: number; roads: number; left: ReturnType<typeof left> }
