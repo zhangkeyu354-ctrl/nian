@@ -15,20 +15,25 @@ const key=join(dir,"key.pem"),crt=join(dir,"ca.pem"),sites=join(dir,"Caddyfile")
 const localPath=p=>p.replaceAll("\\","/");
 const tmpPort=async()=>{const s=createServer();s.listen(0,"127.0.0.1");await once(s,"listening");const p=s.address().port;await new Promise(r=>s.close(r));return p};
 const [app,pub,edgePort]=await Promise.all([tmpPort(),tmpPort(),tmpPort()]);
-const main="https://main.test:"+pub,edge="https://edge.test:"+edgePort,other="https://other.test:"+edgePort;
+const routeMode=process.argv.includes("--route-check");
+const mainHost=routeMode?"43-132-188-224.sslip.io":"main.test",
+ edgeHost=routeMode?"152-175-245-117.sslip.io":"edge.test",
+ otherHost=routeMode?"152.175.245.117.nip.io":"other.test";
+const mainSite="https://"+mainHost+":"+pub,edgeSite="https://"+edgeHost+":"+edgePort,otherSite="https://"+otherHost+":"+edgePort;
+const main=routeMode?"https://"+mainHost:mainSite,edge=routeMode?"https://"+edgeHost:edgeSite,other=routeMode?"https://"+otherHost:otherSite;
 const relaySni="relay.test",relayAuthority=relaySni+":"+pub;
-const env={...process.env,APPDATA:dir,LOCALAPPDATA:dir,XDG_CONFIG_HOME:dir,XDG_DATA_HOME:dir,PRIMARY_AUTHORITY:"main.test:"+pub,RELAY_CONNECT:"127.0.0.1:"+pub,RELAY_SNI:relaySni,RELAY_AUTHORITY:relayAuthority,RELAY_SERVER_CERT:localPath(relayCert),EDGE_CLIENT_CERT:localPath(clientCert),EDGE_CLIENT_KEY:localPath(clientKey),PUBLIC_FINGERPRINT_DIR:localPath(join(dir,"static")),PUBLIC_FINGERPRINT_PATHS:hot,LOOPBACK_APP:"127.0.0.1:"+app};
+const env={...process.env,APPDATA:dir,LOCALAPPDATA:dir,XDG_CONFIG_HOME:dir,XDG_DATA_HOME:dir,PRIMARY_AUTHORITY:new URL(main).host,RELAY_CONNECT:"127.0.0.1:"+pub,RELAY_SNI:relaySni,RELAY_AUTHORITY:relayAuthority,RELAY_SERVER_CERT:localPath(relayCert),EDGE_CLIENT_CERT:localPath(clientCert),EDGE_CLIENT_KEY:localPath(clientKey),PUBLIC_FINGERPRINT_DIR:localPath(join(dir,"static")),PUBLIC_FINGERPRINT_PATHS:hot,LOOPBACK_APP:"127.0.0.1:"+app};
 const edgeDir=join(dir,"edge-process");mkdirSync(edgeDir);
 const edgeEnv=()=>({...env,APPDATA:edgeDir,LOCALAPPDATA:edgeDir,XDG_CONFIG_HOME:edgeDir,XDG_DATA_HOME:edgeDir});
 function proc(file,args,opts={}){const c=spawn(file,args,{windowsHide:true,stdio:"inherit",...opts});children.push(c);return c}
 function shell(file,args,opts={}){const r=spawnSync(file,args,{windowsHide:true,encoding:"utf8",env,...opts});if(r.status!==0)throw Error(r.error?.message||r.stderr||r.stdout||"could not execute "+file);return r}
 function get(url,headers={},method="GET",body="",localAddress="127.0.0.1",tlsOptions={}){
  const u=new URL(url);assert.ok([main,edge,other,"https://"+relayAuthority].includes(u.origin));
- return new Promise((yes,no)=>{const r=request({hostname:"127.0.0.1",port:u.port,path:u.pathname+u.search,method,localAddress,servername:u.hostname,ca:readFileSync(crt),agent:false,...tlsOptions,headers:{host:u.host,...headers}},s=>{const parts=[];s.on("data",b=>parts.push(b));s.on("end",()=>yes({status:s.statusCode,headers:s.headers,body:Buffer.concat(parts).toString()}))});r.on("error",no);r.setTimeout(5000,()=>r.destroy(Error("timeout")));r.end(body)});
+ return new Promise((yes,no)=>{const r=request({hostname:"127.0.0.1",port:u.port||(u.hostname===mainHost?pub:edgePort),path:u.pathname+u.search,method,localAddress,servername:u.hostname,ca:readFileSync(crt),agent:false,...tlsOptions,headers:{host:u.host,...headers}},s=>{const parts=[];s.on("data",b=>parts.push(b));s.on("end",()=>yes({status:s.statusCode,headers:s.headers,body:Buffer.concat(parts).toString()}))});r.on("error",no);r.setTimeout(5000,()=>r.destroy(Error("timeout")));r.end(body)});
 }
 const tls='bind 127.0.0.1\n tls "'+localPath(crt)+'" "'+localPath(key)+'"';
 try{
- shell(ssl,["req","-x509","-newkey","rsa:2048","-nodes","-sha256","-days","1","-subj","/CN=main.test","-addext","subjectAltName=DNS:main.test,DNS:edge.test,DNS:other.test","-addext","basicConstraints=critical,CA:TRUE","-keyout",key,"-out",crt]);
+ shell(ssl,["req","-x509","-newkey","rsa:2048","-nodes","-sha256","-days","1","-subj","/CN="+mainHost,"-addext","subjectAltName=DNS:"+mainHost+",DNS:"+edgeHost+",DNS:"+otherHost+(routeMode?",DNS:dbd-boardgame-8qky.onrender.com,DNS:not-allowed.test":""),"-addext","basicConstraints=critical,CA:TRUE","-keyout",key,"-out",crt]);
  // Dedicated synthetic relay server and two client trust anchors, never production keys.
  for(const [subject,cert,k,eku,san] of [[relaySni,relayCert,relayKey,"serverAuth","DNS:"+relaySni],["synthetic-edge",clientCert,clientKey,"clientAuth","DNS:synthetic-edge.test"],["wrong-edge",wrongCert,wrongKey,"clientAuth","DNS:wrong-edge.test"]]){
   shell(ssl,["req","-x509","-newkey","rsa:2048","-nodes","-sha256","-days","1","-subj","/CN="+subject,"-addext","subjectAltName="+san,"-addext","basicConstraints=critical,CA:TRUE","-addext","keyUsage=critical,digitalSignature,keyCertSign","-addext","extendedKeyUsage="+eku,"-keyout",k,"-out",cert]);
@@ -47,8 +52,13 @@ try{
  const trust=/^v2\.[0-8]\./.test(ver)?"trusted_ca_cert_file "+localPath(clientCert):"trust_pool file "+localPath(clientCert);
  const global="{\n admin off\n auto_https off\n servers {\n protocols h1 h2\n }\n}\n";
  const relayTls='bind 127.0.0.1\n tls "'+localPath(relayCert)+'" "'+localPath(relayKey)+'" {\n client_auth {\n mode require_and_verify\n '+trust+'\n }\n }';
- const conf=global+direct+"\n"+main+" {\n "+tls+"\n import primary_routes\n}\nhttps://"+relayAuthority+" {\n "+relayTls+"\n import relay_authenticated\n}\n";
- const edgeConf=global+routes+"\n"+edge+", "+other+" {\n "+tls+"\n import edge_routes\n}\n";
+ let conf=global+direct+"\n"+mainSite+" {\n "+tls+"\n import primary_routes\n}\nhttps://"+relayAuthority+" {\n "+relayTls+"\n import relay_authenticated\n}\n";
+ const edgeConf=global+routes+"\n"+edgeSite+", "+otherSite+" {\n "+tls+"\n import edge_routes\n}\n";
+ if(routeMode){
+  const migration=join(dir,"migration");mkdirSync(migration);
+  writeFileSync(join(migration,"index.html"),readFileSync("docs/backup-route/render-route-recommendation-candidate.html"));
+  conf+="\nhttps://dbd-boardgame-8qky.onrender.com:"+pub+" {\n "+tls+"\n root * \""+localPath(migration)+"\"\n header Content-Security-Policy \"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src "+[main,edge,other].join(" ")+"; base-uri 'none'; form-action 'none'\"\n file_server\n}\nhttps://not-allowed.test:"+pub+" {\n "+tls+"\n respond \"controlled unauthorized caller\" 200\n}\n";
+ }
  writeFileSync(sites,conf);writeFileSync(edgeSites,edgeConf);
  mkdirSync(join(dir,"static/assets"),{recursive:true});writeFileSync(join(dir,"static",hot),"/* local synthetic public file */");
  shell(primaryCaddy,["validate","--config",sites,"--adapter","caddyfile"]);
@@ -68,7 +78,7 @@ try{
  assert.equal(signedWrong.status,403,"relay accepted another leaf signed by the trusted CA");
  // Prove domain fronting is rejected with HTTP/2 as well as HTTP/1.1.
  const h2status=await new Promise((yes,no)=>{
-   const co=h2connect("https://127.0.0.1:"+pub,{servername:"main.test",ca:readFileSync(crt)});
+   const co=h2connect("https://127.0.0.1:"+pub,{servername:mainHost,ca:readFileSync(crt)});
    co.setTimeout(5000,()=>{co.destroy();no(Error("h2 timeout"))});
    co.on("error",no);
    const r=co.request({":path":"/api/info",":authority":relayAuthority,...spoof});
@@ -77,7 +87,7 @@ try{
  assert.ok(h2status>=400,"h2 relay accepted unprotected SNI");
  console.log("PASS exact pinned leaf rejected other CA-signed leaf (403); HTTP/2 domain fronting rejected ("+h2status+")");
  assert.equal(await rejected({...spoof,host:new URL(main).host},certOk),true,"relay accepted Host/SNI mismatch");
- assert.equal(await rejected({...spoof},{...certOk,servername:"main.test",ca:readFileSync(crt)}),true,"relay accepted unprotected SNI");
+ assert.equal(await rejected({...spoof},{...certOk,servername:mainHost,ca:readFileSync(crt)}),true,"relay accepted unprotected SNI");
  const directSpoof=await get(main+"/api/info",spoof);
  assert.equal(JSON.parse(directSpoof.body).publicUrl,main);
  assert.equal((await get(main+"/api/account/register",{...spoof,"content-type":"application/json",origin:edge},"POST",JSON.stringify({username:"invalid",password:"synthetic-test-password"}))).status,403);
@@ -99,6 +109,33 @@ try{
  assert.equal((await get(edge+"/api/feedback",{"content-type":"application/json"},"POST",payload,"127.0.0.2")).status,200);
  assert.equal(JSON.parse((await get(main+"/api/feedback?key=local-only")).body).items.length,6);
  console.log("PASS feedback written to local file, 5/10min per IP, separate TCP clients independent");
+ if(routeMode) {
+  const old="https://dbd-boardgame-8qky.onrender.com",nonce="abcdef0123456789".repeat(2),probe="/route-probe/v1?n="+nonce;
+  for(const destination of [main,edge,other]){
+   for(const origin of [main,edge,other,old]){
+    const r=await get(destination+probe,{origin,cookie:"ignored-synthetic-test",authorization:"Bearer ignored-synthetic-test"});
+    assert.equal(r.status,200);assert.equal(r.body,"zl-route-v1:"+nonce);
+    assert.equal(r.headers["access-control-allow-origin"],origin);assert.equal(r.headers["access-control-allow-credentials"],undefined);assert.equal(r.headers["set-cookie"],undefined);
+    assert.equal(r.headers["cache-control"],"no-store");assert.equal(r.headers.vary,"Origin");
+   }
+   for(const origin of ["null","https://evil.test",main+"/"]){
+    const r=await get(destination+probe,{origin});assert.equal(r.status,403);assert.equal(r.headers["access-control-allow-origin"],undefined);
+   }
+   for(const path of ["/route-probe/v1",probe+"&extra=secret",probe+"&n="+nonce])assert.equal((await get(destination+path,{origin:old})).status,400);
+   assert.equal((await get(destination+probe,{origin:old},"OPTIONS")).status,405);
+  }
+  console.log("PASS actual mTLS through exact official Host: 12 CORS combinations, challenge/no-store/no cookies, invalid Origin/nonce/method rejected, existing health/admin unchanged");
+  for(let i=0;i<120;i++) {
+   const r=await get((i%2?edge:other)+probe,{origin:old,"x-zl-client-ip":"198.51.100.33","x-zl-verified-entry":"1"},"GET","","127.0.0.8");assert.equal(r.status,200);
+  }
+  assert.equal((await get(edge+probe,{origin:old,"x-zl-client-ip":"198.51.100.44"},"GET","","127.0.0.8")).status,429);
+  assert.equal((await get(other+probe,{origin:old},"GET","","127.0.0.9")).status,200);
+  console.log("PASS actual relay trusts distinct TCP clients, caller cannot bypass limit by spoofing, aliases share same real-client bucket");
+  if(process.argv.includes("--route-browser")){
+   const qa=proc(process.execPath,["--import","tsx","scripts/verify-route-probe-browser.mts",String(pub),String(edgePort),String(app),out]);
+   const [exit]=await once(qa,"exit");assert.equal(exit,0);
+  }
+ }
  if(process.argv.includes("--stats-check")){
   const {verifyBackupStats}=await import("./verify-backup-entry-stats.mjs");
   await verifyBackupStats({main,edge,other,cert:crt,get});
