@@ -1,0 +1,37 @@
+name: Network ICE lifecycle diagnosis
+on:
+  push:
+    branches: [codex/network-ice-diagnostic]
+permissions:
+  contents: read
+jobs:
+  diagnosis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [baseline, cancel]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - if: matrix.variant == 'baseline'
+        run: |
+          git show 3d8d781ba7ff067343bf2c925bdfa8281b26463a:apps/web/src/voice/ice-config.ts > apps/web/src/voice/ice-config.ts
+          git show 3d8d781ba7ff067343bf2c925bdfa8281b26463a:apps/web/src/voice/usePartyVoice.ts > apps/web/src/voice/usePartyVoice.ts
+      - run: npm run typecheck && npm run build
+      - run: node --import tsx scripts/verify-hall-firstscreen.mts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lifecycle-${{ matrix.variant }}
+          path: hall-firstscreen-shots/
+          retention-days: 7

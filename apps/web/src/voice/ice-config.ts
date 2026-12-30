@@ -3,14 +3,16 @@
  * written to browser storage. Older Safari/WebViews lack AbortSignal.timeout. */
 export function createIceFetcher(fetcher: typeof fetch = (...args) => fetch(...args), timeoutMs = 3500) {
   let pending: Promise<RTCIceServer[] | null> | null = null;
-  return () => {
+  let cancelPending: (()=>void) | null = null;
+  const load = () => {
     if (pending) return pending;
     pending = (async () => {
       const controller = typeof AbortController === "function" ? new AbortController() : undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const timeout = new Promise<null>(resolve => {
-          timer = setTimeout(() => { controller?.abort(); resolve(null); }, timeoutMs);
+          cancelPending = () => { controller?.abort(); resolve(null); };
+          timer = setTimeout(cancelPending, timeoutMs);
         });
         const fetchIce = async () => {
           const response = await fetcher("/api/voice/ice", { ...(controller ? { signal: controller.signal } : {}), cache: "no-store" });
@@ -21,7 +23,8 @@ export function createIceFetcher(fetcher: typeof fetch = (...args) => fetch(...a
         return await Promise.race([fetchIce(), timeout]);
       } catch { return null; }
       finally { if (timer !== undefined) clearTimeout(timer); }
-    })().finally(() => { pending = null; });
+    })().finally(() => { pending = null; cancelPending = null; });
     return pending;
   };
+  return Object.assign(load, { cancel: () => cancelPending?.() });
 }

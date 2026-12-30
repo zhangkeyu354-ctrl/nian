@@ -30,6 +30,13 @@ try{
       })()`;
       await ctx.addInitScript(micProbe);
       const p=await ctx.newPage(), req:string[]=[], errors:string[]=[];
+      let stage='hall';
+      const trace=(page:Page,label:string)=>{
+        page.on('request',r=>{if(r.url().includes('/api/voice/ice'))console.log('ICE request',kind,label,stage,r.url());});
+        page.on('requestfailed',r=>{if(r.url().includes('/api/voice/ice'))console.log('ICE failed',kind,label,stage,r.failure()?.errorText);});
+        page.on('response',r=>{if(r.url().includes('/api/voice/ice'))console.log('ICE response',kind,label,stage,r.status());});
+        page.on('pageerror',e=>console.log('PAGEERROR',kind,label,stage,page.url(),e.message,e.stack));
+      };trace(p,'host');
       p.on("request",r=>req.push(new URL(r.url()).pathname));p.on("pageerror",e=>errors.push(e.message));
       await p.goto(base+"/");await ready(p);
       await loaded(p,'[data-testid="cart-camel"] .hall-cover-img');
@@ -107,7 +114,7 @@ try{
       await p.getByTestId("tab-public").click();await p.getByRole("heading",{name:"公开房间大厅"}).waitFor();
       // Direct voice entry must fetch the lazy PartyShell, and closed-mic operation
       // must not request microphone permission or recreate the room on reload.
-      req.length=0;await p.goto(base+"/?party=new&choose=1");
+      stage="host-create";req.length=0;await p.goto(base+"/?party=new&choose=1");
       await p.locator(".entry-opt-voice input").check();
       await p.getByRole("button",{name:"闭麦加入（只听）",exact:true}).click();
       await p.locator(".party-lobby").waitFor();
@@ -116,17 +123,17 @@ try{
       assert(req.some(x=>/PartyShell-.*\.js$/.test(x)));
       assert.equal(await p.evaluate(()=>(window as unknown as {__micCalls:number}).__micCalls),0);
       const other=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true});
-      await other.addInitScript(micProbe);const guest=await other.newPage();guest.on("pageerror",e=>errors.push(e.message));
-      await guest.goto(base+"/?party="+code+"&invite=1&mode=voice");
+      await other.addInitScript(micProbe);const guest=await other.newPage();trace(guest,'guest');guest.on("pageerror",e=>errors.push(e.message));
+      stage="guest-join";await guest.goto(base+"/?party="+code+"&invite=1&mode=voice");
       const joinButton=guest.getByRole("button",{name:"闭麦加入（只听）",exact:true});
       await joinButton.or(guest.locator(".party-lobby")).waitFor();if(await joinButton.isVisible())await joinButton.click();
       await guest.locator(".party-lobby").waitFor();
-      await guest.reload();await guest.locator(".party-lobby").waitFor();
+      stage="guest-reload";await guest.reload();await guest.locator(".party-lobby").waitFor();
       assert.equal(new URL(guest.url()).searchParams.get("party"),code);assert.equal(await guest.evaluate(()=>(window as unknown as {__micCalls:number}).__micCalls),0);
-      await p.reload();await p.locator(".party-lobby").waitFor();assert.equal(new URL(p.url()).searchParams.get("party"),code);
+      stage="host-reload";await p.reload();await p.locator(".party-lobby").waitFor();assert.equal(new URL(p.url()).searchParams.get("party"),code);
       await guest.screenshot({path:join(out,kind+"-844x390-voice-room.png")});
-      await p.goto(base+"/?game=rr");await p.getByTestId("rr-create").waitFor();
-      await p.goto(base+"/?party=new&choose=1");await p.getByRole("button",{name:"创建文字房",exact:true}).click();await p.locator(".party-lobby").waitFor();
+      stage="host-leave-to-game";await p.goto(base+"/?game=rr");await p.getByTestId("rr-create").waitFor();
+      stage="host-enter-text";await p.goto(base+"/?party=new&choose=1");await p.getByRole("button",{name:"创建文字房",exact:true}).click();await p.locator(".party-lobby").waitFor();
       const small=await browser.newContext({viewport:{width:320,height:568},isMobile:true,hasTouch:true});
       const phone=await small.newPage();phone.on("pageerror",e=>errors.push(e.message));
       await phone.goto(base+"/");await ready(phone);assert(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"320px hall has no horizontal overflow");
