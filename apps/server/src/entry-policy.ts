@@ -11,12 +11,12 @@ function exactHttps(s: string): boolean {
   } catch { return false; }
 }
 
-export function entryPolicy(primary = "", aliases = "", proxy = "") {
+export function entryPolicy(primary = "", aliases = "", verifiedIngress = "") {
   const allowed = new Set(aliases ? aliases.split(",").map(s => s.trim()) : []);
-  if (allowed.size || proxy) {
-    if (!exactHttps(primary) || !isIP(proxy) || !allowed.size ||
+  if (allowed.size || verifiedIngress) {
+    if (!exactHttps(primary) || verifiedIngress !== "1" || !allowed.size ||
         [...allowed].some(o => !exactHttps(o) || o === primary))
-      throw new Error("Backup entry requires canonical HTTPS origins and one exact proxy IP");
+      throw new Error("Backup entry requires canonical HTTPS origins and explicit verified local ingress");
   }
   function hop(req: Request) {
     const peer = req.socket.remoteAddress || "unknown";
@@ -25,9 +25,10 @@ export function entryPolicy(primary = "", aliases = "", proxy = "") {
       ? xff.split(",").at(-1)!.trim().slice(0,128) : peer;
   }
   function isEdge(req: Request) {
-    // Local ingress must replace XFF with its actual TCP peer. Never trust an
-    // arbitrary remote client's forwarding headers, even with a valid Origin.
-    return !!proxy && local.has(req.socket.remoteAddress ?? "") && hop(req) === proxy;
+    // Only the dedicated mTLS-authenticated ingress may inject this marker.
+    // The public ingress strips it (and both alias headers) unconditionally.
+    return verifiedIngress === "1" && local.has(req.socket.remoteAddress ?? "") &&
+      req.headers["x-zl-verified-entry"] === "1";
   }
   function alias(req: Request): string | undefined {
     const value = req.headers["x-zl-entry-origin"], ip = req.headers["x-zl-client-ip"];
@@ -35,7 +36,7 @@ export function entryPolicy(primary = "", aliases = "", proxy = "") {
       typeof ip === "string" && !!isIP(ip) && typeof value === "string" && allowed.has(value) ? value : undefined;
   }
   function claimed(req: Request) {
-    return isEdge(req) || req.headers["x-zl-entry-origin"] !== undefined || req.headers["x-zl-client-ip"] !== undefined;
+    return req.headers["x-zl-verified-entry"] !== undefined || req.headers["x-zl-entry-origin"] !== undefined || req.headers["x-zl-client-ip"] !== undefined;
   }
   function originOK(req: Request, socket = false) {
     if (allowed.size && req.headers.host !== new URL(primary).host) return false;
@@ -70,8 +71,8 @@ export function entryPolicy(primary = "", aliases = "", proxy = "") {
 // A typo in optional pilot settings must not take the primary's games offline.
 // If there is no canonical primary either, keep guest games, disable account
 // mutations/socket attribution rather than deriving a trusted host from input.
-export function deployedEntryPolicy(primary: string, aliases?: string, proxy?: string, warn: (s:string)=>void = console.warn) {
-  try { return entryPolicy(primary, aliases, proxy); }
+export function deployedEntryPolicy(primary: string, aliases?: string, verifiedIngress?: string, warn: (s:string)=>void = console.warn) {
+  try { return entryPolicy(primary, aliases, verifiedIngress); }
   catch {
     warn("Invalid backup configuration; backup trust disabled.");
     const single = entryPolicy(primary);

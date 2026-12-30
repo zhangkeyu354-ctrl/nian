@@ -1,26 +1,32 @@
-# Import these two header snippets inside alternative *existing* reverse_proxy
-# handlers for the canonical main host. Only the actual edge TCP peer matches
-# the trusted one (Caddy remote_ip; do NOT enable broad trusted_proxies).
-(primary_from_edge) {
-	header_up Host {$PRIMARY_AUTHORITY}
-	header_up X-Forwarded-For {remote_host}
-}
+# Import the direct snippet inside the canonical primary's existing final
+# reverse_proxy. Keep its HTTP/TLS/static/encoding behavior. It must strip all
+# client-controlled ingress trust headers; no public IP is trusted as an edge.
 (primary_direct) {
-	header_up Host {$PRIMARY_AUTHORITY}
-	header_up X-Forwarded-For {remote_host}
-	header_up -X-ZL-Entry-Origin
-	header_up -X-ZL-Client-IP
+    header_up Host {$PRIMARY_AUTHORITY}
+    header_up X-Forwarded-For {remote_host}
+    header_up -X-ZL-Entry-Origin
+    header_up -X-ZL-Client-IP
+    header_up -X-ZL-Verified-Entry
 }
-# Import primary_routes in place of the final default reverse_proxy only;
-# keep existing compression, special routes, static serving and body limits.
 (primary_routes) {
-    @trusted_backup_peer remote_ip {$EDGE_EGRESS_IP}
+    reverse_proxy {$LOOPBACK_APP} {
+        import primary_direct
+    }
+}
+
+# Import this in a new, dedicated TLS virtual host only: same port 443, fixed
+# private SNI, exact Host matched by Caddy. Do not import into the public host.
+# The client certificate is a dedicated trust anchor AND pinned leaf, not a
+# public CA. Fails if the authenticated leaf or actual SNI differs. Public TLS
+# must remain separate; never disable strict_sni_host.
+(relay_authenticated) {
+    @badRelay expression `{http.request.tls.server_name} != "{$RELAY_SNI}" || {http.request.tls.client.fingerprint} != "{$EDGE_CLIENT_SHA256}"`
     route {
-        reverse_proxy @trusted_backup_peer {$LOOPBACK_APP} {
-            import primary_from_edge
-        }
+        respond @badRelay 403
         reverse_proxy {$LOOPBACK_APP} {
-            import primary_direct
+            header_up Host {$PRIMARY_AUTHORITY}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-ZL-Verified-Entry 1
         }
     }
 }

@@ -218,7 +218,7 @@ const feedback = createFeedback(resolve(process.env.FEEDBACK_FILE ?? join(DATA, 
 // 每日访问统计：长期只存每天的汇总数字，不存任何个人信息（见 stats.ts）
 const stats = createStats(process.env.STATUS_KEY || process.env.FEEDBACK_KEY, KEEPS_ROOMS ? join(DATA, "../stats.json") : undefined);
 void stats.load();
-const entry = deployedEntryPolicy(PUBLIC_URL, process.env.DBD_BACKUP_ORIGINS, process.env.DBD_BACKUP_PROXY_IP);
+const entry = deployedEntryPolicy(PUBLIC_URL, process.env.DBD_BACKUP_ORIGINS, process.env.DBD_BACKUP_TRUST_VERIFIED_INGRESS);
 const accounts = (() => { try { return createAccounts(join(DATA, "../accounts.sqlite"), PUBLIC_URL, entry); } catch { console.warn("账号服务暂时不可用；游客功能不受影响"); return null; } })();
 const MAX_ROOMS = Number(process.env.DBD_MAX_ROOMS ?? 200);
 const VERSION = (process.env.RENDER_GIT_COMMIT ?? "").slice(0, 7) || "local";

@@ -1,10 +1,17 @@
 # Import ONLY inside the existing opt-in edge site block, after diagnostic
 # routes and instead of the final 503. Keep the pre-pilot file for rollback.
-# CADDY -> canonical TLS primary, using its normal certificate and DNS.
+# CADDY -> fixed primary IP:443, mutually authenticated private relay SNI.
+# The certificate is pinned as a dedicated trust anchor, never disable validation.
 # http host:port is fixed by the site's previously matched virtual host.
 (edge_upstream) {
-	reverse_proxy https://{$PRIMARY_AUTHORITY} {
-		header_up Host {$PRIMARY_AUTHORITY}
+	reverse_proxy https://{$RELAY_CONNECT} {
+        transport http {
+            tls_server_name {$RELAY_SNI}
+            tls_trusted_ca_certs {$RELAY_SERVER_CERT}
+            tls_client_auth {$EDGE_CLIENT_CERT} {$EDGE_CLIENT_KEY}
+        }
+        header_up Host {$RELAY_AUTHORITY}
+        header_up -X-ZL-Verified-Entry
 		header_up X-ZL-Entry-Origin https://{http.request.hostport}
 		header_up X-ZL-Client-IP {remote_host}
 		header_down -Alt-Svc
