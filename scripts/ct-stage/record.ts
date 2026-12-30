@@ -1,18 +1,23 @@
 // 录短片：npx tsx scripts/ct-stage/record.ts 输出.mp4 宽x高。先 build。页面和服务器的表都由这里一格一格拨，每格截一张，所以再慢的机器录出来也是满帧；声音由页面离线合成后并进去。
-// CT_BOTS 电脑数，CT_CUT=最长几秒，CT_FPS
+// CT_PART=open 只录开场到自己第一回合；final 从收官局面录到获胜；不填录整局。CT_BOTS 电脑数，CT_CUT=最长几秒，CT_FPS
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { spanOf, type CtSnapshot } from "../../packages/catan/src/protocol.ts";
-import { clock, listen, step } from "./play.ts";
+import { longest } from "../../packages/catan/src/engine.ts";
+import { finale } from "./scene.ts";
+import { touch, clock, listen, step } from "./play.ts";
 const [out, size] = process.argv.slice(2), [W, H] = size.split("x").map(Number), FPS = Number(process.env.CT_FPS ?? 30), CUT = Number(process.env.CT_CUT ?? 80), LIMIT = Number(process.env.CT_MAX ?? 540) * 1000, BOTS = Number(process.env.CT_BOTS ?? 3), PORT = 7100 + Math.floor(Math.random() * 800), base = `http://127.0.0.1:${PORT}`, data = mkdtempSync(join(tmpdir(), "ct-rec-")), wall0 = Date.now(), phone = W < 900;
 const env: Record<string, string> = { ...(process.env as Record<string, string>), PORT: String(PORT), HOST: "127.0.0.1", WT_DISABLE: "1" }; for (const k of ["CT", "DBD", "PARTY"]) env[k + "_DATA_DIR"] = join(data, k.toLowerCase());
+const PART = process.env.CT_PART ?? "all", CODE = "KATA", key = "a".repeat(48); if (PART === "final") { mkdirSync(join(data, "ct")); const names = ["阿满", "电脑·老船长", "电脑·木匠阿福", "电脑·牧羊姑娘"], now = Date.now(); writeFileSync(join(data, "ct", CODE + ".json"), JSON.stringify({ schema: 1, code: CODE, createdAt: now, updatedAt: now, version: 1, hostId: "me", players: names.map((name, i) => ({ id: i ? "bot-" + i : "me", token: i ? String(i).repeat(48) : key, name, ...(i ? { bot: true } : {}) })), state: finale(), settings: { random: true, goal: 10, pace: "normal" }, match: 1, chat: [], said: 0 })); }
 const server = spawn(process.execPath, ["--import", "./scripts/ct-stage/clock.mjs", "--import", "tsx", "apps/server/src/main.ts"], { env, stdio: ["ignore", "ignore", "inherit", "ipc"] }); process.on("exit", () => server.kill("SIGKILL")); process.on("SIGTERM", () => process.exit(1)); for (let i = 0; i < 150; i++) { try { if ((await fetch(base + "/api/health")).ok) break; } catch { /* 等 */ } await new Promise(r => setTimeout(r, 200)); }
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"], executablePath: process.env.PW_CHROME }), p = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: phone ? 2 : 1.25, isMobile: phone, hasTouch: phone })).newPage(), cdp = await p.context().newCDPSession(p); p.on("pageerror", e => console.log("页面报错", e.message));
+// 截图时浏览器会临时改清晰度的倍数，钉住才不糊
+await p.addInitScript(`globalThis.__name = f => f; Object.defineProperty(window, "devicePixelRatio", { get: () => ${phone ? 2 : 1.25} });`);
 await p.addInitScript(() => {
-  const w = window as unknown as Record<string, unknown>; w.__name = (f: unknown) => f; try { localStorage.setItem("zl:nickname", "阿满"); } catch { /* 无 */ }
+  const w = window as unknown as Record<string, unknown>; w.__name = (f: unknown) => f; try { localStorage.setItem("zl:nickname", "阿满"); localStorage.setItem("ct-seat-KATA", "a".repeat(48)); } catch { /* 无 */ }
   const later = window.setTimeout.bind(window), D0 = Date.now(); let now = 0, id = 0, film = 0, idle = 0, on = false; type T = { f: () => void; at: number; ms: number; every: boolean }; const list = new Map<number, T>(); let raf = new Map<number, FrameRequestCallback>();
   const add = (every: boolean) => (f: (...a: unknown[]) => void, ms = 0, ...a: unknown[]) => { list.set(++id, { f: () => f(...a), at: now + Math.max(1, ms), ms: Math.max(1, ms), every }); return id; }; Object.assign(window, { setTimeout: add(false), setInterval: add(true), clearTimeout: (i: number) => list.delete(i), clearInterval: (i: number) => list.delete(i), requestAnimationFrame: (f: FrameRequestCallback) => { raf.set(++id, f); return id; }, cancelAnimationFrame: (i: number) => raf.delete(i) }); performance.now = () => now; Date.now = () => D0 + now;
   const born = new WeakMap<Animation, number>(), over = new WeakSet<Animation>(), sync = () => { for (const a of document.getAnimations()) { if (over.has(a)) continue; if (!born.has(a)) { born.set(a, now); a.pause(); } const t = now - born.get(a)!, end = Number(a.effect?.getComputedTiming().endTime ?? 0); if (t >= end) { over.add(a); try { a.finish(); } catch { a.currentTime = end; } } else a.currentTime = t; } };
@@ -25,21 +30,33 @@ const vid = join(data, "v.mp4"), ff = spawn("ffmpeg", ["-y", "-loglevel", "error
 let rec = false, dark = 0, goal = 0, n = 0, skip = 0, T = 0, until = 0, snap: CtSnapshot | null = null, seen = 0; listen(p, s => { snap = s; });
 const DT = 1000 / FPS, beat = async (ms: number) => { await new Promise<void>(r => { server.once("message", () => r()); server.send(ms); }); dark += Math.max(-.16, Math.min(.16, goal - dark)); await p.evaluate(([ms, rec, d]) => (window as unknown as { tick(m: number, r: boolean, d: number): Promise<void> }).tick(ms as number, rec as boolean, d as number), [ms, rec, dark] as const); T += ms; if (!rec) return; const { data } = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 92, optimizeForSpeed: true, clip: { x: 0, y: 0, width: W, height: H, scale: phone ? 2 : 1.25 } }); if (!ff.stdin.write(Buffer.from(data, "base64"))) await new Promise(r => ff.stdin.once("drain", r)); n++; };
 const adv = async (ms: number) => { for (const end = T + ms; T < end - 1;) await beat(rec ? DT : Math.min(400, end - T)); }, start = () => { if (!rec) { rec = true; dark = 1; } goal = 0; }, stop = async () => { if (!rec) return; goal = 1; while (dark < .99) await beat(DT); rec = false; }; clock.pause = (_, ms) => adv(ms);
+let shift = 0; const see = (k: string) => p.evaluate(k => !!(window as unknown as Record<string, unknown>)[k], k), tap = async (q: string, ms = 650) => { await p.locator(q).first().click({ timeout: 2500 }); await adv(ms); };
+if (PART === "final") {
+  await p.goto(`${base}/?game=ct&room=${CODE}`); for (let i = 0; i < 80 && !await see("ctStage"); i++) await adv(DT); await adv(300); start(); let lead = T; const S = () => snap as CtSnapshot | null, V = () => S()!.view!, idle = async (more = 500) => { for (;;) { const v = V(), fresh = v.news.filter(x => x.id > seen); if (fresh.length) { seen = fresh.at(-1)!.id; lead = Math.max(lead, T) + fresh.reduce((k, x) => k + spanOf(x), 0); } if (T >= lead + more) return; await adv(DT * 3); } };
+  const flow = async (phase: string) => { for (let i = 0; i < 90 && !(V().turn === 0 && V().phase === phase && V().wait.includes(0)); i++) { await adv(100); await idle(200); if (V().wait.includes(0) && ["discard", "robber", "steal"].includes(V().phase)) { await step(p, S()!, 1); await adv(200); } } await idle(); };
+  await flow("roll"); await tap("[data-testid=ct-cards]", 800); await tap('.ct-cards button:has(img[src*="dev-knight"])', 900); await tap("[data-testid=ct-use]", 200); await idle(300); await flow("roll"); await tap("[data-testid=ct-roll]", 200); await idle(); await flow("main");
+  await tap("[data-testid=ct-trade]"); await tap("[data-testid=ct-give2]", 350); await tap("[data-testid=ct-want0]"); await tap("[data-testid=ct-offer]", 200); for (let i = 0; i < 50; i++) { await adv(100); const o = V().offer; if (!o || o.ans.every((a, i) => !i || a)) break; } await adv(900); if (await p.locator("[data-testid=ct-deal]:not(:disabled)").count()) await tap("[data-testid=ct-deal]:not(:disabled)", 200); else await p.getByText("不换了").click().catch(() => {}); await idle();
+  await tap("[data-testid=ct-city]", 800); await touch(p, "vert", V().spots!.city[0]); await adv(700); await tap("[data-testid=ct-ok]", 200); await idle(700);
+  await tap("[data-testid=ct-road]", 800); const v = V(); await touch(p, "edge", v.spots!.road.find(e => longest({ board: v.board, builds: v.builds, roads: { ...v.roads, [e]: 0 } }, 0).length >= 5)!); await adv(700); await tap("[data-testid=ct-ok]", 200); await idle(300);
+  if (V().win === null) console.log("没赢，要重录"); await adv(4200); await stop();
+} else {
 // 入口、候场
-await p.goto(base + "/?game=ct"); for (let i = 0; i < 40; i++) { await adv(60); if (await p.evaluate(() => !!(window as unknown as { ctIsle?: unknown }).ctIsle)) break; } start(); await adv(phone ? 5200 : 5600); await stop(); const shift = n;
+await p.goto(base + "/?game=ct"); for (let i = 0; i < 40; i++) { await adv(60); if (await p.evaluate(() => !!(window as unknown as { ctIsle?: unknown }).ctIsle)) break; } start(); await adv(phone ? 5200 : 5600); await stop(); shift = n;
 await p.getByRole("button", { name: "开一桌" }).click(); await p.waitForURL(/room=/); for (let i = 0; i < 60 && !await p.getByTestId("ct-add-bot").count(); i++) await adv(100); for (let i = 0; i < 40; i++) { await adv(100); if (await p.evaluate(() => !!(window as unknown as { ctIsle?: unknown }).ctIsle)) break; } await adv(5000); start(); await adv(500); for (let i = 0; i < BOTS; i++) { await p.getByTestId("ct-add-bot").first().click(); await adv(430); } await adv(500); await p.getByTestId("ct-start").click();
 for (let i = 0; i < 40 && !(await p.evaluate(() => !!(window as unknown as { ctStage?: unknown }).ctStage)); i++) await adv(DT * 2); await adv(4300);
 // 一局：每种场面录够次数就跳过去
-const left: Record<string, number> = { settle: 2, city: 2, robber: 2, trade: 1, dev: 2, longest: 1, army: 1, buy: 1 }; let turns = 2, own = false, lead = 0;
+const left: Record<string, number> = { settle: 2, city: 2, robber: 2, trade: 1, dev: 2, longest: 1, army: 1, buy: 1 }; let turns = PART === "open" ? 1 : 2, own = false, lead = 0;
 until = T + 1200;
 for (;;) {
   const s = snap as CtSnapshot | null, v = s?.view; if (!s || !v) { await adv(100); continue; } const me = s.players.findIndex(x => x.id === s.mySeat), secs = n / FPS;
-  const fresh = v.news.filter(x => x.id > seen), span = fresh.reduce((k, x) => k + spanOf(x), 0); if (fresh.length) { seen = fresh.at(-1)!.id; const hot = fresh.filter(x => x.k === "win" || secs < CUT && (left[x.k] ?? 0) > 0 && (x.k !== "longest" || x.n)); if (v.phase !== "setup") for (const x of hot) left[x.k]--; if (hot.length && v.phase !== "setup" || T < until) { start(); until = Math.max(until, T) + span + 500; } lead = Math.max(lead, T) + span; }
+  const fresh = v.news.filter(x => x.id > seen), span = fresh.reduce((k, x) => k + (x.k === "open" ? 0 : spanOf(x)), 0); if (fresh.length) { seen = fresh.at(-1)!.id; const hot = fresh.filter(x => x.k === "win" || secs < CUT && (left[x.k] ?? 0) > 0 && (x.k !== "longest" || x.n)); if (v.phase !== "setup") for (const x of hot) left[x.k]--; if (hot.length && v.phase !== "setup" || T < until) { start(); until = Math.max(until, T) + span + 500; } lead = Math.max(lead, T) + span; }
   if (v.win !== null) { start(); await adv(Math.max(0, lead - T) + 4200); await stop(); break; }
   const mine = v.wait.includes(me) && T >= lead + 350; if (mine && !own && v.phase !== "setup" && turns > 0 && secs < CUT) { turns--; own = true; } if (own && !mine && v.turn !== me) { own = false; until = T + 700; } if (v.phase === "setup" && mine && secs < 32) own = true; if (own) { start(); until = T + 900; }
+  if (PART === "open" && turns < 1 && !own && T > until) { await stop(); break; }
   if (rec && T > until) await stop(); if (Date.now() - wall0 > LIMIT) { console.log("到时间了，没打完"); await stop(); break; }
   if (!mine && !(v.offer && v.offer.by !== me && !v.offer.ans[me])) { await adv(rec ? 100 : 400); continue; } const ver = s.version; if (await step(p, s, rec ? 1 : 0) === null) { await adv(rec ? 100 : 400); continue; } for (let i = 0; i < 12 && (snap as CtSnapshot | null)?.version === ver; i++) await adv(rec ? 70 : 100);
 }
-console.log("片长", (n / FPS).toFixed(1), "秒，用时", Math.round((Date.now() - wall0) / 1000), "秒", JSON.stringify(left), "第", (snap as CtSnapshot | null)?.view?.round, "轮"); ff.stdin.end(); await done;
+}
+console.log("片长", (n / FPS).toFixed(1), "秒，用时", Math.round((Date.now() - wall0) / 1000), "秒", "第", (snap as CtSnapshot | null)?.view?.round, "轮"); ff.stdin.end(); await done;
 const pcm = join(data, "a.raw"); writeFileSync(pcm, Buffer.from(await p.evaluate(() => (window as unknown as { sound(): Promise<string> }).sound()), "base64")); await b.close(); server.kill("SIGKILL");
 await new Promise(r => spawn("ffmpeg", ["-y", "-loglevel", "error", "-i", vid, "-itsoffset", String(shift / FPS), "-f", "s16le", "-ar", "44100", "-ac", "1", "-i", pcm, "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out], { stdio: "inherit" }).on("close", r)); rmSync(data, { recursive: true, force: true }); process.exit(0);
