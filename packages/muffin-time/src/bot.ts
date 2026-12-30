@@ -53,6 +53,7 @@ export function think(v: View, me: number, r: Rnd): Move | null {
     }
   }
   if (v.turn !== me || v.busy) return null;
+  const stuck = v.sticks.find(x => x.by !== me); if (stuck && r(100) < 22) return { type: "POINT", who: stuck.by }; // 头上贴着东西的，电脑也有机会看见
   const flip = v.traps[me].find(t => t && SELF.includes(def(t.c).id) && (def(t.c).id === "RAINBOW-025" ? n > v.goal + 1 && n > 10 : n === 0)); if (flip) { const x = aim(v, me, flip.c, r); if (x) return { type: "FLIP", c: flip.c, ...x }; }
   if (!v.set && !v.did && n < v.goal + 3) { const t = hand.filter(c => def(c).kind === "trap" && def(c).live?.k !== "say"), l = t.length ? t : hand.filter(c => def(c).kind === "trap"); if (l.length && v.traps[me].length < 3 && n !== v.goal - 1 && r(10) < 7) return { type: "SET", c: l[r(l.length)] }; }
   const shut = v.noact.some(b => b !== me), acts = shut || v.acts < 1 ? [] : hand.filter(c => def(c).kind === "action"); let best: { m: Move; s: number } | null = null;

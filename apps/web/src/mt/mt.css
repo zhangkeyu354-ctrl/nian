@@ -212,3 +212,22 @@
 .mt-rule { margin: 0; grid-column: 1 / -1; display: grid; gap: 4px; justify-items: center; } .mt-rule span { padding: 5px 12px; border-radius: 99px; background: #fbe0c4; color: #8c2415; font-size: 13.500px; font-weight: 750; line-height: 1.3; text-align: center; text-wrap: balance; }
 @container mt (max-height: 700px) { .mt-rule span:not(:last-child), .mt-rule + .mt-tip { display: none; } .mt-rule span { padding: 3px 11px; } }
 .mt-now { pointer-events: none; }
+/* 陷阱超过三个：缩小了排，占的地方还是那三格 */
+.mt-traps[data-more] { --w: min(54px, 12.800cqw); display: grid; align-content: end; grid-template-columns: repeat(var(--k), minmax(0, 1fr)); gap: 4px; width: calc(var(--w) * 3 + 14px); } .mt-traps[data-more] > * { width: auto; }
+@container mt (min-aspect-ratio: 1 / 1) { .mt-traps[data-more] { width: calc(var(--u) * 16.800); } }
+/* 竖着的平板：手牌一行排七张，别把台面撑高 */
+@container mt (max-aspect-ratio: 1 / 1) and (min-width: 600px) { .mt-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; padding: 12px 18px; } .mt-hand > button { flex: 0 0 min(124px, calc((100% - 54px) / 7)); } .mt-pan { max-height: 320px; } .mt-in .mt-who, .mt-in[data-n] .mt-who { max-width: 132px; } }
+/* 选目标的时候，打出和放回一直贴在面板底下，不用往下找 */
+.mt-dock > [data-testid="mt-play"], .mt-dock > [data-testid="mt-play"] + .mt-alt { position: sticky; bottom: 4px; z-index: 2; }
+@container mt (max-aspect-ratio: 1 / 1) and (max-width: 599px) and (max-height: 790px) { .mt-in[data-plan] .mt-pan { visibility: hidden; height: 0; margin: 0; } .mt-hand { grid-template-columns: repeat(var(--tc), minmax(0, calc((100% - (var(--tper) - 1) * 7px) / var(--tper)))); } }
+@container mt (max-aspect-ratio: 1 / 1) and (max-width: 599px) and (max-height: 760px) { .mt-in[data-plan="action"]:has(.mt-dock > .mt-people) .mt-me { visibility: hidden; height: 0; padding: 0; overflow: hidden; } }
+/* 最矮的屏（派对房再开着规则条）：选目标时对手那排也收起来，面板里就能点人 */
+@container mt (max-aspect-ratio: 1 / 1) and (max-height: 600px) { .mt-in[data-plan="action"]:has(.mt-dock > .mt-people) .mt-others { visibility: hidden; height: 0; overflow: hidden; } .mt-dock { max-height: 64cqh; } .mt-in .mt-who, .mt-in[data-n] .mt-who { max-width: 62px; } .mt-pile > small { bottom: -6px; padding: 1px 6px 2px; font-size: 11px; } }
+/* 横着的矮屏：张数标签收进牌里，候场三排松饼缩一档；要选目标时，右边面板放宽，用一句话说明代替大牌 */
+@container mt (min-aspect-ratio: 1 / 1) and (max-height: 480px) {
+  .mt-pile > small { bottom: 5px; padding: 1px 8px 2px; font-size: 13px; } .mt-in[data-n="2"] .mt-who, .mt-in[data-n="3"] .mt-who { max-width: 68px; }
+  .mt-in:has(> .mt-dock > :is(.mt-people, .mt-seg, .mt-shelf, .mt-lines, .mt-rows, .mt-step)) { grid-template-columns: calc(var(--u) * 21) minmax(0, 1fr) 246px; }
+  .mt-front[data-lobby] .mt-crew { gap: 4px 8px; padding: 0 10px; } .mt-front[data-lobby] .mt-crew .mt-puff { width: min(84px, 15cqh); }
+  .mt-dock:has(> .mt-people, > .mt-seg, > .mt-shelf, > .mt-lines, > .mt-rows, > .mt-step) { grid-template-columns: 1fr auto; } .mt-dock:has(> .mt-people, > .mt-seg, > .mt-shelf, > .mt-lines, > .mt-rows, > .mt-step) > .mt-focus { display: none; }
+  .mt-dock:has(> .mt-people, > .mt-seg, > .mt-shelf, > .mt-lines, > .mt-rows, > .mt-step) > .mt-tip[data-full] { display: flex; } .mt-dock > .mt-go[data-half] { grid-column: 1; } .mt-dock > .mt-go[data-half] + .mt-alt { grid-column: 2; min-height: 44px; padding: 0 12px; } .mt-dock .mt-people { gap: 6px; } .mt-dock .mt-people button { flex: 0 1 calc(25% - 5px); padding: 2px 2px 4px; } .mt-dock .mt-people button > b { font-size: 11px; } .mt-dock .mt-people .mt-puff { width: 32px; } .mt-dock .mt-seg button { min-height: 40px; font-size: 13px; }
+}

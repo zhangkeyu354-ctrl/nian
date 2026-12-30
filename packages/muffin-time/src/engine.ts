@@ -133,7 +133,7 @@ const DO: Record<string, (s: State, w: number, t: number, n: number, p: Play | u
   must: (s, w) => { s.must[w] = true; },
   wish: (s, w, t, _n, p) => { const k = (["action", "trap", "counter"] as const)[p?.v ?? 0], c = s.hands[w].filter(x => def(x).kind === k); if (c.length) pick(s, w, "give", c, 1, 1, t); else say(s, { k: "nowish", w }); },
   pony: (s, w) => { const c = id["RAINBOW-008"]; if (pull(s.heap, c)) { s.hands[w].push(c); say(s, { k: "fetch", w, cs: [c] }); } },
-  halves: (s, w, t, _n, _p, r) => { const a = shuffle([...s.hands[w], ...s.hands[t]], r), k = Math.floor(a.length / 2); s.hands[w] = a.splice(0, k); s.hands[t] = a; say(s, { k: "halves", w, t }); },
+  halves: (s, w, t, _n, _p, r) => { if (w === t) return; const a = shuffle([...s.hands[w], ...s.hands[t]], r), k = Math.floor(a.length / 2); s.hands[w] = a.splice(0, k); s.hands[t] = a; say(s, { k: "halves", w, t }); },
   fan: (s, w) => { s.fan = { by: w, left: 4 }; },
   spy: (s, w) => { const c = s.traps.flatMap((x, i) => { const d = i === w ? undefined : x.find(y => !y.up); return d ? [d.c] : []; }); if (c.length) tell(s, w, "偷看到的陷阱", c); },
   giveall: (s, w, t) => { const h = s.hands[w].splice(0); s.hands[t].push(...h); say(s, { k: "gift", w, t, n: h.length }); },

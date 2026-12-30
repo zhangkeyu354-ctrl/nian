@@ -38,6 +38,11 @@ it("230 张牌每张都能单独结算完，不丢牌", () => {
   }
 });
 describe("规则细节", () => {
+  it("「绑在一起」被改成对所有人生效时，出牌的人不会和自己平分，牌不多不少", () => {
+    const s = table(3), r = rng(4); s.hands.forEach((_, i) => junk(s, i, 4)); deal(s, 0, "RAINBOW-033"); deal(s, 1, "BASE-100"); const all = count(s);
+    apply(s, 0, { type: "PLAY", c: id("RAINBOW-033"), to: 1 }, r); apply(s, 1, { type: "PLAY", c: id("BASE-100") }, r); calm(s);
+    expect(count(s)).toEqual(all); expect(s.ask).toBeNull();
+  });
   it("开局 3 张；喊过、守到下一次轮到自己才赢；张数变了就作废", () => {
     const s = table(2); junk(s, 0, 9); junk(s, 1, 3); apply(s, 0, { type: "DRAW" }, rng(1)); while (s.hands[0].length !== 10) s.hands[0].length > 10 ? s.heap.push(s.hands[0].pop()!) : junk(s, 0, 1);
     expect(s.turn).toBe(1); apply(s, 0, { type: "CALL" }, rng(1)); calm(s); expect(s.win).toBeNull(); const t = structuredClone(s); apply(s, 1, { type: "DRAW" }, rng(1)); expect(s.win).toBe(0);
