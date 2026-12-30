@@ -46,7 +46,7 @@ export type TbNews =
   | { k: "fish"; list: { p: number; n: number; boot?: boolean; cs?: number[]; v: number }[] } | { k: "feast"; what: Deal; n: number; p?: number; r?: Res } | { k: "boot"; to: number }
   | { k: "coins"; p: number; n: number; v?: number; e?: number } | { k: "bridge"; e: number } | { k: "coin"; r: Res } | { k: "mint"; give: Res; n: number }
   | { k: "bid"; p: number; cs: Five } | { k: "vote"; bids: number[]; w: number; site?: number } | { k: "wagon"; e: number; from: number; to: number; left: number }
-  | { k: "land"; list: { d: [number, number]; hs: number[] }[] } | { k: "levy"; card: War; e?: number; h?: number; q?: number; moves?: [number, number][]; none?: boolean } | { k: "ride"; from: number; to: number; path: number[]; far: boolean; q: number }
+  | { k: "land"; list: { d: [number, number]; hs: number[] }[]; /** 哪块地凑满 3 个蛮族、刚被占住 */ fall?: number } | { k: "levy"; card: War; e?: number; h?: number; q?: number; moves?: [number, number][]; none?: boolean } | { k: "ride"; from: number; to: number; path: number[]; far: boolean; q: number }
   | { k: "expel"; h: number; men: number; es: { e: number; by: number }[]; got: number[]; rolls: (number[] | null)[]; gold: number[]; d: number; lost: number[] }
   | { k: "foe"; from: number; to: number } | { k: "refit"; n: number } | { k: "swift" } | { k: "drive"; path: number[]; gold: number } | { k: "feed" } | { k: "beat"; e: number; d: number; ok: boolean } | { k: "deliver"; h: number; good: Good | null; gold: number; load: Good | null };
 const no = (m: string): never => { throw Error(m); };
@@ -181,7 +181,7 @@ export function mating(s: State, what?: "road" | "settle") {
 }
 function invade(s: State, r: Rng) {
   const t = s.tb!, list: { d: [number, number]; hs: number[] }[] = [], seen = [7]; for (let i = 0; i < 3 && t.supply > 0; i++) { let d: [number, number]; do d = [r(6) + 1, r(6) + 1]; while (seen.includes(d[0] + d[1])); seen.push(d[0] + d[1]); const hs = t.shore.filter(h => s.board.hexes[h].n === d[0] + d[1] && t.men[h] < 3).slice(0, t.supply); for (const h of hs) { t.men[h]++; t.supply--; } list.push({ d, hs }); }
-  say(s, actor(s), { k: "land", list }); checkPorts(s);
+  const fall = list.flatMap(x => x.hs).find(h => t.men[h] === 3); say(s, actor(s), { k: "land", list, ...(fall === undefined ? {} : { fall }) }); checkPorts(s);
 }
 /** 掷骰子（或翻事件牌）。两人局一回合要做两次 */
 export function tbRoll(s: State, p: number, r: Rng) {

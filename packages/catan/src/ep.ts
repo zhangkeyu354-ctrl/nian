@@ -139,8 +139,8 @@ export const epScore = (s: Pick<State, "ep">, p: number) => { const e = s.ep; re
 /* ───────── 做事 ───────── */
 const cash = (s: State, p: number, n: number) => { s.ep!.gold[p] += n; };
 /** 任务往前走一格。走得最远的人拿 1 分标记；打平时先到的人留着 */
-function advance(s: State, p: number, q: Quest, n = 1) {
-  const e = s.ep!, a = e.track[q]; a[p] = Math.min(TRACK[q].length - 1, a[p] + n); const l = e.lead[q]; if (l !== p && a[p] > 0 && (l === null || a[p] > a[l])) { e.lead[q] = p; say(s, p, { k: "lead", q, from: l }); }
+function advance(s: State, p: number, q: Quest, n = 1, quiet = false) {
+  const e = s.ep!, a = e.track[q]; a[p] = Math.min(TRACK[q].length - 1, a[p] + n); const l = e.lead[q]; if (l !== p && a[p] > 0 && (l === null || a[p] > a[l])) { e.lead[q] = p; if (!quiet) say(s, p, { k: "lead", q, from: l }); }
 }
 /** 船到了没揭开的地旁边：翻开，领一张那种资源，没有对应资源就领 2 金币，这条船这回合不能再动 */
 function discover(s: State, b: Boat) {
@@ -164,7 +164,7 @@ function conquer(s: State, r: Rng) {
   const e = s.ep!; for (const l of e.lairs) {
     if (l.won !== null || sum(l.men) < 3) continue; const a = actor(s), who = Array.from({ length: s.n }, (_, i) => (a + i) % s.n).filter(p => l.men[p]);
     const rolls = new Map(who.map(p => [p, [r(6) + 1]])), total = (p: number) => rolls.get(p)!.at(-1)! + l.men[p]; let top = who; for (;;) { const m = Math.max(...top.map(total)); top = top.filter(p => total(p) === m); const k = Math.max(...top.map(p => l.men[p])); top = top.filter(p => l.men[p] === k); if (top.length < 2) break; for (const p of top) rolls.get(p)!.push(r(6) + 1); }
-    const hero = top[0], list = who.map(p => ({ p, men: l.men[p], d: rolls.get(p)!, at: Math.min(TRACK.lair.length - 1, e.track.lair[p] + (p === hero ? 2 : 1)) })); l.men[hero]--; l.won = s.tick; const n = e.dens.pop()!; s.board.hexes[l.h].n = n; say(s, hero, { k: "conquer", h: l.h, n, list, hero }); for (const p of who) { cash(s, p, 2); advance(s, p, "lair"); } advance(s, hero, "lair");
+    const hero = top[0], list = who.map(p => ({ p, men: l.men[p], d: rolls.get(p)!, at: Math.min(TRACK.lair.length - 1, e.track.lair[p] + (p === hero ? 2 : 1)) })); l.men[hero]--; l.won = s.tick; const n = e.dens.pop()!; s.board.hexes[l.h].n = n; say(s, hero, { k: "conquer", h: l.h, n, list, hero }); const was = e.lead.lair; for (const p of who) { cash(s, p, 2); advance(s, p, "lair", 1, true); } advance(s, hero, "lair", 1, true); /* 头衔只报最后归谁 */ if (e.lead.lair !== was) say(s, e.lead.lair!, { k: "lead", q: "lair", from: was });
   }
 }
 /** 上一步摆完了，轮到下一步；全摆完就领开局资源 */
