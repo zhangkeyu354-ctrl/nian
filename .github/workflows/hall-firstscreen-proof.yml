@@ -1,0 +1,100 @@
+name: Hall first-screen proof
+on:
+  push:
+    branches: [dot/hall-firstscreen-perf-20261230]
+permissions:
+  contents: read
+concurrency:
+  group: hall-firstscreen-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          filter: blob:none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Before and after on the identical browser, runner, limits, assets
+        env:
+          PERF_REPEAT: "3"
+          PERF_OUT: "perf-hall-artifacts"
+        run: |
+          cp scripts/measure-hall-firstscreen.mjs /tmp/measure-hall-firstscreen.mjs
+          git fetch --depth=1 origin b194593f22cf375dd2157f99862d7aa65481554e
+          git checkout --detach b194593f22cf375dd2157f99862d7aa65481554e
+          npm run build > /tmp/baseline-build.log 2>&1 || (tail -100 /tmp/baseline-build.log && exit 1)
+          node /tmp/measure-hall-firstscreen.mjs baseline
+          git checkout --detach "${{ github.sha }}"
+          npm run build > /tmp/candidate-build.log 2>&1 || (tail -100 /tmp/candidate-build.log && exit 1)
+          node /tmp/measure-hall-firstscreen.mjs candidate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hall-firstscreen-measurements
+          path: |
+            perf-hall-artifacts/*/results.json
+            perf-hall-artifacts/*/*.png
+          retention-days: 7
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck && npm run build > /tmp/candidate-build.log 2>&1
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node --import tsx scripts/verify-hall-firstscreen.mts
+      - name: Existing hall, display, refresh tests
+        env:
+          ASSET_CDN_BASE: "off"
+          PORT: "3400"
+          HOST: "127.0.0.1"
+          DBD_DATA_DIR: "/tmp/hall-firstscreen-regression"
+          FEEDBACK_GITHUB_TOKEN: ""
+          FEEDBACK_GITHUB_REPO: ""
+        run: |
+          npm run server >/tmp/hall-regression.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 120); do if curl -fsS http://127.0.0.1:3400/api/health?lite=1 >/dev/null; then break; fi; sleep 0.5; done
+          npm run verify:hall
+          npm run verify:lobby
+          npm run verify:refresh
+      - run: node --import tsx scripts/verify-accounts.mts
+      - run: OFF_WORKERS=1 OFF_MS=3000 npm run verify:offline -- rr
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hall-firstscreen-ui-checks
+          path: hall-firstscreen-shots/*.png
+          retention-days: 7
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/4", "2/4", "3/4", "4/4"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test -- --shard=${{ matrix.shard }}
