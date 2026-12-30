@@ -110,7 +110,8 @@ const Xiabaiwang = lazy(() => import('./xb/Xiabaiwang.tsx').then(m => ({default:
 const GameLobby = lazy(() => import("./GameLobby.tsx").then(m => ({ default: m.GameLobby })));
 import { HallNav } from "./HallNav.tsx";
 import { installSiteSound } from "./feel/site-sound.ts";
-import { PartyShell } from "./PartyShell.tsx";
+// 大厅/普通房不需要派对房的语音与各游戏设置；直接进入派对房时才加载。
+const PartyShell = lazy(() => import("./PartyShell.tsx").then(m => ({ default: m.PartyShell })));
 const FeedbackAdmin = lazy(() => import("./SiteFeedback.tsx").then(m => ({ default: m.FeedbackAdmin })));
 const SiteStatus = lazy(() => import("./SiteStatus.tsx").then(m => ({ default: m.SiteStatus })));
 const FxPreview = lazy(() => import("./BoardFx.tsx").then(m => ({ default: m.FxPreview })));

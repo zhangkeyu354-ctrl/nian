@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean; source?: { label: string; url: string } }> = [
+  { id: "2026-12-30-network-experience", date: "2026-12-30", game: "全站", title: "网络体验与连接稳定性优化", text: "· 线路检测根据多次测速推荐较稳的入口，仍由玩家手动选择，不强制跳转；建议对局结束后切换，账号和游客本地记录的规则不变。\n· 大厅按需加载，封面画质不变；查看旧公告时如读取失败，可以点击重试。\n· 改善旧版浏览器获取语音中转地址的兼容性；奥秘小队减少重复重连数据，断线后仍可接回原座。实际网络体验因设备及线路而异。" },
   { id: "2026-12-30-mb", date: "2026-12-30", game: "夺心魔虫", title: "新游戏：夺心魔虫", text: "· 双人对战，一局 10 到 20 分钟，没人陪可以和电脑打\n· 派怪兽攻击，先打光对方三条命就赢\n· 每人两只夺心魔虫：对手打出厉害的，可以当场抢过来\n· 44 种怪兽全是立体的，两包牌可以分开玩，也可以一起洗" },
   { id: "2026-12-30-mb-dev", dev: true, date: "2026-12-30", game: "夺心魔虫", title: "夺心魔虫首版（Claude）", text: "代号 mb。规则 packages/mindbug：cards.ts 是 44 种生物，engine.ts 把要做的事排成一摞，停在 ask 上等人选，bot.ts 往后想一两步，只用自己看得到的。房间 mb-rooms.ts，派对 party-adapters/mb.ts。画面在 apps/web/src/mb：每条动静都带着当时的场面，replay.ts 一条条演，服务器按 protocol.ts 的 spanOf 等同样久。生物、台面、封面由 scripts/mb-stage 的 Blender 脚本捏出来，改了文案要重跑 scripts/mb-stage/font.py。大厅标题字体改到 title-v28。裁定见 docs/mindbug/规则.md，整局检查 npm run verify:mb-browsers。没做：后面的扩展、四人玩法、东京联动。" },
   { id: "2026-12-30-mt", date: "2026-12-30", game: "吸爆松饼", title: "新游戏：吸爆松饼", text: "· 2–8 人互坑，一局 10 到 20 分钟，人不够能加电脑\n· 手里正好 10 张牌就喊「松饼时间」，守到下一次轮到自己就赢\n· 230 张牌：抽别人的牌、埋陷阱、反击，还有抢按、猜拳和投票\n· 不方便开麦，开局前可以关掉「真人互动牌」" },

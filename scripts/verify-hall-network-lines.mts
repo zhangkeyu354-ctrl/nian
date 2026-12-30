@@ -105,7 +105,7 @@ for (const [name, engine, sizes] of [
       await page.screenshot({path:prefix+"-backup.png",animations:"disabled",caret:"hide"});
       await button.click();await dialog.waitFor({state:"visible"});
       assert.equal(await dialog.getByTestId("hall-line-open-0").getAttribute("href"),main+"/");
-      assert.equal(await dialog.getByTestId("hall-line-open-1").count(),0);
+      assert.equal(await dialog.getByTestId("hall-line-open-1").getAttribute("href"),backups[1]+"/");
       await Promise.all([page.waitForURL(main+"/"),dialog.getByTestId("hall-line-open-0").click()]);
       await button.waitFor();
       await load(backups[1]);

@@ -8,6 +8,7 @@ export function roomSyncGuard(
   localVersion: () => number | undefined,
   sync: () => Promise<unknown>,
   probeToken?: (roomCode: string) => string | null,
+  repairOnConnect = true, // Caller may already perform an authenticated join on every connect.
 ) {
   let lastResponse = Date.now();
   let probing = false;
@@ -36,7 +37,7 @@ export function roomSyncGuard(
   };
   const onVisible = () => { if (document.visibilityState === "visible") void repair(); };
   const onOnline = () => void repair();
-  const onConnect = () => { lastResponse = Date.now(); void repair(); };
+  const onConnect = () => { lastResponse = Date.now(); if (repairOnConnect) void repair(); };
   const onMessage = () => { lastResponse = Date.now(); };
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("online", onOnline);

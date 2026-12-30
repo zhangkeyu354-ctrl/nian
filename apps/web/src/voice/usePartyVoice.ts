@@ -1,7 +1,8 @@
 import { clearPartyCapture, rememberPartyCapture } from "./party-mic-recovery.ts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { requestPartyMic, type MicIntent } from "./party-mic-intent.ts";
 import type { Socket } from "socket.io-client";
+import { createIceFetcher } from "./ice-config.ts";
 
 type Peer = { pc: RTCPeerConnection; memberId: string; audio?: RTCRtpTransceiver; sink?: HTMLAudioElement; sinkBlocked?: boolean; playAttempt?: number; source?: MediaStreamAudioSourceNode; gain?: GainNode; analyser?: AnalyserNode; speakingTimer?: number; retries: number; timer?: number; watchdog?: number; candidates: RTCIceCandidateInit[] };
 /** restart：只有一方能发起重连，另一方连不上时用它请对方重来一次 */
@@ -14,13 +15,6 @@ const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platfo
 const detachSink = (sink?: HTMLAudioElement) => {
   if (!sink) return;
   sink.pause(); sink.srcObject = null; sink.remove();
-};
-const fetchIce = async (): Promise<RTCIceServer[] | null> => {
-  try {
-    const response = await fetch("/api/voice/ice", { signal: AbortSignal.timeout(3500) });
-    const body = await response.json() as { iceServers?: RTCIceServer[] };
-    return body.iceServers?.length ? body.iceServers : null;
-  } catch { return null; /* 含没有 AbortSignal.timeout 的旧浏览器：沿用现有地址 */ }
 };
 const voiceSupported = () => typeof window.RTCPeerConnection === "function";
 
@@ -43,6 +37,9 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   const openingIntent = useRef<MicIntent | null>(null);
   const capturing = useRef<MicIntent | null>(null);
   const identity = useRef<{ code: string; token: string; members: Member[]; tokenMemberId?: string; modeVersion?: number }>({ code, token, members }); identity.current = { ...identity.current, code, token, members, modeVersion };
+  const fetchIce = useMemo(() => createIceFetcher(), [code, token, modeVersion]);
+  // The document is leaving: stop credential lookup before WebKit tears down its fetch context.
+  useEffect(() => { const stop = () => fetchIce.cancel(); window.addEventListener("pagehide", stop); return () => { window.removeEventListener("pagehide", stop); stop(); }; }, [fetchIce]);
   const ice = useRef<RTCIceServer[]>([{ urls: "stun:stun.cloudflare.com:3478" }]);
   // 重试用完仍连不上的成员：只影响两人之间，和其他人的通话照常
   const [unreachable, setUnreachable] = useState<Record<string, boolean>>({});
@@ -235,16 +232,16 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   // 重连前换上最新的中转地址：进房时没取到中转的人，这里能补上。
   const restartPeer = useCallback(async (peerId: string, peer: Peer) => {
     const servers = await fetchIce();
-    if (servers) ice.current = servers;
     const { pc } = peer;
     if (!active.current || peers.current.get(peerId) !== peer || pc.connectionState === "connected") return;
+    if (servers) ice.current = servers;
     try { pc.setConfiguration({ iceServers: ice.current }); } catch { /* 旧浏览器沿用原地址 */ }
     if (!socket?.id) return;
     // 上一次邀请还没等到回应：原样再发一次，对方会重新回应
     if (pc.signalingState === "have-local-offer") { emitSignal(peerId, { description: pc.localDescription?.toJSON() }); return; }
     if (socket.id < peerId) { pc.restartIce(); await connectPeer(peerId, peer.memberId); }
     else emitSignal(peerId, { restart: true });
-  }, [socket, connectPeer, emitSignal]);
+  }, [socket, connectPeer, emitSignal, fetchIce]);
   // Stop the device immediately. Negotiation and the remote receiving track stay alive.
   const releaseMicrophone = useCallback(() => {
     clearPartyCapture();
@@ -344,7 +341,7 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
         await connectPeer(peer.peerId, peer.memberId);
       }
     } catch { if (isCurrent()) { leave(); setStatus("failed"); } }
-  }, [socket, code, token, activateMicrophone, connectPeer, leave]);
+  }, [socket, code, token, activateMicrophone, connectPeer, leave, fetchIce]);
   useEffect(() => {
     if (!socket) return;
     const valid = (v: number) => active.current && v === channelMode.current && v === identity.current.modeVersion;
