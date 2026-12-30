@@ -286,3 +286,46 @@
 @container bb (min-width: 620px) { .bb-finale { display: none; } .bb-app .bb-finale + header img { display: block; width: 124px; height: 70px; border-radius: 7px; object-fit: cover; } .bb-finale ~ .bb-open { flex: 1; margin-block: 0; } }
 @container bb (min-width: 620px) and (min-height: 600px) { .bb-app .bb-finale + header img { width: 256px; height: 144px; border-radius: 9px; } }
 @media (prefers-reduced-motion: reduce) { .bb-app *, .bb-app *::before { animation: none !important; transition: none !important; } }
+
+/* 公开装备反馈：真实提示在原线位上加强可见性，雷达只标到玩家。 */
+.bb-app .bb-record-tool {color:#ffe29a;background:#f4d76b16;border-radius:8px;text-decoration:underline;text-decoration-color:#d7b96680;text-underline-offset:3px;}
+.bb-slot[data-postit] .bb-body {outline:2px solid #ffdb55;outline-offset:-1px;box-shadow:0 0 0 1px #724f13;}
+.bb-slot[data-postit] .bb-tags {z-index:4;}
+.bb-slot[data-postit] .bb-tags i {outline:1px solid #ffefaf;box-shadow:0 2px 3px #000a;}
+.bb-public-signals {display:grid;gap:3px;margin:0 0 5px;padding:4px 6px;border:1px solid #547b69;border-radius:8px;background:#132b2b;color:#e3f0e3;font:600 12px/1.22 "PingFang SC","Microsoft YaHei",sans-serif;}
+.bb-public-radar,.bb-public-post {display:flex;align-items:center;gap:4px;min-width:0;}
+.bb-public-radar {flex-wrap:wrap;}
+.bb-public-radar strong,.bb-public-post strong {color:#ffda78;font-weight:800;}
+.bb-public-radar strong {display:inline-flex;align-items:center;gap:3px;white-space:nowrap;}
+.bb-public-radar strong img,.bb-public-post > img {width:18px;height:18px;object-fit:contain;flex:none;}
+.bb-radar-seat {display:inline-flex;align-items:center;gap:2px;padding:2px 4px;border-radius:4px;border:1px solid #376450;background:#203d35;color:#bdebc6;min-width:0;}
+.bb-radar-seat[data-has="no"] {color:#e4c7ad;border-color:#73584c;background:#392e2c;}
+.bb-radar-seat img {width:14px;height:14px;flex:none;object-fit:contain;}
+.bb-radar-seat b {max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650;}
+.bb-radar-seat i {font-style:normal;font-weight:800;}
+.bb-public-post span {min-width:0;overflow-wrap:anywhere;}
+.bb-public-post[data-spoken] {color:#efd4bc;}
+
+/* 胶版记录纸：编号、完整昵称和事件类型分离，剪错醒目标色。 */
+.bb-records {display:grid;gap:8px;color:#243d37;}
+.bb-records-cap {display:flex;justify-content:space-between;align-items:center;color:#5b6b60;font-size:12px;gap:8px;}
+.bb-event-log {list-style:none;margin:0;padding:0;display:grid;gap:8px;}
+.bb-event-log > li {min-width:0;padding:10px 11px;border:1px solid #dfd5bc;border-left:4px solid #789287;border-radius:9px;background:#fcf8ee;display:grid;gap:4px;box-shadow:0 2px 0 #ded3ba90;}
+.bb-event-log > li[data-event="cut"] {border-left-color:#398960;}
+.bb-event-log > li:is([data-event="miss"],[data-event="boom"]) {border-left-color:#bd4733;background:#fff2e9;}
+.bb-event-log > li:is([data-event="turn"],[data-event="go"],[data-event="deal"]) {border-left-color:#4785a7;background:#ebf1eb;}
+.bb-event-log > li:is([data-event="hint"],[data-event="radar"]) {border-left-color:#c79a35;background:#fff8e3;}
+.bb-log-meta {display:flex;align-items:center;min-width:0;gap:7px;flex-wrap:wrap;font-size:12px;}
+.bb-log-index {color:#6b786f;font-variant-numeric:tabular-nums;}
+.bb-log-player {display:inline-flex;align-items:center;gap:4px;min-width:0;color:#243d37;}
+.bb-log-player > img {width:22px;height:22px;object-fit:contain;flex:none;}
+.bb-log-player b {overflow-wrap:anywhere;}
+.bb-log-player small {color:#687769;font-size:12px;}
+.bb-log-kind {margin-left:auto;font-size:12px;font-weight:800;color:#496b5e;background:#dce9df;padding:3px 7px;border-radius:5px;white-space:nowrap;}
+.bb-event-log li[data-event="miss"] .bb-log-kind {color:#9f3828;background:#f8d9cb;}
+.bb-event-log li[data-event="cut"] .bb-log-kind {color:#236743;background:#d4ebd9;}
+.bb-event-log > li > p {font-weight:600;font-size:14px;line-height:1.5;color:#263f38;overflow-wrap:anywhere;}
+.bb-log-place {font-size:12px;color:#647569;line-height:1.45;overflow-wrap:anywhere;}
+.bb-log-room {border-top:1px solid #cfccb9;padding-top:9px;color:#345246;font-size:14px;}
+.bb-log-room > summary {cursor:pointer;min-height:36px;}
+@media(max-width:380px){.bb-public-signals {padding:3px 4px;gap:2px;}.bb-radar-seat{padding:1px 3px;}.bb-radar-seat b{max-width:44px;}}
