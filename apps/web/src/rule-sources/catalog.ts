@@ -97,6 +97,11 @@ export const catalog: Catalog = {
     {section:"base",name:"深海任务",kind:"physical",note:"合作方提供的英文规则书第 3–22 页及航海日志第 8、10、15、16、18、21 页。",sources:[]},
     {section:"house",name:"本站开放范围",kind:"site",note:"航海日志 32 关和自由练习都能玩，派对从第 1 关开始，再开一局就接着打。96 种任务的文字与难度依据网友整理的资料，与规则书、日志或实物冲突时以后者为准。双人由船长操作托诺娅，规则书没写清双人怎么求救换牌，暂不开放。",sources:[]},
   ],
+  ct: [
+    { section: "base", name: "基本规则、固定地图、随机地图 · 3–4 人", kind: "official", note: "地块、数字、港口、造价、发展牌张数和回合流程，照出版社 2025 年英文规则书逐条对过。插图是本站自己做的，说明文字是本站自己写的。", sources: [{ title: "CATAN · 英文规则书（2025）", url: "https://www.catan.com/sites/default/files/2025-03/CN3081%20CATAN%E2%80%93The%20Game%20Rulebook%20secure%20%281%29.pdf", locator: "全文" }] },
+    { section: "base", name: "5–6 人", kind: "official", note: "更大的岛、多出来的牌，还有每回合后隔两位的人可以顺便建造，照 5–6 人扩展的英文规则书。", sources: [{ title: "CATAN 5–6 · 英文规则书（2025）", url: "https://www.catan.com/sites/default/files/2025-03/CN3082%20CATAN%20%E2%80%93%205-6%20Rulebook%202025%20reduced.pdf", locator: "全文" }] },
+    { section: "house", name: "网上改的地方", kind: "site", note: "默认 10 分获胜；房主可以改成 8 分或 12 分，这两档规则书里没有。先手由系统随机抽，代替掷骰子比大小。", sources: [] },
+  ],
   mb: [
     { section: "base", name: "基本规则 · 2 人", kind: "official", note: "回合、夺心魔虫、攻击和挡、五种本领的结算，照出版社「初遇」英文规则书和官方问答。", sources: [{ title: "Nerdlab · Mindbug First Contact 英文规则书", url: "https://mindbug.me/wp-content/uploads/2022/02/mindbug_rulebook-V6.pdf", locator: "全文" }, { title: "Nerdlab · 官方问答", url: "https://mindbug.me/faq/", locator: "剧毒、坚韧、猎手" }] },
     { section: "base", name: "先手、同时阵亡的先后", kind: "official", note: "力量大的先手、几个效果同时发生由当前回合的人排先后，照出版社后来的合订规则书。", sources: [{ title: "Nerdlab · Mindbug Battlefruits 英文规则书", url: "https://mindbug.me/wp-content/uploads/2025/08/mindbug-rulebook-BATTLEFRUITS-KINGDOM-AND-GALAXY-ENGLISH-120x170mm.pdf", locator: "第 8–11、20–27 页" }] },
