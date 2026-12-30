@@ -227,15 +227,20 @@ export class Stage {
   private slice(g: CanvasRenderingContext2D, name: string, kind: Kind, q: Pt, z: number, s: number, from: number, to: number) {
     if (to <= from) return; const [bw, bh, up] = BOX[kind], k = this.cam.k * s, m = this.sprite(name, bw * k); if (!m) return; const M = m as HTMLCanvasElement, w = bw * k, h = bh * k, x = this.X(q.x) - w / 2, y = this.Y(q.y, z) - up * k * UP - h / 2; g.drawImage(m, 0, M.height * (1 - to), M.width, M.height * (to - from), x, y + h * (1 - to), w, h * (to - from));
   }
-  /** 一座房子从打地基到封顶：木架、砌墙、屋顶落下；升级时先围起脚手架，把老屋拆了重起 */
+  /** 墙一层层砌到顶，最上面一截是虚边，不留硬口子 */
+  private rise(g: CanvasRenderingContext2D, name: string, kind: Kind, q: Pt, s: number, u: number) {
+    if (u <= 0) return; if (u >= 1) { this.slice(g, name, kind, q, TOP, s, 0, 1); return; } const N = 8, d = .11, to = u * (1 + d) - d; this.slice(g, name, kind, q, TOP, s, 0, Math.max(0, to)); const a = g.globalAlpha;
+    for (let i = 0; i < N; i++) { const lo = Math.max(0, to + i / N * d), hi = Math.min(1, to + (i + 1) / N * d); g.globalAlpha = a * (1 - (i + .5) / N); this.slice(g, name, kind, q, TOP, s, lo, hi); } g.globalAlpha = a;
+  }
+  /** 一座房子从打地基到封顶：木架、砌墙、盖屋顶；升级时先围起脚手架，把老屋拆了重起 */
   private site(g: CanvasRenderingContext2D, q: Pt, c: string, u: number, city: boolean) {
-    const S = (a: number, b: number) => clamp((u - a) / (b - a)), kind = city ? "city" as const : "settlement" as const, s = BIG[kind], name = kind + "-" + c, cut = city ? .60 : .53;
+    const S = (a: number, b: number) => clamp((u - a) / (b - a)), kind = city ? "city" as const : "settlement" as const, s = BIG[kind], name = kind + "-" + c;
     if (city) {
       if (u < .27) { this.put2(g, "settlement-" + c, "settlement", q.x, q.y, TOP, BIG.settlement, 1 - .5 * inOut(S(.19, .27))); this.slice(g, "scaf-a", "settlement", q, TOP, BIG.settlement * 1.12, 0, out(S(.09, .19))); return; }
-      const raw = S(.27, .42), wall = S(.44, .64), top = S(.64, .73); if (wall < 1) this.slice(g, "shell", "city", q, TOP, s, 0, lerp(.22, 1, out(raw))); this.slice(g, name, "city", q, TOP, s, 0, cut * inOut(wall));
-      if (top > 0) { g.globalAlpha = Math.min(1, top * 2.6); this.slice(g, name, "city", q, TOP + (1 - top * top) * .42, s, cut - .001, 1); g.globalAlpha = 1; } const up2 = out(S(.30, .44)), down = inOut(S(.74, .82)); if (up2 > 0 && down < 1) { g.globalAlpha = 1 - down; this.slice(g, "scaf-b", "city", { x: q.x, y: q.y - .02 }, TOP, s, 0, up2); g.globalAlpha = 1; } return;
+      const raw = S(.27, .42), wall = S(.44, .72); if (wall < 1) this.slice(g, "shell", "city", q, TOP, s, 0, lerp(.22, 1, out(raw))); this.rise(g, name, "city", q, s, inOut(wall));
+      const up2 = out(S(.30, .44)), down = inOut(S(.74, .82)); if (up2 > 0 && down < 1) { g.globalAlpha = 1 - down; this.slice(g, "scaf-b", "city", { x: q.x, y: q.y - .02 }, TOP, s, 0, up2); g.globalAlpha = 1; } return;
     }
-    const raw = S(.10, .32), wall = S(.34, .54), top = S(.55, .66); if (top < 1) this.slice(g, "frame", "settlement", q, TOP + (1 - bounce(S(0, .12))) * .8, s, 0, lerp(.42, 1, out(raw))); this.slice(g, name, "settlement", q, TOP, s, 0, cut * inOut(wall)); if (top > 0) { g.globalAlpha = Math.min(1, top * 2.6); this.slice(g, name, "settlement", q, TOP + (1 - top * top) * .38, s, cut - .001, 1); g.globalAlpha = 1; }
+    const raw = S(.10, .32), wall = S(.34, .65); if (wall < 1) this.slice(g, "frame", "settlement", q, TOP + (1 - bounce(S(0, .12))) * .8, s, 0, lerp(.42, 1, out(raw))); this.rise(g, name, "settlement", q, s, inOut(wall));
     const up2 = out(S(.22, .34)), down = inOut(S(.68, .78)); if (up2 > 0 && down < 1) { g.globalAlpha = 1 - down; this.slice(g, "scaf-a", "settlement", { x: q.x, y: q.y - .02 }, TOP, s, 0, up2); g.globalAlpha = 1; }
   }
   /** 路是一段一段铺过去的 */
