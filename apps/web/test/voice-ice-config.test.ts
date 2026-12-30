@@ -47,3 +47,19 @@ it("does not start an ICE request after pagehide; a bfcache pageshow can fetch f
   load.suspend();expect(await load()).toBeNull();expect(fetcher).not.toHaveBeenCalled();
   load.resume();expect(await load()).toEqual(turn);expect(fetcher).toHaveBeenCalledTimes(1);
 });
+
+it("uses same-origin XHR, and aborting an old lookup is a normal caught result", async () => {
+  const seen:string[]=[];let aborted=false,active:FakeXHR|null=null;
+  class FakeXHR {
+    status=200;responseText=JSON.stringify({iceServers:turn});
+    onload: (()=>void)|null=null; onerror:(()=>void)|null=null; onabort:(()=>void)|null=null; ontimeout:(()=>void)|null=null;
+    open(method:string,url:string){seen.push(method+" "+url);}
+    send(){active=this;}
+    abort(){aborted=true;this.onabort?.();}
+  }
+  vi.stubGlobal("XMLHttpRequest",FakeXHR);
+  const load=createIceFetcher();
+  let first=load();load.suspend();expect(await first).toBeNull();expect(aborted).toBe(true);
+  load.resume();let renewed=load();(active as FakeXHR|null)?.onload?.();expect(await renewed).toEqual(turn);
+  expect(seen).toEqual(["GET /api/voice/ice","GET /api/voice/ice"]);
+});
