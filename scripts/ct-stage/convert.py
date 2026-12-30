@@ -18,7 +18,7 @@ def one(f):
     elif k in ("gold", "fog", "ship0", "ship1", "ship2", "war0", "war1", "war2", "pirate", "pirate2", "mark"): save(Image.open(f).convert("RGBA"), n, 88)
     elif k in ("village", "fort", "beach", "cloth", "lair", "wonder"): save(shade(Image.open(f)), n, 88, 440 if k == "wonder" else None)
     elif k in ("knight1a", "knight1b", "knight2a", "knight2b", "knight3a", "knight3b", "walla", "wallb", "metro0", "metro1", "metro2", "merchant", "raider", "barb0", "barb1", "barb2"): save(shade(Image.open(f)), n, 88)
-    elif k in ("step0", "step1", "step2"): save(shade(Image.open(f)), n, 88, 340)
+    elif k in ("step0", "step1", "step2"): i = Image.open(f).convert("RGBA"); a = np.asarray(i).copy(); a[..., 3] = np.where((a[..., :3].max(-1) < 60) & (a[..., 3] < 247), 0, a[..., 3]); i = Image.fromarray(a); b = i.getchannel("A").point(lambda v: 255 if v > 200 else 0).getbbox(); m = round(max(b[2] - b[0], b[3] - b[1]) / 2 * 1.02); x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2; save(i.crop((x - m, y - m, x + m, y + m)), n, 88, 340)
     elif k.startswith("pier"): save(Image.open(f).convert("RGBA"), n, 86)
 def fresh(f): o = f"{D}/{os.path.basename(f)[:-4]}.webp"; return os.path.exists(o) and os.path.getmtime(o) > os.path.getmtime(f)   # 没变过的不重压
 from concurrent.futures import ThreadPoolExecutor
