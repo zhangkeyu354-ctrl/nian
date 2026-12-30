@@ -1,7 +1,7 @@
 """近景 3D 用的模型：把 tiles.py、pieces.py 捏好的东西减面、烤上环境光遮蔽，写成网页直接读的小文件。
 python3 bake3d.py 输出目录 名字…（tile-forest-0 coast-3-1 city settlement road token-8 robber）；不带名字就列出全部。
 文件（gzip）：头 4 个 uint32 = 顶点数、索引数、颜色套数、零件数；接着 位置 int16×4（×8192，第四个是零件顺序 0–32767）、法线 int8×4（第四个是发光 0–127）、颜色 uint8×4×套数、索引 uint32。y 朝上，z 朝镜头。"""
-import sys, math, gzip, os, random; from kit import *; import tiles, pieces, props, sea; from mathutils import Matrix
+import sys, math, gzip, os, random; from kit import *; import tiles, pieces, props, sea, wonders; from mathutils import Matrix
 COL = list(pieces.COLORS)
 JOBS = {f"tile-{k}-{v}": (lambda f=f, v=v: f(v), 34000 if k == "pasture" else 15000) for k, (f, n) in tiles.TILES.items() for v in range(n)}
 JOBS |= {f"coast-{k}-{v}": (lambda k=k, v=v: tiles.coast(k, v), 2600) for k in range(6) for v in range(2)}
@@ -15,27 +15,12 @@ def sails():
 JOBS |= {"pier": (lambda: props.pier(0), 5000), "scaf": (lambda: pieces.scaffold(.74, 0, .74), 5000), "sails": (sails, 1000)}
 MULTI = ("city", "settlement", "road")
 JOBS |= {f"tile-gold-{v}": (lambda v=v: sea.gold(v), 17000) for v in range(2)} | {f"tile-fog-{v}": (lambda v=v: sea.fog(v), 13000) for v in range(2)} | {f"ship-{k}": (lambda c="red", k=k: sea.ship(c, k), 6500) for k in range(3)} | {f"pirate-{k}": (lambda k=k: sea.ship("red", k, True, True, 1.32), 8000) for k in (1, 2)}
-JOBS |= {f"war-{k}": (lambda c="red", k=k: sea.ship(c, k, True), 8500) for k in range(3)} | {"fort": (lambda c="red": sea.fort(c), 15000), "lair": (sea.lair, 2600)} | {f"wonder-{k}": (lambda k=k: sea.wonder(k), 24000) for k in sea.WONDERS}
+JOBS |= {f"war-{k}": (lambda c="red", k=k: sea.ship(c, k, True), 8500) for k in range(3)} | {"fort": (lambda c="red": sea.fort(c), 15000), "lair": (sea.lair, 2600)} | {f"wonder-{k}": (lambda k=k: wonders.wonder(k), 34000) for k in wonders.WONDERS}
 def slabs(parts):
-    """奇观按高度切成四级，切口封上；返回新的零件和每件在第几级（0 是底座）、同级里谁先谁后"""
-    import bmesh; zs = [(m @ v.co).z for _, me, m, _ in parts for v in me.vertices]; lo, hi = .062, max(zs); cut = [lo + (hi - lo) * i / 4 for i in range(5)]; out = []; lev = []
-    for n, me, m, k in parts:
-        z = [(m @ v.co).z for v in me.vertices]; a, b = min(z), max(z)
-        if b <= lo + .012 or n.startswith(("wbase",)): out.append((n, me, m, k)); lev.append((0, 0)); continue
-        for i in range(4):
-            if b <= cut[i] + 1e-4 and i or a >= cut[i + 1] - 1e-4 and i < 3: continue
-            bm = bmesh.new(); bm.from_mesh(me); bm.transform(m)
-            for h, up in ((cut[i], False), (cut[i + 1], True)):
-                if up and i == 3 or not up and (i == 0 or a >= h - 1e-4) or up and b <= h + 1e-4: continue
-                g = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, h), plane_no=(0, 0, 1 if up else -1), clear_outer=True); e = [x for x in g["geom_cut"] if isinstance(x, bmesh.types.BMEdge) and x.is_valid]
-                if e:
-                    try: bmesh.ops.holes_fill(bm, edges=e, sides=0)
-                    except Exception: pass
-            if not bm.faces: bm.free(); continue
-            q = bpy.data.meshes.new(n + str(i)); bm.to_mesh(q); lz = min(v.co.z for v in bm.verts); cy = sum(v.co.y for v in bm.verts) / len(bm.verts); bm.free(); [q.materials.append(x) for x in me.materials]; q.calc_loop_triangles(); out.append((n, q, Matrix(), len(q.loop_triangles))); lev.append((i + 1, lz - cy * .05))
-    val = [-1.] * len(out)
-    for L in range(1, 5): ids = sorted([i for i, x in enumerate(lev) if x[0] == L], key=lambda i: lev[i][1]); [val.__setitem__(i, (L - 1) / 4 + .005 + .19 * r / max(1, len(ids) - 1)) for r, i in enumerate(ids)]
-    return out, val
+    """奇观按捏的时候记下的级数排先后（0 是底座），同级里从下往上"""
+    lev = [bpy.data.objects[n].get("lv", 0) for n, *_ in parts]; low = [min((m @ v.co).z for v in me.vertices) - m.translation.y * .05 for _, me, m, _ in parts]; val = [-1.] * len(parts)
+    for L in range(1, 5): ids = sorted([i for i, x in enumerate(lev) if x == L], key=lambda i: low[i]); [val.__setitem__(i, (L - 1) / 4 + .005 + .19 * r / max(1, len(ids) - 1)) for r, i in enumerate(ids)]
+    return parts, val
 def colour(m):
     p = m.node_tree.nodes["Principled BSDF"]; c = np.array(p.inputs["Base Color"].default_value[:3]); e = p.inputs["Emission Strength"].default_value; vary = 0
     for n in m.node_tree.nodes:
@@ -81,6 +66,7 @@ def build(fn, budget, paint=None, cut=False):
     for o in objs: o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.make_single_user(object=True, obdata=True); bpy.ops.object.join(); j = bpy.context.object; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); j.data.color_attributes.active_color = j.data.color_attributes["AO"]; bpy.ops.object.bake(type="AO")
     me = j.data; me.calc_loop_triangles(); L = len(me.loops); ao = np.zeros(L * 4, np.float32); me.color_attributes["AO"].data.foreach_get("color", ao); ao = ao.reshape(-1, 4)[:, 0]
+    if cut: ao = .52 + .48 * ao   # 大墙面顶点少，埋在别处的角会拖出一片黑，压浅一点
     vi = np.zeros(L, np.int32); me.loops.foreach_get("vertex_index", vi); co = np.zeros(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)[vi]; nr = np.zeros(L * 3, np.float32); me.corner_normals.foreach_get("vector", nr); nr = nr.reshape(-1, 3)
     pt = np.zeros(len(me.vertices), np.float32); me.attributes["part"].data.foreach_get("value", pt); pt = pt[vi]; mi = np.zeros(len(me.polygons), np.int32); me.polygons.foreach_get("material_index", mi); lt = np.zeros(len(me.polygons), np.int32); me.polygons.foreach_get("loop_total", lt); lm = np.repeat(mi, lt)
     col = np.ones((L, 3)); glow = np.zeros(L); vc = me.color_attributes.get("Col"); vcv = None

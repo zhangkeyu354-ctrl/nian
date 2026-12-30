@@ -165,61 +165,14 @@ def lair():
     """海盗巢穴的圆片：叠在堡垒底下，打掉一层少一片"""
     prim("cyl", mat("lr", "#2b2730", .5, coat=.5), (0, 0, .03), (.46, .46, .06), bevel=.014, seg=60); prim("torus", mat("brass2", "#e2ac3c", .28, metal=.75), (0, 0, .062), (.38, .38, .14), r2=.022); bo = mat("bone2", "#f1e9d6", .6); prim("ball", bo, (0, .03, .062), (.17, .15, .03), seg=24); prim("box", bo, (0, -.055, .062), (.085, .07, .024), bevel=.01); [prim("ball", mat("sock", "#100f14", 1), (s * .037, .022, .075), (.044, .046, .014), seg=12) for s in (-1, 1)]; [prim("cyl", bo, (0, -.02, .058), (.026, .026, .32), (math.pi / 2, 0, s * 1.05), seg=10) for s in (-1, 1)]
 
-# ---------- 奇观 ----------
-def ground(r=.52):
-    prim("cyl", mat("wbase", "#d9c7a0", .85, bump=.6, scale=24), (0, 0, .02), (r * 2, r * 1.8, .05), bevel=.014, seg=56); prim("cyl", mat("wgrass", "#8fae4e", .95, bump=.8, scale=50), (0, 0, .035), (r * 1.86, r * 1.66, .04), seg=56)
-def columns(m, n, x0, x1, y, z, h, r=.022):
-    for i in range(n): x = x0 + (x1 - x0) * i / (n - 1); prim("cyl", m, (x, y, z + h / 2), (r * 2, r * 2, h), seg=16); prim("box", m, (x, y, z + h), (r * 3, r * 3, .018), bevel=.003); prim("box", m, (x, y, z + .008), (r * 3, r * 3, .018), bevel=.003)
-def wonder(k):
-    ground(); w = mat("marble", "#f2ead6", .6, bump=.25, scale=20, coat=.15); s2 = mat("sandst", "#dcc08c", .85, bump=.6, scale=24); s3 = mat("graystone", "#a7a095", .9, bump=.8, scale=22); au = mat("aurum", "#f0b834", .25, metal=.8); rf = mat("terra", "#b84a2a", .7, bump=.5, scale=50); bl = mat("bluet", "#2f5f9a", .5, coat=.3); dk = mat("wdark", "#3a2c22", .9); wd = mat("vw", "#8a5a33", .85, bump=.5); wt = mat("goldw", "#38a8c0", .06, spec=.9, coat=1)
-    if k == "castle":
-        p = full("blue"); p.update(wall2=w, wall3=s2, roof=bl, roof2=mat("bl2", "#3f78bd", .5), stone=s3); prim("box", s3, (0, .02, .10), (.62, .50, .12), bevel=.02)
-        for x, y, h, c in ((-.27, -.17, .30, .20), (.27, -.17, .30, .20), (-.27, .21, .40, .22), (.27, .21, .40, .22)): tower(x, y, .072, h, p, c, .0, 2)
-        crenel(-.27, -.21, .27, -.21, .26, p, 9); prim("box", w, (0, .06, .34), (.34, .30, .40), bevel=.008); tower(0, .10, .11, .74, p, .30, .16, 3); [window(x, -.092, z, p, .045, .07, False) for x in (-.10, 0, .10) for z in (.32, .44)]; prim("box", dk, (0, -.236, .15), (.11, .02, .17), bevel=.005); [prim("box", mat("clothr", "#b01a16", .7), (x, -.235, .24), (.05, .008, .11)) for x in (-.12, .12)]
-    elif k == "monument":
-        [prim("box", s3 if i % 2 else w, (0, 0, .07 + i * .05), (.62 - i * .10, .56 - i * .09, .05), bevel=.006) for i in range(4)]; o = prim("cone", s2, (0, 0, .62), (.24, .24, .72), (0, 0, math.pi / 4), seg=4, r2=.55, smooth=False); prim("cone", au, (0, 0, 1.03), (.135, .135, .12), (0, 0, math.pi / 4), seg=4, smooth=False); [prim("box", au, (0, -.092 + i * .011, .36 + i * .13), (.13 - i * .012, .012, .020), (-.07, 0, 0)) for i in range(4)]
-        for x, y in ((-.24, -.20), (.24, -.20)): prim("box", w, (x, y, .13), (.11, .11, .12), bevel=.006); prim("ball", au, (x, y, .22), (.09, .09, .09), seg=18)
-    elif k == "bridge":
-        prim("cyl", wt, (0, 0, .055), (.94, .84, .02), seg=56); [prim("box", s3, (x, 0, .14), (.10, .24, .22), bevel=.012) for x in (-.17, .17)]; prim("box", w, (0, 0, .28), (.98, .19, .05), bevel=.008); [prim("box", s2, (0, y, .33), (.98, .022, .05), bevel=.004) for y in (-.088, .088)]
-        for x in (-.17, .17):
-            for y in (-.085, .085): prim("box", s2, (x, y, .52), (.055, .045, .46), bevel=.006); prim("cone", bl, (x, y, .79), (.09, .08, .09), seg=4, smooth=False)
-            prim("box", s2, (x, 0, .68), (.05, .19, .045), bevel=.005)
-        for y in (-.088, .088):
-            for a, b, za, zb in ((-.17, .17, .72, .72), (-.48, -.17, .34, .72), (.17, .48, .72, .34)):
-                P = [Vector((a + (b - a) * t, y, za + (zb - za) * t - math.sin(t * math.pi) * (.26 if za == zb else .05))) for t in np.linspace(0, 1, 15)]
-                for i in range(14): d = P[i + 1] - P[i]; prim("cyl", au, (P[i] + P[i + 1]) / 2, (.014, .014, d.length * 1.05), d.to_track_quat("Z", "Y").to_euler(), seg=8); prim("cyl", au, (P[i].x, y, (P[i].z + .33) / 2), (.006, .006, max(.01, P[i].z - .33)), seg=5)
-    elif k == "wall":
-        h = blob(mat("hillg", "#86a748", .95, bump=.8, scale=40), 4, .2); h.scale = (.44, .34, .24); h.location = (0, .05, .03); p = full("red"); p.update(wall2=s2, wall3=s2, stone=s3, roof=rf, roof2=mat("rf2", "#cf6236", .7)); P = [(-.37, -.14, .10), (-.19, -.02, .20), (.0, .06, .27), (.19, -.02, .20), (.37, -.14, .10)]
-        for i in range(4):
-            a, b = Vector(P[i]), Vector(P[i + 1]); d = b - a; an = math.atan2(d.y, d.x); n = 5
-            for j in range(n): q = a + d * ((j + .5) / n); prim("box", s2, (q.x, q.y, (q.z + .16) / 2), (d.xy.length / n * 1.1, .10, q.z + .16), (0, 0, an), bevel=.004); [prim("box", s2, (q.x - math.sin(an) * s * .042, q.y + math.cos(an) * s * .042, q.z + .175), (d.xy.length / n * .55, .020, .035), (0, 0, an), bevel=.003) for s in (-1, 1)]
-        for x, y, z in (P[0], P[2], P[4]): prim("box", s3, (x, y, (z + .30) / 2), (.17, .17, z + .30), bevel=.008); [prim("box", s2, (x + sx * .066, y + sy * .066, z + .32), (.04, .04, .045), bevel=.003) for sx in (-1, 0, 1) for sy in (-1, 0, 1) if sx or sy]; tiled(x, y, z + .32, .15, .15, .09, p, 0, rows=4); prim("box", dk, (x, y - .087, z + .20), (.045, .01, .06))
-    elif k == "theater":
-        n = 5
-        for i in range(n):
-            R = .46 - i * .062; z = .32 - i * .055; v = []; f = []; K = 34
-            for j in range(K + 1): a = j / K * math.pi * 1.12 - .06 * math.pi; v += [(math.cos(a) * R, math.sin(a) * R * .92 - .08, z), (math.cos(a) * (R - .066), math.sin(a) * (R - .066) * .92 - .08, z), (math.cos(a) * R, math.sin(a) * R * .92 - .08, .03), (math.cos(a) * (R - .066), math.sin(a) * (R - .066) * .92 - .08, .03)]
-            for j in range(K): q = j * 4; f += [(q, q + 1, q + 5, q + 4), (q + 1, q + 3, q + 7, q + 5), (q, q + 4, q + 6, q + 2)]
-            f += [(0, 2, 3, 1), (K * 4, K * 4 + 1, K * 4 + 3, K * 4 + 2)]; mesh("seat", v, f, w if i % 2 == 0 else s2, False)
-        for a in np.linspace(.0, math.pi, 13): prim("cyl", w, (math.cos(a) * .435, math.sin(a) * .40 - .08, .42), (.034, .034, .20), seg=12); prim("box", w, (math.cos(a) * .435, math.sin(a) * .40 - .08, .53), (.12, .055, .03), (0, 0, a + math.pi / 2), bevel=.004)
-        prim("cyl", mat("orch", "#e7c27a", .8, bump=.3), (0, -.08, .055), (.26, .24, .02), seg=36); prim("box", s2, (0, -.27, .08), (.56, .15, .08), bevel=.006); columns(w, 6, -.24, .24, -.27, .12, .20); prim("box", w, (0, -.27, .345), (.58, .10, .035), bevel=.004); [prim("ball", au, (x, -.27, .385), (.05, .05, .05), seg=12) for x in (-.26, 0, .26)]; prim("box", mat("clothr", "#b01a16", .7), (0, -.245, .22), (.46, .01, .16))
-    elif k == "light":
-        for i in range(12): a = i / 12 * 6.283; i != 9 and put(rock(i % 3, "#7f7a74"), math.cos(a) * .33, math.sin(a) * .29, .04, .19, i)
-        prim("box", s3, (0, .02, .16), (.44, .40, .22), bevel=.014); prim("box", s2, (0, .02, .44), (.28, .27, .38), bevel=.01); prim("cone", w, (0, .02, .77), (.24, .24, .32), seg=8, r2=.8, smooth=False); prim("cyl", s2, (0, .02, .935), (.27, .27, .03), seg=30); columns(w, 3, -.07, .07, -.055, .95, .12, .012); columns(w, 3, -.07, .07, .09, .95, .12, .012); prim("ball", mat("lamp", "#ffcf5a", .3, emit=7), (0, .02, 1.01), (.13, .13, .13), seg=18); prim("cone", bl, (0, .02, 1.13), (.25, .25, .12), seg=24); prim("ball", au, (0, .02, 1.21), (.05, .05, .07), seg=12); [prim("box", dk, (0, -.118, z), (.045, .01, .08)) for z in (.36, .50)]; prim("box", dk, (0, -.182, .15), (.09, .01, .14)); [prim("box", w, (0, -.24 - i * .035, .11 - i * .025), (.15, .05, .03)) for i in range(3)]
-    else:
-        [prim("box", w, (0, -.02 - i * .012, .065 + (2 - i) * .028), (.74 + i * .05, .50 + i * .06, .03), bevel=.004) for i in range(3)]; prim("box", s2, (0, .05, .30), (.62, .34, .34), bevel=.006); columns(w, 7, -.29, .29, -.20, .13, .32, .024); prim("box", w, (0, -.06, .485), (.70, .40, .05), bevel=.006); gwall(0, -.05, .51, .68, .38, .15, w, 1); prim("cyl", w, (0, .06, .60), (.34, .34, .16), seg=32); prim("ball", bl, (0, .06, .68), (.34, .34, .30), seg=32); prim("ball", au, (0, .06, .85), (.05, .05, .07), seg=12)
-        for i in range(8): a = i / 8 * 6.283; prim("box", dk, (math.cos(a) * .168, .06 + math.sin(a) * .168, .61), (.012, .035, .08), (0, 0, a))
-        prim("box", dk, (0, -.125, .24), (.11, .01, .20)); prim("ball", au, (0, -.247, .575), (.09, .02, .07), seg=14); [prim("box", mat("bk%d" % i, c, .7), (-.13 + i * .052, -.315, .175), (.04, .05, .055), (0, 0, .2 * i), bevel=.003) for i, c in enumerate(("#b0322a", "#2f6fa8", "#3c8a4a", "#d59a2a", "#7a4aa0"))]
-WONDERS = ("castle", "monument", "bridge", "wall", "theater", "light", "library")
 # 名字: (画面宽, 高, 中心抬多少, 每单位像素)
-BOX = {"ship": (.98, 1.06, .28, 1.45), "pirate": (1.30, 1.42, .36, 1.35), "village": (.76, .80, .16, 1.6), "cloth": (.60, .60, .12, 1.4), "fort": (.80, .92, .22, 1.7), "beach": (.60, .72, .18, 1.6), "medal": (.42, .42, .20, 1.7), "lair": (.56, .46, .03, 1.5), "wonder": (1.24, 1.62, .46, 1.45)}
+BOX = {"ship": (.98, 1.06, .28, 1.45), "pirate": (1.30, 1.42, .36, 1.35), "village": (.76, .80, .16, 1.6), "cloth": (.60, .60, .12, 1.4), "fort": (.80, .92, .22, 1.7), "beach": (.60, .72, .18, 1.6), "medal": (.42, .42, .20, 1.7), "lair": (.56, .46, .03, 1.5)}
 def jobs():
     for v in range(2): yield f"gold-{v}", "tile", lambda v=v: gold(v)
     for v in range(2): yield f"fog-{v}", "tile", lambda v=v: fog(v)
     yield "pirate", "pirate", lambda: ship("red", 1, True, True, 1.32); yield "pirate2", "pirate", lambda: ship("red", 2, True, True, 1.32)
     yield "village", "village", village; yield "cloth", "cloth", cloth; yield "lair", "lair", lair
     for k in ("vp", "wall", "bridge", "light", "x"): yield "mark-" + k, "medal", lambda k=k: medal(k)
-    for k in WONDERS: yield "wonder-" + k, "wonder", lambda k=k: wonder(k)
     for c in COLORS:
         yield "fort-" + c, "fort", lambda c=c: fort(c); yield "beach-" + c, "beach", lambda c=c: beach(c)
         for k in range(3): yield f"ship{k}-{c}", "ship", lambda c=c, k=k: ship(c, k); yield f"war{k}-{c}", "ship", lambda c=c, k=k: ship(c, k, True)
