@@ -11,15 +11,15 @@ def shade(i):
     a[..., 3] = np.where(dark & (al < .97), s, al) * 255; return Image.fromarray(a.astype(np.uint8))
 def one(f):
     n = os.path.basename(f)[:-4]; k = n.split("-")[0]
-    if k in ("forest", "pasture", "fields", "hills", "mountain", "desert", "river", "lake", "swamp", "oasis", "castle", "depot"): save(Image.open(f).convert("RGBA"), n, 88)
+    if k in ("forest", "pasture", "fields", "hills", "mountain", "desert", "river", "lake", "swamp", "oasis", "castle", "depot", "council", "shoal", "spice"): save(Image.open(f).convert("RGBA"), n, 88)
     elif k in ("settlement", "city", "robber", "token", "frame", "shell") or k.startswith("road"): save(shade(Image.open(f)), n, 90)
     elif k in ("wood", "brick", "wool", "wheat", "ore") : save(Image.open(f).convert("RGBA"), n, 90, 224)
     elif k in ("scaf", "sign") or k.startswith("coast"): save(Image.open(f).convert("RGBA"), n, 86)
     elif k in ("gold", "fog", "ship0", "ship1", "ship2", "war0", "war1", "war2", "pirate", "pirate2", "mark"): save(Image.open(f).convert("RGBA"), n, 88)
     elif k in ("village", "fort", "beach", "cloth", "lair", "wonder"): save(shade(Image.open(f)), n, 88, 440 if k == "wonder" else None)
-    elif k in ("knight1a", "knight1b", "knight2a", "knight2b", "knight3a", "knight3b", "walla", "wallb", "metro0", "metro1", "metro2", "merchant", "raider", "barb0", "barb1", "barb2", "camel0", "camel1", "camel2", "camel3", "rider", "cart", "bridge0", "bridge1", "bridge2", "rubble"): save(shade(Image.open(f)), n, 88)
+    elif k in ("knight1a", "knight1b", "knight2a", "knight2b", "knight3a", "knight3b", "walla", "wallb", "metro0", "metro1", "metro2", "merchant", "raider", "barb0", "barb1", "barb2", "camel0", "camel1", "camel2", "camel3", "rider", "cart", "bridge0", "bridge1", "bridge2", "rubble", "harbor", "settler", "crew", "corsair", "peg", "den"): save(shade(Image.open(f)), n, 88)
     elif k in ("step0", "step1", "step2"): i = Image.open(f).convert("RGBA"); a = np.asarray(i).copy(); a[..., 3] = np.where((a[..., :3].max(-1) < 60) & (a[..., 3] < 247), 0, a[..., 3]); i = Image.fromarray(a); b = i.getchannel("A").point(lambda v: 255 if v > 200 else 0).getbbox(); m = round(max(b[2] - b[0], b[3] - b[1]) / 2 * 1.02); x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2; save(i.crop((x - m, y - m, x + m, y + m)), n, 88, 340)
-    elif k in ("fishery", "fish1", "fish2", "fish3", "boot", "gcoin", "tmark", "load0", "load1", "load2", "load3"): save(Image.open(f).convert("RGBA"), n, 90)
+    elif k in ("fishery", "fish1", "fish2", "fish3", "boot", "gcoin", "tmark", "load0", "load1", "load2", "load3", "haul", "sack", "lead", "skill"): save(Image.open(f).convert("RGBA"), n, 90)
     elif k.startswith("pier"): save(Image.open(f).convert("RGBA"), n, 86)
 def fresh(f): o = f"{D}/{os.path.basename(f)[:-4]}.webp"; return os.path.exists(o) and os.path.getmtime(o) > os.path.getmtime(f)   # 没变过的不重压
 from concurrent.futures import ThreadPoolExecutor
