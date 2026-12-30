@@ -1,0 +1,45 @@
+# Temporary pre-merge browser proof; removed after the final successful run.
+name: bb-aid-records-proof
+on:
+  push:
+    branches: ['dot/bb-aid-log-current-20261230']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node --import tsx scripts/verify-bb-aid-records.mts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bb-aid-records-browser-proof
+          path: output/bb-aid-proof
+          retention-days: 7
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx vitest run packages/bomb-busters/test apps/web/test/bb-public-signals.test.ts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: BB_ONLY=normal npm run verify:bb-browsers
+      - run: BB_ONLY=party npm run verify:bb-browsers
+      - run: BB_ONLY=missions BB_M=18 BB_BOTS=1 npm run verify:bb-browsers
+      - run: npm run verify:lobby
