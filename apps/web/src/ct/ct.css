@@ -248,3 +248,5 @@
 @container ct (min-width: 520px) and (max-height: 519.98px) { .ct-news p:has(+ p[data-short]) { display: none; } .ct-news p[data-short] { display: flex; } .ct-news p[data-short] small { display: inline; } }
 @container ct (min-width: 1000px) and (min-height: 520px) { .ct-news p:has(+ p[data-short]) { display: block; text-align: center; white-space: normal; line-height: 26px; text-wrap: balance; } .ct-news p:has(+ p[data-short]) small { line-height: 1; } .ct-news p:has(+ p[data-short]) b { margin: 0 4px; } .ct-news p:has(+ p[data-short]) img { display: inline-block; vertical-align: middle; } }
 @container ct (min-width: 520px) and (max-height: 519.98px) { .ct-acts > button { white-space: nowrap; font-size: 14.500px !important; gap: 3px !important; } .ct-acts > button svg { width: 15px; height: 15px; } .ct-acts > .ct-go { flex-grow: 1.6; } }
+.ct-storm { grid-template-columns: minmax(0, 1fr); } .ct-storm ul { width: 100%; }
+@container ct (min-width: 520px) and (max-height: 519.98px) { .ct-storm[data-far] { top: 8px; bottom: auto; padding: 5px 12px 6px; } .ct-storm li { padding-block: 0; } .ct-storm p { font-size: 13px; line-height: 1.25; } }
