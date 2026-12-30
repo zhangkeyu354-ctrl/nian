@@ -128,6 +128,9 @@ try{
       const joinButton=guest.getByRole("button",{name:"闭麦加入（只听）",exact:true});
       await joinButton.or(guest.locator(".party-lobby")).waitFor();if(await joinButton.isVisible())await joinButton.click();
       await guest.locator(".party-lobby").waitFor();
+      // A real connected voice-room reload must produce zero page errors.
+      const assertInitiallyConnected=async(page:Page)=>{await page.locator(".party-voice-trigger").click();const panel=page.locator(".party-voice-sheet");await panel.locator(".party-voice-head").getByText("已连接",{exact:true}).waitFor();await page.locator(".party-voice-backdrop").click({position:{x:5,y:5}});};
+      await Promise.all([assertInitiallyConnected(p),assertInitiallyConnected(guest)]);
       const guestBeforeReload=iceSuccess.get(guest)??0;
       stage="guest-reload";await guest.reload();await guest.locator(".party-lobby").waitFor();
       assert.equal(new URL(guest.url()).searchParams.get("party"),code);assert.equal(await guest.evaluate(()=>(window as unknown as {__micCalls:number}).__micCalls),0);
@@ -146,6 +149,42 @@ try{
       }
       console.log("PASS",kind,"fresh page ICE 200 + explicit listen-only voice rejoin both devices");
       await guest.screenshot({path:join(out,kind+"-844x390-voice-room.png")});
+      assert.deepEqual(errors,[],"normal connected reload is a strict zero-error test");
+      // Independent hostile-timing case: an explicitly observed old-document ICE
+      // request is held open, then the actual page is reloaded. The normal error
+      // collectors are not involved, and any uncorrelated or new-document error fails.
+      stage="forced-old-document-ice-reload";
+      const raceCtx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+      await raceCtx.addInitScript(micProbe);
+      const race=await raceCtx.newPage(), raceErrors:{at:number;message:string;stack?:string}[]=[];
+      let oldRequest:import("playwright").Request|undefined, startedAt=0, reloadAt=0, cancelledAt=0, newIceAt=0, oldResponded=false, oldDocumentAt=0, newDocumentAt=0, fresh200=0;
+      let observe!:()=>void, release!:()=>void, finishRoute!:()=>void;
+      const observed=new Promise<void>(r=>observe=r), held=new Promise<void>(r=>release=r), routeDone=new Promise<void>(r=>finishRoute=r);
+      race.on("pageerror",e=>raceErrors.push({at:Date.now(),message:e.message,stack:e.stack}));
+      race.on("request",r=>{if(r.url().endsWith("/api/voice/ice") && oldRequest && r!==oldRequest && !newIceAt)newIceAt=Date.now();});
+      race.on("response",r=>{if(r.request()===oldRequest)oldResponded=true;else if(r.url().endsWith("/api/voice/ice")&&r.status()===200)fresh200++;});
+      race.on("requestfailed",r=>{if(r===oldRequest){cancelledAt=Date.now();console.log("old-document ICE cancellation",kind,r.failure()?.errorText,cancelledAt);}});
+      await race.route("**/api/voice/ice",async route=>{oldRequest=route.request();startedAt=Date.now();observe();await held;try{await route.abort("aborted");cancelledAt ||= Date.now();}catch(error){console.log("old route already disposed",kind,String(error));}finally{finishRoute();}},{times:1});
+      await race.goto(base+"/?party="+code+"&invite=1&mode=voice");
+      await race.getByRole("button",{name:"闭麦加入（只听）",exact:true}).click();await race.locator(".party-lobby").waitFor();
+      await Promise.race([observed,sleep(8000).then(()=>{throw Error("old ICE request not observed");})]);
+      oldDocumentAt=await race.evaluate(()=>performance.timeOrigin);
+      const oldSeatToken=await race.evaluate(c=>localStorage.getItem("party:"+c),code);assert(!!oldSeatToken,"old room seat exists");
+      reloadAt=Date.now(); const reload=race.reload({waitUntil:"domcontentloaded"});
+      try{await reload;}finally{release();}
+      await routeDone;await race.locator(".party-lobby").waitFor();newDocumentAt=await race.evaluate(()=>performance.timeOrigin);
+      assert(newDocumentAt>oldDocumentAt,"actual new document must load");assert.equal(new URL(race.url()).searchParams.get("party"),code);
+      assert(await race.evaluate(([c,token])=>localStorage.getItem("party:"+c)===token,[code,oldSeatToken]),"forced reload preserves the same seat credential");
+      assert(!oldResponded&&startedAt<=reloadAt&&cancelledAt>=reloadAt,"observed unfinished old ICE request must be cancelled, not return a response");
+      await race.locator(".party-voice-trigger").click();const racePanel=race.locator(".party-voice-sheet");
+      await racePanel.getByRole("button",{name:"闭麦加入（只听）",exact:true}).click();
+      await racePanel.locator(".party-voice-head").getByText("已连接",{exact:true}).waitFor();
+      assert(newIceAt>reloadAt&&fresh200>0,"new document must make a fresh successful ICE request");
+      assert.equal(await race.evaluate(()=>(window as unknown as {__micCalls:number}).__micCalls),0);
+      const oldDiagnostics=[];
+      for(const e of raceErrors){const exactOldNative=kind==="webkit" && e.at>=reloadAt && e.at<=newIceAt && !oldResponded && cancelledAt>=reloadAt && e.message===`/127.0.0.1:${port}/api/voice/ice due to access control checks.` && (e.stack??"").includes(`Fetch API cannot load ${base}/api/voice/ice due to access control checks.`);if(!exactOldNative)throw Error("Uncorrelated or new-document page error: "+JSON.stringify(e));oldDiagnostics.push(e);}
+      console.log("forced-old-doc-reload",kind,JSON.stringify({startedAt,reloadAt,cancelledAt,newIceAt,oldDocumentAt,newDocumentAt,fresh200,oldDiagnostics,seatPreserved:true,newDocumentErrors:0}));
+      await race.screenshot({path:join(out,kind+"-forced-old-doc-reload.png")});await raceCtx.close();
       stage="host-leave-to-game";await p.goto(base+"/?game=rr");await p.getByTestId("rr-create").waitFor();
       stage="host-enter-text";await p.goto(base+"/?party=new&choose=1");await p.getByRole("button",{name:"创建文字房",exact:true}).click();await p.locator(".party-lobby").waitFor();
       const small=await browser.newContext({viewport:{width:320,height:568},isMobile:true,hasTouch:true});

@@ -109,12 +109,8 @@ const Xiabaiwang = lazy(() => import('./xb/Xiabaiwang.tsx').then(m => ({default:
 const GameLobby = lazy(() => import("./GameLobby.tsx").then(m => ({ default: m.GameLobby })));
 import { HallNav } from "./HallNav.tsx";
 import { installSiteSound } from "./feel/site-sound.ts";
-// 大厅/普通房不需要派对房的语音与各游戏设置。只有明确打开派对入口时
-// 提前并行加载房间模块；缓存命中后直接挂载组件，避免 React Suspense 的
-// 额外等待让原本很快的回房动画再多等一轮。失败仍交给现有懒加载错误保护。
-const loadPartyShell = () => import("./PartyShell.tsx");
-const LazyPartyShell = lazy(() => loadPartyShell().then(m => ({ default: m.PartyShell })));
-const partyReady = q.has("party") ? loadPartyShell().then(m => m.PartyShell, () => LazyPartyShell) : null;
+// 大厅/普通房不需要派对房的语音与各游戏设置；直接进入派对房时才加载。
+const PartyShell = lazy(() => import("./PartyShell.tsx").then(m => ({ default: m.PartyShell })));
 const FeedbackAdmin = lazy(() => import("./SiteFeedback.tsx").then(m => ({ default: m.FeedbackAdmin })));
 const SiteStatus = lazy(() => import("./SiteStatus.tsx").then(m => ({ default: m.SiteStatus })));
 const FxPreview = lazy(() => import("./BoardFx.tsx").then(m => ({ default: m.FxPreview })));
@@ -227,8 +223,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
  *   /?view=...         样稿与图鉴
  */
 installSiteSound();
-function renderSite(PartyShell: typeof import("./PartyShell.tsx").PartyShell | typeof LazyPartyShell) {
-  createRoot(document.getElementById("root")!).render(
+function mountSite(){if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root")!).render(
   <CrashGuard>
   <FeelToastHost />
   <UpdateBanner />
@@ -426,14 +421,7 @@ function renderSite(PartyShell: typeof import("./PartyShell.tsx").PartyShell | t
     </Suspense>
   </SettingsProvider>
   </CrashGuard>,
-  );
-}
-function mountSite() {
-  if (resumeIfDropped()) return;
-  watchRoom();
-  if (partyReady) void partyReady.then(renderSite);
-  else renderSite(LazyPartyShell);
-}
+); }}
 // Guests never wait for account checks. A known signed-in device gets a short bounded chance to load its own nickname before the existing room auto-seat code mounts.
 if(accountPending()){let mounted=false;const finish=()=>{if(mounted)return;mounted=true;clearTimeout(timer);unsubscribe();mountSite();if(accountPending())setTimeout(()=>toast("账号仍在确认，可以先进入游戏；填写的昵称会在确认后同步","info",3500),0);};const unsubscribe=subscribeAccount(()=>{if(!accountPending())finish();});const timer=setTimeout(finish,1200);}else mountSite();
 import "./board-visuals.css";
