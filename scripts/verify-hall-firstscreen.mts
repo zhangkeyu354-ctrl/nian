@@ -39,6 +39,7 @@ try{
       };trace(p,'host');
       p.on("request",r=>req.push(new URL(r.url()).pathname));p.on("pageerror",e=>errors.push(e.message));
       await p.goto(base+"/");await ready(p);
+      await loaded(p,'[data-testid="cart-mb"] .hall-cover-img');
       await loaded(p,'[data-testid="cart-camel"] .hall-cover-img');
       assert(!req.some(x=>/PartyShell-.*\.js$/.test(x)),"guest hall must not request voice party component");
       assert(!req.some(x=>/player-notices-.*\.json$/.test(x)) && !req.some(x=>/update-notices-.*\.js$/.test(x)),"closed notices must not request history");

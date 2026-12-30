@@ -97,6 +97,12 @@ export const catalog: Catalog = {
     {section:"base",name:"深海任务",kind:"physical",note:"合作方提供的英文规则书第 3–22 页及航海日志第 8、10、15、16、18、21 页。",sources:[]},
     {section:"house",name:"本站开放范围",kind:"site",note:"航海日志 32 关和自由练习都能玩，派对从第 1 关开始，再开一局就接着打。96 种任务的文字与难度依据网友整理的资料，与规则书、日志或实物冲突时以后者为准。双人由船长操作托诺娅，规则书没写清双人怎么求救换牌，暂不开放。",sources:[]},
   ],
+  mb: [
+    { section: "base", name: "基本规则 · 2 人", kind: "official", note: "回合、夺心魔虫、攻击和挡、五种本领的结算，照出版社「初遇」英文规则书和官方问答。", sources: [{ title: "Nerdlab · Mindbug First Contact 英文规则书", url: "https://mindbug.me/wp-content/uploads/2022/02/mindbug_rulebook-V6.pdf", locator: "全文" }, { title: "Nerdlab · 官方问答", url: "https://mindbug.me/faq/", locator: "剧毒、坚韧、猎手" }] },
+    { section: "base", name: "先手、同时阵亡的先后", kind: "official", note: "力量大的先手、几个效果同时发生由当前回合的人排先后，照出版社后来的合订规则书。", sources: [{ title: "Nerdlab · Mindbug Battlefruits 英文规则书", url: "https://mindbug.me/wp-content/uploads/2025/08/mindbug-rulebook-BATTLEFRUITS-KINGDOM-AND-GALAXY-ENGLISH-120x170mm.pdf", locator: "第 8–11、20–27 页" }] },
+    { section: "base", name: "44 种生物：初遇 32 种、新仆从 12 种", kind: "community", note: "每张牌的力量和效果照玩家整理的牌表，和资料包逐张对过。中文牌名和说明是本站写的，插图是本站自己做的。", sources: [{ title: "Ryan Ascherr · Mindbug 牌表", url: "https://ryanascherr.github.io/mindbug/", locator: "First Contact、New Servants" }] },
+    { section: "house", name: "网上改的地方", kind: "site", note: "生命可以选 3 或 5，夺心魔虫可以选 1–3 只，牌也可以只用初遇。默认是规则书的 3 条命、2 只，两包一起洗。", sources: [] },
+  ],
   mt: [
     { section: "base", name: "基本规则 · 2–8 人", kind: "official", note: "布 1 张陷阱、摸牌或出牌、正好 10 张喊「松饼时间」，照出版社 2019 年英文规则书。中文牌名和效果是本站自己写的。", sources: [{ title: "Big Potato · Muffin Time 英文规则书（2019）", url: "https://www.ehgaming.com/wp-content/uploads/2020/10/Muffin-Time-card-game-rules.pdf", locator: "全文" }] },
     { section: "base", name: "230 张牌：基础 120、派对 40、彩虹 40、众筹 30", kind: "community", note: "每张牌的效果照玩家对着实物整理的牌表。几版写法不一样的，按最早的英文版。2026 年黄盒新加的 50 张没有完整牌面，没有放进来。", sources: [{ title: "RTenjo · 实物盘点牌表", url: "https://www.reddit.com/r/TomSka/comments/hrjq1h/asdf_movie_muffin_time_card_game_card_list_facts/", locator: "全表" }] },
