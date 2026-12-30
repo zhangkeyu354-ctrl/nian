@@ -58,6 +58,7 @@ try{
       const retry=dialog.getByRole("button",{name:"重试",exact:true});
       await retry.waitFor(); assert.equal(await dialog.locator("article").count(),1);
       assert.equal(navigations,0,"history failure must not reload the hall");
+      await sleep(450); // capture after the real bottom-sheet transition
       await p.screenshot({path:join(out,kind+"-390x844-notice-retry.png")});
       const response=p.waitForResponse(r=>routePattern.test(r.url())&&r.status()===200);
       await retry.click();

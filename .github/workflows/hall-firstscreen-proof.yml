@@ -25,6 +25,7 @@ jobs:
       - name: Before and after on the identical browser, runner, limits, assets
         env:
           PERF_REPEAT: "3"
+          PERF_PROFILES: "phone-weak,phone-weak-direct-party,phone-standard-direct-party,phone-weak-direct-game,phone-weak-party-invite,phone-weak-voice-invite,phone-weak-game-invite"
           PERF_OUT: "perf-hall-artifacts"
         run: |
           cp scripts/measure-hall-firstscreen.mjs /tmp/measure-hall-firstscreen.mjs
