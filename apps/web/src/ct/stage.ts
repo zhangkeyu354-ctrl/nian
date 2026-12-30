@@ -110,7 +110,7 @@ export class Stage {
   private aimed = "";
   /** 岛太大、格子太小的时候，凑近能选的那几处，手指好点 */
   private aim() {
-    const s = this.spots; if (!s || !this.aimed || this.moved || this.fitK > 44) return; const ps = s.ids.map(i => this.spotAt(s, i)), xs = ps.map(p => p.x), ys = ps.map(p => p.y), x0 = Math.min(...xs) - 1.1, x1 = Math.max(...xs) + 1.1, y0 = Math.min(...ys) - 1.1, y1 = Math.max(...ys) + 1.2, aw = this.w - this.pad.l - this.pad.r, ah = this.h - this.pad.t - this.pad.b, k = Math.min(aw / (x1 - x0), ah / ((y1 - y0) * EL), this.fitK * 1.75);
+    const s = this.spots; if (!s || !this.aimed || this.moved || this.fitK > 44) return; const ps = s.ids.map(i => this.spotAt(s, i)), xs = ps.map(p => p.x), ys = ps.map(p => p.y), x0 = Math.min(...xs) - 1.1, x1 = Math.max(...xs) + 1.1, y0 = Math.min(...ys) - 1.1, y1 = Math.max(...ys) + 1.2, aw = this.w - this.pad.l - this.pad.r, ah = this.h - this.pad.t - this.pad.b, k = Math.min(aw / (x1 - x0), ah / ((y1 - y0) * EL), this.fitK * (this.early ? 1.25 : 1.6));
     if (this.tight && !this.wide) { if (this.eye) return; this.goal = this.frameAt({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, this.baseK = this.fitK); return; } if (k < this.fitK * 1.12) return; this.baseK = k;
     this.goal = { k, x: this.pad.l + aw / 2 - (x0 + x1) / 2 * k, y: this.pad.t + ah / 2 + (y0 + y1) / 2 * k * EL };
   }
@@ -373,7 +373,7 @@ export class Stage {
   play(q: News, me: number, arrive: () => void): Promise<void> {
     const now = performance.now(), full = spanOf(q), near3 = q.k === "isle" && !!this.close?.busy, wait3 = q.k === "settle" && !q.free && this.follow && this.deep3(), span = near3 ? 1700 + Math.round(3600 * .28) : full, seat = (p: number, r?: number) => (p === me && r !== undefined ? this.where("res" + r) : null) ?? this.where("seat" + p) ?? { x: this.w / 2, y: this.h - 40 }, bank = () => this.where("bank") ?? { x: this.w - 40, y: this.h * .4 }, many = (a: readonly number[]) => a.flatMap((n, r) => Array(n).fill(r) as number[]);
     const pass = (rs: (number | null)[], a: (r: number | null) => Pt, b: (r: number | null) => Pt, at = 0) => rs.forEach((r, i) => this.fly(r === null ? null : "card-" + ICON[r], a(r), b(r), now + at + i * 90, 680, 58));
-    let when = span * .7; const start = (q.k === "settle" || q.k === "ship") && q.free && this.early; this.cap = start ? 1.3 : q.by === me ? 2 : 1.6;
+    let when = span * .7; const start = (q.k === "settle" || q.k === "ship" || q.k === "road") && q.free && this.early; this.cap = start ? 1.22 : q.by === me ? 2 : 1.6;
     switch (q.k) {
       case "open": {
         this.close?.end();        this.eye = null; this.wide = true; this.fit(true); this.later(3250, () => { this.wide = false; this.fit(); }); this.fall = this.fall.map(() => 0); this.tok = this.tok.map(() => 0); this.piers = 0; const c = { ...this.goal }; this.cam = { k: c.k * 1.5, x: c.x, y: c.y + c.k }; const far = [...this.order].sort((a, b) => Math.hypot(this.pos[a].x, this.pos[a].y) - Math.hypot(this.pos[b].x, this.pos[b].y) || a - b), gap = 1700 / far.length;
