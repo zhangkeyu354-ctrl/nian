@@ -29,3 +29,14 @@ it("times out even without AbortController, allows immediate fresh retry, does n
   expect(await load()).toEqual([{...turn[0],credential:"next"}]);
   release(response()); expect(fake).toHaveBeenCalledTimes(2);
 });
+
+it("cancels an abandoned document request without carrying credentials into a fresh room hook", async () => {
+  let aborted=false;
+  const fake=vi.fn().mockImplementationOnce((_url:string,init:RequestInit)=>new Promise<Response>((_resolve,reject)=>{
+    init.signal?.addEventListener("abort",()=>{aborted=true;reject(new DOMException("abandoned","AbortError"));},{once:true});
+  })).mockImplementation(async()=>response([{...turn[0],credential:"new-room"}]));
+  const old=createIceFetcher(fake), next=createIceFetcher(fake);
+  const pending=old();old.cancel();expect(await pending).toBeNull();expect(aborted).toBe(true);
+  expect(await next()).toEqual([{...turn[0],credential:"new-room"}]);
+  expect(fake).toHaveBeenCalledTimes(2);
+});

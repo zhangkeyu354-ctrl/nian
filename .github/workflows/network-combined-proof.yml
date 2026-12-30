@@ -134,7 +134,9 @@ jobs:
               archive="caddy_${version}_linux_amd64.tar.gz"
               curl -fsSLO "https://github.com/caddyserver/caddy/releases/download/v${version}/$archive"
               curl -fsSLO "https://github.com/caddyserver/caddy/releases/download/v${version}/caddy_${version}_checksums.txt"
-              grep -F "$archive" "caddy_${version}_checksums.txt" | sha256sum -c -
+              expected=$(grep -F "$archive" "caddy_${version}_checksums.txt" | grep -Eo "[0-9a-fA-F]{64}")
+              test "$(printf "%s" "$expected" | wc -c)" -eq 64
+              printf "%s  %s\n" "$expected" "$archive" | sha256sum -c -
               tar xzf "$archive" caddy
               ./caddy version
             )
