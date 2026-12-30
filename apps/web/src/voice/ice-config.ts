@@ -4,7 +4,9 @@
 export function createIceFetcher(fetcher: typeof fetch = (...args) => fetch(...args), timeoutMs = 3500) {
   let pending: Promise<RTCIceServer[] | null> | null = null;
   let cancelPending: (()=>void) | null = null;
+  let suspended = false;
   const load = () => {
+    if (suspended) return Promise.resolve(null);
     if (pending) return pending;
     pending = (async () => {
       const controller = typeof AbortController === "function" ? new AbortController() : undefined;
@@ -26,5 +28,9 @@ export function createIceFetcher(fetcher: typeof fetch = (...args) => fetch(...a
     })().finally(() => { pending = null; cancelPending = null; });
     return pending;
   };
-  return Object.assign(load, { cancel: () => cancelPending?.() });
+  return Object.assign(load, {
+    cancel: () => cancelPending?.(),
+    suspend: () => { suspended = true; cancelPending?.(); },
+    resume: () => { suspended = false; },
+  });
 }

@@ -39,7 +39,11 @@ export function usePartyVoice(socket: Socket | null, code: string, token: string
   const identity = useRef<{ code: string; token: string; members: Member[]; tokenMemberId?: string; modeVersion?: number }>({ code, token, members }); identity.current = { ...identity.current, code, token, members, modeVersion };
   const fetchIce = useMemo(() => createIceFetcher(), [code, token, modeVersion]);
   // The document is leaving: stop credential lookup before WebKit tears down its fetch context.
-  useEffect(() => { const stop = () => fetchIce.cancel(); window.addEventListener("pagehide", stop); return () => { window.removeEventListener("pagehide", stop); stop(); }; }, [fetchIce]);
+  useEffect(() => {
+    const hide = () => fetchIce.suspend(), show = () => fetchIce.resume();
+    window.addEventListener("pagehide", hide); window.addEventListener("pageshow", show);
+    return () => { window.removeEventListener("pagehide", hide); window.removeEventListener("pageshow", show); fetchIce.cancel(); };
+  }, [fetchIce]);
   const ice = useRef<RTCIceServer[]>([{ urls: "stun:stun.cloudflare.com:3478" }]);
   // 重试用完仍连不上的成员：只影响两人之间，和其他人的通话照常
   const [unreachable, setUnreachable] = useState<Record<string, boolean>>({});

@@ -30,11 +30,11 @@ try{
       })()`;
       await ctx.addInitScript(micProbe);
       const p=await ctx.newPage(), req:string[]=[], errors:string[]=[];
-      let stage='hall';
+      let stage='hall'; const iceSuccess=new Map<Page,number>();
       const trace=(page:Page,label:string)=>{
         page.on('request',r=>{if(r.url().includes('/api/voice/ice'))console.log('ICE request',kind,label,stage,r.url());});
         page.on('requestfailed',r=>{if(r.url().includes('/api/voice/ice'))console.log('ICE failed',kind,label,stage,r.failure()?.errorText);});
-        page.on('response',r=>{if(r.url().includes('/api/voice/ice'))console.log('ICE response',kind,label,stage,r.status());});
+        page.on('response',r=>{if(r.url().includes('/api/voice/ice')){console.log('ICE response',kind,label,stage,r.status());if(r.status()===200)iceSuccess.set(page,(iceSuccess.get(page)??0)+1);}});
         page.on('pageerror',e=>console.log('PAGEERROR',kind,label,stage,page.url(),e.message,e.stack));
       };trace(p,'host');
       p.on("request",r=>req.push(new URL(r.url()).pathname));p.on("pageerror",e=>errors.push(e.message));
@@ -128,9 +128,23 @@ try{
       const joinButton=guest.getByRole("button",{name:"闭麦加入（只听）",exact:true});
       await joinButton.or(guest.locator(".party-lobby")).waitFor();if(await joinButton.isVisible())await joinButton.click();
       await guest.locator(".party-lobby").waitFor();
+      const guestBeforeReload=iceSuccess.get(guest)??0;
       stage="guest-reload";await guest.reload();await guest.locator(".party-lobby").waitFor();
       assert.equal(new URL(guest.url()).searchParams.get("party"),code);assert.equal(await guest.evaluate(()=>(window as unknown as {__micCalls:number}).__micCalls),0);
+      const hostBeforeReload=iceSuccess.get(p)??0;
       stage="host-reload";await p.reload();await p.locator(".party-lobby").waitFor();assert.equal(new URL(p.url()).searchParams.get("party"),code);
+      stage="explicit-listen-only-rejoin";
+      for(const [page,before] of [[p,hostBeforeReload],[guest,guestBeforeReload]] as const){
+        await page.locator(".party-voice-trigger").click();
+        const panel=page.locator(".party-voice-sheet");
+        const receive=panel.getByRole("button",{name:"闭麦加入（只听）",exact:true});
+        if(await receive.isVisible())await receive.click();
+        await panel.locator(".party-voice-head").getByText("已连接",{exact:true}).waitFor();
+        assert((iceSuccess.get(page)??0)>before,"fresh document must successfully fetch ICE when rejoining voice");
+        assert.equal(await page.evaluate(()=>(window as unknown as {__micCalls:number}).__micCalls),0,"rejoin must not request microphone");
+        await page.locator(".party-voice-backdrop").click({position:{x:5,y:5}});
+      }
+      console.log("PASS",kind,"fresh page ICE 200 + explicit listen-only voice rejoin both devices");
       await guest.screenshot({path:join(out,kind+"-844x390-voice-room.png")});
       stage="host-leave-to-game";await p.goto(base+"/?game=rr");await p.getByTestId("rr-create").waitFor();
       stage="host-enter-text";await p.goto(base+"/?party=new&choose=1");await p.getByRole("button",{name:"创建文字房",exact:true}).click();await p.locator(".party-lobby").waitFor();
