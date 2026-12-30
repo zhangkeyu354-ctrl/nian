@@ -42,7 +42,11 @@ export const CKSAY = "城市能一级级发展，骑士要守住从海上来的�
 /** 三条发展线升到第三级得到的本领 */
 export const PERK = ["掷骰后什么都没拿到，就从银行任选 1 张资源", "所有商品都能 2 张换 1 张", "可以把骑士升到最强的无敌骑士"] as const;
 export const GATE = ["绿", "黄", "蓝"] as const;
-export const pack = (a: readonly number[]) => a.flatMap((n, r) => n ? [`${n} ${RES[r]}`] : []).join("、");
+export const pack = (a: readonly number[]) => a.flatMap((n, r) => n ? [r === 5 && a.length === 6 ? `${n} 枚金币` : `${n} ${RES[r]}`] : []).join("、");
+/** 探险家与海盗：船上装的东西、任务和它们的 1 分标记 */
+export const CARGO = { settler: "拓荒者", crew: "船员", fish: "鱼", spice: "香料" } as const;
+export const QUEST = { lair: "海盗巢穴", fish: "为卡坦捕鱼", spice: "为卡坦运香料" } as const;
+export const LEAD = { lair: "海盗克星", fish: "最佳渔夫", spice: "最佳香料商" } as const;
 /** 每个剧本一句话，再加几条和基础版不一样的地方 */
 export const STORY: Record<MapId, { blurb: string; more: string[] }> = {
   base: { blurb: "最经典的一座岛，第一次玩就选它", more: [] },
@@ -55,6 +59,11 @@ export const STORY: Record<MapId, { blurb: string; more: string[] }> = {
   SF7: { blurb: "把船改成战船，打下海盗占着的堡垒", more: ["不用强盗。掷骰时海盗船队先走，步数是两颗骰子里小的那颗，停在谁的房子旁边就打谁。战船比点数多，任选 1 张资源；比点数少，丢 1 张，每座城市再多丢 1 张。", "骑士牌把一条船改成战船。这一局没有最长的贸易路线，也没有骑士最多的奖励。", "远航的线不能分叉，要先经过自己颜色的登陆点，再到自己颜色的堡垒。航线接到堡垒后，每次结束回合自动攻打：战船比骰子多就拿掉一个巢穴，一样多丢 1 条船，更少丢 2 条。", "拿掉 3 个巢穴，堡垒就变成你的村庄。打下堡垒，并且有 10 分才算赢。"] },
   SF8: { blurb: "抢一座奇观来盖，先盖满 4 级就赢", more: ["每座奇观有自己的条件，满足了才能选，一人只能盖一座。之后每付一次材料盖一级，一回合可以盖好几级。", "先盖满 4 级的人赢；或者有 10 分，而且级数比所有人都高。", "有叉的路口开局不能落脚。这一局没有海盗船。登上小岛盖第一座村庄额外得 1 分。"] },
   SF9: { blurb: "海和岛全部随机，港口由大家轮流摆", more: ["开局先轮流把港口放到岸边，港口之间至少隔一条边。", "在开局没住过的岛上盖下第一座村庄时，额外得 1 分。"] },
+  EP1: { blurb: "带着拓荒者出海，先找到新大陆", more: ["这一盒每回合分三段：掷骰、行动、开船。行动时交易和建造；点「开船」以后每条船能走 4 步，付 1 羊毛再多走 2 步。", "没有城市，靠海的村庄可以升成港湾村，算 2 分，还能存放拓荒者。新船放在港湾村旁边。", "船一头碰到盖着的地就翻开它，领 1 张那里的资源；没有资源的地给 2 枚金币。翻开后这条船这回合就停下。", "船带着拓荒者，靠岸就能盖村庄，船和拓荒者一起留下。", "掷骰后什么都没领到，拿 1 枚金币。3 张相同的资源换 1 张别的或 1 枚金币；2 枚金币买 1 张资源，一回合两次。", "没有强盗、发展牌、港口和最长道路。先到 8 分的人赢。"] },
+  EP2: { blurb: "金矿岛上有海盗，凑齐三名船员打下来", more: ["开局先放港湾村，再放村庄，最后放一条路和一条带着拓荒者的船。每人有 2 枚金币。", "金矿岛有海盗巢穴。船员花 1 羊毛 1 矿石。巢穴上站满 3 名船员，这回合结束时就打下来：出过人的都得 2 枚金币、任务前进一格；再各掷一颗骰子加上自己的人数，最高的人多前进一格，收回 1 名船员。", "打下来以后金矿会露出数字，旁边每座房子产 2 枚金币。", "掷出 7 的人把自己的海盗船放到海上，抢那里的一条船。别人的船经过要交 1 枚金币。停在旁边、还没动过的船可以掷骰赶它，掷出 6 就赶走。", "先到 12 分的人赢。"] },
+  EP3: { blurb: "打海盗、捕鱼群，把鱼送到议会岛", more: ["鱼群上印着 1 到 6 的点数。每回合开船时可以掷一颗骰子，掷中哪个鱼群的点数，那里就来一网鱼。", "空船停到鱼群旁边装鱼，运到议会岛的船锚旁卸下，捕鱼任务前进一格。", "也有金矿岛的海盗巢穴。每条任务走得最远的人多 1 分，打平时先到的人留着。先到 15 分的人赢。"] },
+  EP4: { blurb: "和香料村落交朋友，把香料运回来", more: ["发现香料村落，就放上和人数一样多的香料。船员上岸住下，换 1 袋香料；每人每个村落只能换一次，船员要一直留在那里。", "把香料运到议会岛的船锚旁，每袋让香料任务前进一格。", "住下以后还学会一种本领：每条船多走 1 步；赶海盗更容易；每回合用 1 张资源换 1 枚金币。", "也有捕鱼任务。先到 15 分的人赢。"] },
+  EP5: { blurb: "打海盗、捕鱼、运香料，三条任务一起来", more: ["前面几个剧本的规则全都用上：金矿岛的巢穴、鱼群、香料村落，三条任务都能得分。", "每条任务走得最远的人多 1 分。先到 17 分的人赢。"] },
   TB1: { blurb: "岸边和湖边能捕鱼，攒够鱼换好处", more: ["房子盖在渔场或者湖边，掷出那里的数字就摸鱼：村庄摸 1 片，城市摸 2 片，每片上有 1 到 3 条鱼。湖上有四个数字：2、3、11、12，它自己不出资源。", "自己的回合里，花 2 条鱼把强盗赶出岛，3 条抽别人 1 张资源，4 条从银行任选 1 张，5 条免费铺一段路，7 条拿一张发展牌。多付的不找零。手里最多留 7 片。", "鱼里混着一只旧靴子。拿着它的人要多得 1 分才算赢，自己的回合里可以把它送给分数不比自己低的人。"] },
   TB2: { blurb: "沿河住下、架桥，换来金币和名声", more: ["在河边的地旁铺一段路或者盖一座村庄，得 1 枚金币。河口的边上不能铺路，只能架桥：付 1 木材 2 砖块，得 3 枚金币，桥也算一段路。每人最多 3 座桥。", "金币最多的人是「最富有的人」，多 1 分；几个人一样多就谁都不算。金币最少的每个人都是「穷人」，少 2 分。", "自己的回合里，2 枚金币换 1 张任选的资源，一回合最多两次；和银行换东西时，也可以换成 1 枚金币。沼泽不出资源，强盗从沼泽出发。"] },
   TB3: { blurb: "从绿洲牵出骆驼队，经过谁家谁得利", more: ["谁在自己的回合里盖了村庄或者升了城市，回合结束时大家就投票，决定下一头骆驼往哪走。用羊毛和小麦投，1 张算 1 票，票多的人说了算。没人投，就由盖房子的人决定。", "三支商队从绿洲的三个角出发，一头接一头往前走，走过的边不能再走。", "房子夹在两头骆驼中间，多算 1 分。路和骆驼在同一条边上，算最长的路时那一段当成 2 段。"] },
@@ -62,6 +71,12 @@ export const STORY: Record<MapId, { blurb: string; more: string[] }> = {
   TB5: { blurb: "赶着马车运货，在城堡、采石场、玻璃坊之间赚金币", more: ["第二座房子那里放上你的马车。每次回合结束时赶一趟：4 点移动力，走有路的边花 1 点，没路花 2 点，走别人的路还要给他 1 枚金币，有蛮族拦着再多花 2 点。付 1 小麦能多走 2 点。", "马车到了货场就停下装货。城堡要大理石和玻璃，采石场要工具，玻璃坊要沙子。送到了就得 1 分和金币，再装上新的货。", "付资源能升级马车：走得更远，一趟赚得更多，还能赶走挡路的蛮族。升到顶级多 1 分。", "这一局没有强盗。掷出 7 或者用骑士时，把一个蛮族挪到别的边上；挪到别人的路上，就从他那里抽 1 张。2 枚金币可以换 1 张资源。"] },
 };
 /** 换了剧本，有些牌的用法不一样 */
+/** 商人与蛮族的三样小变化：名字、大厅里的一句话、怎么玩里的说明 */
+export const VARY = {
+  harbor: ["卡坦港口", "港口边的房子多，再得 2 分", "房子盖在港口边，村庄算 1 点、城市算 2 点。先到 3 点的人得 2 分，别人比他多就换给别人。这样分更好拿，所以获胜要多 1 分。"],
+  robin: ["好心强盗", "不欺负 2 分以下的人", "强盗不能站到只有 2 分以下的人旁边，也不能偷他们。没有别的地方可去时，强盗回到沙漠。"],
+  cards: ["事件牌", "翻牌代替掷骰子", "不掷骰子，翻一张事件牌：上面写着这回合的数字，有的还带一件事，比如地震、瘟疫、丰收之年。翻到「新年」就把牌重新洗一遍，所以每种数字出现几次更平均。"],
+} as const;
 export const devText = (k: Dev, map: MapId = "base") => k === "knight" && map === "SF7" ? { ...DEV.knight, text: "把离家最近的一条船改成战船。", use: "改成战船" } : k === "knight" && map === "TB5" ? { ...DEV.knight, text: "把一个蛮族挪到别的边上。挪到别人的路上，就从他那里抽一张资源。这一局没有「骑士最多」的奖励。", use: "派出骑士" } : k === "knight" && map.startsWith("SF") ? { ...DEV.knight, text: map === "SF8" ? DEV.knight.text : "把强盗赶到别的地上，或者把海盗开到别的海上，再从旁边的一家偷一张资源。最先出满 3 个骑士的人得 2 分。" } : k === "roads" && map.startsWith("SF") ? { ...DEV.roads, text: "免费铺 2 段路，或者造 2 条船，各来一个也行。", use: "免费铺路造船" } : DEV[k];
 /** 一条动静说成一句话 */
 export function line(q: News, v: View, who: (i: number) => string): string {
@@ -71,7 +86,7 @@ export function line(q: News, v: View, who: (i: number) => string): string {
     case "gain": { const by = new Map<number, number[]>(); for (const x of q.list) { const a = by.get(x.p) ?? [0, 0, 0, 0, 0, 0, 0, 0]; a[x.r] += x.n; by.set(x.p, a); } const s = [...by].map(([p, a]) => `${who(p)}得 ${pack(a)}`).join("；"); return (s || "这次没人有收获") + (q.short?.length ? `。${q.short.map(r => RES[r]).join("、")}不够分` : ""); }
     case "road": return `${w}铺了一段路`; case "settle": return `${w}盖了一座${q.city ? "城市" : "村庄"}`; case "city": return `${w}把村庄升成了城市`; case "buy": return q.card ? `你买到「${DEV[q.card].name}」` : `${w}买了一张发展牌`;
     case "dev": return q.card === "plenty" ? `${w}用「丰收年」拿了${q.r!.map(r => RES[r]).join("和")}` : q.card === "mono" ? `${w}用「垄断」收走 ${q.take!.reduce((a, b) => a + b, 0)} 张${RES[q.r![0]]}` : `${w}用了「${DEV[q.card].name}」`;
-    case "discard": return `${w}弃掉 ${pack(q.cs)}`; case "robber": return `${w}把强盗放到${LAND[v.board.hexes[q.h].t]}${v.board.hexes[q.h].n || ""}`; case "steal": return `${w}偷了${who(q.to)} 1 张${q.r === undefined ? "资源" : RES[q.r]}`;
+    case "discard": return `${w}弃掉 ${pack(q.cs)}`; case "robber": return q.h < 0 ? "强盗离开了岛" : `${w}把强盗放到${LAND[v.board.hexes[q.h].t]}${v.board.hexes[q.h].n || ""}`; case "steal": return `${w}偷了${who(q.to)} 1 张${q.r === undefined ? "资源" : RES[q.r]}`;
     case "bank": return `${w}用 ${pack(q.give)}换到 ${pack(q.get)}`; case "trade": return `${w}拿 ${pack(q.give)}，和${who(q.to)}换到 ${pack(q.get)}`; case "offer": return `${w}想用 ${pack(q.give)}换 ${pack(q.want)}`;
     case "longest": return q.n ? `${w}有了最长的${v.sv ? "贸易路线" : "路"}，${q.n} 段` : `最长的${v.sv ? "贸易路线" : "路"}断了，暂时没人算`; case "army": return `${w}的骑士最多，有 ${q.n} 个`; case "win": return `${w}赢了`;
     case "ship": return `${w}造了一条船`; case "sail": return `${w}把一条船开到了别处`; case "reveal": return `${w}揭开迷雾，是${LAND[q.t]}${q.n || ""}${q.r === undefined ? "" : `，得 1 ${RES[q.r]}`}`; case "pick": return `${w}从金矿挑了 ${pack(q.cs)}`;
@@ -96,6 +111,10 @@ export function line(q: News, v: View, who: (i: number) => string): string {
     case "flee": return q.to === null ? `${who(q.p)}的骑士没地方去，回到了手边` : `${who(q.p)}的骑士退到了别处`; case "chase": return `${w}的骑士赶走了${q.what === "robber" ? "强盗" : "海盗"}`; case "toss": return `${who(q.p)}弃掉了 ${q.n} 张进步牌`; case "prog": return `${w}用了「${PROGS[q.card]}」`;
     case "gift": return `${who(q.p)}用引水渠拿了 1 ${RES[q.r]}`; case "give": return `${who(q.p)}给了${who(q.to)} ${q.cs ? pack(q.cs) : `${q.n} 张牌`}`; case "half": return `${who(q.p)}弃掉 ${pack(q.cs)}`; case "swap": return q.get === null ? `${who(q.p)}没有商品，${RES[q.r]}还给${w}` : `${w}用 1 ${RES[q.r]}和${who(q.p)}换到 1 ${RES[q.get]}`;
     case "spied": return q.got ? `${w}从${who(q.p)}那里拿走了${q.card ? `「${PROGS[q.card]}」` : "一张进步牌"}` : `${w}看了${who(q.p)}的进步牌，没有拿`; case "betray": return `${who(q.p)}的一名${RANK[q.lv]}叛变了`; case "defect": return `${w}白得一名${RANK[q.lv]}`;
+    case "quay": return q.free ? `${w}放下了港湾村` : `${w}把村庄升成了港湾村`; case "launch": return `${w}造了一条船${q.scrap !== undefined ? "，撤回一条旧船" : ""}`; case "hire": return `${w}招了一名${CARGO[q.what]}`; case "voyage": return `${w}的船开了 ${q.path.length - 1} 步${q.toll ? "，给海盗交了 1 枚金币" : ""}`; case "wool": return `${w}用 1 羊毛让船多走 2 步`;
+    case "find": return `${w}发现了${LAND[q.t]}${q.t === "I" ? ` ${q.n} 点` : q.n ? `（${q.n}）` : ""}，得到 ${q.r !== undefined ? `1 ${RES[q.r]}` : "2 枚金币"}`; case "shift": return `${w}在港湾村装卸货物`; case "land2": return q.skill ? `${w}的船员在香料村落住下${q.sack ? "，换到 1 袋香料" : ""}` : `${w}派 ${q.n} 名船员登上海盗巢穴`; case "embark": return `${w}接回 ${q.n} 名船员`;
+    case "found": return `${w}的拓荒者上岸盖了村庄`; case "cast": return q.h === null ? `${w}找鱼掷出 ${q.d}，没有鱼来` : `${w}找鱼掷出 ${q.d}，来了一网鱼`; case "haul": return `${w}把鱼装上了船`; case "council": return `${w}把${q.what === "fish" ? "一网鱼" : `${q.n} 袋香料`}送到了议会岛`; case "hunt": return q.ok ? `${w}掷出 ${q.d}，赶走了海盗船` : `${w}掷出 ${q.d}，没赶走海盗船`;
+    case "corsair": return `${w}放出了海盗船${q.fish ? "，那里的鱼吓跑了" : ""}`; case "rob": return `${w}抢了${who(q.to)} ${q.gold ? "1 枚金币" : q.r !== undefined ? `1 ${RES[q.r]}` : "1 张牌"}`; case "income": { const g = new Map<number, number>(); for (const x of q.list) g.set(x.p, (g.get(x.p) ?? 0) + x.n); return [...g].map(([p, n]) => `${who(p)}得 ${n} 枚金币`).join("，"); } case "conquer": return `海盗巢穴打下来了，${who(q.hero)}立了头功`; case "lead": return `${w}成了${LEAD[q.q]}，多 1 分`; case "quick": return `${w}用 1 ${RES[q.give]}换到 1 枚金币`;
   }
 }
 /** 等别人回话时说他们在忙什么 */

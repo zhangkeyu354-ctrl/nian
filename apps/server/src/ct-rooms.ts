@@ -4,8 +4,8 @@ import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { apply, score, setup, viewFor, waiting, type Move, type State } from "../../../packages/catan/src/engine.ts";
 import { answer, safe, think } from "../../../packages/catan/src/bot.ts";
-import { CK_MAPS, MAP_IDS } from "../../../packages/catan/src/sea.ts";
-import { MAX, MIN, CT_EVENTS, PHRASES, spanOf, type Line, type CtAction, type CtSnapshot, type Pace, type Settings } from "../../../packages/catan/src/protocol.ts";
+import { canVary, CK_MAPS, least, MAP_IDS, most } from "../../../packages/catan/src/sea.ts";
+import { MAX, CT_EVENTS, PHRASES, spanOf, type Line, type CtAction, type CtSnapshot, type Pace, type Settings } from "../../../packages/catan/src/protocol.ts";
 import { afterEmpty } from "./empty-table.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
@@ -17,7 +17,7 @@ export const CT_BOT_MS = 1200;
 /** 断线满这么久、且还有真人在桌上，才由电脑代打；回来就停。 */
 export const CT_OFFLINE_MS = 45_000;
 /** 每一步给多少秒，到点替他走最稳的一步 */
-export const CT_LIMIT = { setup: 75, roll: 30, discard: 45, robber: 45, steal: 30, main: 120, pair: 75, gold: 45, port: 45, ask: 40, mate: 45, ride: 75, cart: 75 } as const;
+export const CT_LIMIT = { setup: 75, roll: 30, discard: 45, robber: 45, steal: 30, main: 120, pair: 75, gold: 45, port: 45, ask: 40, mate: 45, ride: 75, cart: 75, sail: 120, pirate: 45 } as const;
 /** 自己回合里每动一下，至少还剩这么多秒 */
 const CT_MORE = 40_000;
 /** 电脑喊价后等真人回话多久 */
@@ -99,6 +99,7 @@ export class CtRoom {
     if (raw.ck !== undefined) { if (typeof raw.ck !== "boolean") fail("没有这个选项"); next.ck = raw.ck; }
     // 城市与骑士只和基础图、新岸线、穿越沙漠合玩
     if (next.ck && !CK_MAPS.includes(next.map ?? "base")) { if (raw.ck) fail("这个剧本不能加城市与骑士"); next.ck = false; }
+    for (const k of ["robin", "harbor", "cards"] as const) { if (raw[k] !== undefined) { if (typeof raw[k] !== "boolean") fail("没有这个选项"); next[k] = raw[k]; } if (next[k] && !canVary(k, next.map ?? "base", next.ck)) { if (raw[k]) fail("这个剧本不能加这个变化"); next[k] = false; } }
     this.transact(() => { f.settings = next; });
   }
   command(id: string, action: CtAction, party: boolean) {
@@ -109,8 +110,8 @@ export class CtRoom {
     const lead = isHost || over && !this.live(f.players.find(p => p.id === hostId)), n = f.players.length;
     switch (action.type) {
       case "START": {
-        if (!lead || !lobby && (!over || party)) fail("仅房主可以开局"); if (n < MIN) fail(`至少要 ${MIN} 个人，可以加电脑`); if (f.players.some(p => !this.live(p)) && lobby) fail("请等所有玩家进入房间再开局");
-        this.transact(() => { const { random, goal, map, ck } = f.settings; f.state = setup(n, { random, goal, ...(map && map !== "base" ? { map } : {}), ...(ck ? { ck } : {}) }, randomInt); f.match++; f.chat = []; this.shown = 0; this.ready = 0; }); return;
+        if (!lead || !lobby && (!over || party)) fail("仅房主可以开局"); const min = least(f.settings.map ?? "base", f.settings.ck); if (n < min) fail(`至少要 ${min} 个人，可以加电脑`); const cap = most(f.settings.map ?? "base"); if (n > cap) fail(`这个剧本最多 ${cap} 个人`); if (f.players.some(p => !this.live(p)) && lobby) fail("请等所有玩家进入房间再开局");
+        this.transact(() => { const { random, goal, map, ck, robin, harbor, cards } = f.settings; f.state = setup(n, { random, goal, ...(map && map !== "base" ? { map } : {}), ...(ck ? { ck } : {}), ...(robin ? { robin } : {}), ...(harbor ? { harbor } : {}), ...(cards ? { cards } : {}) }, randomInt); f.match++; f.chat = []; this.shown = 0; this.ready = 0; }); return;
       }
       case "LOBBY": if (party) fail("请回到房间开始下一局"); if (!lead || !over) fail("等房主决定下一步"); this.transact(() => { f.state = null; }); return;
       case "SETTINGS": if (!isHost || !lobby) fail("仅房主可以调整"); this.setting(action.settings); return;

@@ -1,13 +1,14 @@
 /** 卡坦岛的地图：六边形、顶点、边。坐标照官方图录：x 每半格一步，y 是行；尖角朝上。 */
 /** S 海、G 金矿、X 还没揭开的迷雾，这三样只有航海家才有 */
+/** 探险家与海盗：I 鱼群、C 卡坦议会、N 香料村落 */
 /** 商人与蛮族：L 湖、B 沼泽、O 绿洲、K 城堡、Q 采石场、Z 玻璃坊 */
-export type Terrain = "W" | "H" | "P" | "F" | "M" | "D" | "S" | "G" | "X" | "L" | "B" | "O" | "K" | "Q" | "Z";
+export type Terrain = "W" | "H" | "P" | "F" | "M" | "D" | "S" | "G" | "X" | "L" | "B" | "O" | "K" | "Q" | "Z" | "I" | "C" | "N";
 /** 资源编号：0 木材 1 砖块 2 羊毛 3 小麦 4 矿石 */
 /** 城市与骑士多三种商品：5 纸 6 布 7 钱币 */
 export type Res = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export const RES = ["木材", "砖块", "羊毛", "小麦", "矿石", "纸", "布", "钱币"] as const;
-export const YIELD: Record<Terrain, Res | null> = { W: 0, H: 1, P: 2, F: 3, M: 4, D: null, S: null, G: null, X: null, L: null, B: null, O: null, K: null, Q: null, Z: null };
-export const LAND: Record<Terrain, string> = { W: "森林", H: "丘陵", P: "牧场", F: "麦田", M: "山地", D: "沙漠", S: "海", G: "金矿", X: "迷雾", L: "湖泊", B: "沼泽", O: "绿洲", K: "城堡", Q: "采石场", Z: "玻璃坊" };
+export const YIELD: Record<Terrain, Res | null> = { W: 0, H: 1, P: 2, F: 3, M: 4, D: null, S: null, G: null, X: null, L: null, B: null, O: null, K: null, Q: null, Z: null, I: null, C: null, N: null };
+export const LAND: Record<Terrain, string> = { W: "森林", H: "丘陵", P: "牧场", F: "麦田", M: "山地", D: "沙漠", S: "海", G: "金矿", X: "迷雾", L: "湖泊", B: "沼泽", O: "绿洲", K: "城堡", Q: "采石场", Z: "玻璃坊", I: "鱼群", C: "卡坦议会", N: "香料村落" };
 export interface Hex { x: number; y: number; t: Terrain; n: number; /** 河流图上和 12 同一格的 2 */ n2?: number; /** 湖的几个数字 */ ns?: number[]; /** 货场：从中间广场通往哪几个角、哪几条外边被堵住 */ sp?: number[]; bar?: number[] }
 /** t 是专港换哪种资源，-1 是什么都能三换一。d 是朝海的方向：0 东，逆时针每 60 度加一 */
 export interface Port { e: number; t: Res | -1; d: number }

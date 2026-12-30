@@ -2,6 +2,7 @@ import { other, pips, YIELD, type Res } from "./board.ts";
 import { knightPlay, knightReply, knightWants } from "./knight-bot.ts";
 import { knightAt } from "./knights.ts";
 import { foeMove, tbPhase, tbPlay, tbReply, tbWants } from "./tb-bot.ts";
+import { epDeal, epPhase, epWants } from "./ep-bot.ts";
 import { barred } from "./tb.ts";
 import { SCENE, WONDER, type Wonder } from "./sea.ts";
 import { levelOf, looseShips, portSpots, shipSpots, thiefSpots, track, wonderList, wonderOk, apply, builtAt, citySpots, COST, has, left, longest, open, rate, roadSpots, score, settleSpots, sum, T, zero, type Five, type Move, type Rng, type State } from "./engine.ts";
@@ -44,7 +45,7 @@ const reach = (s: State, p: number, e: number) => { const t = T(s), a = t.verts[
 type Want = { cost: Five; move: Move; w: number };
 /** 现在想做的事，按想要的程度排 */
 function wants(s: State, p: number, r: Rng): Want[] {
-  const out: Want[] = [], L = left(s, p), sets = settleSpots(s, p), pl = plan(s, p), pts = score(s, p), near = pts >= s.opts.goal - 2;
+  if (s.ep) return epWants(s, p, plan); const out: Want[] = [], L = left(s, p), sets = settleSpots(s, p), pl = plan(s, p), pts = score(s, p), near = pts >= s.opts.goal - 2;
   if (sets.length) { const v = sets.reduce((a, b) => spot(s, p, b) > spot(s, p, a) ? b : a); out.push({ cost: COST.settle, move: { type: "SETTLE", v }, w: 10 }); }
   const cs = citySpots(s, p); if (cs.length) { const t = T(s), y = (v: number) => sum(t.verts[v].hs.map(h => pips(s.board.hexes[h].n))), v = cs.reduce((a, b) => y(b) > y(a) ? b : a); out.push({ cost: COST.city, move: { type: "CITY", v }, w: 9 + y(v) * .12 }); }
   if (s.sv) {
@@ -94,6 +95,7 @@ export function think(s: State, p: number, r: Rng): Move | null {
   if (s.phase === "gold") return s.sv!.gold[p] ? { type: "PICK", cs: gold(s, p, r) } : null;
   if (s.phase === "ask") return s.tb?.asks.length ? tbReply(s, p, r) : knightReply(s, p, r);
   if (p !== (s.pair ?? s.turn)) return null;
+  if (s.ep && ["setup", "pirate", "steal", "sail"].includes(s.phase)) return epPhase(s, p, r);
   if (s.phase === "port") { const es = portSpots(s, p), t = T(s), k = (s.sv!.quay.length ? s.sv!.quay.at(-1) : s.sv!.held.find(q => q.p === p)?.t) ?? -1, val = (e: number) => { let n = r(100) / 50; for (const h of t.edges[e].hs) { const x = s.board.hexes[h], q = YIELD[x.t]; if (q !== null) n += pips(x.n) * (q === k ? .1 : .3); } return n; }; return { type: "PORT", e: es.reduce((a, b) => val(b) > val(a) ? b : a) }; }
   if (s.phase === "setup") { if (s.last === null) { const v = settleSpots(s, p); return { type: "SETTLE", v: v.reduce((a, b) => spot(s, p, b) > spot(s, p, a) ? b : a) }; } const t = T(s), es = roadSpots(s, p), sail = s.sv ? shipSpots(s, p) : [], out = s.sv ? sail.filter(e => { const id = s.sv!.sea.id, v = t.verts[other(t.edges[e], s.last!)]; return id === "SF3" || id === "SF5" || id === "SF6" || (id === "SF1" || id === "SF2") && v.hs.length && r(3) > 0; }) : []; if (sail.length && (!es.length || out.length && r(4) > 0)) return { type: "SHIP", e: (out.length ? out : sail)[r((out.length || sail.length))] }; const val = (e: number) => { const v = other(t.edges[e], s.last!); return Math.max(0, ...t.verts[v].vs.filter(x => x !== s.last && !builtAt(s, x) && !t.verts[x].vs.some(q => builtAt(s, q))).map(x => spot(s, p, x))) + r(10) / 20; }; return { type: "ROAD", e: es.reduce((a, b) => val(b) > val(a) ? b : a) }; }
   if (s.phase === "mate" || s.phase === "ride" || s.phase === "cart") return tbPhase(s, p, r);
@@ -107,6 +109,7 @@ export function think(s: State, p: number, r: Rng): Move | null {
     const o = s.offer, yes = o.ans.findIndex((a, i) => i !== p && a === "yes" && has(s.players[i].res, o.want)); if (yes >= 0) return { type: "DEAL", id: o.id, p: yes };
     const alt = o.ans.findIndex((a, i) => i !== p && !!a && typeof a === "object" && has(me.res, a.give) && has(s.players[i].res, a.want) && worth(s, p, a.want, a.give) > .3); if (alt >= 0) return { type: "DEAL", id: o.id, p: alt }; return { type: "CANCEL" };
   }
+  if (s.ep) { const m = epDeal(s, p, ws); if (m) return m; }
   for (const w of ws) if (has(me.res, w.cost)) { const top = ws[0]; if (w === top || w.w > 7 || has(spare(me.res, w.cost), lack(me.res, top.cost)) && !w.cost.some((n, i) => n && top.cost[i] && me.res[i] - n < Math.min(me.res[i], top.cost[i] ?? 0)) || sum(me.res) > 7) return w.move; }
   for (const w of ws.slice(0, 2)) { // 和银行换到正好够
     const miss = lack(me.res, w.cost), extra = spare(me.res, w.cost), n = sum(miss); if (!n) continue; const ways = (me.res.map((_, i) => i) as Res[]).map(i => Math.floor(extra[i] / rate(s, p, i))); if (sum(ways) < n) continue; const give = ways.findIndex(k => k > 0) as Res, get = miss.findIndex((k, i) => k && s.bank[i] > 0) as Res; if (get >= 0) return { type: "BANK", give, get };
@@ -129,5 +132,5 @@ export function answer(s: State, p: number): Move | null {
   const lead = open(s, o.by), mine = open(s, p), guard = lead >= s.opts.goal - 2 ? 9 : Math.max(0, lead - mine) * .35; return { type: "ANSWER", id: o.id, yes: worth(s, p, o.give, o.want) > .5 + guard };
 }
 /** 到点了替他走最稳的一步 */
-export function safe(s: State, p: number, r: Rng): Move | null { if (s.phase === "main" && !s.free) return s.offer ? { type: "CANCEL" } : { type: "END" }; if (s.phase === "roll" && !s.free) return { type: "ROLL" }; return think(s, p, r); }
+export function safe(s: State, p: number, r: Rng): Move | null { if (s.phase === "sail") return { type: "END" }; if (s.phase === "main" && !s.free) return s.offer ? { type: "CANCEL" } : { type: "END" }; if (s.phase === "roll" && !s.free) return { type: "ROLL" }; return think(s, p, r); }
 export { apply };

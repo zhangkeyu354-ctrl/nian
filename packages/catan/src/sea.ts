@@ -1,15 +1,24 @@
 import { ANG, CORNERS, DIRS, MAPS, shuffle, spiral, topo, YIELD, type Board, type Hex, type Port, type Terrain } from "./board.ts";
 import { SEA_MAPS } from "./sea-maps.ts";
 /** 航海家：八个剧本和「新世界」的开局摆放。规则出处见 docs/catan/规则核对表.md。 */
-export type MapId = "base" | "SF1" | "SF2" | "SF3" | "SF4" | "SF5" | "SF6" | "SF7" | "SF8" | "SF9" | "TB1" | "TB2" | "TB3" | "TB4" | "TB5";
+export type MapId = "base" | "SF1" | "SF2" | "SF3" | "SF4" | "SF5" | "SF6" | "SF7" | "SF8" | "SF9" | "TB1" | "TB2" | "TB3" | "TB4" | "TB5" | "EP1" | "EP2" | "EP3" | "EP4" | "EP5";
 export const SCENE: Record<MapId, { name: string; goal: number; /** 每登上一座新岛加几分 */ isle: number; /** 官方规则书有没有写变化摆法 */ vary: boolean }> = {
   base: { name: "卡坦岛", goal: 10, isle: 0, vary: true },
   SF1: { name: "驶向新海岸", goal: 14, isle: 2, vary: true }, SF2: { name: "四座岛屿", goal: 13, isle: 2, vary: true }, SF3: { name: "迷雾群岛", goal: 12, isle: 0, vary: true }, SF4: { name: "穿越沙漠", goal: 14, isle: 2, vary: true },
   SF5: { name: "被遗忘的部落", goal: 13, isle: 0, vary: true }, SF6: { name: "卡坦的布匹", goal: 14, isle: 0, vary: true }, SF7: { name: "海盗群岛", goal: 10, isle: 0, vary: false }, SF8: { name: "卡坦奇观", goal: 10, isle: 1, vary: true }, SF9: { name: "新世界", goal: 12, isle: 1, vary: true },
   TB1: { name: "卡坦渔夫", goal: 10, isle: 0, vary: true }, TB2: { name: "卡坦河流", goal: 10, isle: 0, vary: true }, TB3: { name: "商队", goal: 12, isle: 0, vary: true }, TB4: { name: "蛮族来袭", goal: 12, isle: 0, vary: true }, TB5: { name: "商人与蛮族", goal: 13, isle: 0, vary: true },
+  EP1: { name: "陆地在望", goal: 8, isle: 0, vary: false }, EP2: { name: "海盗巢穴", goal: 12, isle: 0, vary: true }, EP3: { name: "为卡坦捕鱼", goal: 15, isle: 0, vary: true }, EP4: { name: "为卡坦运香料", goal: 15, isle: 0, vary: true }, EP5: { name: "探险家与海盗", goal: 17, isle: 0, vary: true },
 };
 export const MAP_IDS = Object.keys(SCENE) as MapId[];
 /** 官方说明里能和城市与骑士合玩的图 */
+/** 商人与蛮族的三样小变化能不能用在这张图上：规则书只写了港口能和城市与骑士合玩；商人与蛮族没有强盗，用不上好心强盗 */
+export const canVary = (k: "robin" | "harbor" | "cards", map: MapId, ck = false) => !map.startsWith("SF") && !map.startsWith("EP") && (k === "harbor" || !ck && (k === "cards" || map !== "TB5"));
+/** 最少几个人：航海家和城市与骑士没有两人玩法 */
+export const least = (map: MapId, ck = false) => ck || map.startsWith("SF") ? 3 : 2;
+/** 最多几个人：「陆地在望」没有 5–6 人的图 */
+export const most = (map: MapId) => map === "EP1" ? 4 : 6;
+/** 先到几分赢 */
+export const goalOf = (o: { map?: MapId; goal: number; ck?: boolean; harbor?: boolean }) => { const m = o.map ?? "base", g = m === "base" ? o.ck ? 13 : o.goal : SCENE[m].goal + (o.ck ? 2 : 0); return g + (o.harbor ? 1 : 0); };
 export const CK_MAPS: readonly MapId[] = ["base", "SF1", "SF4"];
 type Rng = (n: number) => number;
 /** 一张图开局后不变的东西 */
@@ -26,7 +35,7 @@ export interface Sea {
 }
 export type Chip = { k: "vp" } | { k: "dev" } | { k: "port"; t: Port["t"] };
 export interface SeaSetup { board: Board; sea: Sea; pirate: number | null; chips: Record<number, Chip>; fog: { t: Terrain[]; n: number[] }; quay: Port["t"][] }
-export const isLand = (t: Terrain) => t !== "S" && t !== "X";
+export const isLand = (t: Terrain) => t !== "S" && t !== "X" && t !== "I" && t !== "C";
 const STEP = [[2, 0], [1, -1], [-1, -1], [-2, 0], [-1, 1], [1, 1]];
 export const nextTo = (hexes: Hex[], i: number) => STEP.flatMap(([dx, dy]) => { const k = hexes.findIndex(h => h.x === hexes[i].x + dx && h.y === hexes[i].y + dy); return k < 0 ? [] : [k]; });
 /** 陆地连成一片的分一组，大的在前 */

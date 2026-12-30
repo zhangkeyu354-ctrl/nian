@@ -6,6 +6,7 @@ import { WONDER, type Chip, type Sea } from "../../../../packages/catan/src/sea.
 import { cue as sound } from "./sfx.ts";
 import { Water } from "./water.ts";
 import type { Close, Scene3, Site } from "./close.ts";
+import { ashoreFolk, band3, chips3, dots, FOLK3, folkNames, folkPieces, isFolk, onLand, onSea, playFolk, tileOf, wharf3, type Folk, type FolkNews } from "./folk.ts";
 /** 岛的舞台。地块、棋子是渲染好的图，从远到近一张张叠；镜头能拖能缩放；所有演出都在这里。 */
 export const COLORS = ["red", "blue", "orange", "white", "green", "purple"] as const;
 export const TINT = ["#c22a1e", "#2468c4", "#e87a12", "#efe6d2", "#2f8f3f", "#7f45b8"];
@@ -13,13 +14,14 @@ const EL = .788, UP = .6157, S3 = Math.sqrt(3) / 2, TOP = .13, V = "?v=3", BASE 
 /** 每张图画的是多大一块（地面单位）、中心抬高多少，和出图脚本对得上 */
 const BOX = { tile: [2, 2.2, .3], settlement: [.8, .86, .2], city: [1.12, 1.24, .36], coast: [2.9, 2.5, 0], sign: [.76, .8, .34], road: [.92, .82, .03], robber: [.76, .84, .22], token: [.7, .62, 0], pier: [2, 2, 0], sail: [1, 1, .56], icon: [.6, .6, .1],
   ship: [.98, 1.06, .28], pirate: [1.30, 1.42, .36], village: [.76, .80, .16], fort: [.80, .92, .22], beach: [.60, .72, .18], mark: [.42, .42, .20], lair: [.56, .46, .03],
+  fishery: [1.24, 1.06, .05], token2: [.64, .60, .06], load: [.60, .60, .14], camel: [.84, 1.0, .26], rider: [.70, .90, .30], cart: [1.02, .86, .16], bridge: [1.04, 1.0, .07], rubble: [.70, .58, .05],
   knight: [.76, .92, .26], knight3: [.86, 1.02, .30], wall: [1.24, 1.12, .12], metro: [1.16, 1.66, .50], merchant: [.76, .92, .22], raider: [1.30, 1.44, .36], barb: [.62, .84, .24] } as const;
-type Kind = keyof typeof BOX;
+export type Kind = keyof typeof BOX;
 /** 棋子在图上再放大多少 */
 const BIG = { settlement: 1.2, city: 1.14 } as const, METRO = 1.10, MAN = 1.16, WALL = 1.10;
-const KIND = { W: "forest", H: "hills", P: "pasture", F: "fields", M: "mountain", D: "desert", G: "gold", X: "fog", S: "", L: "lake", B: "swamp", O: "oasis", K: "castle", Q: "quarry", Z: "glass" } as const, LOOKS: Record<string, number> = { desert: 1, gold: 2, fog: 2, lake: 2, swamp: 1, oasis: 1, castle: 1, quarry: 1, glass: 1 };
+const KIND = { W: "forest", H: "hills", P: "pasture", F: "fields", M: "mountain", D: "desert", G: "gold", X: "fog", S: "", L: "lake", B: "swamp", O: "oasis", K: "castle", Q: "quarry", Z: "glass", I: "shoal", C: "council", N: "spice" } as const, LOOKS: Record<string, number> = { desert: 1, gold: 2, fog: 2, lake: 2, swamp: 1, oasis: 1, castle: 1, quarry: 1, glass: 1 };
 export const ICON = ["wood", "brick", "wool", "wheat", "ore", "good-paper", "good-cloth", "good-coin"], ICON5 = ICON.slice(0, 5), DECK = ["sci", "tra", "pol"] as const;
-const cache = new Map<string, HTMLImageElement>();
+export const cache = new Map<string, HTMLImageElement>();
 export const url = (k: string) => BASE + k + ".webp" + V;
 function names() { const out = Object.values(KIND).filter(k => ["forest", "hills", "pasture", "fields", "mountain", "desert"].includes(k)).flatMap(k => (k === "desert" ? [0] : [0, 1, 2]).map(i => k + "-" + i)); for (const c of COLORS) out.push("settlement-" + c, "city-" + c, "road0-" + c, "road1-" + c, "road2-" + c); for (let k = 0; k < 6; k++) out.push(`coast${k}-0`, `coast${k}-1`, "sign-" + k); return [...out, "frame", "shell", "scaf-a", "scaf-b", ...ICON5, ...ICON5.map(k => "card-" + k), ...ICON5.map(k => "art-" + k), "dev-back", "dev-knight", "dev-roads", "dev-plenty", "dev-mono", "dev-vp", "robber", "sails", "boat0", "boat1", "diea", "dieb", ...[2, 3, 4, 5, 6, 8, 9, 10, 11, 12].map(n => "token-" + n), ...[0, 1, 2, 3, 4, 5].map(k => "pier" + k)]; }
 /** 航海家才用的图 */
@@ -29,65 +31,66 @@ function ckNames() { const out = ["merchant", "raider", "barb0", "barb1", "barb2
 const asked = new Map<string, Promise<void>>();
 const fetchPic = (k: string) => { let p = asked.get(k); if (!p) { p = new Promise<void>(ok => { const m = new Image(); m.decoding = "async"; m.onload = () => { cache.set(k, m); void (m.decode?.() ?? Promise.resolve()).then(() => ok(), () => ok()); }; m.onerror = () => { asked.delete(k); ok(); }; m.src = url(k); }); asked.set(k, p); } return p; };
 /** 开局前把图下载好；on 报进度。航海家的图只在玩航海家时才下 */
-export function load(on?: (n: number) => void, sea = false, ck = false) { const all = [...names(), ...(sea ? seaNames() : []), ...(ck ? ckNames() : [])]; let done = 0; return Promise.all(all.map(k => fetchPic(k).then(() => on?.(++done / all.length)))).then(() => {}); }
-const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const out = (t: number) => 1 - (1 - t) ** 3, inOut = (t: number) => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2, back = (t: number) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
+export function load(on?: (n: number) => void, sea = false, ck = false, tb: string | null = null) { const all = [...names(), ...(sea ? seaNames() : []), ...(ck ? ckNames() : []), ...(tb ? folkNames(tb) : [])]; let done = 0; return Promise.all(all.map(k => fetchPic(k).then(() => on?.(++done / all.length)))).then(() => {}); }
+export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+export const out = (t: number) => 1 - (1 - t) ** 3, inOut = (t: number) => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2, back = (t: number) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
 /** 落地弹两下 */
-const bounce = (t: number) => { const n = 7.5625, d = 2.75; return t < 1 / d ? n * t * t : t < 2 / d ? n * (t -= 1.5 / d) * t + .75 : t < 2.5 / d ? n * (t -= 2.25 / d) * t + .9375 : n * (t -= 2.625 / d) * t + .984375; };
+export const bounce = (t: number) => { const n = 7.5625, d = 2.75; return t < 1 / d ? n * t * t : t < 2 / d ? n * (t -= 1.5 / d) * t + .75 : t < 2.5 / d ? n * (t -= 2.25 / d) * t + .9375 : n * (t -= 2.625 / d) * t + .984375; };
 /** wet 是能放船的那些边：和铺路混在一起选的时候，靠它分得清 */
 /** vert、edge 是通用的点路口、点边：pic 是选中后先摆上去看看的棋子，没有 pic 就只圈出来。ons 是同时选中的好几个 */
 export interface Spots { kind: "road" | "settle" | "city" | "hex" | "ship" | "loose" | "port" | "vert" | "edge"; pic?: { name: string; kind: Kind; s: number }; ons?: number[]; /** 这些只圈出来，不摆棋子 */ ring?: number[]; /** 能点的地也圈出来 */ rim?: boolean; ids: number[]; on: number | null; seat: number; wet?: number[]; dry?: number[]; port?: Port["t"] }
 export interface Voy { ships: Record<number, number>; war: number[]; pirate: number | null; chips: Record<number, Chip>; stock: number[]; lairs: number[] }
 /** 城市与骑士在图上的东西 */
 export interface Keep { knights: Pick<Knight, "v" | "by" | "lv" | "on">[]; walls: number[]; metro: ({ p: number; v: number } | null)[]; merchant: { h: number; by: number } | null; level: number[][]; barb: number; raids: number; cards: number[]; medal: number[]; vp: Prog[][] }
-export interface Shown { ck?: Keep; roads: Record<number, number>; builds: Build[]; robber: number; board?: Board; sea?: Voy }
+export interface Shown { ck?: Keep; roads: Record<number, number>; builds: Build[]; robber: number; board?: Board; sea?: Voy; tb?: Folk }
 type Anim = { from: number; dur: number; top?: boolean; draw?: (g: CanvasRenderingContext2D, u: number, ms: number) => void; end?: () => void };
 type Bit = { x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; c: string; at: number; life: number; g: number; grow?: number; spin?: number; paper?: boolean };
-type Pt = { x: number; y: number };
+export type Pt = { x: number; y: number };
 
 type Cue = Parameters<typeof sound>[0];
 
 export class Stage {
-  private water: Water; private g: CanvasRenderingContext2D; private f: CanvasRenderingContext2D; private raf = 0; private last = 0; private t0 = performance.now(); private w = 0; private h = 0; private dpr = 1;
-  private T!: Topo; private pos: Pt[] = []; private order: number[] = []; private look: number[] = [];
-  private cam = { x: 0, y: 0, k: 40 }; private goal = { x: 0, y: 0, k: 40 }; private fitK = 40; private moved = false;
-  private pad = { t: 0, r: 0, b: 0, l: 0 }; private anims: Anim[] = []; private bits: Bit[] = [];
+  water: Water; g: CanvasRenderingContext2D; f: CanvasRenderingContext2D; raf = 0; last = 0; t0 = performance.now(); w = 0; h = 0; dpr = 1;
+  T!: Topo; pos: Pt[] = []; order: number[] = []; look: number[] = [];
+  cam = { x: 0, y: 0, k: 40 }; goal = { x: 0, y: 0, k: 40 }; fitK = 40; moved = false;
+  pad = { t: 0, r: 0, b: 0, l: 0 }; anims: Anim[] = []; bits: Bit[] = [];
   /** 每块地离水面多高（开局落下、出产时跳一下）、亮多少 */
-  private lift: number[] = []; private glow: number[] = []; private fall: number[] = []; private tok: number[] = []; private piers = 1;
-  private robber = { x: 0, y: 0, z: 0, s: 1 }; private seen: Shown = { roads: {}, builds: [], robber: 0 }; private pop = new Map<string, { at: number; dur: number }>(); private sites = new Map<number, { at: number; dur: number; city: boolean; metro?: number }>(); private film: { t: number; x: number; y: number; k: number }[] | null = null; private done: (() => void) | null = null; private mute = false; private dim = 0; private shore: { h: number; k: number; v: number }[] = []; private shake = 0; private lit: { e: number[]; at: number; c: string } | null = null;
-  private spots: Spots | null = null; private scaled = new Map<string, HTMLCanvasElement>(); private scaleAt = 0; private mid2: Pt = { x: 0, y: 0 }; private dice: { d: [number, number]; ev?: number; at: number; dur: number; from: Pt } | null = null;
-  private down = new Map<number, Pt>(); private start: { cam: Stage["cam"]; mid: Pt; gap: number; at: number } | null = null; private dead = false;
-  private gulls = [0, 1, 2].map(i => ({ s: i * 2.1, r: 4.6 + i * 1.1, v: .09 + i * .02, h: 1.8 + i * .4 }));
+  lift: number[] = []; glow: number[] = []; fall: number[] = []; tok: number[] = []; piers = 1;
+  robber = { x: 0, y: 0, z: 0, s: 1 }; seen: Shown = { roads: {}, builds: [], robber: 0 }; pop = new Map<string, { at: number; dur: number }>(); sites = new Map<number, { at: number; dur: number; city: boolean; metro?: number }>(); film: { t: number; x: number; y: number; k: number }[] | null = null; done: (() => void) | null = null; mute = false; dim = 0; shore: { h: number; k: number; v: number }[] = []; shake = 0; lit: { e: number[]; at: number; c: string } | null = null;
+  spots: Spots | null = null; scaled = new Map<string, HTMLCanvasElement>(); scaleAt = 0; mid2: Pt = { x: 0, y: 0 }; dice: { d: [number, number]; ev?: number; at: number; dur: number; from: Pt } | null = null;
+  down = new Map<number, Pt>(); start: { cam: Stage["cam"]; mid: Pt; gap: number; at: number } | null = null; dead = false;
+  gulls = [0, 1, 2].map(i => ({ s: i * 2.1, r: 4.6 + i * 1.1, v: .09 + i * .02, h: 1.8 + i * .4 }));
   /** 当背景用：不出声、不接手势 */
   quiet = false;
   onPick?: (id: number) => void; onHex?: (h: number, at: Pt) => void;
   /** 某个座位、某种资源在屏幕上的位置，由外面告诉（飞过去要用） */
   where: (k: string) => Pt | null = () => null;
-  constructor(readonly host: HTMLElement, waterCanvas: HTMLCanvasElement, private canvas: HTMLCanvasElement, private fx: HTMLCanvasElement) {
+  constructor(readonly host: HTMLElement, waterCanvas: HTMLCanvasElement, readonly canvas: HTMLCanvasElement, readonly fx: HTMLCanvasElement) {
     this.water = new Water(waterCanvas); this.g = canvas.getContext("2d")!; this.f = fx.getContext("2d")!; this.resize();
     canvas.addEventListener("pointerdown", this.press); canvas.addEventListener("pointermove", this.drag); canvas.addEventListener("pointerup", this.release); canvas.addEventListener("pointercancel", this.release); canvas.addEventListener("wheel", this.wheel, { passive: false }); this.raf = requestAnimationFrame(this.frame);
   }
   // ---------- 近景 3D ----------
-  private close: Close | null = null; private asked = false; private veil = false;
+  close: Close | null = null; asked = false; veil = false;
   /** 有空时把近景要的模型下好、编好。机器太老、省流量、不要动画的，就一直用平面画法 */
   async prep() {
     const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }; if (this.asked || this.quiet || this.calm || this.dead || typeof DecompressionStream === "undefined" || n.connection?.saveData || (n.deviceMemory ?? 8) < 3 || (n.hardwareConcurrency ?? 8) < 4) return; this.asked = true; if (Stage.flat()) { this.asked = false; return; }
     try { const m = await import("./close.ts"); if (this.dead || !m.able()) return; const c = new m.Close(this.canvas.parentElement!), s = this.scene3(); await c.setLand(s, k => cache.get(k) ?? null); await c.warm(s); if (this.dead) c.free(); else this.close = c; } catch (e) { console.warn("近景没准备好，用平面画法", e); }
   }
-  private deep3() { return !!this.close?.ready && (!this.sea || this.close.naval) && !this.moved && !this.quiet && !Stage.flat(); }
-  private film3(kind: "city" | "settle" | "robber" | "win" | "raid" | "wonder" | "triumph" | "metro" | "siege", q: Site, now: number, span: number, hold = 0) { this.close!.start(kind, this.scene3(), q, this.cam, () => this.goal, this.pad, now, span, hold, this.last1); this.veil = true; }
+  deep3() { return !!this.close?.ready && (!this.sea || this.close.naval) && !this.moved && !this.quiet && !Stage.flat(); }
+  film3(kind: "city" | "settle" | "robber" | "win" | "raid" | "wonder" | "triumph" | "metro" | "siege", q: Site, now: number, span: number, hold = 0) { this.close!.start(kind, this.scene3(), q, this.cam, () => this.goal, this.pad, now, span, hold, this.last1); this.veil = true; }
   /** 这一条后面紧跟着获胜 */ last1 = false;
   /** 收尾的夜景停在结算牌后面，关掉才回到地图 */
   unveil() { this.close?.release(); }
   /** 玩家自己关了立体镜头，或者这台机器带不动 */
   static flat(set?: boolean) { try { if (set !== undefined) localStorage.setItem("ct-flat", set ? "1" : "0"); return localStorage.getItem("ct-flat") === "1"; } catch { return false; } }
-  private scene3(): Scene3 {
-    const dry = this.dry.slice(0, 48), hx = new Float32Array(144); dry.map(h => this.pos[h]).forEach((p, i) => { hx[i * 3] = p.x; hx[i * 3 + 1] = p.y; hx[i * 3 + 2] = 1; }); const TALL = { W: .5, H: .55, P: .2, F: .35, M: .8, D: .25, G: .5, S: 0, X: .4, L: .1, B: .2, O: .35, K: .8, Q: .4, Z: .5 }, w = this.seen.sea, S = this.sea, own = new Set(this.seen.builds.map(b => b.v)), cards: Scene3["cards"] = [], card = (art: string, kind: keyof typeof BOX, p: Pt, z: number, s = 1) => { const [bw, bh, up] = BOX[kind]; cards.push({ art, x: p.x, y: p.y, z: z + up * s * UP, w: bw * s, h: bh * s }); };
+  scene3(): Scene3 {
+    const dry = this.dry.slice(0, 48), hx = new Float32Array(144); dry.map(h => this.pos[h]).forEach((p, i) => { hx[i * 3] = p.x; hx[i * 3 + 1] = p.y; hx[i * 3 + 2] = 1; }); const TALL = { W: .5, H: .55, P: .2, F: .35, M: .8, D: .25, G: .5, S: 0, X: .4, L: .1, B: .2, O: .35, K: .8, Q: .4, Z: .5, I: .05, C: .4, N: .45 }, w = this.seen.sea, S = this.sea, own = new Set(this.seen.builds.map(b => b.v)), cards: Scene3["cards"] = [], card = (art: string, kind: keyof typeof BOX, p: Pt, z: number, s = 1) => { const [bw, bh, up] = BOX[kind]; cards.push({ art, x: p.x, y: p.y, z: z + up * s * UP, w: bw * s, h: bh * s }); };
     if (w && S) { for (const [e, x] of Object.entries(w.chips)) { const q = this.ashore(+e, .36); if (x.k === "vp") card("mark-vp", "mark", q, .05, 1.25); else if (x.k === "port") card("sign-" + (x.t < 0 ? 5 : x.t), "sign", q, .05, .92); else cards.push({ art: "dev-back", x: q.x, y: q.y, z: .28, w: .36, h: .49 }); } S.towns.forEach(o => card("village", "village", this.vert(o.v), TOP, 1.02)); S.beach.forEach((v, p) => { if (!own.has(v)) card("beach-" + COLORS[p], "beach", this.vert(v), TOP, .92); }); for (const [n, vs] of [["wall", S.wall], ["bridge", S.bridge], ["light", S.light]] as const) for (const v of vs) if (!own.has(v)) card("mark-" + n, "mark", this.vert(v), TOP - .04); }
-    return { tiles: this.board.hexes.map((h, i) => ({ h, i })).filter(q => q.h.t !== "S").map(({ h, i }) => ({ name: `tile-${KIND[h.t]}-${this.look[i]}`, ...this.pos[i], tall: h.t === "F" && this.look[i] === 0 ? .6 : TALL[h.t] })), coasts: this.shore.map(c => ({ name: `coast-${c.k}-${c.v}`, ...this.pos[c.h] })), tokens: this.board.hexes.flatMap((h, i) => h.n ? [{ n: h.n, ...this.pos[i] }] : []), piers: this.board.ports.map(q => ({ ...this.edge(q.e), d: q.d, t: q.t })), hx, count: dry.length, naval: !!S, cards, forts: w && S ? S.forts.flatMap((v, p) => w.lairs[p] ? [{ v, ...this.vert(v), c: COLORS[p], left: w.lairs[p] }] : []) : [], extra: S?.forts.length ? ["fort", "lair", "war-0", "war-1", "war-2"] : S?.wall.length ? Object.keys(WONDER).map(k => "wonder-" + k) : this.seen.ck ? ["wall", "metro-0", "metro-1", "metro-2", "merchant", "raider", "barb-0", "barb-1", "barb-2", ...[1, 2, 3].flatMap(k => [`knight-${k}a`, `knight-${k}b`])] : [], keep: this.seen.ck ? { knights: this.seen.ck.knights.map(k => ({ ...this.vert(k.v), c: COLORS[k.by], lv: k.lv, on: k.on })), walls: this.seen.ck.walls.flatMap(v => { const b = this.seen.builds.find(b => b.v === v); return b ? [{ ...this.vert(v), c: COLORS[b.by] }] : []; }), merchant: this.seen.ck.merchant ? { x: this.pos[this.seen.ck.merchant.h].x + .43, y: this.pos[this.seen.ck.merchant.h].y + .08 } : null } : null, ships: w ? Object.entries(w.ships).map(([e, p]) => ({ e: +e, war: w.war.includes(+e), k: this.turnOf(+e), ...this.ashore(+e, .17), c: COLORS[p] })) : [], pirate: this.corsair && w ? { ...this.corsair, k: this.corsairName === "pirate2" ? 2 : 1 } : null,
-      roads: Object.entries(this.seen.roads).map(([e, by]) => ({ ...this.edge(+e), a: [Math.PI / 2, Math.PI / 6, -Math.PI / 6][this.turnOf(+e)], c: COLORS[by] })), builds: this.seen.builds.map(b => ({ v: b.v, ...this.vert(b.v), c: COLORS[b.by], city: b.city, metro: b.city ? this.seen.ck?.metro.findIndex(m => m?.v === b.v) ?? -1 : -1 })), robber: this.seen.robber < 0 ? { x: 0, y: 99 } : { x: this.robber.x, y: this.robber.y } };
+    if (this.seen.tb) wharf3(this).forEach(q => card("fishery", "fishery", q, 0, 1.06));
+    return { tiles: this.board.hexes.map((h, i) => ({ h, i })).filter(q => q.h.t !== "S").map(({ h, i }) => ({ name: `tile-${tileOf(this, i) ?? KIND[h.t] + "-" + this.look[i]}`, ...this.pos[i], tall: h.t === "F" && this.look[i] === 0 ? .6 : TALL[h.t] })), coasts: this.shore.map(c => ({ name: `coast-${c.k}-${c.v}`, ...this.pos[c.h] })), tokens: this.board.hexes.flatMap((h, i) => h.n ? [{ n: h.n, ...this.pos[i] }] : []).concat(this.seen.tb ? chips3(this) : []), piers: this.board.ports.map(q => ({ ...this.edge(q.e), d: q.d, t: q.t })), hx, count: dry.length, naval: !!S, cards, forts: w && S ? S.forts.flatMap((v, p) => w.lairs[p] ? [{ v, ...this.vert(v), c: COLORS[p], left: w.lairs[p] }] : []) : [], extra: S?.forts.length ? ["fort", "lair", "war-0", "war-1", "war-2"] : S?.wall.length ? Object.keys(WONDER).map(k => "wonder-" + k) : this.seen.ck ? ["wall", "metro-0", "metro-1", "metro-2", "merchant", "raider", "barb-0", "barb-1", "barb-2", ...[1, 2, 3].flatMap(k => [`knight-${k}a`, `knight-${k}b`])] : this.seen.tb ? FOLK3 : [], band: this.seen.tb ? band3(this) : [], keep: this.seen.ck ? { knights: this.seen.ck.knights.map(k => ({ ...this.vert(k.v), c: COLORS[k.by], lv: k.lv, on: k.on })), walls: this.seen.ck.walls.flatMap(v => { const b = this.seen.builds.find(b => b.v === v); return b ? [{ ...this.vert(v), c: COLORS[b.by] }] : []; }), merchant: this.seen.ck.merchant ? { x: this.pos[this.seen.ck.merchant.h].x + .43, y: this.pos[this.seen.ck.merchant.h].y + .08 } : null } : null, ships: w ? Object.entries(w.ships).map(([e, p]) => ({ e: +e, war: w.war.includes(+e), k: this.turnOf(+e), ...this.ashore(+e, .17), c: COLORS[p] })) : [], pirate: this.corsair && w ? { ...this.corsair, k: this.corsairName === "pirate2" ? 2 : 1 } : null,
+      roads: Object.entries(this.seen.roads).filter(([e]) => !this.seen.tb?.spans.includes(+e)).map(([e, by]) => ({ ...this.edge(+e), a: [Math.PI / 2, Math.PI / 6, -Math.PI / 6][this.turnOf(+e)], c: COLORS[by] })), builds: this.seen.builds.map(b => ({ v: b.v, ...this.vert(b.v), c: COLORS[b.by], city: b.city, metro: b.city ? this.seen.ck?.metro.findIndex(m => m?.v === b.v) ?? -1 : -1 })), robber: this.seen.robber < 0 ? { x: 0, y: 99 } : { x: this.robber.x, y: this.robber.y } };
   }
-  private cue(k: Cue) { if (!this.quiet && !this.mute) sound(k); }
+  cue(k: Cue) { if (!this.quiet && !this.mute) sound(k); }
   free() { this.dead = true; this.close?.free(); cancelAnimationFrame(this.raf); this.water.free(); for (const c of this.scaled.values()) c.width = 0; }
   // ---------- 摆好 ----------
   setBoard(b: Board, sea: Sea | null = null) {
@@ -95,28 +98,28 @@ export class Stage {
     const seen: Record<string, number> = {}; this.look = b.hexes.map(h => { const k = KIND[h.t], n = seen[k] = (seen[k] ?? -1) + 1; return n % (LOOKS[k] ?? 3); }); this.lift = b.hexes.map(() => 0); this.glow = b.hexes.map(() => 0); this.fall = b.hexes.map(() => 1); this.tok = b.hexes.map(() => 1); this.piers = 1; this.coastline(); this.corsair = this.berth(this.seen.sea?.pirate ?? null); this.fit(true); this.atRobber(this.seen.robber);
   }
   /** 哪些格子要画、哪里有沙滩。揭开迷雾后要重算 */
-  private coastline() {
+  coastline() {
     const land = this.pos.flatMap((p, i) => ["S", "X"].includes(this.board.hexes[i].t) ? [] : [{ ...p, h: i }]); this.dry = land.map(p => p.h); this.order = this.board.hexes.flatMap((h, i) => h.t === "S" ? [] : [i]).sort((a, c) => this.pos[c].y - this.pos[a].y || this.pos[a].x - this.pos[c].x);
     this.shore = land.flatMap(p => [0, 1, 2, 3, 4, 5].filter(k => { const a = k * Math.PI / 3, x = p.x + Math.cos(a) * S3 * 2, y = p.y + Math.sin(a) * S3 * 2; return !land.some(q => Math.hypot(q.x - x, q.y - y) < .2); }).map(k => ({ h: p.h, k, v: (p.h + k) % 2 })));
   }
   /** 服务器的地图变了（揭开迷雾、放了港口），画面跟上 */
-  private sync(b: Board) {
+  sync(b: Board) {
     let hit = false; b.hexes.forEach((h, i) => { const o = this.board.hexes[i]; if (o.t === h.t && o.n === h.n) return; hit = true; o.t = h.t; o.n = h.n; const k = KIND[h.t]; this.look[i] = i % (LOOKS[k] ?? 3); }); if (hit) this.coastline(); if (b.ports.length !== this.board.ports.length) { this.board.ports = [...b.ports]; hit = true; } if (hit && this.close) void this.close.setLand(this.scene3(), k => cache.get(k) ?? null).catch(() => {});
   }
-  private sea: Sea | null = null; private dry: number[] = []; private corsair: Pt | null = null; private fogOut = new Map<number, number>(); private hidden = new Set<number>(); private sailing = false;
+  sea: Sea | null = null; dry: number[] = []; corsair: Pt | null = null; fogOut = new Map<number, number>(); hidden = new Set<number>(); sailing = false;
   /** 开局摆村庄时，把不能落脚的叉也标出来 */
   early = false;
   /** 海盗船停在哪：海格正中，或者岛群外面的海框上 */
-  private berth(h: number | null): Pt | null { if (h === null) return null; if (h >= 0) return this.pos[h] ?? null; if (!this.sea?.dock) return null; const d = this.sea.dock, X = d.x * S3 - this.mid.x, ys = this.pos.map(p => p.y), up = d.y < 0, y = up ? Math.max(...ys) + 1.42 : Math.min(...ys) - 1.34, xs = this.pos.map(p => p.x), lo = Math.min(...xs), hi = Math.max(...xs), c = clamp(X, lo + .3, hi - .3); for (let i = 0; i < 40; i++) for (const s of [1, -1]) { const x = c + s * i * .2; if (x > lo && x < hi && !this.dry.some(h => Math.hypot(this.pos[h].x - x, this.pos[h].y - y) < 1.62)) return { x, y }; } return { x: c, y }; }
+  berth(h: number | null): Pt | null { if (h === null) return null; if (h >= 0) return this.pos[h] ?? null; if (!this.sea?.dock) return null; const d = this.sea.dock, X = d.x * S3 - this.mid.x, ys = this.pos.map(p => p.y), up = d.y < 0, y = up ? Math.max(...ys) + 1.42 : Math.min(...ys) - 1.34, xs = this.pos.map(p => p.x), lo = Math.min(...xs), hi = Math.max(...xs), c = clamp(X, lo + .3, hi - .3); for (let i = 0; i < 40; i++) for (const s of [1, -1]) { const x = c + s * i * .2; if (x > lo && x < hi && !this.dry.some(h => Math.hypot(this.pos[h].x - x, this.pos[h].y - y) < 1.62)) return { x, y }; } return { x: c, y }; }
   /** 边的中点往海里让一点：船和标记停在水上，不压着沙滩 */
   ashore(e: number, d: number): Pt { const m = this.edge(e), hs = this.T.edges[e].hs, wet = (h: number) => this.board.hexes[h].t === "S", land = hs.filter(h => !wet(h)); if (land.length !== 1) return m; const c = this.pos[land[0]], n = Math.hypot(m.x - c.x, m.y - c.y); return { x: m.x + (m.x - c.x) / n * d, y: m.y + (m.y - c.y) / n * d }; }
-  private board!: Board; private mid: Pt = { x: 0, y: 0 };
+  board!: Board; mid: Pt = { x: 0, y: 0 };
   setShown(s: Shown) { const moved = s.robber !== this.seen.robber; this.seen = s; if (s.board && this.board && s.board !== this.synced) { this.synced = s.board; this.sync(s.board); } if (!this.sailing) this.corsair = this.berth(s.sea?.pirate ?? null); if (moved && !this.hop) this.atRobber(s.robber); }
-  private synced: Board | null = null;
+  synced: Board | null = null;
   setSpots(s: Spots | null) { this.spots = s; const key = s && s.kind !== "hex" && s.ids.length ? s.kind + s.ids.join() : ""; if (key === this.aimed) return; const was = this.aimed; this.aimed = key; if (this.moved) return; if (key) this.aim(); else if (was) this.fit(); }
-  private aimed = "";
+  aimed = "";
   /** 岛太大、格子太小的时候，凑近能选的那几处，手指好点 */
-  private aim() {
+  aim() {
     const s = this.spots; if (!s || !this.aimed || this.moved || this.fitK > 44) return; const ps = s.ids.map(i => this.spotAt(s, i)), xs = ps.map(p => p.x), ys = ps.map(p => p.y), x0 = Math.min(...xs) - 1.1, x1 = Math.max(...xs) + 1.1, y0 = Math.min(...ys) - 1.1, y1 = Math.max(...ys) + 1.2, aw = this.w - this.pad.l - this.pad.r, ah = this.h - this.pad.t - this.pad.b, k = Math.min(aw / (x1 - x0), ah / ((y1 - y0) * EL), this.fitK * (this.early ? 1.25 : 1.6));
     if (this.tight && !this.wide) { if (this.eye) return; this.goal = this.frameAt({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, this.baseK = this.fitK); return; } if (k < this.fitK * 1.12) return; this.baseK = k;
     this.goal = { k, x: this.pad.l + aw / 2 - (x0 + x1) / 2 * k, y: this.pad.t + ah / 2 + (y0 + y1) / 2 * k * EL };
@@ -128,20 +131,20 @@ export class Stage {
     if (!this.pos.length) return; const ends = [...this.board.ports, ...Object.keys(this.seen.sea?.chips ?? {}).map(e => ({ e: +e, d: this.out(+e) }))].map(q => { const e = this.edge(q.e), a = q.d * Math.PI / 3; return { x: e.x + Math.cos(a) * .55, y: e.y + Math.sin(a) * .55 }; }), quay = this.sea?.dock ? this.berth(-1) : null; if (quay) ends.push(quay); const rim = this.sea ? this.order.map(i => this.pos[i]) : this.pos, xs = [...rim.flatMap(p => [p.x - S3, p.x + S3]), ...ends.flatMap(p => [p.x - .3, p.x + .3])], ys = [...rim.flatMap(p => [p.y - 1.1, p.y + 1.4]), ...ends.flatMap(p => [p.y - .4, p.y + .7])], b = this.box = { x0: Math.min(...xs) - .08, x1: Math.max(...xs) + .08, y0: Math.min(...ys) - .12, y1: Math.max(...ys) + .12 }, aw = this.w - this.pad.l - this.pad.r, ah = this.h - this.pad.t - this.pad.b, kx = aw / (b.x1 - b.x0), ky = ah / ((b.y1 - b.y0) * EL), all = Math.max(16, Math.min(kx, ky));
     this.wholeK = all; this.tight = all < (aw < 760 ? 37 : 30); const r = this.room(), wx = r.w / (b.x1 - b.x0), hy = r.h / ((b.y1 - b.y0) * EL); /* 小地图那一条空出来：竖屏整座岛上下都看得见，只往左右滑；横屏反过来 */ const near = Math.min(46, this.w > this.h ? wx : hy), some = Math.max(16, Math.min(wx, hy)); if (this.tight && near < all * 1.08) this.tight = false; const k = this.fitK = !this.tight ? all : this.wide ? some : near; this.goal = this.frameAt(this.eye ?? this.home(), k); this.baseK = k; this.moved = false; if (now) this.cam = { ...this.goal };
   }
-  private box = { x0: 0, x1: 1, y0: 0, y1: 1 }; private wholeK = 40; private baseK = 40; /** 玩家自己拖到了哪里 */ private eye: Pt | null = null;
+  box = { x0: 0, x1: 1, y0: 0, y1: 1 }; wholeK = 40; baseK = 40; /** 玩家自己拖到了哪里 */ eye: Pt | null = null;
   /** 这块屏幕平时只看得到岛的一部分 */
   tight = false; /** 正在看全图 */ wide = false;
   /** 平时看哪儿：自己的房子那一片 */
-  private home(): Pt { const own = this.seen.builds.filter(b => b.by === this.mine).map(b => this.vert(b.v)); return own.length ? { x: own.reduce((n, p) => n + p.x, 0) / own.length, y: own.reduce((n, p) => n + p.y, 0) / own.length } : { x: (this.box.x0 + this.box.x1) / 2, y: (this.box.y0 + this.box.y1) / 2 }; }
+  home(): Pt { const own = this.seen.builds.filter(b => b.by === this.mine).map(b => this.vert(b.v)); return own.length ? { x: own.reduce((n, p) => n + p.x, 0) / own.length, y: own.reduce((n, p) => n + p.y, 0) / own.length } : { x: (this.box.x0 + this.box.x1) / 2, y: (this.box.y0 + this.box.y1) / 2 }; }
   mine = -1;
   /** 让 p 停在空当正中，但不让岛的边缘缩进屏幕里来 */
-  private frameAt(p: Pt, k: number) { const r = this.room(), b = this.box, side = (v: number, lo: number, hi: number, half: number) => hi - lo <= half * 2 + .02 ? (lo + hi) / 2 : clamp(v, lo + half, hi - half); return { k, x: r.x + r.w / 2 - side(p.x, b.x0, b.x1, r.w / 2 / k) * k, y: r.y + r.h / 2 + side(p.y, b.y0, b.y1, r.h / 2 / k / EL) * k * EL }; }
+  frameAt(p: Pt, k: number) { const r = this.room(), b = this.box, side = (v: number, lo: number, hi: number, half: number) => hi - lo <= half * 2 + .02 ? (lo + hi) / 2 : clamp(v, lo + half, hi - half); return { k, x: r.x + r.w / 2 - side(p.x, b.x0, b.x1, r.w / 2 / k) * k, y: r.y + r.h / 2 + side(p.y, b.y0, b.y1, r.h / 2 / k / EL) * k * EL }; }
   /** 摆岛的空当：有小地图的时候把它占的地方让出来，竖屏让上面一条，横屏让右边一条 */
-  private room() {
+  room() {
     let x = this.pad.l, y = this.pad.t, w = this.w - this.pad.l - this.pad.r, h = this.h - this.pad.t - this.pad.b; if (!this.tight) return { x, y, w, h }; const b = this.box, m = this.mini?.clientWidth || (this.w < 375 ? 96 : 118); if (this.w > this.h) w -= m + 22; else { const s = Math.round(m * (b.y1 - b.y0) * EL / (b.x1 - b.x0)) + 54; y += s; h -= s; } return { x, y, w, h };
   }
   /** 屏幕正中现在是哪儿 */
-  private center(): Pt { const r = this.room(); return { x: (r.x + r.w / 2 - this.cam.x) / this.cam.k, y: (this.cam.y - r.y - r.h / 2) / (this.cam.k * EL) }; }
+  center(): Pt { const r = this.room(); return { x: (r.x + r.w / 2 - this.cam.x) / this.cam.k, y: (this.cam.y - r.y - r.h / 2) / (this.cam.k * EL) }; }
   /** 回到平时的样子 */
   reset() { this.eye = null; this.fit(); }
   /** 看全图，或者回来 */
@@ -149,49 +152,49 @@ export class Stage {
   /** 小地图上点了一处 */
   look2(p: Pt) { this.wide = false; this.film = null; this.eye = p; const k = this.moved ? this.goal.k : null; this.fit(); if (k) { this.goal = this.frameAt(p, k); this.moved = true; } }
   /** 这条边朝海的方向，按港口的编号（东是 0，逆时针） */
-  private out(e: number) { const m = this.edge(e), q = this.ashore(e, 1); return Math.round(Math.atan2(q.y - m.y, q.x - m.x) / (Math.PI / 3)); }
+  out(e: number) { const m = this.edge(e), q = this.ashore(e, 1); return Math.round(Math.atan2(q.y - m.y, q.x - m.x) / (Math.PI / 3)); }
   /** 紧接着还有一段在同一处演（造船揭开迷雾、登岛得分），镜头先别退回去 */
   follow = false;
   /** 拍一段：几个机位依次推过去，最后回到全景。t 是从现在起的毫秒；玩家自己挪过镜头就不拍 */
-  private shoot(keys: { t: number; p?: Pt; zoom?: number }[]) {
+  shoot(keys: { t: number; p?: Pt; zoom?: number }[]) {
     if (this.moved || this.quiet || this.calm) return; if (this.follow && keys.length > 1 && !keys.at(-1)!.p) { const end = keys.at(-1)!.t, last = keys.at(-2)!; keys = [...keys.slice(0, -2), { ...last, t: Math.max(last.t, end - 60) }]; } const now = performance.now(), cx = this.pad.l + (this.w - this.pad.l - this.pad.r) / 2, cy = this.pad.t + (this.h - this.pad.t - this.pad.b) / 2; this.film = [{ t: now, ...this.cam }, ...keys.map(q => { if (!q.p) return { t: now + q.t, ...this.goal }; const k = this.fitK * (q.zoom ?? 1), w = clamp(((q.zoom ?? 1) - 1) / .5); if (this.tight && !this.wide) return { t: now + q.t, ...this.frameAt(q.p, k) }; return { t: now + q.t, k, x: lerp(this.goal.x, cx - q.p.x * k, w), y: lerp(this.goal.y, cy + (q.p.y * EL + .22) * k, w) }; })];
   }
-  private calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** 近景要推多近：小屏多推一点，盖房子的细节才看得见 */
-  private near(s: number) { return clamp(Math.min(this.w, this.h) * .40 * s / this.fitK, Math.min(1.2, this.cap), this.cap); }
+  near(s: number) { return clamp(Math.min(this.w, this.h) * .40 * s / this.fitK, Math.min(1.2, this.cap), this.cap); }
   /** 镜头最多推几倍：自己动手时近一点，看别人时轻轻带一下，开局连着摆的时候几乎不动 */
-  private cap = 2.4;
-  private roll(now: number) {
+  cap = 2.4;
+  roll(now: number) {
     const f = this.film!, i = f.findIndex(q => q.t > now); if (i < 0) { this.cam = { x: f.at(-1)!.x, y: f.at(-1)!.y, k: f.at(-1)!.k }; this.film = null; return; } if (!i) return; const a = f[i - 1], b = f[i], u = clamp((now - a.t) / (b.t - a.t)), e = u * u * u * (u * (u * 6 - 15) + 10), k = a.k * (b.k / a.k) ** e, cx = this.w / 2, cy = this.h / 2, m = Math.abs(b.k - a.k) < .5 ? e : (1 / k - 1 / a.k) / (1 / b.k - 1 / a.k);
     const X = lerp((cx - a.x) / a.k, (cx - b.x) / b.k, m), Y = lerp((cy - a.y) / a.k, (cy - b.y) / b.k, m); this.cam = { k, x: cx - X * k, y: cy - Y * k };
   }
   /** 点一下就跳过正在演的这一段 */
   skip() { const d = this.done; if (!d) return false; this.close?.end(); this.done = null; this.mute = true; for (let i = 0; i < 4 && this.anims.length; i++) { const l = this.anims; this.anims = []; for (const a of l) { a.draw && !a.top && a.draw(this.g, 1, a.dur); a.end?.(); } } this.mute = false; this.film = null; this.sites.clear(); this.pop.clear(); this.lit = null; this.dirty = true; this.dim = 0; d(); return true; }
   get zoomed() { return this.moved; }
-  private X(x: number) { return this.cam.x + x * this.cam.k; }
-  private Y(y: number, z = 0) { return this.cam.y - y * this.cam.k * EL - z * this.cam.k * UP; }
+  X(x: number) { return this.cam.x + x * this.cam.k; }
+  Y(y: number, z = 0) { return this.cam.y - y * this.cam.k * EL - z * this.cam.k * UP; }
   at(x: number, y: number, z = TOP): Pt { return { x: this.X(x), y: this.Y(y, z) }; }
   vert(v: number): Pt { const q = this.T.verts[v]; return { x: q.x * S3 - this.mid.x, y: -q.y / 2 - this.mid.y }; }
   edge(e: number): Pt { const a = this.vert(this.T.edges[e].a), b = this.vert(this.T.edges[e].b); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
   /** 0 竖着，1 往右上，2 往右下 */
-  private turnOf(e: number) { const a = this.vert(this.T.edges[e].a), b = this.vert(this.T.edges[e].b), dx = b.x - a.x, dy = b.y - a.y; return Math.abs(dx) < .01 ? 0 : dx * dy > 0 ? 1 : 2; }
-  private atRobber(h: number) { const p = this.pos[h]; if (p) this.robber = { x: p.x - .40, y: p.y + .10, z: 0, s: 1 }; }
-  private hop = false;
+  turnOf(e: number) { const a = this.vert(this.T.edges[e].a), b = this.vert(this.T.edges[e].b), dx = b.x - a.x, dy = b.y - a.y; return Math.abs(dx) < .01 ? 0 : dx * dy > 0 ? 1 : 2; }
+  atRobber(h: number) { const p = this.pos[h]; if (p) this.robber = { x: p.x - .40, y: p.y + .10, z: 0, s: 1 }; }
+  hop = false;
   // ---------- 手势 ----------
-  private spot(e: PointerEvent | WheelEvent): Pt { const r = this.canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
-  private press = (e: PointerEvent) => { this.canvas.setPointerCapture?.(e.pointerId); this.down.set(e.pointerId, this.spot(e)); this.grab(); };
-  private grab() { const p = [...this.down.values()]; if (!p.length) { this.start = null; return; } const mid = { x: p.reduce((n, q) => n + q.x, 0) / p.length, y: p.reduce((n, q) => n + q.y, 0) / p.length }; this.start = { cam: { ...this.cam }, mid, gap: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0, at: performance.now() }; }
-  private slid = false;
-  private drag = (e: PointerEvent) => {
+  spot(e: PointerEvent | WheelEvent): Pt { const r = this.canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  press = (e: PointerEvent) => { this.canvas.setPointerCapture?.(e.pointerId); this.down.set(e.pointerId, this.spot(e)); this.grab(); };
+  grab() { const p = [...this.down.values()]; if (!p.length) { this.start = null; return; } const mid = { x: p.reduce((n, q) => n + q.x, 0) / p.length, y: p.reduce((n, q) => n + q.y, 0) / p.length }; this.start = { cam: { ...this.cam }, mid, gap: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0, at: performance.now() }; }
+  slid = false;
+  drag = (e: PointerEvent) => {
     if (!this.down.has(e.pointerId) || !this.start) return; this.down.set(e.pointerId, this.spot(e)); const p = [...this.down.values()], mid = { x: p.reduce((n, q) => n + q.x, 0) / p.length, y: p.reduce((n, q) => n + q.y, 0) / p.length }, s = this.start; if (!this.slid && p.length === 1 && Math.hypot(mid.x - s.mid.x, mid.y - s.mid.y) < 9) return; this.slid = true;
     const k = p.length > 1 && s.gap ? clamp(s.cam.k * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / s.gap, this.wholeK * .8, this.fitK * 4) : s.cam.k, r = k / s.cam.k; this.film = null; this.put({ k, x: mid.x + (s.cam.x - s.mid.x) * r, y: mid.y + (s.cam.y - s.mid.y) * r }, true);
   };
-  private put(c: Stage["cam"], now = false) { const m = c.k * 3.2; c.x = clamp(c.x, this.pad.l - m + 40, this.w - this.pad.r + m - 40); c.y = clamp(c.y, this.pad.t - m + 40, this.h - this.pad.b + m - 40); this.goal = c; if (now) this.cam = { ...c }; this.moved = Math.abs(c.k / this.baseK - 1) > .06 || this.slid && !this.tight; if (this.tight) { this.eye = this.center(); } }
-  private release = (e: PointerEvent) => { if (!this.down.delete(e.pointerId)) return; const p = this.spot(e), was = this.slid; if (!this.down.size) { this.slid = false; if (!was && e.type === "pointerup") this.tap(p); } this.grab(); };
-  private wheel = (e: WheelEvent) => { e.preventDefault(); const p = this.spot(e), k = clamp(this.goal.k * Math.exp(-e.deltaY * .0016), this.wholeK * .8, this.fitK * 4), r = k / this.goal.k; this.put({ k, x: p.x + (this.goal.x - p.x) * r, y: p.y + (this.goal.y - p.y) * r }); };
-  private hexAt(p: Pt) { let best = -1, d = 1; this.pos.forEach((q, i) => { const x = (p.x - this.cam.x) / this.cam.k - q.x, y = -(p.y - this.cam.y + TOP * this.cam.k * UP) / (this.cam.k * EL) - q.y, n = Math.max(Math.abs(x), Math.abs(x) * .5 + Math.abs(y) * S3) / S3; if (n < d) { d = n; best = i; } }); return best; }
-  private spotAt(s: Spots, i: number): Pt { return s.kind === "ship" || s.kind === "loose" || s.kind === "port" || s.kind === "road" && s.wet?.includes(i) && !s.dry?.includes(i) ? this.ashore(i, s.kind === "port" ? .34 : .17) : s.kind === "road" ? this.edge(i) : s.kind === "edge" ? this.seen.sea?.ships[i] === undefined ? this.edge(i) : this.ashore(i, .17) : this.vert(i); }
-  private tap(p: Pt) {
+  put(c: Stage["cam"], now = false) { const m = c.k * 3.2; c.x = clamp(c.x, this.pad.l - m + 40, this.w - this.pad.r + m - 40); c.y = clamp(c.y, this.pad.t - m + 40, this.h - this.pad.b + m - 40); this.goal = c; if (now) this.cam = { ...c }; this.moved = Math.abs(c.k / this.baseK - 1) > .06 || this.slid && !this.tight; if (this.tight) { this.eye = this.center(); } }
+  release = (e: PointerEvent) => { if (!this.down.delete(e.pointerId)) return; const p = this.spot(e), was = this.slid; if (!this.down.size) { this.slid = false; if (!was && e.type === "pointerup") this.tap(p); } this.grab(); };
+  wheel = (e: WheelEvent) => { e.preventDefault(); const p = this.spot(e), k = clamp(this.goal.k * Math.exp(-e.deltaY * .0016), this.wholeK * .8, this.fitK * 4), r = k / this.goal.k; this.put({ k, x: p.x + (this.goal.x - p.x) * r, y: p.y + (this.goal.y - p.y) * r }); };
+  hexAt(p: Pt) { let best = -1, d = 1; this.pos.forEach((q, i) => { const x = (p.x - this.cam.x) / this.cam.k - q.x, y = -(p.y - this.cam.y + TOP * this.cam.k * UP) / (this.cam.k * EL) - q.y, n = Math.max(Math.abs(x), Math.abs(x) * .5 + Math.abs(y) * S3) / S3; if (n < d) { d = n; best = i; } }); return best; }
+  spotAt(s: Spots, i: number): Pt { return s.kind === "ship" || s.kind === "loose" || s.kind === "port" || s.kind === "road" && s.wet?.includes(i) && !s.dry?.includes(i) ? this.ashore(i, s.kind === "port" ? .34 : .17) : s.kind === "road" ? this.edge(i) : s.kind === "edge" ? this.seen.sea?.ships[i] === undefined ? this.edge(i) : this.ashore(i, .17) : this.vert(i); }
+  tap(p: Pt) {
     if ((this.film || this.close?.busy) && this.skip()) return; if (this.close?.held) { this.close.release(); return; }
     const s = this.spots; if (s?.kind === "hex") { const h = this.hexAt(p); if (s.ids.includes(h)) this.onPick?.(h); return; }
     if (s) { let best = -1, d = Math.max(24, this.cam.k * .42); for (const i of s.ids) { const q = this.spotAt(s, i), a = this.at(q.x, q.y), n = Math.hypot(a.x - p.x, a.y - p.y); if (n < d) { d = n; best = i; } } if (best >= 0) { this.onPick?.(best); return; } }
@@ -199,48 +202,48 @@ export class Stage {
   }
   // ---------- 画 ----------
   /** 按现在的大小先缩好一份，画起来又快又不起毛边 */
-  private sprite(name: string, px: number): CanvasImageSource | null {
+  sprite(name: string, px: number): CanvasImageSource | null {
     const m = cache.get(name); if (!m) return null; const w = Math.max(8, Math.ceil(px * this.dpr)); if (w >= m.width) return m; const step = Math.pow(1.12, Math.ceil(Math.log(w) / Math.log(1.12))), tw = Math.min(m.width, Math.round(step)), key = name + "@" + tw, hit = this.scaled.get(key); if (hit) return hit;
     if (this.scaled.size > 260) { for (const c of this.scaled.values()) c.width = 0; this.scaled.clear(); } let src: HTMLImageElement | HTMLCanvasElement = m, sw = m.width, sh = m.height; const th = Math.round(m.height * tw / m.width);
     while (sw > tw * 2) { const c = document.createElement("canvas"); c.width = Math.ceil(sw / 2); c.height = Math.ceil(sh / 2); const g = c.getContext("2d")!; g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, sw, sh, 0, 0, c.width, c.height); src = c; sw = c.width; sh = c.height; }
     const c = document.createElement("canvas"); c.width = tw; c.height = th; const g = c.getContext("2d")!; g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, sw, sh, 0, 0, tw, th); this.scaled.set(key, c); return c;
   }
-  private put2(g: CanvasRenderingContext2D, name: string, kind: Kind, x: number, y: number, z: number, s = 1, squash = 1) { const [bw, bh, up] = BOX[kind], k = this.cam.k * s, m = this.sprite(name, bw * k); if (!m) return; const w = bw * k, h = bh * k * squash, px = this.X(x), py = this.Y(y, z) - up * k * UP * squash; g.drawImage(m, px - w / 2, py - h / 2, w, h); }
-  private tile(g: CanvasRenderingContext2D, i: number, now: number) {
+  put2(g: CanvasRenderingContext2D, name: string, kind: Kind, x: number, y: number, z: number, s = 1, squash = 1) { const [bw, bh, up] = BOX[kind], k = this.cam.k * s, m = this.sprite(name, bw * k); if (!m) return; const w = bw * k, h = bh * k * squash, px = this.X(x), py = this.Y(y, z) - up * k * UP * squash; g.drawImage(m, px - w / 2, py - h / 2, w, h); }
+  tile(g: CanvasRenderingContext2D, i: number, now: number) {
     const h = this.board.hexes[i], p = this.pos[i], f = this.fall[i], z = this.lift[i] + (f < 1 ? (1 - bounce(f)) * 5 : 0); if (f <= 0) return; if (f < .3) g.globalAlpha = f / .3; if (h.t === "X") { this.mist(g, i, p, now); return; }
-    this.put2(g, KIND[h.t] + "-" + this.look[i], "tile", p.x, p.y, z); if (h.t === "F" && this.look[i] === 0) { const m = cache.get("sails"), n = Math.floor(now / 70) % 12, k = this.cam.k; if (m) { const s = m.width / 12, q = this.X(p.x + .45), r = this.Y(p.y + .4, z + .56); g.drawImage(m, n * s, 0, s, m.height, q - k / 2, r - k / 2, k, k); } } g.globalAlpha = 1;
+    this.put2(g, tileOf(this, i) ?? KIND[h.t] + "-" + this.look[i], "tile", p.x, p.y, z); if (h.t === "F" && this.look[i] === 0) { const m = cache.get("sails"), n = Math.floor(now / 70) % 12, k = this.cam.k; if (m) { const s = m.width / 12, q = this.X(p.x + .45), r = this.Y(p.y + .4, z + .56); g.drawImage(m, n * s, 0, s, m.height, q - k / 2, r - k / 2, k, k); } } g.globalAlpha = 1;
   }
   /** 迷雾：两层云慢慢错动，揭开时往四面散 */
-  private mist(g: CanvasRenderingContext2D, i: number, p: Pt, now: number) { const u = this.fogOut.get(i) ?? 0, a = g.globalAlpha * (1 - u); if (a <= .01) return; const t = now / 1000 + i * 1.7; g.globalAlpha = a; this.put2(g, "fog-" + this.look[i], "tile", p.x + Math.sin(t * .35) * .035, p.y, -.02 + u * .25, 1.03 + Math.sin(t * .5) * .012 + u * .35); g.globalAlpha = a * .42; this.put2(g, "fog-" + (1 - this.look[i]), "tile", p.x + Math.sin(t * .28 + 2) * .09, p.y + Math.cos(t * .22) * .05, .07 + u * .4, .92 + u * .5); g.globalAlpha = 1; }
-  private beach(g: CanvasRenderingContext2D, c: { h: number; k: number; v: number }) { const u = clamp((this.fall[c.h] - .4) / .6), p = this.pos[c.h]; if (u <= 0) return; g.globalAlpha = u; this.put2(g, `coast${c.k}-${c.v}`, "coast", p.x, p.y, 0); g.globalAlpha = 1; }
-  private token(g: CanvasRenderingContext2D, i: number) {
+  mist(g: CanvasRenderingContext2D, i: number, p: Pt, now: number) { const u = this.fogOut.get(i) ?? 0, a = g.globalAlpha * (1 - u); if (a <= .01) return; const t = now / 1000 + i * 1.7; g.globalAlpha = a; this.put2(g, "fog-" + this.look[i], "tile", p.x + Math.sin(t * .35) * .035, p.y, -.02 + u * .25, 1.03 + Math.sin(t * .5) * .012 + u * .35); g.globalAlpha = a * .42; this.put2(g, "fog-" + (1 - this.look[i]), "tile", p.x + Math.sin(t * .28 + 2) * .09, p.y + Math.cos(t * .22) * .05, .07 + u * .4, .92 + u * .5); g.globalAlpha = 1; }
+  beach(g: CanvasRenderingContext2D, c: { h: number; k: number; v: number }) { const u = clamp((this.fall[c.h] - .4) / .6), p = this.pos[c.h]; if (u <= 0) return; g.globalAlpha = u; this.put2(g, `coast${c.k}-${c.v}`, "coast", p.x, p.y, 0); g.globalAlpha = 1; }
+  token(g: CanvasRenderingContext2D, i: number) {
     const n = this.board.hexes[i].n, u = this.tok[i]; if (!n || u <= 0) return; const p = this.pos[i], z = TOP + this.lift[i], hot = this.glow[i], off = this.seen.robber === i && !this.hop;
     if (hot > 0) { g.save(); g.globalCompositeOperation = "lighter"; const a = this.at(p.x, p.y, z), k = this.cam.k, r = k * (.5 + .25 * hot), q = g.createRadialGradient(a.x, a.y, k * .2, a.x, a.y, r); q.addColorStop(0, `rgba(255,214,110,${.75 * hot})`); q.addColorStop(1, "rgba(255,190,60,0)"); g.fillStyle = q; g.beginPath(); g.ellipse(a.x, a.y, r, r * EL, 0, 0, 7); g.fill(); g.restore(); }
     if (off) g.globalAlpha = .62; this.put2(g, "token-" + n, "token", p.x, p.y, z + (u < 1 ? (1 - out(u)) * 1.2 : 0), (u < 1 ? back(u) : 1) * (1 + hot * .16) * 1.24); g.globalAlpha = 1;
   }
-  private pier(g: CanvasRenderingContext2D, q: Port, now: number) {
+  pier(g: CanvasRenderingContext2D, q: Port, now: number) {
     const u = this.piers * this.born("p" + q.e, now); if (u <= 0) return; const p = this.edge(q.e), a = q.d * Math.PI / 3, dx = Math.cos(a), dy = Math.sin(a); g.globalAlpha = clamp(u); this.put2(g, "pier" + q.d, "pier", p.x + dx * (1 - u) * .5, p.y + dy * (1 - u) * .5, 0); g.globalAlpha = 1;
   }
   /** 平台上立一块圆木牌：换什么、几换一。船和房子都画完了才画它，那条边停了船就再往外让一步，任何时候都读得到 */
-  private plate(g: CanvasRenderingContext2D, q: Port, now: number) {
+  plate(g: CanvasRenderingContext2D, q: Port, now: number) {
     const u = this.piers * this.born("p" + q.e, now), sc = (u < 1 ? back(clamp(u)) : 1) * 1.12 * clamp(36 / this.cam.k, 1, 1.35); if (u <= 0 || this.cam.k * sc < 6) return; const p = this.edge(q.e), a = q.d * Math.PI / 3, d = .55 + (this.seen.sea?.ships[q.e] === undefined ? 0 : .28); this.board2(g, q.t, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, .10 + Math.sin(now / 900 + q.e) * .012, sc);
   }
-  private board2(g: CanvasRenderingContext2D, t: Port["t"], x: number, y: number, z: number, sc: number) {
+  board2(g: CanvasRenderingContext2D, t: Port["t"], x: number, y: number, z: number, sc: number) {
     this.put2(g, "sign-" + (t < 0 ? 5 : t), "sign", x, y, z, sc); const c = this.at(x, y, z + .36 * sc), r = this.cam.k * sc * .265; g.save(); g.translate(c.x, c.y); g.fillStyle = "#2f1a0b"; g.textAlign = "center"; g.textBaseline = "middle";
     if (t < 0) { g.font = `800 ${r * 1.0}px "CT Title", Georgia, serif`; g.fillText("3:1", 0, r * .06); } else { const m = this.sprite(ICON[t], r * 1.5); if (m) g.drawImage(m, -r * .74, -r * 1.06, r * 1.48, r * 1.48); g.font = `800 ${r * .74}px "CT Title", Georgia, serif`; g.lineWidth = r * .2; g.lineJoin = "round"; g.strokeStyle = "#fff6dc"; g.strokeText("2:1", 0, r * .56); g.fillText("2:1", 0, r * .56); } g.restore();
   }
-  private born(key: string, now: number) { const a = this.pop.get(key); if (!a) return 1; const u = (now - a.at) / a.dur; if (u >= 1) { this.pop.delete(key); return 1; } return Math.max(0, u); }
+  born(key: string, now: number) { const a = this.pop.get(key); if (!a) return 1; const u = (now - a.at) / a.dur; if (u >= 1) { this.pop.delete(key); return 1; } return Math.max(0, u); }
   /** 只露出图的一截：from 到 to 是从下往上的比例 */
-  private slice(g: CanvasRenderingContext2D, name: string, kind: Kind, q: Pt, z: number, s: number, from: number, to: number) {
+  slice(g: CanvasRenderingContext2D, name: string, kind: Kind, q: Pt, z: number, s: number, from: number, to: number) {
     if (to <= from) return; const [bw, bh, up] = BOX[kind], k = this.cam.k * s, m = this.sprite(name, bw * k); if (!m) return; const M = m as HTMLCanvasElement, w = bw * k, h = bh * k, x = this.X(q.x) - w / 2, y = this.Y(q.y, z) - up * k * UP - h / 2; g.drawImage(m, 0, M.height * (1 - to), M.width, M.height * (to - from), x, y + h * (1 - to), w, h * (to - from));
   }
   /** 墙一层层砌到顶，最上面一截是虚边，不留硬口子 */
-  private rise(g: CanvasRenderingContext2D, name: string, kind: Kind, q: Pt, s: number, u: number) {
+  rise(g: CanvasRenderingContext2D, name: string, kind: Kind, q: Pt, s: number, u: number) {
     if (u <= 0) return; if (u >= 1) { this.slice(g, name, kind, q, TOP, s, 0, 1); return; } const N = 8, d = .11, to = u * (1 + d) - d; this.slice(g, name, kind, q, TOP, s, 0, Math.max(0, to)); const a = g.globalAlpha;
     for (let i = 0; i < N; i++) { const lo = Math.max(0, to + i / N * d), hi = Math.min(1, to + (i + 1) / N * d); g.globalAlpha = a * (1 - (i + .5) / N); this.slice(g, name, kind, q, TOP, s, lo, hi); } g.globalAlpha = a;
   }
   /** 一座房子从打地基到封顶：木架、砌墙、盖屋顶；升级时先围起脚手架，把老屋拆了重起 */
-  private site(g: CanvasRenderingContext2D, q: Pt, c: string, u: number, city: boolean) {
+  site(g: CanvasRenderingContext2D, q: Pt, c: string, u: number, city: boolean) {
     const S = (a: number, b: number) => clamp((u - a) / (b - a)), kind = city ? "city" as const : "settlement" as const, s = BIG[kind], name = kind + "-" + c;
     if (city) {
       if (u < .27) { this.put2(g, "settlement-" + c, "settlement", q.x, q.y, TOP, BIG.settlement, 1 - .5 * inOut(S(.19, .27))); this.slice(g, "scaf-a", "settlement", q, TOP, BIG.settlement * 1.12, 0, out(S(.09, .19))); return; }
@@ -251,29 +254,29 @@ export class Stage {
     const up2 = out(S(.22, .34)), down = inOut(S(.68, .78)); if (up2 > 0 && down < 1) { g.globalAlpha = 1 - down; this.slice(g, "scaf-a", "settlement", { x: q.x, y: q.y - .02 }, TOP, s, 0, up2); g.globalAlpha = 1; }
   }
   /** 路是一段一段铺过去的 */
-  private lay(g: CanvasRenderingContext2D, e: number, c: string, u: number, z = 0) {
+  lay(g: CanvasRenderingContext2D, e: number, c: string, u: number, z = 0) {
     const q = this.edge(e), t = this.turnOf(e), name = `road${t}-${c}`; if (u >= 1) { this.put2(g, name, "road", q.x, q.y, TOP + z, 1.1); return; }
     const a = t === 0 ? Math.PI / 2 : t === 1 ? Math.PI / 6 : -Math.PI / 6, N = 7, ax = Math.cos(a), ay = Math.sin(a) * EL, k = this.cam.k; for (let i = 0; i < N; i++) { const v = clamp((u * 1.35 - i / N * .85) / .5); if (v <= 0) continue; const h = (1 - bounce(v)) * .7, o = this.at(q.x, q.y, TOP + h), f = (n: number) => (n / N - .5) * .86 * k, x0 = i ? f(i) : -k, x1 = i < N - 1 ? f(i + 1) : k; g.save(); g.globalAlpha = clamp(v * 4); g.beginPath(); const P = (d: number, w: number) => g.lineTo(o.x + ax * d - ay * w, o.y - ay * d - ax * w); P(x0, -k); P(x1, -k); P(x1, k); P(x0, k); g.closePath(); g.clip(); this.put2(g, name, "road", q.x, q.y, TOP + h, 1.1); g.restore(); }
   }
-  private hopAt = 0; private hopBy = -1;
-  private pieces(g: CanvasRenderingContext2D, now: number) {
+  hopAt = 0; hopBy = -1;
+  pieces(g: CanvasRenderingContext2D, now: number) {
     const list: { y: number; f: () => void }[] = [];
-    for (const [e, p] of Object.entries(this.seen.roads)) { const q = this.edge(+e), u = this.born("r" + e, now); if (!u) continue; list.push({ y: q.y + 99, f: () => this.lay(g, +e, COLORS[p], u) }); }
+    for (const [e, p] of Object.entries(this.seen.roads)) { if (this.seen.tb?.spans.includes(+e)) continue; const q = this.edge(+e), u = this.born("r" + e, now); if (!u) continue; list.push({ y: q.y + 99, f: () => this.lay(g, +e, COLORS[p], u) }); }
     for (const b of this.seen.builds) { const q = this.vert(b.v), a = this.sites.get(b.v); if (a && a.at > now) continue; list.push({ y: q.y, f: () => { const kind = b.city ? "city" as const : "settlement" as const; if (a) { const u = (now - a.at) / a.dur; if (u < 1 && a.metro !== undefined) { this.grow(g, q, COLORS[b.by], a.metro, u); return; } if (u < 1) { const end = a.city ? .73 : .66; if (u < end) { this.site(g, q, COLORS[b.by], Math.max(0, u), a.city); return; } const w = clamp((u - end) / (1 - end)); this.put2(g, kind + "-" + COLORS[b.by], kind, q.x, q.y, TOP, BIG[kind], 1 + Math.sin(w * Math.PI * 3.5) * .10 * (1 - w) ** 2); if (u < end + .1) this.site(g, q, COLORS[b.by], u, a.city); this.sheen(g, q, kind, clamp((w - .25) / .5), COLORS[b.by]); return; } this.sites.delete(b.v); } const j = this.hopBy === b.by ? Math.max(0, Math.sin((now - this.hopAt) / 210 + b.v * 1.7)) * .13 : 0; const m = b.city ? this.seen.ck?.metro.findIndex(m => m?.v === b.v) ?? -1 : -1; if (m >= 0) this.put2(g, `metro${m}-${COLORS[b.by]}`, "metro", q.x, q.y, TOP + j, METRO, 1 + j * .2); else this.put2(g, kind + "-" + COLORS[b.by], kind, q.x, q.y, TOP + j, BIG[kind], 1 + j * .2); } }); }
     this.guard(list, now);
-    this.seaPieces(list, now);
+    this.seaPieces(list, now); if (this.seen.tb) folkPieces(this, list, now);
     if (this.tok[this.dry[0] ?? 0] !== 0 && this.seen.robber >= 0) list.push({ y: this.robber.y - .01, f: () => { const a = this.at(this.robber.x, this.robber.y); if (this.robber.z > .02) { g.fillStyle = "rgba(10,20,20,.28)"; g.beginPath(); g.ellipse(a.x, a.y, this.cam.k * .18, this.cam.k * .12, 0, 0, 7); g.fill(); } this.put2(g, "robber", "robber", this.robber.x, this.robber.y, TOP + this.robber.z, 1.24 * this.robber.s, this.squat); } });
     list.sort((a, b) => b.y - a.y); for (const x of list) x.f();
   }
-  private crown: { p: number; w: string } | null = null; /** 岛南边的一片空海，奇观单独立在这里 */ private offshore(): Pt { return { x: this.pos.reduce((a, p) => a + p.x, 0) / this.pos.length, y: Math.min(...this.pos.map(p => p.y)) - 3.1 }; }
-  private squat = 1;
+  crown: { p: number; w: string } | null = null; /** 岛南边的一片空海，奇观单独立在这里 */ offshore(): Pt { return { x: this.pos.reduce((a, p) => a + p.x, 0) / this.pos.length, y: Math.min(...this.pos.map(p => p.y)) - 3.1 }; }
+  squat = 1;
   /** 一条船：水线上一圈白沫，船身跟着浪晃 */
-  private hull(g: CanvasRenderingContext2D, q: Pt, name: string, now: number, seed: number, o: { u?: number; z?: number; tilt?: number; alpha?: number; kind?: "ship" | "pirate" } = {}) {
+  hull(g: CanvasRenderingContext2D, q: Pt, name: string, now: number, seed: number, o: { u?: number; z?: number; tilt?: number; alpha?: number; kind?: "ship" | "pirate" } = {}) {
     const kind = o.kind ?? "ship", [bw, bh, up] = BOX[kind], k = this.cam.k * (kind === "ship" ? 1.12 : 1), u = o.u ?? 1, s = u < 1 ? .35 + .65 * back(clamp(u / .7)) : 1, m = this.sprite(name, bw * k * s); if (!m) return; const a = this.at(q.x, q.y, 0), rock = Math.sin(now / 760 + seed * 1.9), z = (o.z ?? 0) + rock * .012, R = k * (kind === "pirate" ? .44 : .33) * s;
     if ((o.z ?? 0) < .3 && (o.alpha ?? 1) > .3) { g.fillStyle = "rgba(4,38,54,.26)"; g.beginPath(); g.ellipse(a.x + k * .06, a.y + k * .02, R * 1.05, R * .50, 0, 0, 7); g.fill(); g.strokeStyle = `rgba(236,255,252,${.38 + .16 * rock})`; g.lineWidth = Math.max(1, k * .028); g.beginPath(); g.ellipse(a.x, a.y + k * .01, R * (1 + .06 * rock), R * (.46 + .03 * rock), 0, 0, 7); g.stroke(); }
     g.save(); g.globalAlpha = (o.alpha ?? 1) * clamp(u * 4); g.translate(a.x, a.y - z * k * UP); g.rotate(rock * .028 + (o.tilt ?? 0)); g.drawImage(m, -bw * k * s / 2, -bh * k * s / 2 - up * k * UP * s + k * .03, bw * k * s, bh * k * s); g.restore();
   }
-  private seaPieces(list: { y: number; f: () => void }[], now: number) {
+  seaPieces(list: { y: number; f: () => void }[], now: number) {
     const w = this.seen.sea, S = this.sea, g = this.g; if (!w || !S || this.tok[this.dry[0] ?? 0] === 0) return; const k = this.cam.k, own = new Set(this.seen.builds.map(b => b.v)), t = now / 1000;
     for (const [e, p] of Object.entries(w.ships)) { if (this.hidden.has(+e)) continue; const q = this.ashore(+e, .17), u = this.born("s" + e, now); if (u) list.push({ y: q.y - .02, f: () => this.hull(g, q, `${w.war.includes(+e) ? "war" : "ship"}${this.turnOf(+e)}-${COLORS[p]}`, now, +e, { u }) }); }
     const c = this.corsair; if (c) list.push({ y: c.y - .05, f: () => this.hull(g, c, this.corsairName, now, 3, { kind: "pirate" }) });
@@ -283,29 +286,29 @@ export class Stage {
     S.beach.forEach((v, p) => { if (own.has(v)) return; const q = this.vert(v); list.push({ y: q.y, f: () => this.put2(g, "beach-" + COLORS[p], "beach", q.x, q.y, TOP - .02, .92) }); });
     const pins = [["wall", S.wall], ["bridge", S.bridge], ["light", S.light], ...(this.early ? [["x", S.cross] as const] : [])] as const; for (const [n, vs] of pins) for (const v of vs) { if (own.has(v)) continue; const q = this.vert(v); list.push({ y: q.y, f: () => this.put2(g, "mark-" + n, "mark", q.x, q.y, TOP - .06, n === "x" ? .9 : 1.0) }); }
   }
-  /** 正在演出里动着的骑士，图上先不画 */ private away = new Set<number>(); private bound = new Map<number, { at: number; dur: number; h: number }>();
-  private man(g: CanvasRenderingContext2D, q: Pt, by: number, lv: number, on: boolean, z = 0, squash = 1, alpha = 1) { const a = this.at(q.x, q.y); if (z > .02) { g.fillStyle = `rgba(10,20,20,${.26 * alpha})`; g.beginPath(); g.ellipse(a.x, a.y, this.cam.k * .18, this.cam.k * .12, 0, 0, 7); g.fill(); } g.globalAlpha = alpha; this.put2(g, `knight${lv}${on ? "b" : "a"}-${COLORS[by]}`, lv === 3 ? "knight3" : "knight", q.x, q.y, TOP + z, MAN, squash); g.globalAlpha = 1; }
+  /** 正在演出里动着的骑士，图上先不画 */ away = new Set<number>(); bound = new Map<number, { at: number; dur: number; h: number }>();
+  man(g: CanvasRenderingContext2D, q: Pt, by: number, lv: number, on: boolean, z = 0, squash = 1, alpha = 1) { const a = this.at(q.x, q.y); if (z > .02) { g.fillStyle = `rgba(10,20,20,${.26 * alpha})`; g.beginPath(); g.ellipse(a.x, a.y, this.cam.k * .18, this.cam.k * .12, 0, 0, 7); g.fill(); } g.globalAlpha = alpha; this.put2(g, `knight${lv}${on ? "b" : "a"}-${COLORS[by]}`, lv === 3 ? "knight3" : "knight", q.x, q.y, TOP + z, MAN, squash); g.globalAlpha = 1; }
   /** 城墙分前后两半，把城市夹在中间；骑士、商人站在地上 */
-  private guard(list: { y: number; f: () => void }[], now: number) {
+  guard(list: { y: number; f: () => void }[], now: number) {
     const c = this.seen.ck, g = this.g; if (!c) return;
     for (const v of c.walls) { const q = this.vert(v), b = this.seen.builds.find(b => b.v === v), u = this.born("w" + v, now); if (!b || u <= 0) continue; const half = (n: string, y: number) => list.push({ y, f: () => u < 1 ? this.rise(g, `${n}-${COLORS[b.by]}`, "wall", q, WALL, clamp(u * 1.25)) : this.put2(g, `${n}-${COLORS[b.by]}`, "wall", q.x, q.y, TOP, WALL) }); half("wallb", q.y + .012); half("walla", q.y - .012); }
     for (const k of c.knights) { if (this.away.has(k.v)) continue; const q = this.vert(k.v), u = this.born("k" + k.v, now), j = this.bound.get(k.v), t = j ? clamp((now - j.at) / j.dur) : 1; if (j && t >= 1) this.bound.delete(k.v); if (u <= 0) continue; const z = (u < 1 ? (1 - bounce(clamp(u / .75))) * 1.5 : 0) + (j && t > 0 ? Math.abs(Math.sin(t * Math.PI * 2)) * j.h * (1 - t * .5) : 0); list.push({ y: q.y - .005, f: () => this.man(g, q, k.by, k.lv, k.on, z, u > .5 && u < 1 ? 1 - Math.sin((u - .5) * 2 * Math.PI * 2) * .10 * (1 - u) : 1, clamp(u * 5)) }); }
     const m = c.merchant; if (m) { const p = this.pos[m.h], u = this.born("m", now); if (u > 0) list.push({ y: p.y + .06, f: () => this.put2(g, "merchant", "merchant", p.x + .43, p.y + .08, TOP + (u < 1 ? (1 - bounce(u)) * 1.6 : 0), 1.12) }); }
   }
   /** 城市拔地而起变成大都会 */
-  private grow(g: CanvasRenderingContext2D, q: Pt, c: string, t: number, u: number) { const v = clamp((u - .18) / .46); if (v < 1) this.put2(g, "city-" + c, "city", q.x, q.y, TOP, BIG.city, 1 - .35 * inOut(clamp((v - .1) / .5))); this.rise(g, `metro${t}-${c}`, "metro", q, METRO, inOut(v)); if (v >= 1) { const w = clamp((u - .64) / .3); this.put2(g, `metro${t}-${c}`, "metro", q.x, q.y, TOP, METRO, 1 + Math.sin(w * Math.PI * 3.5) * .08 * (1 - w) ** 2); } }
+  grow(g: CanvasRenderingContext2D, q: Pt, c: string, t: number, u: number) { const v = clamp((u - .18) / .46); if (v < 1) this.put2(g, "city-" + c, "city", q.x, q.y, TOP, BIG.city, 1 - .35 * inOut(clamp((v - .1) / .5))); this.rise(g, `metro${t}-${c}`, "metro", q, METRO, inOut(v)); if (v >= 1) { const w = clamp((u - .64) / .3); this.put2(g, `metro${t}-${c}`, "metro", q.x, q.y, TOP, METRO, 1 + Math.sin(w * Math.PI * 3.5) * .08 * (1 - w) ** 2); } }
   /** 骑士沿自己的路从一个路口走到另一个路口 */
-  private route(by: number, a: number, b: number): number[] { const from = new Map<number, number>([[a, -1]]), q = [a]; while (q.length) { const v = q.shift()!; if (v === b) break; for (const e of this.T.verts[v].es) { if (this.seen.roads[e] !== by && this.seen.sea?.ships[e] !== by) continue; const x = this.T.edges[e], w = x.a === v ? x.b : x.a; if (!from.has(w)) { from.set(w, v); q.push(w); } } } if (!from.has(b)) return [a, b]; const out = [b]; while (out[0] !== a) out.unshift(from.get(out[0])!); return out; }
+  route(by: number, a: number, b: number): number[] { const from = new Map<number, number>([[a, -1]]), q = [a]; while (q.length) { const v = q.shift()!; if (v === b) break; for (const e of this.T.verts[v].es) { if (this.seen.roads[e] !== by && this.seen.sea?.ships[e] !== by) continue; const x = this.T.edges[e], w = x.a === v ? x.b : x.a; if (!from.has(w)) { from.set(w, v); q.push(w); } } } if (!from.has(b)) return [a, b]; const out = [b]; while (out[0] !== a) out.unshift(from.get(out[0])!); return out; }
   /** 一个骑士一步一跳走过去 */
-  private walk(k: { by: number; lv: number; on: boolean }, path: number[], at: number, dur: number, done: () => void, part = 1) { const ps = path.map(v => this.vert(v)), n = ps.length - 1; let last = -1; this.add({ from: at, dur, end: done, draw: (g, u) => { const e = u * n * part, i = Math.min(n - 1, Math.floor(e)), f = e - i, a = ps[i], b = ps[i + 1], q = { x: lerp(a.x, b.x, f), y: lerp(a.y, b.y, f) }, hop = Math.abs(Math.sin(f * Math.PI * 2)) * .15, h = Math.floor(e * 2); if (h !== last) { last = h; this.dust(q.x, q.y, ["#e9d3a2", "#cbb07a"], 5, .35); this.cue("road"); } this.man(g, q, k.by, k.lv, k.on, hop); } }); }
-  private corsairName = "pirate"; private townGlow = new Map<number, number>();
-  private sheet: HTMLCanvasElement | null = null;
+  walk(k: { by: number; lv: number; on: boolean }, path: number[], at: number, dur: number, done: () => void, part = 1) { const ps = path.map(v => this.vert(v)), n = ps.length - 1; let last = -1; this.add({ from: at, dur, end: done, draw: (g, u) => { const e = u * n * part, i = Math.min(n - 1, Math.floor(e)), f = e - i, a = ps[i], b = ps[i + 1], q = { x: lerp(a.x, b.x, f), y: lerp(a.y, b.y, f) }, hop = Math.abs(Math.sin(f * Math.PI * 2)) * .15, h = Math.floor(e * 2); if (h !== last) { last = h; this.dust(q.x, q.y, ["#e9d3a2", "#cbb07a"], 5, .35); this.cue("road"); } this.man(g, q, k.by, k.lv, k.on, hop); } }); }
+  corsairName = "pirate"; townGlow = new Map<number, number>();
+  sheet: HTMLCanvasElement | null = null;
   /** 完工时一道光从左扫到右，只扫在房子身上 */
-  private sheen(g: CanvasRenderingContext2D, q: Pt, kind: "city" | "settlement", u: number, c: string) {
+  sheen(g: CanvasRenderingContext2D, q: Pt, kind: "city" | "settlement", u: number, c: string) {
     if (u <= 0 || u >= 1) return; const [bw, bh, up] = BOX[kind], k = this.cam.k * BIG[kind], m = this.sprite(kind + "-" + c, bw * k); if (!m) return; const w = Math.max(1, Math.round(bw * k * this.dpr)), h = Math.max(1, Math.round(bh * k * this.dpr)), o = this.sheet ??= document.createElement("canvas"); if (o.width !== w || o.height !== h) { o.width = w; o.height = h; } const x = o.getContext("2d")!; x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, w, h); x.drawImage(m, 0, 0, w, h); x.globalCompositeOperation = "source-in"; const p = lerp(-.3, 1.3, u) * w, l = x.createLinearGradient(p - w * .22, 0, p + w * .22, h * .25); l.addColorStop(0, "rgba(255,240,190,0)"); l.addColorStop(.5, "rgba(255,246,214,.5)"); l.addColorStop(1, "rgba(255,240,190,0)"); x.fillStyle = l; x.fillRect(0, 0, w, h);
     g.save(); g.globalCompositeOperation = "lighter"; g.drawImage(o, this.X(q.x) - bw * k / 2, this.Y(q.y, TOP) - up * k * UP - bh * k / 2, bw * k, bh * k); g.restore();
   }
-  private marks(g: CanvasRenderingContext2D, now: number) {
+  marks(g: CanvasRenderingContext2D, now: number) {
     const s = this.spots; if (!s) return; const k = this.cam.k, beat = .5 + .5 * Math.sin(now / 260);
     if (s.kind === "hex") { for (const h of s.ids) { const on = s.on === h || !!s.ons?.includes(h), p = this.pos[h]; if (!on) { if (s.rim) { g.lineWidth = Math.max(2, k * (.045 + beat * .02)); g.strokeStyle = "rgba(255,248,220,.9)"; this.hexPath(g, p, .90); g.stroke(); } continue; } g.lineWidth = Math.max(3, k * .075); g.strokeStyle = "#fff3c9"; this.hexPath(g, p, .93); g.stroke(); g.fillStyle = "rgba(20,14,30,.34)"; g.fill(); } return; }
     const tint = TINT[s.seat];
@@ -317,9 +320,9 @@ export class Stage {
       else { const a = this.at(q.x, q.y), r = k * (.17 + beat * .03); if (s.kind === "city") { g.strokeStyle = "#fffaf0"; g.lineWidth = k * .06; g.beginPath(); g.ellipse(a.x, a.y, r * 2.1, r * 2.1 * EL, 0, 0, 7); g.stroke(); g.globalAlpha = 1; continue; } g.fillStyle = "rgba(20,24,20,.5)"; g.beginPath(); g.ellipse(a.x, a.y + r * .2, r * 1.18, r * 1.18 * EL, 0, 0, 7); g.fill(); g.fillStyle = "#fffaf0"; g.beginPath(); g.ellipse(a.x, a.y, r, r * EL, 0, 0, 7); g.fill(); g.fillStyle = tint; g.beginPath(); g.ellipse(a.x, a.y, r * .55, r * .55 * EL, 0, 0, 7); g.fill(); } g.globalAlpha = 1;
     }
   }
-  private halo(g: CanvasRenderingContext2D, q: Pt, c: string, beat: number, z = 0, s = 1) { const a = this.at(q.x, q.y, z), r = this.cam.k * (.40 + beat * .05) * s; g.lineWidth = Math.max(4, this.cam.k * .10); g.strokeStyle = "rgba(20,24,20,.45)"; g.beginPath(); g.ellipse(a.x, a.y, r, r * EL * .8, 0, 0, 7); g.stroke(); g.lineWidth = Math.max(2.5, this.cam.k * .06); g.strokeStyle = c; g.stroke(); }
-  private hexPath(g: CanvasRenderingContext2D, p: Pt, s: number) { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3, q = this.at(p.x + Math.cos(a) * s, p.y + Math.sin(a) * s); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); } g.closePath(); }
-  private sky(g: CanvasRenderingContext2D, now: number) {
+  halo(g: CanvasRenderingContext2D, q: Pt, c: string, beat: number, z = 0, s = 1) { const a = this.at(q.x, q.y, z), r = this.cam.k * (.40 + beat * .05) * s; g.lineWidth = Math.max(4, this.cam.k * .10); g.strokeStyle = "rgba(20,24,20,.45)"; g.beginPath(); g.ellipse(a.x, a.y, r, r * EL * .8, 0, 0, 7); g.stroke(); g.lineWidth = Math.max(2.5, this.cam.k * .06); g.strokeStyle = c; g.stroke(); }
+  hexPath(g: CanvasRenderingContext2D, p: Pt, s: number) { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3, q = this.at(p.x + Math.cos(a) * s, p.y + Math.sin(a) * s); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); } g.closePath(); }
+  sky(g: CanvasRenderingContext2D, now: number) {
     // 云影慢慢扫过岛，几只海鸥绕着飞
     const k = this.cam.k, t = now / 1000; for (let i = 0; i < 2; i++) { const x = ((t * .16 + i * 9) % 20) - 10, y = i * 3.4 - 1.5, a = this.at(x, y), r = k * (2.3 + i * .6), q = g.createRadialGradient(0, 0, 0, 0, 0, r); q.addColorStop(0, "rgba(6,24,48,.20)"); q.addColorStop(.45, "rgba(6,24,48,.13)"); q.addColorStop(1, "rgba(6,24,48,0)"); g.save(); g.translate(a.x, a.y); g.scale(1, .55); g.fillStyle = q; g.fillRect(-r, -r, r * 2, r * 2); g.restore(); }
     if (!this.sea) for (const [i, dir] of [[0, 1], [1, -1]] as const) { const R = Math.max(...this.pos.map(p => Math.hypot(p.x, p.y))) + 2.35 + i * .5, u = t * .035 * dir + i * 2.4 + .6, x = Math.cos(u) * R, y = Math.sin(u) * R * 1.12; this.boat(g, x, y, i, t + i * 3, -Math.sin(u) * dir < 0); }
@@ -329,74 +332,75 @@ export class Stage {
     for (const b of this.seen.builds) { if (this.sites.has(b.v)) continue; const q = this.vert(b.v), n = b.city ? 2 : 1; for (let j = 0; j < 4; j++) { const u = (t * .22 + j / 4 + b.v * .37) % 1, a = this.at(q.x + (n === 2 ? .21 : -.13) + u * .16 + Math.sin(u * 5 + b.v) * .02, q.y + .06, TOP + (b.city ? .66 : .56) + u * .5); const R = k * (.045 + u * .10), l = g.createRadialGradient(a.x, a.y, 0, a.x, a.y, R); l.addColorStop(0, `rgba(255,255,255,${.5 * Math.sin(u * Math.PI)})`); l.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = l; g.beginPath(); g.arc(a.x, a.y, R, 0, 7); g.fill(); } }
   }
   /** 远处慢慢绕岛的小帆船 */
-  private boat(g: CanvasRenderingContext2D, x: number, y: number, i: number, t: number, flip: boolean) {
+  boat(g: CanvasRenderingContext2D, x: number, y: number, i: number, t: number, flip: boolean) {
     const m = cache.get("boat" + i); if (!m) return; const p = this.at(x, y, Math.sin(t * 1.3) * .02), k = this.cam.k; g.save(); g.translate(p.x, p.y); g.rotate(Math.sin(t * 1.1) * .035); if (flip) g.scale(-1, 1); g.fillStyle = "rgba(230,255,252,.30)"; g.beginPath(); g.ellipse(0, k * .05, k * .36, k * .10, 0, 0, 7); g.fill(); g.drawImage(m, -k * .5, -k * .72, k, k * 1.07); g.restore();
   }
-  private frame = (now: number) => {
+  frame = (now: number) => {
     if (this.dead) return; this.raf = requestAnimationFrame(this.frame); const busy = this.anims.length || this.bits.length || this.down.size || this.dice || this.pop.size || this.film || this.close?.busy || this.sites.size || this.hopBy >= 0 || Math.abs(this.cam.k - this.goal.k) > .05 || Math.hypot(this.cam.x - this.goal.x, this.cam.y - this.goal.y) > .3; if (!busy && now - this.last < 32) return; const dt = Math.min(60, now - this.last); this.last = now; if (!this.pos.length || !this.w) return;
     if (this.film) this.roll(now); const e = this.film ? 0 : 1 - Math.exp(-dt / 110); this.cam.x += (this.goal.x - this.cam.x) * e; this.cam.y += (this.goal.y - this.cam.y) * e; this.cam.k += (this.goal.k - this.cam.k) * e;
     const g = this.g, d = this.dpr; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, this.w, this.h); if (this.shake > .1) { this.shake *= Math.exp(-dt / 90); g.translate((Math.random() - .5) * this.shake, (Math.random() - .5) * this.shake); }
     const c3 = this.close, deep = !!c3?.busy && c3.draw(now); if (this.veil && !c3?.busy) { this.veil = false; if (c3?.slow) { this.close = null; c3.free(); Stage.flat(true); } } const live = this.anims.filter(a => now >= a.from); if (deep) return this.tail(live, now);
     this.water.count = Math.min(48, this.dry.length); this.dry.forEach((h, i) => { const p = this.pos[h]; if (i > 47) return; this.water.hx[i * 3] = p.x; this.water.hx[i * 3 + 1] = p.y; this.water.hx[i * 3 + 2] = this.fall[h] >= .36 ? 1 : 0; }); this.water.draw(this.w, this.h, Math.min(1, 900 / Math.max(this.w, this.h)), this.cam.x, this.cam.y, this.cam.k, (now - this.t0) / 1000 + 20);
-    if (this.sea) this.chart(g);
+    if (this.sea) this.chart(g); if (this.seen.tb) onSea(this, g, now);
     for (const q of [...this.board.ports].sort((a, b) => this.edge(b.e).y - this.edge(a.e).y)) if (this.edge(q.e).y > 0) this.pier(g, q, now);
     for (const c of this.shore) if (c.k !== 4 && c.k !== 5) this.beach(g, c); for (const i of this.order) this.tile(g, i, now); for (const c of this.shore) if (c.k === 4 || c.k === 5) this.beach(g, c); for (const q of this.board.ports) if (this.edge(q.e).y <= 0) this.pier(g, q, now);
-    if (this.hop || this.fall[this.seen.robber] === 1) { const h = this.seen.robber; if (!this.hop && h >= 0) { this.hexPath(g, this.pos[h], .92); g.fillStyle = "rgba(28,20,44,.26)"; g.fill(); } }
+    if (this.seen.tb) { ashoreFolk(this, g, now); onLand(this, g, now); } if (this.hop || this.fall[this.seen.robber] === 1) { const h = this.seen.robber; if (!this.hop && h >= 0) { this.hexPath(g, this.pos[h], .92); g.fillStyle = "rgba(28,20,44,.26)"; g.fill(); } }
     if (this.spots?.kind === "road" || this.spots?.kind === "ship") this.marks(g, now); for (const i of this.order) this.token(g, i); this.trail(g, now); this.pieces(g, now); for (const q of [...this.board.ports].sort((a, b) => this.edge(b.e).y - this.edge(a.e).y)) this.plate(g, q, now); if (this.spots?.kind !== "road" && this.spots?.kind !== "ship") this.marks(g, now); this.sky(g, now);
     for (const a of live) if (!a.top) a.draw?.(g, clamp((now - a.from) / a.dur), now - a.from); this.sparks(g, now, dt, false);
     const close = clamp((this.cam.k / this.fitK - 1.12) / .9) * (this.film ? 1 : 0), v = Math.max(close * .55, this.dim); if (v > .01) { const x = this.pad.l + (this.w - this.pad.l - this.pad.r) / 2, y = this.pad.t + (this.h - this.pad.t - this.pad.b) / 2, r = Math.min(this.w, this.h) * .36, q = g.createRadialGradient(x, y, r, x, y, Math.max(this.w, this.h) * .72); q.addColorStop(0, "rgba(6,16,30,0)"); q.addColorStop(1, `rgba(6,16,30,${v})`); g.fillStyle = q; g.fillRect(-20, -20, this.w + 40, this.h + 40); }
     this.tail(live, now);
   };
   /** 海图上淡淡的六角格，数得出船要走几段 */
-  private chart(g: CanvasRenderingContext2D) { g.lineWidth = Math.max(1, this.cam.k * .022); g.strokeStyle = "rgba(226,252,250,.20)"; this.board.hexes.forEach((h, i) => { if (h.t !== "S" || this.piers < 1) return; this.hexPath(g, this.pos[i], .985); g.stroke(); }); }
+  chart(g: CanvasRenderingContext2D) { g.lineWidth = Math.max(1, this.cam.k * .022); g.strokeStyle = "rgba(226,252,250,.20)"; this.board.hexes.forEach((h, i) => { if (h.t !== "S" || this.piers < 1) return; this.hexPath(g, this.pos[i], .985); g.stroke(); }); }
   /** 最上面一层（飞的牌、骰子、彩纸），再把演完的收走 */
-  private tail(live: Anim[], now: number) {
+  tail(live: Anim[], now: number) {
     this.chartlet(now); const d = this.dpr, f = this.f; f.setTransform(d, 0, 0, d, 0, 0); if (this.dirty || live.some(a => a.top) || this.dice || this.bits.some(b => b.paper)) { f.clearRect(0, 0, this.w, this.h); this.dirty = false; for (const a of live) if (a.top) { a.draw?.(f, clamp((now - a.from) / a.dur), now - a.from); this.dirty = true; } if (this.dice) { this.drawDice(f, now); this.dirty = true; } this.sparks(f, now, 0, true); if (this.bits.some(b => b.paper)) this.dirty = true; }
     const over = this.anims.filter(a => now >= a.from + a.dur); if (over.length) { this.anims = this.anims.filter(a => !over.includes(a)); for (const a of over) a.end?.(); }
   }
-  private dirty = false;
+  dirty = false;
   /** 小地图：整座岛、各家的房子和船、现在看的是哪一块 */
-  mini: HTMLCanvasElement | null = null; private miniAt = 0; private miniK = { k: 1, x: 0, y: 0 };
-  private chartlet(now: number) {
+  mini: HTMLCanvasElement | null = null; miniAt = 0; miniK = { k: 1, x: 0, y: 0 };
+  chartlet(now: number) {
     const c = this.mini, off = !!this.close?.busy; if (c?.parentElement && c.parentElement.dataset.off !== String(off)) { c.parentElement.dataset.off = String(off); c.parentElement.style.opacity = off ? "0" : "1"; c.parentElement.style.pointerEvents = off ? "none" : ""; } if (!c || off || now - this.miniAt < 90 || !c.clientWidth) return; this.miniAt = now; const d = this.dpr, W = c.clientWidth, b = this.box, H = Math.round(W * (b.y1 - b.y0) * EL / (b.x1 - b.x0)); if (c.height !== Math.round(H * d) || c.width !== Math.round(W * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); c.style.height = H + "px"; }
-    const g = c.getContext("2d")!, k = W / (b.x1 - b.x0), X = (x: number) => (x - b.x0) * k, Y = (y: number) => (b.y1 - y) * k * EL, beat = .5 + .5 * Math.sin(now / 220); this.miniK = { k, x: b.x0, y: b.y1 }; g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = "#1b6f8c"; g.fillRect(0, 0, W, H); const C = { W: "#2f7440", H: "#c0633c", P: "#93c24c", F: "#e8b53a", M: "#8d95a3", D: "#e2c98c", G: "#f3cf4a", X: "#dfe9ee", S: "", L: "#3f9fc0", B: "#6c7a45", O: "#7fbf6a", K: "#c9b48c", Q: "#b9b4a8", Z: "#a9c9c4" };
+    const g = c.getContext("2d")!, k = W / (b.x1 - b.x0), X = (x: number) => (x - b.x0) * k, Y = (y: number) => (b.y1 - y) * k * EL, beat = .5 + .5 * Math.sin(now / 220); this.miniK = { k, x: b.x0, y: b.y1 }; g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = "#1b6f8c"; g.fillRect(0, 0, W, H); const C = { W: "#2f7440", H: "#c0633c", P: "#93c24c", F: "#e8b53a", M: "#8d95a3", D: "#e2c98c", G: "#f3cf4a", X: "#dfe9ee", S: "", L: "#3f9fc0", B: "#6c7a45", O: "#7fbf6a", K: "#c9b48c", Q: "#b9b4a8", Z: "#a9c9c4", I: "#2f8fae", C: "#7fb35a", N: "#3f8f4a" };
     const hex = (p: Pt, s: number) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; g.lineTo(X(p.x + Math.cos(a) * s), Y(p.y + Math.sin(a) * s)); } g.closePath(); }; for (const i of this.dry) { hex(this.pos[i], 1.14); g.fillStyle = "#e9d7a6"; g.fill(); } for (const i of this.order) { hex(this.pos[i], .95); g.fillStyle = C[this.board.hexes[i].t]; g.fill(); if (this.glow[i] > .02) { g.fillStyle = `rgba(255,246,190,${this.glow[i]})`; g.fill(); } }
-    const dot = (p: Pt, r: number, c: string) => { g.beginPath(); g.arc(X(p.x), Y(p.y), r, 0, 7); g.fillStyle = "#2a190c"; g.fill(); g.beginPath(); g.arc(X(p.x), Y(p.y), r - .9, 0, 7); g.fillStyle = c; g.fill(); }; for (const [e, p] of Object.entries(this.seen.sea?.ships ?? {})) dot(this.ashore(+e, .17), 1.9, TINT[p]); for (const q of this.seen.builds) dot(this.vert(q.v), q.city ? 3.6 : 2.8, TINT[q.by]); for (const q of this.seen.ck?.knights ?? []) dot(this.vert(q.v), 2.1, TINT[q.by]); const s = this.spots; if (s && s.kind !== "hex") for (const i of s.ids) { const p = this.spotAt(s, i); g.beginPath(); g.arc(X(p.x), Y(p.y), 2 + beat * .8, 0, 7); g.fillStyle = "#fffbe8"; g.fill(); }
+    const dot = (p: Pt, r: number, c: string) => { g.beginPath(); g.arc(X(p.x), Y(p.y), r, 0, 7); g.fillStyle = "#2a190c"; g.fill(); g.beginPath(); g.arc(X(p.x), Y(p.y), r - .9, 0, 7); g.fillStyle = c; g.fill(); }; for (const [e, p] of Object.entries(this.seen.sea?.ships ?? {})) dot(this.ashore(+e, .17), 1.9, TINT[p]); for (const q of this.seen.builds) dot(this.vert(q.v), q.city ? 3.6 : 2.8, TINT[q.by]); for (const q of this.seen.ck?.knights ?? []) dot(this.vert(q.v), 2.1, TINT[q.by]); if (this.seen.tb) dots(this, dot); const s = this.spots; if (s && s.kind !== "hex") for (const i of s.ids) { const p = this.spotAt(s, i); g.beginPath(); g.arc(X(p.x), Y(p.y), 2 + beat * .8, 0, 7); g.fillStyle = "#fffbe8"; g.fill(); }
     const m = this.center(), r = this.room(), w = r.w / this.cam.k / 2, h = r.h / this.cam.k / EL / 2, l = Math.max(1.2, X(m.x - w)), t = Math.max(1.2, Y(m.y + h)); g.lineWidth = 2; g.strokeStyle = "#fff6dc"; g.strokeRect(l, t, Math.min(W - 1.2, X(m.x + w)) - l, Math.min(H - 1.2, Y(m.y - h)) - t);
   }
   /** 手指在小地图上的位置是岛上哪里 */
   miniAtPt(x: number, y: number) { this.look2({ x: this.miniK.x + x / this.miniK.k, y: this.miniK.y - y / (this.miniK.k * EL) }); }
-  private sparks(g: CanvasRenderingContext2D, now: number, dt: number, paper: boolean) {
+  sparks(g: CanvasRenderingContext2D, now: number, dt: number, paper: boolean) {
     if (!this.bits.length) return; for (const b of this.bits) { if (!!b.paper !== paper) continue; const u = (now - b.at) / b.life; if (u < 0 || u > 1) continue; const s = (now - b.at) / 1000;
       if (paper) { const x = b.x + b.vx * s + Math.sin(s * 4 + (b.spin ?? 0)) * 14, y = b.y + b.vy * s + b.g * s * s / 2; g.save(); g.translate(x, y); g.rotate(s * (b.spin ?? 1)); g.scale(1, Math.cos(s * 7 + (b.spin ?? 0))); g.globalAlpha = u > .8 ? (1 - u) * 5 : 1; g.fillStyle = b.c; g.fillRect(-b.r, -b.r * .6, b.r * 2, b.r * 1.2); g.restore(); continue; }
       const z = Math.max(TOP, b.z + b.vz * s - b.g * s * s / 2), a = this.at(b.x + b.vx * s, b.y + b.vy * s, z); g.globalAlpha = (1 - u) * .9; g.fillStyle = b.c; g.beginPath(); g.arc(a.x, a.y, b.r * this.cam.k * (1 + u * (b.grow ?? 0)), 0, 7); g.fill(); g.globalAlpha = 1; }
     if (!paper) this.bits = this.bits.filter(b => now - b.at < b.life);
   }
-  private dust(x: number, y: number, c: string[], n = 16, pow = 1) { const at = performance.now(); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .5, v = (.35 + Math.random() * .75) * pow; this.bits.push({ x, y, z: TOP + .03, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: Math.random() * 1.1 * pow, r: .010 + Math.random() * .020, c: c[i % c.length], at, life: 420 + Math.random() * 420, g: 2.4, grow: .5 }); } }
+  dust(x: number, y: number, c: string[], n = 16, pow = 1) { const at = performance.now(); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .5, v = (.35 + Math.random() * .75) * pow; this.bits.push({ x, y, z: TOP + .03, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: Math.random() * 1.1 * pow, r: .010 + Math.random() * .020, c: c[i % c.length], at, life: 420 + Math.random() * 420, g: 2.4, grow: .5 }); } }
   confetti(cs: string[], n = 130) { const at = performance.now(); for (let i = 0; i < n; i++) this.bits.push({ paper: true, x: this.w * (i % 2 ? .02 : .98), y: this.h * .72, z: 0, vx: (i % 2 ? 1 : -1) * (60 + Math.random() * this.w * .6), vy: -380 - Math.random() * 460, vz: 0, r: 4 + Math.random() * 4, c: cs[i % cs.length], at: at + Math.random() * 500, life: 2600 + Math.random() * 1200, g: 620, spin: Math.random() * 8 - 4 }); }
-  private trail(g: CanvasRenderingContext2D, now: number) {
+  trail(g: CanvasRenderingContext2D, now: number) {
     const l = this.lit; if (!l) return; const u = (now - l.at) / 1500; if (u > 1) { this.lit = null; return; } const n = l.e.length; g.save(); g.globalCompositeOperation = "lighter"; g.lineCap = "round";
     l.e.forEach((e, i) => { const s = clamp(u * 1.7 * n - i, 0, 1), a = Math.sin(clamp((u * 1.7 * n - i) / n) * Math.PI); if (s <= 0) return; const A = this.vert(this.T.edges[e].a), B = this.vert(this.T.edges[e].b), p = this.at(A.x, A.y), q = this.at(B.x, B.y); g.strokeStyle = `rgba(255,226,130,${.85 * a})`; g.lineWidth = this.cam.k * .34; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }); g.restore();
   }
-  private drawDice(f: CanvasRenderingContext2D, now: number) {
+  drawDice(f: CanvasRenderingContext2D, now: number) {
     const D = this.dice!, u = clamp((now - D.at) / D.dur), s = clamp(Math.min(this.w, this.h) * .17, 58, 104), c = this.at(this.mid2.x, this.mid2.y), gone = clamp((now - D.at - D.dur - 520) / 220); if (gone >= 1) { this.dice = null; return; } const flash = clamp((now - D.at - D.dur) / 160); f.globalAlpha = 1 - gone; const three = D.ev !== undefined;
     (three ? [0, 1, 2] : [0, 1]).forEach(i => { const m = cache.get(["diea", "dieb", "diee"][i]); if (!m) return; const cell = m.height / (i === 2 ? 4 : 6), w = m.width / 18, tx = c.x + (three ? [-1.02, .02, 1.20][i] * s : i ? s * .52 : -s * .52), ty = c.y + [-.05, .06, .02][i] * s, v = clamp(u * [1.06, 1, .94][i]), go = out(v), side = D.from.x < c.x ? -1 : 1, x = lerp(D.from.x + i * 26, tx, go) + Math.sin(go * Math.PI) * side * -26 * (i ? 1 : .5), gy = lerp(D.from.y, ty, go), hopz = Math.abs(Math.cos(v * Math.PI * 2.5)) * (1 - v) ** 1.3 * s * 1.9, fr = Math.min(17, Math.floor(v * 17.99)), z = s * (1 + (1 - v) * .25) * (1 + Math.sin(flash * Math.PI) * .1);
       f.fillStyle = `rgba(6,22,28,${.34 * (1 - clamp(hopz / (s * 3)))})`; f.beginPath(); f.ellipse(x + s * .16 + hopz * .25, gy + s * .12, s * (.36 + hopz / s * .1), s * (.22 + hopz / s * .05), 0, 0, 7); f.fill(); f.drawImage(m, fr * w, (i === 2 ? D.ev! : D.d[i] - 1) * cell, w, cell, x - z / 2, gy - hopz - z / 2, z, z); });
     if (flash > 0) { const n = D.d[0] + D.d[1], r = s * .42 * back(clamp((now - D.at - D.dur) / 220)), x = c.x - (three ? s * .5 : 0), y = c.y - s * .95; f.fillStyle = n === 7 ? "#2a2433" : "#fff4d8"; f.strokeStyle = n === 7 ? "#c9402f" : "#7a4a1f"; f.lineWidth = s * .05; f.beginPath(); f.arc(x, y, Math.max(0, r), 0, 7); f.fill(); f.stroke(); f.fillStyle = n === 7 ? "#ff7b63" : n === 6 || n === 8 ? "#b3180f" : "#3a2413"; f.font = `800 ${r * 1.15}px "CT Title", Georgia, serif`; f.textAlign = "center"; f.textBaseline = "middle"; f.fillText(String(n), x, y + r * .06); } f.globalAlpha = 1;
   }
   // ---------- 演 ----------
-  private add(a: Anim) { this.anims.push(a); }
-  private later(ms: number, fn: () => void) { this.add({ from: performance.now() + ms, dur: 1, end: fn }); }
+  add(a: Anim) { this.anims.push(a); }
+  later(ms: number, fn: () => void) { this.add({ from: performance.now() + ms, dur: 1, end: fn }); }
   /** 一个小图从一处飞到另一处，走弧线，到了弹一下 */
-  private fly(name: string | null, a: Pt, b: Pt, at: number, dur: number, size: number, done?: () => void) {
+  fly(name: string | null, a: Pt, b: Pt, at: number, dur: number, size: number, done?: () => void) {
     const lift = Math.min(150, Math.hypot(a.x - b.x, a.y - b.y) * .35 + 30), side = (Math.random() - .5) * 46;
     this.add({ from: at, dur, top: true, end: done, draw: (g, u) => { const p = clamp(u / .26), q = inOut(clamp((u - .22) / .78)), x = lerp(a.x, b.x, q) + Math.sin(q * Math.PI) * side, y = lerp(a.y, b.y, q) - Math.sin(q * Math.PI) * lift - out(p) * 20 * (1 - q), s = size * (q > 0 ? lerp(1.12, .62, q) : back(p) * 1.12), m = name && this.sprite(name, s); g.fillStyle = "rgba(6,22,28,.2)"; g.beginPath(); g.ellipse(x + s * .1, y + s * .5, s * .32 * (1 - q * .4), s * .12, 0, 0, 7); g.fill(); if (m) { const flat = name.startsWith("card-"), M = m as HTMLCanvasElement, w = s * (flat ? .82 : 1), h = flat ? w * 4 / 3 : w * M.height / M.width; g.save(); g.translate(x, y); g.rotate(Math.sin(q * Math.PI) * side * .012); g.scale(flat && q > 0 && q < 1 ? .35 + .65 * Math.abs(Math.cos(q * Math.PI)) : 1, 1); g.drawImage(m, -w / 2, -h / 2, w, h); g.restore(); } else { g.save(); g.translate(x, y); g.rotate(Math.sin(q * 6) * .25); const w = s * .62, h = s * .86; g.fillStyle = "#fff4d8"; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = "#1f5a6b"; g.fillRect(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6); g.fillStyle = "#e9c46a"; g.beginPath(); for (let i = 0; i < 6; i++) { const t = Math.PI / 6 + i * Math.PI / 3; g.lineTo(Math.cos(t) * w * .24, Math.sin(t) * w * .24); } g.fill(); g.restore(); } } });
   }
-  private size() { return clamp(this.cam.k * 1.05, 44, 92); }
+  size() { return clamp(this.cam.k * 1.05, 44, 92); }
   /** 演一条动静，演完才往下走。arrive 在东西到手的时候叫一声 */
   play(q: News, me: number, arrive: () => void): Promise<void> {
     const now = performance.now(), full = spanOf(q), near3 = q.k === "isle" && !!this.close?.busy, wait3 = q.k === "settle" && !q.free && this.follow && this.deep3(), span = near3 ? 1700 + Math.round(3600 * .28) : full, seat = (p: number, r?: number) => (p === me && r !== undefined ? this.where("res" + r) : null) ?? this.where("seat" + p) ?? { x: this.w / 2, y: this.h - 40 }, bank = () => this.where("bank") ?? { x: this.w - 40, y: this.h * .4 }, many = (a: readonly number[]) => a.flatMap((n, r) => Array(n).fill(r) as number[]);
     const pass = (rs: (number | null)[], a: (r: number | null) => Pt, b: (r: number | null) => Pt, at = 0) => rs.forEach((r, i) => this.fly(r === null ? null : "card-" + ICON[r], a(r), b(r), now + at + i * 90, 680, 58));
+    if (isFolk(q)) { const when = playFolk(this, q as FolkNews & { by: number }, me, now, span, { seat, bank, pass, many, arrive }); if (when >= 0) this.later(when, arrive); return this.over(q, span, span); }
     let when = span * .7; const start = (q.k === "settle" || q.k === "ship" || q.k === "road") && q.free && this.early; this.cap = start ? 1.22 : q.by === me ? 2 : 1.6;
     switch (q.k) {
       case "open": {
@@ -536,35 +540,39 @@ export class Stage {
       case "swap": pass([q.r], r => seat(q.by, r!), r => seat(q.p, r!)); if (q.get !== null) pass([q.get], r => seat(q.p, r!), r => seat(q.by, r!), 160); this.cue("swap"); break;
       case "spied": if (q.got) this.fly(null, seat(q.p), this.where(q.by === me ? "devs" : "seat" + q.by) ?? seat(q.by), now, 800, 80, () => this.cue("chip")); this.cue("steal"); break;
     }
-    if (when >= 0) this.later(when, arrive); return new Promise(ok => { const id = setTimeout(() => { this.done = null; ok(); }, wait3 ? span * .72 : span); const quit = () => { clearTimeout(id); ok(); }; if (span > 800 && q.k !== "win") this.done = quit; if (q.k === "win") setTimeout(() => { if (!this.dead) this.done = quit; }, 2200); if (this.dead) { clearTimeout(id); ok(); } });
+    if (when >= 0) this.later(when, arrive); return this.over(q, span, wait3 ? span * .72 : span);
+  }
+  /** 等演完；点一下可以提前收 */
+  over(q: News, span: number, wait: number): Promise<void> {
+    return new Promise(ok => { const id = setTimeout(() => { this.done = null; ok(); }, wait); const quit = () => { clearTimeout(id); ok(); }; if (span > 800 && q.k !== "win") this.done = quit; if (q.k === "win") setTimeout(() => { if (!this.dead) this.done = quit; }, 2200); if (this.dead) { clearTimeout(id); ok(); } });
   }
   /** 船从一处开到另一处：走一条弯弯的水路，后面拖着浪 */
-  private voyage(at: number, dur: number, a: Pt, b: Pt, draw: (p: Pt, u: number) => void, done: () => void) {
+  voyage(at: number, dur: number, a: Pt, b: Pt, draw: (p: Pt, u: number) => void, done: () => void) {
     const dx = b.x - a.x, dy = b.y - a.y, bend = Math.min(.5, Math.hypot(dx, dy) * .12), n = Math.hypot(dx, dy) || 1; let last = 0;
     this.add({ from: at, dur, end: done, draw: (_, u) => { const e = inOut(u), s = Math.sin(e * Math.PI) * bend, p = { x: lerp(a.x, b.x, e) - dy / n * s, y: lerp(a.y, b.y, e) + dx / n * s }, t = performance.now(); if (t - last > 45) { last = t; for (const k of [-1, 1]) this.bits.push({ x: p.x - dx / n * .28 - dy / n * .07 * k, y: p.y - dy / n * .28 + dx / n * .07 * k, z: 0, vx: -dy / n * .22 * k, vy: dx / n * .22 * k, vz: .02, r: .028, c: "#ecfffc", at: t, life: 760, g: 0, grow: 1.6 }); } draw(p, u); } });
   }
-  private loose: { by: number; lv: number; on: boolean } | null = null; /** 被洗劫的城冒一会儿黑烟 */ private smoke = new Map<number, number>();
+  loose: { by: number; lv: number; on: boolean } | null = null; /** 被洗劫的城冒一会儿黑烟 */ smoke = new Map<number, number>();
   /** 两把剑碰出一簇火星 */
-  private clash(p: Pt) { const at = performance.now(); for (let j = 0; j < 16; j++) { const a = Math.random() * 6.283, v = .4 + Math.random() * .7; this.bits.push({ x: p.x, y: p.y, z: TOP + .34, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6, vz: .3 + Math.random(), r: .012 + Math.random() * .014, c: ["#fff7de", "#ffe28a", "#ffb13d"][j % 3], at, life: 260 + Math.random() * 200, g: 3 }); } this.add({ from: at, dur: 200, draw: (g, u) => { const q = this.at(p.x, p.y, TOP + .34), r = this.cam.k * .3 * (1 - u * .5), l = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, r); l.addColorStop(0, `rgba(255,250,225,${.9 * (1 - u)})`); l.addColorStop(1, "rgba(255,200,90,0)"); g.fillStyle = l; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fill(); } }); }
+  clash(p: Pt) { const at = performance.now(); for (let j = 0; j < 16; j++) { const a = Math.random() * 6.283, v = .4 + Math.random() * .7; this.bits.push({ x: p.x, y: p.y, z: TOP + .34, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6, vz: .3 + Math.random(), r: .012 + Math.random() * .014, c: ["#fff7de", "#ffe28a", "#ffb13d"][j % 3], at, life: 260 + Math.random() * 200, g: 3 }); } this.add({ from: at, dur: 200, draw: (g, u) => { const q = this.at(p.x, p.y, TOP + .34), r = this.cam.k * .3 * (1 - u * .5), l = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, r); l.addColorStop(0, `rgba(255,250,225,${.9 * (1 - u)})`); l.addColorStop(1, "rgba(255,200,90,0)"); g.fillStyle = l; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fill(); } }); }
   /** 蛮族在哪上岸：最靠下、正对着海的那块地；守军是各家立着的骑士 */
-  private landing() { const low = this.dry.map(h => ({ h, p: this.pos[h] })).filter(q => this.shore.some(c => c.h === q.h && (c.k === 4 || c.k === 5))).sort((a, b) => a.p.y - b.p.y || Math.abs(a.p.x) - Math.abs(b.p.x)), p = low[0].p, own = (this.seen.ck?.knights ?? []).filter(k => k.on), men = [...own].sort((a, b) => b.lv - a.lv).slice(0, 7).map(k => ({ c: COLORS[k.by] as string, lv: k.lv as number })); return { beach: { x: p.x, y: p.y - .55 }, out: { x: p.x, y: p.y - 5.2 }, men }; }
+  landing() { const low = this.dry.map(h => ({ h, p: this.pos[h] })).filter(q => this.shore.some(c => c.h === q.h && (c.k === 4 || c.k === 5))).sort((a, b) => a.p.y - b.p.y || Math.abs(a.p.x) - Math.abs(b.p.x)), p = low[0].p, own = (this.seen.ck?.knights ?? []).filter(k => k.on), men = [...own].sort((a, b) => b.lv - a.lv).slice(0, 7).map(k => ({ c: COLORS[k.by] as string, lv: k.lv as number })); return { beach: { x: p.x, y: p.y - .55 }, out: { x: p.x, y: p.y - 5.2 }, men }; }
   /** 溅起一圈水花 */
-  private splash(p: Pt, n: number, pow: number) { const at = performance.now(); this.ring(p, at, "#eafcff"); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .4, v = (.4 + Math.random() * .7) * pow; this.bits.push({ x: p.x + Math.cos(a) * .16, y: p.y + Math.sin(a) * .12, z: .02, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, vz: (1 + Math.random() * 1.3) * pow, r: .014 + Math.random() * .024, c: i % 3 ? "#eafcff" : "#a9e6e8", at, life: 460 + Math.random() * 300, g: 4.6 }); } }
+  splash(p: Pt, n: number, pow: number) { const at = performance.now(); this.ring(p, at, "#eafcff"); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .4, v = (.4 + Math.random() * .7) * pow; this.bits.push({ x: p.x + Math.cos(a) * .16, y: p.y + Math.sin(a) * .12, z: .02, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, vz: (1 + Math.random() * 1.3) * pow, r: .014 + Math.random() * .024, c: i % 3 ? "#eafcff" : "#a9e6e8", at, life: 460 + Math.random() * 300, g: 4.6 }); } }
   /** 一轮炮：炮口冒火，炮弹划弧线过去 */
-  private volley(a: Pt, b: Pt, at: number, n: number, c: string) { for (let i = 0; i < n; i++) this.add({ from: at + i * 110, dur: 430, draw: (g, u) => { const k = this.cam.k; if (u < .3) { const o = this.at(a.x, a.y, .28), r = k * .24 * (1 - u / .3), l = g.createRadialGradient(o.x, o.y, 0, o.x, o.y, Math.max(.1, r)); l.addColorStop(0, "#fff3c0"); l.addColorStop(.4, c); l.addColorStop(1, "rgba(255,120,40,0)"); g.fillStyle = l; g.beginPath(); g.arc(o.x, o.y, Math.max(.1, r), 0, 7); g.fill(); } const p = this.at(lerp(a.x, b.x, u) + (i - 1) * .04, lerp(a.y, b.y, u), .26 + Math.sin(u * Math.PI) * .75); g.fillStyle = "#1d1a22"; g.beginPath(); g.arc(p.x, p.y, k * .045, 0, 7); g.fill(); g.fillStyle = "rgba(255,255,255,.5)"; g.beginPath(); g.arc(p.x - k * .012, p.y - k * .014, k * .014, 0, 7); g.fill(); }, end: () => { if (i === 0) this.cue("cannon"); } }); }
+  volley(a: Pt, b: Pt, at: number, n: number, c: string) { for (let i = 0; i < n; i++) this.add({ from: at + i * 110, dur: 430, draw: (g, u) => { const k = this.cam.k; if (u < .3) { const o = this.at(a.x, a.y, .28), r = k * .24 * (1 - u / .3), l = g.createRadialGradient(o.x, o.y, 0, o.x, o.y, Math.max(.1, r)); l.addColorStop(0, "#fff3c0"); l.addColorStop(.4, c); l.addColorStop(1, "rgba(255,120,40,0)"); g.fillStyle = l; g.beginPath(); g.arc(o.x, o.y, Math.max(.1, r), 0, 7); g.fill(); } const p = this.at(lerp(a.x, b.x, u) + (i - 1) * .04, lerp(a.y, b.y, u), .26 + Math.sin(u * Math.PI) * .75); g.fillStyle = "#1d1a22"; g.beginPath(); g.arc(p.x, p.y, k * .045, 0, 7); g.fill(); g.fillStyle = "rgba(255,255,255,.5)"; g.beginPath(); g.arc(p.x - k * .012, p.y - k * .014, k * .014, 0, 7); g.fill(); }, end: () => { if (i === 0) this.cue("cannon"); } }); }
   /** 问外面要最长路经过哪些边 */
   path?: (p: number) => number[];
-  private ring(p: Pt, at: number, c: string) { this.add({ from: at, dur: 620, draw: (g, u) => { const a = this.at(p.x, p.y), r = this.cam.k * (.2 + out(u) * 1.05); g.globalAlpha = (1 - u) * .9; g.strokeStyle = c; g.lineWidth = this.cam.k * .055 * (1 - u) + 1; g.beginPath(); g.ellipse(a.x, a.y, r, r * EL, 0, 0, 7); g.stroke(); g.globalAlpha = 1; } }); }
+  ring(p: Pt, at: number, c: string) { this.add({ from: at, dur: 620, draw: (g, u) => { const a = this.at(p.x, p.y), r = this.cam.k * (.2 + out(u) * 1.05); g.globalAlpha = (1 - u) * .9; g.strokeStyle = c; g.lineWidth = this.cam.k * .055 * (1 - u) + 1; g.beginPath(); g.ellipse(a.x, a.y, r, r * EL, 0, 0, 7); g.stroke(); g.globalAlpha = 1; } }); }
   /** 一团往外散的烟尘，遮住换模型的那一下 */
-  private cloud(p: Pt, n: number, pow: number, rgb = "255,246,226") { const at = performance.now(); for (let i = 0; i < n; i++) { const a = i / n * 6.283 * 2.4, r = .08 + Math.random() * .3 * pow, z = Math.random() * .5 * pow, big = .10 + Math.random() * .13, d = 520 + Math.random() * 420; this.add({ from: at + Math.random() * 70, dur: d, draw: (g, u) => { const e = out(u), q = this.at(p.x + Math.cos(a) * r * (1 + e * 1.5), p.y + Math.sin(a) * r * (1 + e * 1.5) - .05, TOP + z + e * .25), k = this.cam.k * big * pow * (.7 + e * 1.1), l = g.createRadialGradient(q.x - k * .25, q.y - k * .3, 0, q.x, q.y, k); l.addColorStop(0, `rgba(${rgb},${.85 * (1 - u)})`); l.addColorStop(.6, `rgba(${rgb},${.55 * (1 - u)})`); l.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = l; g.beginPath(); g.arc(q.x, q.y, k, 0, 7); g.fill(); } }); } }
+  cloud(p: Pt, n: number, pow: number, rgb = "255,246,226") { const at = performance.now(); for (let i = 0; i < n; i++) { const a = i / n * 6.283 * 2.4, r = .08 + Math.random() * .3 * pow, z = Math.random() * .5 * pow, big = .10 + Math.random() * .13, d = 520 + Math.random() * 420; this.add({ from: at + Math.random() * 70, dur: d, draw: (g, u) => { const e = out(u), q = this.at(p.x + Math.cos(a) * r * (1 + e * 1.5), p.y + Math.sin(a) * r * (1 + e * 1.5) - .05, TOP + z + e * .25), k = this.cam.k * big * pow * (.7 + e * 1.1), l = g.createRadialGradient(q.x - k * .25, q.y - k * .3, 0, q.x, q.y, k); l.addColorStop(0, `rgba(${rgb},${.85 * (1 - u)})`); l.addColorStop(.6, `rgba(${rgb},${.55 * (1 - u)})`); l.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = l; g.beginPath(); g.arc(q.x, q.y, k, 0, 7); g.fill(); } }); } }
   /** 敲一锤溅几点木屑 */
-  private spark(p: Pt, i: number) { const at = performance.now(), x = p.x + [-.16, .15, -.02][i % 3], z = TOP + .12 + (i % 4) * .1; for (let j = 0; j < 9; j++) { const a = Math.random() * 6.283; this.bits.push({ x, y: p.y - .16, z, vx: Math.cos(a) * .55, vy: -.2 + Math.sin(a) * .25, vz: .5 + Math.random() * .9, r: .012 + Math.random() * .014, c: ["#ffe9a8", "#f2c26a", "#fff7de"][j % 3], at, life: 260 + Math.random() * 220, g: 3.4 }); } }
+  spark(p: Pt, i: number) { const at = performance.now(), x = p.x + [-.16, .15, -.02][i % 3], z = TOP + .12 + (i % 4) * .1; for (let j = 0; j < 9; j++) { const a = Math.random() * 6.283; this.bits.push({ x, y: p.y - .16, z, vx: Math.cos(a) * .55, vy: -.2 + Math.sin(a) * .25, vz: .5 + Math.random() * .9, r: .012 + Math.random() * .014, c: ["#ffe9a8", "#f2c26a", "#fff7de"][j % 3], at, life: 260 + Math.random() * 220, g: 3.4 }); } }
   /** 完工的金星：往上飘，一闪一闪 */
-  private stars(p: Pt, n: number) { const at = performance.now(); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = .15 + Math.random() * .42, z = .1 + Math.random() * .5, big = .035 + Math.random() * .05; this.add({ from: at + Math.random() * 260, dur: 560 + Math.random() * 420, draw: (g, u) => { const q = this.at(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, TOP + z + u * .5), k = this.cam.k * big * Math.sin(u * Math.PI); g.fillStyle = i % 3 ? "#ffe28a" : "#fffbe9"; g.beginPath(); for (let j = 0; j < 8; j++) { const t = j * Math.PI / 4 + u, d = j % 2 ? k * .34 : k * 1.25; g.lineTo(q.x + Math.cos(t) * d, q.y + Math.sin(t) * d); } g.fill(); } }); } }
+  stars(p: Pt, n: number) { const at = performance.now(); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = .15 + Math.random() * .42, z = .1 + Math.random() * .5, big = .035 + Math.random() * .05; this.add({ from: at + Math.random() * 260, dur: 560 + Math.random() * 420, draw: (g, u) => { const q = this.at(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, TOP + z + u * .5), k = this.cam.k * big * Math.sin(u * Math.PI); g.fillStyle = i % 3 ? "#ffe28a" : "#fffbe9"; g.beginPath(); for (let j = 0; j < 8; j++) { const t = j * Math.PI / 4 + u, d = j % 2 ? k * .34 : k * 1.25; g.lineTo(q.x + Math.cos(t) * d, q.y + Math.sin(t) * d); } g.fill(); } }); } }
   /** 出产的地上升起一柱暖光 */
-  private beam(p: Pt, at: number) { this.add({ from: at, dur: 900, draw: (g, u) => { const a = this.at(p.x, p.y), k = this.cam.k, w = k * .62 * out(clamp(u * 3)), h = k * 1.9 * out(u), f = Math.sin(u * Math.PI); g.save(); g.globalCompositeOperation = "lighter"; const l = g.createLinearGradient(0, a.y, 0, a.y - h); l.addColorStop(0, `rgba(255,216,120,${.42 * f})`); l.addColorStop(1, "rgba(255,216,120,0)"); g.fillStyle = l; g.beginPath(); g.ellipse(a.x, a.y, w, w * EL, 0, 0, Math.PI); g.lineTo(a.x - w * 1.12, a.y - h); g.lineTo(a.x + w * 1.12, a.y - h); g.closePath(); g.fill(); for (let i = 0; i < 7; i++) { const v = (u * 1.4 + i / 7) % 1, x = a.x + Math.cos(i * 2.4) * w * .8, y = a.y - v * h * .9; g.fillStyle = `rgba(255,240,190,${.8 * f * (1 - v)})`; g.beginPath(); g.arc(x, y, k * .022, 0, 7); g.fill(); } g.restore(); } }); }
+  beam(p: Pt, at: number) { this.add({ from: at, dur: 900, draw: (g, u) => { const a = this.at(p.x, p.y), k = this.cam.k, w = k * .62 * out(clamp(u * 3)), h = k * 1.9 * out(u), f = Math.sin(u * Math.PI); g.save(); g.globalCompositeOperation = "lighter"; const l = g.createLinearGradient(0, a.y, 0, a.y - h); l.addColorStop(0, `rgba(255,216,120,${.42 * f})`); l.addColorStop(1, "rgba(255,216,120,0)"); g.fillStyle = l; g.beginPath(); g.ellipse(a.x, a.y, w, w * EL, 0, 0, Math.PI); g.lineTo(a.x - w * 1.12, a.y - h); g.lineTo(a.x + w * 1.12, a.y - h); g.closePath(); g.fill(); for (let i = 0; i < 7; i++) { const v = (u * 1.4 + i / 7) % 1, x = a.x + Math.cos(i * 2.4) * w * .8, y = a.y - v * h * .9; g.fillStyle = `rgba(255,240,190,${.8 * f * (1 - v)})`; g.beginPath(); g.arc(x, y, k * .022, 0, 7); g.fill(); } g.restore(); } }); }
   /** 海面上空的烟花 */
-  private burst(i: number, cs: string[]) { const R = Math.max(...this.pos.map(p => Math.hypot(p.x, p.y))), a = i * 2.4 + .7, x = Math.cos(a) * R * .8, y = Math.sin(a) * R * .55 + 1, H = 2.6 + (i % 3) * .5, c = cs[i % cs.length]; this.cue("tile"); this.add({ from: performance.now(), dur: 1500, draw: (g, u) => { const k = this.cam.k; g.save(); g.globalCompositeOperation = "lighter"; g.lineCap = "round"; if (u < .28) { const v = out(u / .28), p = this.at(x, y, H * v), q = this.at(x, y, H * v - .35); g.strokeStyle = "#ffe9b0"; g.lineWidth = k * .035; g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(p.x, p.y); g.stroke(); } else { const v = (u - .28) / .72, o = this.at(x, y, H), e = out(v); g.globalAlpha = (1 - v) ** 1.2; for (let j = 0; j < 30; j++) { const t = j * 2.399, r = (j % 2 ? 1 : .62) * k * 1.15 * e, px = o.x + Math.cos(t) * r, py = o.y + Math.sin(t) * r + v * v * k * .5; g.strokeStyle = j % 5 ? c : "#fff7dc"; g.lineWidth = k * .035; g.beginPath(); g.moveTo(lerp(o.x, px, .82), lerp(o.y, py, .82)); g.lineTo(px, py); g.stroke(); } } g.restore(); } }); }
+  burst(i: number, cs: string[]) { const R = Math.max(...this.pos.map(p => Math.hypot(p.x, p.y))), a = i * 2.4 + .7, x = Math.cos(a) * R * .8, y = Math.sin(a) * R * .55 + 1, H = 2.6 + (i % 3) * .5, c = cs[i % cs.length]; this.cue("tile"); this.add({ from: performance.now(), dur: 1500, draw: (g, u) => { const k = this.cam.k; g.save(); g.globalCompositeOperation = "lighter"; g.lineCap = "round"; if (u < .28) { const v = out(u / .28), p = this.at(x, y, H * v), q = this.at(x, y, H * v - .35); g.strokeStyle = "#ffe9b0"; g.lineWidth = k * .035; g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(p.x, p.y); g.stroke(); } else { const v = (u - .28) / .72, o = this.at(x, y, H), e = out(v); g.globalAlpha = (1 - v) ** 1.2; for (let j = 0; j < 30; j++) { const t = j * 2.399, r = (j % 2 ? 1 : .62) * k * 1.15 * e, px = o.x + Math.cos(t) * r, py = o.y + Math.sin(t) * r + v * v * k * .5; g.strokeStyle = j % 5 ? c : "#fff7dc"; g.lineWidth = k * .035; g.beginPath(); g.moveTo(lerp(o.x, px, .82), lerp(o.y, py, .82)); g.lineTo(px, py); g.stroke(); } } g.restore(); } }); }
   /** 这块地四周的六条边 */
   rim(h: number) { return this.T.he[h]; }
   touches(v: number, h: number) { return this.T.hv[h].includes(v); }

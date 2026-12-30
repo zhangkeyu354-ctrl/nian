@@ -118,6 +118,7 @@ def edge(x, y):
     """离六边形边有多远（中心是 .866，边上是 0）"""
     return APO - np.maximum.reduce([abs(x), abs(x * .5 + y * APO), abs(x * .5 - y * APO)])
 TOP = .13
+CUT = None   # 河道：给一个 (x,y,z,c)->(z,c) 的函数，地块就在那儿挖下去
 def slab(height, color, n=230, rim=.072, sand="#ddc088", seed=0, m=None, turf="#7f9f45"):
     """带沙边的地块：height(x,y,e)->z，color(x,y,z,e)->(…,4)。返回取高度的函数。"""
     # 极坐标式六边形网格：每圈都贴着六边形，边缘整齐
@@ -148,15 +149,17 @@ def slab(height, color, n=230, rim=.072, sand="#ddc088", seed=0, m=None, turf="#
     rut = np.exp(-((e - .030) / .010) ** 2); sc = mix(sc, np.array(srgb("#a98550")), rut * .55)      # 边上是走出来的土路，带车辙
     if turf: sc = mix(sc, np.array(srgb(turf)), sm(.52, .66, fbm(x * 9, y * 9, seed + 41)) * sm(.02, .05, e) * .9)
     c = mix(sc, c, sm(.35, .75, k)); c = mix(c, c * np.array([.45, .40, .42, 1]), np.exp(-((k - .30) / .22) ** 2) * .45); c[:, 3] = 1
+    if CUT: z, c = CUT(x, y, z, c)
     ob = mesh("land", np.stack([x, y, z], 1), f, m or mat("land", None, .92, vcol=True, bump=.35, scale=70), col=c)
     # 侧面：上层土、下层石
     h = [(math.sin(math.pi / 3 * i) * .992, math.cos(math.pi / 3 * i) * .992) for i in range(6)]; N = 40; ring = []
     for i in range(6):
         a, b = h[i], h[(i + 1) % 6]; ring += [(a[0] + (b[0] - a[0]) * j / N, a[1] + (b[1] - a[1]) * j / N) for j in range(N)]
     lv = [TOP - .042, TOP - .09, .02, -.06, -.16]; v = []; col = []
+    dip = CUT(np.array([q[0] for q in ring]), np.array([q[1] for q in ring]), np.full(len(ring), TOP - .042), np.zeros((len(ring), 4)))[0] if CUT else None
     for q, zz in enumerate(lv):
-        for (X, Y) in ring:
-            nn = float(fbm(np.array(X * 6 + q), np.array(Y * 6), seed + 33)); g = 1 + (nn - .5) * .02 * q; v.append((X * g, Y * g, zz)); cc = np.array(srgb(["#e0c284", "#cfa765", "#a97c4b", "#8a6644", "#6b5644"][q])) * (.8 + .4 * nn); cc[3] = 1; col.append(cc)
+        for w, (X, Y) in enumerate(ring):
+            nn = float(fbm(np.array(X * 6 + q), np.array(Y * 6), seed + 33)); g = 1 + (nn - .5) * .02 * q; v.append((X * g, Y * g, dip[w] + .004 if q == 0 and CUT else zz)); cc = np.array(srgb(["#e0c284", "#cfa765", "#a97c4b", "#8a6644", "#6b5644"][q])) * (.8 + .4 * nn); cc[3] = 1; col.append(cc)
     L = len(ring); fs = [(q * L + i, q * L + (i + 1) % L, (q + 1) * L + (i + 1) % L, (q + 1) * L + i) for q in range(len(lv) - 1) for i in range(L)]
     mesh("side", v, fs, mat("side", None, .95, vcol=True, bump=.6, scale=26), col=col)
     from scipy.spatial import cKDTree
