@@ -28,7 +28,7 @@ function find(q: Moment): { s: State; m: Move; r: (n: number) => number } {
     const r = dice(seed * 7919), s = setup(N, { random: q.random ?? true, goal: 10, map: q.map }, r);
     for (let i = 0; i < 1600 && s.win === null; i++) {
       if (s.offer) for (let p = 0; p < N; p++) if (p !== s.offer?.by && s.offer?.ans[p] === null) apply(s, p, answer(s, p)!, r); const p = waiting(s)[0], m = think(s, p, r)!; if (s.round < q.round) { apply(s, p, m, r); continue; }
-      const old = structuredClone(s), at = s.seq; apply(s, p, m, r); if (q.ok(s.news.filter(x => x.id > at), m, old)) return { s: old, m, r: dice(seed * 31) };
+      const old = structuredClone(s), at = s.seq; apply(s, p, m, r); if (q.ok(s.news.filter(x => x.id > at), m, old)) for (let k = 1; k < 400; k++) { const t = structuredClone(old); apply(t, p, m, dice(k * 31)); if (q.ok(t.news.filter(x => x.id > at), m, old)) return { s: old, m, r: dice(k * 31) }; }
     }
   }
   throw Error("没找到这种局面");
