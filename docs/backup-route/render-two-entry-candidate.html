@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>再来一局 · 网站搬家</title>
+<style>
+:root{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff8e6;background:#103e32}
+*{box-sizing:border-box}
+body{min-height:100vh;min-height:100svh;margin:0;display:grid;place-items:center;padding:20px;background:linear-gradient(145deg,#207653,#0c392b)}
+main{width:min(100%,420px);background:#124a37;border:2px solid #b6e3ca;border-radius:22px;box-shadow:0 12px 40px #07190b55;padding:28px 22px;text-align:center}
+.label{font-size:14px;font-weight:750;color:#d0eedd;letter-spacing:.07em}h1{font-size:clamp(26px,6vw,38px);line-height:1.25;margin:14px 0}
+p{font-size:16px;line-height:1.65;color:#dcf2e6}
+a.button,button{display:block;width:100%;background:#ffda71;color:#233c30;text-decoration:none;padding:14px 12px;border:1px solid #f3cc65;border-radius:12px;font:750 18px/1.35 system-ui,sans-serif;margin:12px 0;cursor:pointer}
+a.secondary{background:#d8f0e0;border-color:#b6e3ca;margin-top:8px}
+button{background:transparent;color:#e5f5eb;border-color:#8fcaa9;margin:8px 0 0;padding:10px;font-size:15px}
+a.button:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #fff4b9;outline-offset:3px}
+section{margin-top:18px}section+section{border-top:1px solid #8fcaa966;padding-top:16px}
+section p{font-size:13px;margin:0 0 4px;color:#d4e8dc}
+label,small{display:block;font-size:13px;color:#c9e7d7}input{background:#0d3929;color:#fff8e6;border:1px solid #8fcaa9;border-radius:8px;display:block;width:100%;padding:11px 6px;font-size:15px;text-align:center;user-select:text;-webkit-user-select:text;margin:7px 0;min-width:0}
+#note{min-height:1.4em;margin:9px 0 0;font-size:13px;color:#e9f2d4}
+small{line-height:1.6;margin:12px 0 0}
+@media(max-height:650px){body{padding:10px}main{padding:16px}h1{margin:8px 0;font-size:26px}p{margin:7px 0;font-size:14px}section{margin-top:8px}section+section{padding-top:9px}.button,a.button{margin:7px 0;padding:11px 9px}input{padding:9px 5px;margin:5px 0}button{margin:6px 0 0;padding:8px;font-size:14px}small{margin:5px 0 0}}
+@media(orientation:landscape) and (min-width:640px){main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:20px;width:min(100%,680px);align-items:stretch}main>.label,main>h1,main>p,main>small{grid-column:1/-1}section+section{border-top:0;padding:0;margin-top:8px}section:first-of-type{display:flex;flex-direction:column;justify-content:flex-end}section:first-of-type a.button{margin-top:24px}}</style></head><body><main>
+<div class="label">再来一局 · 搬家通知</div>
+<h1>网站搬家啦！</h1><p>这个旧网站不再更新。请和朋友一起到新家继续玩。</p>
+<section aria-label="推荐入口"><a class="button" id="primary-link" href="https://43-132-188-224.sslip.io/">前往新网站 →</a>
+<label for="primary">新网址（可以长按复制）</label><input id="primary" type="text" readonly value="https://43-132-188-224.sslip.io/" inputmode="none" spellcheck="false">
+<button type="button" data-url="primary">复制新网址</button></section>
+<section aria-label="备用入口"><p>新网站打不开或连接不稳定？</p><a class="button secondary" id="backup-link" href="https://152-175-245-117.sslip.io/">试试备用线路 →</a>
+<label for="backup">备用网址</label><input id="backup" type="text" readonly value="https://152-175-245-117.sslip.io/" inputmode="none" spellcheck="false">
+<button type="button" data-url="backup">复制备用网址</button></section>
+<p id="note" role="status" aria-live="polite"></p>
+<small>两个入口使用同一个游戏服务，可以用房间号邀请朋友。换网址后账号需重新登录，游客本地记录暂不共享。</small>
+</main><script>
+(function(){var note=document.getElementById("note"),buttons=document.querySelectorAll("[data-url]");
+function copy(field){return function(){field.focus();field.select();try{field.setSelectionRange(0,field.value.length)}catch(e){}var ok=false;try{ok=document.execCommand("copy")}catch(e){}note.textContent=ok?"网址已复制！":"请长按上方网址，选择复制。"}}
+for(var i=0;i<buttons.length;i++){buttons[i].addEventListener("click",function(){var field=document.getElementById(this.getAttribute("data-url")),fallback=copy(field);if(navigator.clipboard&&navigator.clipboard.writeText){try{navigator.clipboard.writeText(field.value).then(function(){note.textContent="网址已复制！"},fallback)}catch(e){fallback()}}else{fallback()}})}
+})();
+</script></body></html>

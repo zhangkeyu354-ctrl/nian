@@ -1,0 +1,32 @@
+# Import the direct snippet inside the canonical primary's existing final
+# reverse_proxy. Keep its HTTP/TLS/static/encoding behavior. It must strip all
+# client-controlled ingress trust headers; no public IP is trusted as an edge.
+(primary_direct) {
+    header_up Host {$PRIMARY_AUTHORITY}
+    header_up X-Forwarded-For {remote_host}
+    header_up -X-ZL-Entry-Origin
+    header_up -X-ZL-Client-IP
+    header_up -X-ZL-Verified-Entry
+}
+(primary_routes) {
+    reverse_proxy {$LOOPBACK_APP} {
+        import primary_direct
+    }
+}
+
+# Import this in a new, dedicated TLS virtual host only: same port 443, fixed
+# private SNI, exact Host matched by Caddy. Do not import into the public host.
+# The client certificate is a dedicated trust anchor AND pinned leaf, not a
+# public CA. Fails if the authenticated leaf or actual SNI differs. Public TLS
+# must remain separate; never disable strict_sni_host.
+(relay_authenticated) {
+    @badRelay expression `{http.request.tls.server_name} != "{$RELAY_SNI}" || {http.request.tls.client.fingerprint} != "{$EDGE_CLIENT_SHA256}"`
+    route {
+        respond @badRelay 403
+        reverse_proxy {$LOOPBACK_APP} {
+            header_up Host {$PRIMARY_AUTHORITY}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-ZL-Verified-Entry 1
+        }
+    }
+}
