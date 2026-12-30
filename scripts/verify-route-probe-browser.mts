@@ -25,7 +25,7 @@ async function make(browser:Browser,engine:string,mode:Mode,width=390,height=844
  if(oldBrowser)await context.addInitScript(()=>{Object.defineProperty(window,"AbortController",{configurable:true,value:undefined});});
  for(const o of sites)await context.addCookies([{name:"isolated_probe_cookie",value:"synthetic",url:o+"/",secure:true,sameSite:"Lax"}]);
  if(engine==="chromium")await context.grantPermissions(["clipboard-read","clipboard-write"],{origin:primary});
- else await context.addInitScript(()=>{Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async()=>{throw Error("denied")}}});document.execCommand=()=>false;});
+ else await context.addInitScript({content:`Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:function(){return Promise.reject(Error("denied"));}}});document.execCommand=function(){return false;};`});
  await context.route("**/*",async route=>{
   const request=route.request(),u=new URL(request.url());
   if(!origins.includes(u.origin)){await route.abort();return;}
@@ -191,7 +191,7 @@ try{
      }else{
        await hall(qa.page);const dialog=await open(qa.page);await finish(qa.page);privacy(qa.seen,9);
        assert((await dialog.getByTestId("hall-line-probe-status").textContent())?.includes("本次建议"));
-              await qa.page.evaluate(()=>{Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async()=>{throw new Error("test denial")}}});});
+              await qa.page.evaluate(`Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:function(){return Promise.reject(new Error("test denial"));}}});`);
        await dialog.getByTestId("hall-line-copy-0").click();
        try{await dialog.getByText("请长按上方网址复制",{exact:true}).waitFor({timeout:4000});}
        catch(e){console.error("WebKit clipboard fallback details",await dialog.textContent(),qa.errors);await screenshot(qa.page,"webkit-copy-failed");throw e;}
