@@ -69,6 +69,9 @@ export class Stage {
     if (!this.pos.length) return; const ends = this.board.ports.map(q => { const e = this.edge(q.e), a = q.d * Math.PI / 3; return { x: e.x + Math.cos(a) * .55, y: e.y + Math.sin(a) * .55 }; }), xs = [...this.pos.flatMap(p => [p.x - S3, p.x + S3]), ...ends.flatMap(p => [p.x - .3, p.x + .3])], ys = [...this.pos.flatMap(p => [p.y - 1.1, p.y + 1.4]), ...ends.flatMap(p => [p.y - .4, p.y + .7])], x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), W = x1 - x0 + .16, H = (y1 - y0) * EL + .2, aw = this.w - this.pad.l - this.pad.r, ah = this.h - this.pad.t - this.pad.b;
     const k = this.fitK = Math.max(16, Math.min(aw / W, ah / H)); this.goal = { k, x: this.pad.l + aw / 2 - (x0 + x1) / 2 * k, y: this.pad.t + ah / 2 + (y0 + y1) / 2 * k * EL }; this.moved = false; if (now) this.cam = { ...this.goal };
   }
+  /** 镜头凑近看一眼，再退回来。玩家自己挪过镜头就不动 */
+  private peek(p: Pt, zoom: number, ms: number) { if (this.moved || this.quiet && zoom < 2) return; const g = { ...this.goal }, k = this.fitK * zoom, cx = this.pad.l + (this.w - this.pad.l - this.pad.r) / 2, cy = this.pad.t + (this.h - this.pad.t - this.pad.b) / 2; this.goal = { k, x: lerp(g.x, cx - p.x * k, .8), y: lerp(g.y, cy + p.y * k * EL, .8) }; const id = ++this.peeks; this.later(ms, () => { if (id === this.peeks && !this.moved) this.fit(); }); }
+  private peeks = 0;
   get zoomed() { return this.moved; }
   private X(x: number) { return this.cam.x + x * this.cam.k; }
   private Y(y: number, z = 0) { return this.cam.y - y * this.cam.k * EL - z * this.cam.k * UP; }
@@ -92,10 +95,12 @@ export class Stage {
   private release = (e: PointerEvent) => { if (!this.down.delete(e.pointerId)) return; const p = this.spot(e), was = this.slid; if (!this.down.size) { this.slid = false; if (!was && e.type === "pointerup") this.tap(p); } this.grab(); };
   private wheel = (e: WheelEvent) => { e.preventDefault(); const p = this.spot(e), k = clamp(this.goal.k * Math.exp(-e.deltaY * .0016), this.fitK * .8, this.fitK * 4), r = k / this.goal.k; this.put({ k, x: p.x + (this.goal.x - p.x) * r, y: p.y + (this.goal.y - p.y) * r }); };
   private hexAt(p: Pt) { let best = -1, d = 1; this.pos.forEach((q, i) => { const x = (p.x - this.cam.x) / this.cam.k - q.x, y = -(p.y - this.cam.y + TOP * this.cam.k * UP) / (this.cam.k * EL) - q.y, n = Math.max(Math.abs(x), Math.abs(x) * .5 + Math.abs(y) * S3) / S3; if (n < d) { d = n; best = i; } }); return best; }
+  /** 房子脚下一圈本家的颜色：缩得再小也一眼看出是谁的 */
+  private rim(g: CanvasRenderingContext2D, q: Pt, r: number, c: string) { const a = this.at(q.x, q.y), k = this.cam.k; g.beginPath(); g.ellipse(a.x, a.y + k * .012, k * (r + .03), k * (r + .03) * EL, 0, 0, 7); g.fillStyle = "rgba(38, 22, 8, .62)"; g.fill(); g.beginPath(); g.ellipse(a.x, a.y, k * r, k * r * EL, 0, 0, 7); g.fillStyle = c; g.fill(); }
   private tap(p: Pt) {
     const s = this.spots; if (s?.kind === "hex") { const h = this.hexAt(p); if (s.ids.includes(h)) this.onPick?.(h); return; }
     if (s) { let best = -1, d = Math.max(24, this.cam.k * .42); for (const i of s.ids) { const q = s.kind === "road" ? this.edge(i) : this.vert(i), a = this.at(q.x, q.y), n = Math.hypot(a.x - p.x, a.y - p.y); if (n < d) { d = n; best = i; } } if (best >= 0) { this.onPick?.(best); return; } }
-    const h = this.hexAt(p); if (h >= 0) this.onHex?.(h, p);
+    const h = this.hexAt(p); if (h >= 0 && !this.spots) this.onHex?.(h, p);
   }
   // ---------- 画 ----------
   /** 按现在的大小先缩好一份，画起来又快又不起毛边 */
@@ -126,7 +131,7 @@ export class Stage {
   private pieces(g: CanvasRenderingContext2D, now: number) {
     const list: { y: number; f: () => void }[] = [];
     for (const [e, p] of Object.entries(this.seen.roads)) { const q = this.edge(+e), u = this.born("r" + e, now); if (!u) continue; list.push({ y: q.y + .3, f: () => { this.put2(g, `road${this.turnOf(+e)}-${COLORS[p]}`, "road", q.x, q.y, TOP + (1 - bounce(u)) * 1.4, 1.06); } }); }
-    for (const b of this.seen.builds) { const q = this.vert(b.v), u = this.born("b" + b.v, now); if (!u) continue; const land = u < .55 ? bounce(u / .55) : 1, sq = u < .55 ? 1 + (1 - land) * .15 : 1 + Math.sin((u - .55) / .45 * Math.PI * 2.5) * .12 * (1 - (u - .55) / .45); list.push({ y: q.y, f: () => this.put2(g, (b.city ? "city-" : "settlement-") + COLORS[b.by], b.city ? "city" : "settlement", q.x, q.y, TOP + (1 - land) * 2.2, b.city ? 1.28 : 1.36, sq) }); }
+    for (const b of this.seen.builds) { const q = this.vert(b.v), u = this.born("b" + b.v, now); if (!u) continue; const land = u < .55 ? bounce(u / .55) : 1, sq = u < .55 ? 1 + (1 - land) * .15 : 1 + Math.sin((u - .55) / .45 * Math.PI * 2.5) * .12 * (1 - (u - .55) / .45); list.push({ y: q.y, f: () => { if (land > .8) this.rim(g, q, b.city ? .405 : .275, TINT[b.by]); this.put2(g, (b.city ? "city-" : "settlement-") + COLORS[b.by], b.city ? "city" : "settlement", q.x, q.y, TOP + (1 - land) * 2.2, b.city ? 1.28 : 1.36, sq); } }); }
     if (this.tok[0] !== 0) list.push({ y: this.robber.y - .01, f: () => { const a = this.at(this.robber.x, this.robber.y); if (this.robber.z > .02) { g.fillStyle = "rgba(10,20,20,.28)"; g.beginPath(); g.ellipse(a.x, a.y, this.cam.k * .18, this.cam.k * .12, 0, 0, 7); g.fill(); } this.put2(g, "robber", "robber", this.robber.x, this.robber.y, TOP + this.robber.z, 1.2 * this.robber.s); } });
     list.sort((a, b) => b.y - a.y); for (const x of list) x.f();
   }
@@ -214,9 +219,9 @@ export class Stage {
         let k = 0; for (const x of q.list) for (let j = 0; j < x.n; j++) { const p = this.pos[x.h], v = this.vert(x.v), a = this.at(lerp(p.x, v.x, .35), lerp(p.y, v.y, .35), .5); this.fly(ICON[x.r], a, seat(x.p, x.r), now + 260 + k++ * 70, 860, this.size(), () => this.cue("coin")); } when = 1000; break;
       }
       case "road": { this.pop.set("r" + q.e, { at: now, dur: 480 }); arrive(); when = -1; this.later(190, () => { const p = this.edge(q.e); this.dust(p.x, p.y, ["#e9d3a2", "#cbb07a", "#f7ead0"], 12, .7); this.cue("road"); }); break; }
-      case "settle": case "city": { this.pop.set("b" + q.v, { at: now, dur: 900 }); arrive(); when = -1; const p = this.vert(q.v); this.later(210, () => { this.shake = q.k === "city" ? 6 : 3; this.dust(p.x, p.y, ["#fff3d6", "#e4cc9a", TINT[q.by]], q.k === "city" ? 34 : 22, q.k === "city" ? 1.5 : 1.1); this.cue(q.k); }); this.ring(p, now + 210, TINT[q.by]); break; }
+      case "settle": case "city": { this.pop.set("b" + q.v, { at: now, dur: 900 }); arrive(); when = -1; const p = this.vert(q.v); this.later(210, () => { this.shake = q.k === "city" ? 6 : 3; this.dust(p.x, p.y, ["#fff3d6", "#e4cc9a", TINT[q.by]], q.k === "city" ? 34 : 22, q.k === "city" ? 1.5 : 1.1); this.cue(q.k); }); this.ring(p, now + 210, TINT[q.by]); this.peek(p, q.k === "city" ? 1.5 : 1.32, span - 160); break; }
       case "robber": {
-        const a = { ...this.robber }, b = this.pos[q.h], to = { x: b.x - .40, y: b.y + .10 }; this.hop = true; this.cue("hop"); this.add({ from: now, dur: 760, draw: (_, u) => { const e = inOut(u); this.robber = { x: lerp(a.x, to.x, e), y: lerp(a.y, to.y, e), z: Math.sin(u * Math.PI) * 1.7, s: 1 + Math.sin(u * Math.PI) * .35 }; }, end: () => { this.hop = false; this.robber = { ...to, z: 0, s: 1 }; this.shake = 8; this.dust(to.x, to.y, ["#4a4358", "#2c2838", "#8d8496"], 26, 1.3); this.ring(to, performance.now(), "#3a3148"); this.cue("robber"); arrive(); } }); when = -1; break;
+        const a = { ...this.robber }, b = this.pos[q.h], to = { x: b.x - .40, y: b.y + .10 }; this.hop = true; this.cue("hop"); this.peek(to, 1.34, span - 100); this.add({ from: now, dur: 760, draw: (_, u) => { const e = inOut(u); this.robber = { x: lerp(a.x, to.x, e), y: lerp(a.y, to.y, e), z: Math.sin(u * Math.PI) * 1.7, s: 1 + Math.sin(u * Math.PI) * .35 }; }, end: () => { this.hop = false; this.robber = { ...to, z: 0, s: 1 }; this.shake = 8; this.dust(to.x, to.y, ["#4a4358", "#2c2838", "#8d8496"], 26, 1.3); this.ring(to, performance.now(), "#3a3148"); this.cue("robber"); arrive(); } }); when = -1; break;
       }
       case "steal": pass([q.r ?? null], () => seat(q.to, q.r), () => seat(q.by, q.r)); this.cue("steal"); break;
       case "bank": pass(many(q.give), r => seat(q.by, r!), bank); pass(many(q.get), bank, r => seat(q.by, r!), 330); this.cue("swap"); break;
@@ -226,7 +231,7 @@ export class Stage {
       case "dev": this.cue(q.card === "knight" ? "knight" : "dev"); if (q.card === "plenty") pass([...q.r!], bank, r => seat(q.by, r!), 700); if (q.card === "mono") { let k = 0; q.take!.forEach((n, p) => { for (let j = 0; j < n; j++) this.fly(ICON[q.r![0]], seat(p, q.r![0]), seat(q.by, q.r![0]), now + 700 + 60 * k++, 700, 54, () => this.cue("coin")); }); } when = q.card === "plenty" || q.card === "mono" ? 1300 : 400; break;
       case "longest": if (q.n) { this.cue("award"); this.lit = { e: this.path?.(q.by) ?? [], at: now, c: TINT[q.by] }; } break;
       case "army": this.cue("award"); break;
-      case "win": { this.cue("win"); const cs = [TINT[q.by], "#ffd45e", "#fff4d8", "#58b7b0"]; this.confetti(cs); this.later(900, () => this.confetti(cs, 90)); break; }
+      case "win": { this.cue("win"); const home = this.seen.builds.filter(b => b.by === q.by); if (home.length) { const c = home.map(b => this.vert(b.v)); this.peek({ x: c.reduce((n, x) => n + x.x, 0) / c.length, y: c.reduce((n, x) => n + x.y, 0) / c.length }, 1.25, span); for (const b of home) this.ring(this.vert(b.v), now + Math.random() * 900, TINT[q.by]); } const cs = [TINT[q.by], "#ffd45e", "#fff4d8", "#58b7b0"]; this.confetti(cs); this.later(900, () => this.confetti(cs, 90)); break; }
       case "turn": if (q.by === me) this.cue("turn"); break;
     }
     if (when >= 0) this.later(when, arrive); return new Promise(ok => { const id = setTimeout(ok, span); if (this.dead) { clearTimeout(id); ok(); } });

@@ -32,7 +32,7 @@ export function useReplay(v: View, stage: RefObject<Stage | null>, ready: boolea
     void (async () => {
       while (alive.current && last.current < newest.current.seq) {
         const now = newest.current, list = now.news.filter(x => x.id > last.current); if (!list.length || list[0].id !== last.current + 1 || list.length > 34 || document.hidden) { last.current = now.seq; setAt(settle(now)); stage.current?.setShown(settle(now)); break; }
-        const x = list[0], put = () => setAt(s => { const n = reduce(s, x, now.me); stage.current?.setShown(n); return n; }); last.current = x.id; setQ(x); let hit = false; await (stage.current?.play(x, now.me, () => { if (!hit) { hit = true; put(); } }) ?? Promise.resolve()); if (!hit) put();
+        const x = list[0], put = () => setAt(s => { const n = reduce(s, x, now.me); stage.current?.setShown(n); return n; }); last.current = x.id; setQ(x); let hit = false; await ((window as { ctFast?: boolean }).ctFast /* 验收脚本用：不演，直接到结果 */ ? new Promise<void>(ok => setTimeout(ok, x.k === "dev" || x.k === "longest" || x.k === "army" ? 500 : 15)) : stage.current?.play(x, now.me, () => { if (!hit) { hit = true; put(); } }) ?? Promise.resolve()); if (!hit) put();
       }
       running.current = false; if (!alive.current) return; setQ(null); setAt(settle(newest.current)); setDone(true);
     })();

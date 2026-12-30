@@ -10,14 +10,16 @@ export async function touch(p: Page, k: "vert" | "edge" | "hex", id: number) {
   const q = await p.evaluate(([k, id]) => { const s = (window as unknown as { ctStage: { vert(i: number): { x: number; y: number }; edge(i: number): { x: number; y: number }; pos: { x: number; y: number }[]; at(x: number, y: number): { x: number; y: number }; host: HTMLElement } }).ctStage, a = k === "vert" ? s.vert(id as number) : k === "edge" ? s.edge(id as number) : s.pos[id as number], b = s.at(a.x, a.y), r = s.host.getBoundingClientRect(); return { x: b.x + r.left, y: b.y + r.top }; }, [k, id] as const); await p.mouse.click(q.x, q.y);
 }
 const worth = (v: View, vert: number) => topo(v.board.hexes).verts[vert].hs.reduce((n, h) => n + pips(v.board.hexes[h].n), 0);
+/** 录屏脚本会把等待换成拨表 */
+export const clock = { pause: (p: Page, ms: number): Promise<void> => p.waitForTimeout(ms) };
 let asked = -1;
 /** 看这一屏该做什么，点一步；返回做了什么 */
 export async function step(p: Page, s: CtSnapshot, slow = 0): Promise<string | null> {
-  const v = s.view, me = s.players.findIndex(x => x.id === s.mySeat), wait = (n: number) => p.waitForTimeout(n * slow + 40); if (!v || v.win !== null || me < 0 || await has(p, ".ct-load")) return null;
+  const v = s.view, me = s.players.findIndex(x => x.id === s.mySeat), wait = (n: number) => clock.pause(p, n * slow + 40); if (!v || v.win !== null || me < 0 || await has(p, ".ct-load")) return null;
   if (await has(p, "[data-testid=ct-yes]")) { await wait(900); const ok = Math.random() < .6 && await p.getByTestId("ct-yes").isEnabled().catch(() => false); await tap(p, ok ? "[data-testid=ct-yes]" : "[data-testid=ct-no]"); return ok ? "答应交易" : "不换"; }
   if (!v.wait.includes(me) || !await has(p, ".ct-in[data-mine]")) return null; const ok = async () => { await wait(650); return tap(p, "[data-testid=ct-ok]:not(:disabled)"); }, best = (a: number[]) => a.reduce((x, y) => worth(v, y) > worth(v, x) ? y : x);
   if (v.phase === "setup") { await wait(700); if (v.last === null) { await touch(p, "vert", best(v.spots!.settle)); await ok(); return "摆村庄"; } await touch(p, "edge", v.spots!.road[0]); await ok(); return "摆路"; }
-  if (v.phase === "discard") { for (let i = 0; i < 30 && !await p.getByTestId("ct-discard").isEnabled().catch(() => true); i++) { const n = await p.locator(".ct-hand .ct-res:not([data-none]):not(.ct-devs)").count(); await tap(p, ".ct-hand .ct-res:not([data-none]):not(.ct-devs)", i % Math.max(1, n)); await wait(120); } await wait(400); await tap(p, "[data-testid=ct-discard]"); return "弃牌"; }
+  if (v.phase === "discard") { for (let i = 0; i < 30 && !await p.getByTestId("ct-discard").isEnabled().catch(() => true); i++) { const n = await p.locator(".ct-hand .ct-res:not([data-none]):not(.ct-devs)").count(); await p.locator(".ct-hand .ct-res:not([data-none]):not(.ct-devs)").nth(i % Math.max(1, n)).click({ force: true, timeout: 1200 }).catch(() => {}); await wait(120); } await wait(400); await tap(p, "[data-testid=ct-discard]"); return "弃牌"; }
   if (v.phase === "robber") { const T = topo(v.board.hexes), val = (h: number) => T.hv[h].reduce((n, x) => { const b = v.builds.find(b => b.v === x); return n + (b ? b.by === me ? -30 : pips(v.board.hexes[h].n) : 0); }, 0), hs = v.board.hexes.map((_, i) => i).filter(h => h !== v.board.robber); await wait(600); await touch(p, "hex", hs.reduce((a, b) => val(b) > val(a) ? b : a)); await ok(); return "强盗"; }
   if (v.phase === "steal") { await wait(500); await tap(p, "[data-testid=ct-victim]"); return "偷"; }
   if (v.phase === "roll") { await wait(500); await tap(p, "[data-testid=ct-roll]"); return "掷骰"; }
