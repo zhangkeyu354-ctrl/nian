@@ -163,3 +163,12 @@ describe("公开装备反馈（2026-12-30）", () => {
     expect(evs(s,"hint").at(-1)).toMatchObject({id,said:true,tag:{k:"n",v:8}});
   });
 });
+
+describe("已剪线的合法数量提示",()=>{
+  it.each([24,40])("第 %i 关便利贴可以放在已剪线上，数量提示向所有人公布",id=>{
+    const s=table(id,[["1! 2","3 8"],["1! 2","4 5"],["3 6"]]);gear(s,"4");
+    const wire=at(s,0,0);expect(postable(s,0)).toContain(wire);
+    go(s,0,{type:"GEAR",id:"4",slots:[wire]});
+    for(const me of [-1,0,1,2])expect(viewFor(s,me).stands[0].wires[0]).toMatchObject({id:wire,cut:true,tags:[{k:"cnt",v:1}]});
+  });
+});

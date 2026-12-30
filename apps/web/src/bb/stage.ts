@@ -25,7 +25,7 @@ function patch(v: View, e: Ev, next: View) {
   const n = e.v as number, p = v.players[e.p];
   switch (e.t) {
     case "go": v.step = "turn"; break; case "turn": v.actor = v.doer = e.p; v.need = null; v.step = next.step === "free" ? "free" : "turn"; break; case "who": case "snip": v.doer = e.t === "who" ? e.q as number : e.p; v.need = n; break;
-    case "cut": for (const w of e.wires as Cut[]) { const x = wireIn(v, w.id); if (x) { x.cut = true; x.c = w.c; x.v = w.v; delete x.why; delete x.no; } } break;
+    case "cut": for (const w of e.wires as Cut[]) { const x = wireIn(v, w.id); if (x) { x.cut = true; x.c = w.c; x.v = w.v; x.tags = x.tags.filter(t => t.k === "cnt"); delete x.why; delete x.no; } } break;
     case "hint": { const w = wireIn(v, e.id as number), t = e.tag as Tag; if (w && !e.said && !w.tags.some(q => q.k === t.k && q.v === t.v)) w.tags = [...w.tags, t]; break; }
     case "aside": { const s = v.stands[e.stand as number]; s.side = [...s.side, e.tag as Side]; break; } case "tie": { const s = v.stands[e.stand as number]; s.links = [...s.links, { k: e.k as "eq", a: e.a as number, b: e.b as number }]; break; }
     case "dial": v.dial = e.left as number; break; case "valid": if (v.id !== 50 && !v.valid.includes(n)) v.valid = [...v.valid, n]; break; case "nano": if (v.nano) v.nano = { ...v.nano, pos: e.pos as number, dir: e.d as 1 }; break; case "walk": if (v.nano) v.nano = { ...v.nano, pos: e.pos as number }; break; case "turnaround": if (v.nano) v.nano = { ...v.nano, dir: e.dir as 1 }; break;

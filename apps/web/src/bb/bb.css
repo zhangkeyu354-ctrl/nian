@@ -329,3 +329,8 @@
 .bb-log-room {border-top:1px solid #cfccb9;padding-top:9px;color:#345246;font-size:14px;}
 .bb-log-room > summary {cursor:pointer;min-height:36px;}
 @media(max-width:380px){.bb-public-signals {padding:3px 4px;gap:2px;}.bb-radar-seat{padding:1px 3px;}.bb-radar-seat b{max-width:44px;}}
+
+/* 24/40关的数量牌在剪过的线前也合法，不能随普通数字提示一起藏掉。 */
+.bb-tile[data-cut] .bb-tags:has(i[data-k="cnt"]) {display:flex;top:4%;left:6%;right:6%;}
+.bb-tile[data-cut] .bb-tags i:not([data-k="cnt"]) {display:none;}
+.bb-tile[data-cut][data-tall] .bb-tags:has(i[data-k="cnt"]) {top:-6px;left:10%;right:10%;}

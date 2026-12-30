@@ -71,9 +71,9 @@ function legal(s:State,seat:number,hit:boolean):{own:number;target:number;val:nu
 function cutMove(m:{own:number;target:number;val:number}):Move{return{type:"CUT",own:m.own,val:m.val,at:[m.target]};}
 function prepare(room:Created){
   const path=join(env.BB_DATA_DIR,room.code+".json"),file=JSON.parse(readFileSync(path,"utf8"));
-  assert.equal(file.players.length,3);let used:{s:State;post:number;val:number;radar:number;miss:ReturnType<typeof legal>;cut:ReturnType<typeof legal>;cutSeat:number;yes:boolean[]}|undefined;
+  assert.equal(file.players.length,3);let used:{s:State;post:number;val:number;tagText:string;radar:number;miss:ReturnType<typeof legal>;cut:ReturnType<typeof legal>;cutSeat:number;yes:boolean[]}|undefined;
   for(let seed=1;seed<100&&!used;seed++){
-    const r=rng(seed),s=setup(3,{mission:4,captain:0},r);
+    const count=room.mode==="text", r=rng(seed),s=setup(3,{mission:count?24:4,captain:0},r);
     // Complete real setup through the public engine; fixture only pre-opens gear 4/8.
     for(let i=0;i<3;i++)apply(s,i,{type:"READY"},r);
     for(let k=0;k<12&&s.ask;k++){const seat=s.ask.seat,move=safeMove(viewFor(s,seat),r);assert(move);apply(s,seat,move,r);}
@@ -81,7 +81,14 @@ function prepare(room:Created){
     const post=postable(s,0).find(id=>standOf(s,id)===s.players[0].stands[1]);
     if(post===undefined)continue;
     const val=s.stands[standOf(s,post)].wires.find(w=>w.id===post)!.v;
-    if(room.mode!=="voice"&&s.tokens[val]<1)continue;
+    if(room.mode!=="voice"&&!count&&s.tokens[val]<1)continue;
+    if(count){
+      // Mission 24 allows a post-it on an already cut wire; arrange a prior
+      // revealed pair in this disposable checkpoint to reproduce that case.
+      const target=s.stands.flatMap(st=>st.wires).find(w=>w.id!==post&&w.c==="b"&&w.v===val&&!w.cut&&!w.tags.length);
+      if(!target)continue;
+      s.stands[standOf(s,post)].wires.find(w=>w.id===post)!.cut=true;target.cut=true;
+    }
     if(room.mode==="voice"){ // explicit exhausted-stock fixture, not a new gameplay rule
       s.tokens[val]=0;
     }
@@ -97,9 +104,9 @@ function prepare(room:Created){
     const cutSeat=sim.doer,cut=legal(sim,cutSeat,true);if(!cut)continue;
     // Keep the demonstration post-it wire uncut by the final pair.
     if(cut.own===post||cut.target===post)continue;
-    used={s,post,val,radar,miss,cut,cutSeat,yes};
+    used={s,post,val,tagText:count?"×"+s.stands[standOf(s,post)].wires.filter(w=>w.c==="b"&&w.v===val&&!w.flip).length:String(val),radar,miss,cut,cutSeat,yes};
   }
-  assert(used,"deterministic equipment fixture not found");file.state=used.s;file.match=(file.match||0)+1;file.version++;file.updatedAt=Date.now();file.settings.mission=4;file.clock=null;
+  assert(used,"deterministic equipment fixture not found");file.state=used.s;file.match=(file.match||0)+1;file.version++;file.updatedAt=Date.now();file.settings.mission=used.s.id;file.clock=null;
   writeFileSync(path,JSON.stringify(file));return used;
 }
 async function chooseWire(p:Page,id:number){const l=p.locator('[data-wire="'+id+'"] .bb-body');await l.scrollIntoViewIfNeeded();const b=await l.boundingBox();assert(b);await p.mouse.click(b.x+b.width/2,b.y+b.height/2);}
@@ -109,7 +116,7 @@ async function checkMark(p:Page,f:ReturnType<typeof prepare>,spoken:boolean){
   const row=p.getByTestId("bb-post-result");await row.waitFor();assert.equal(await row.getAttribute("data-wire-id"),String(f.post));
   const tile=p.locator('[data-wire="'+f.post+'"]');
   if(spoken){assert.equal(await row.getAttribute("data-spoken"),"true");assert.equal(await tile.locator(".bb-tags").count(),0);assert.equal(await tile.locator("..").getAttribute("data-postit"),null);}
-  else {await tile.locator(".bb-tags").waitFor();assert.equal(await tile.locator(".bb-tags").textContent(),String(f.val));assert.equal(await tile.locator("..").getAttribute("data-postit"),"true");}
+  else {await tile.locator(".bb-tags").waitFor();assert.equal(await tile.locator(".bb-tags").textContent(),f.tagText);if(f.s.id===24)assert.equal(await tile.getAttribute("data-cut"),"true");assert.equal(await tile.locator("..").getAttribute("data-postit"),"true");}
 }
 async function checkRadar(p:Page,f:ReturnType<typeof prepare>){const r=p.getByTestId("bb-radar-result");await r.waitFor();assert.equal(await r.locator(".bb-radar-seat").count(),3,"no rack-level marker");const pairs=await r.locator(".bb-radar-seat").evaluateAll(es=>es.map(e=>e.getAttribute("data-has")==="yes"));assert.deepEqual(pairs,f.yes);assert((await r.textContent())!.includes("雷达 "+f.radar));}
 async function checkLog(p:Page,actor:number){await p.getByTestId("bb-record-button").click();const log=p.getByTestId("bb-records");await log.waitFor();const miss=log.locator('[data-event="miss"]').first();await miss.waitFor();assert.equal(await miss.getAttribute("data-actor"),String(actor));assert((await miss.locator(".bb-log-player").textContent())!.includes("测试甲"));await miss.locator(".bb-log-place").waitFor();assert((await miss.locator(".bb-log-place").textContent())!.includes("左起第"));return log;}
