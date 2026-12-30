@@ -48,7 +48,7 @@ export function useCoverImage(id: string, eager = true) {
   // avoids polling off-screen images which have not started loading.
   const manualLazy = typeof IntersectionObserver === "function";
   const [visible, setVisible] = useState(!manualLazy || eager);
-  const canLoad = !manualLazy || eager || visible;
+  const canLoad = !manualLazy || eager || visible || cur.loaded;
   useEffect(() => {
     const img = ref.current;
     if (canLoad || !img) return;

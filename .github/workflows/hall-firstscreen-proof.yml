@@ -28,8 +28,8 @@ jobs:
           PERF_OUT: "perf-hall-artifacts"
         run: |
           cp scripts/measure-hall-firstscreen.mjs /tmp/measure-hall-firstscreen.mjs
-          git fetch --depth=1 origin b194593f22cf375dd2157f99862d7aa65481554e
-          git checkout --detach b194593f22cf375dd2157f99862d7aa65481554e
+          git fetch --depth=1 origin 9c080336b1cbd0426d4dc386ab06eb9d576c646f
+          git checkout --detach 9c080336b1cbd0426d4dc386ab06eb9d576c646f
           npm run build > /tmp/baseline-build.log 2>&1 || (tail -100 /tmp/baseline-build.log && exit 1)
           node /tmp/measure-hall-firstscreen.mjs baseline
           git checkout --detach "${{ github.sha }}"
@@ -72,7 +72,7 @@ jobs:
           for i in $(seq 1 120); do if curl -fsS http://127.0.0.1:3400/api/health?lite=1 >/dev/null; then break; fi; sleep 0.5; done
           npm run verify:hall
           npm run verify:lobby
-          npm run verify:refresh
+          PW_CHROME="$(node -e 'console.log(require("playwright").chromium.executablePath())')" ENTRY_REFRESH_CONCURRENCY=3 npm run verify:refresh -- rr,bb,az,mt,rt
       - run: node --import tsx scripts/verify-accounts.mts
       - run: OFF_WORKERS=1 OFF_MS=3000 npm run verify:offline -- rr
       - uses: actions/upload-artifact@v4

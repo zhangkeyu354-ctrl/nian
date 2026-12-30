@@ -10,7 +10,7 @@ import {PLAYER_NOTICES,UPDATE_NOTICES} from "../apps/web/src/update-notices.ts";
 const temp=mkdtempSync(join(tmpdir(),"hall-firstscreen-")), out=process.env.HALL_FIRSTSCREEN_OUT||"hall-firstscreen-shots";
 mkdirSync(out,{recursive:true});
 const port=3718,base="http://127.0.0.1:"+port;
-const server=spawn(process.execPath,["--import","tsx","apps/server/src/main.ts"],{env:{...process.env,PORT:String(port),HOST:"127.0.0.1",DBD_DATA_DIR:temp,ASSET_CDN_BASE:"off",FEEDBACK_GITHUB_TOKEN:"",FEEDBACK_GITHUB_REPO:""},stdio:"ignore"});
+const server=spawn(process.execPath,["--import","tsx","apps/server/src/main.ts"],{env:{...process.env,PORT:String(port),HOST:"127.0.0.1",DBD_DATA_DIR:temp,ASSET_CDN_BASE:"off",STATUS_KEY:"hall-proof-key",FEEDBACK_GITHUB_TOKEN:"",FEEDBACK_GITHUB_REPO:""},stdio:"ignore"});
 const sleep=(n:number)=>new Promise(r=>setTimeout(r,n));
 const loaded=async(p:Page,selector:string)=>p.waitForFunction(sel=>{const i=document.querySelector<HTMLImageElement>(sel);return !!i&&i.complete&&i.naturalWidth>0&&i.classList.contains("ready");},selector,{timeout:45000});
 const ready=async(p:Page)=>{await p.getByTestId("hall-search").waitFor();await p.locator("#boot").waitFor({state:"detached"});};
@@ -20,13 +20,21 @@ try{
     const browser=await engine.launch();
     try{
       const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
-      await ctx.addInitScript(()=>{let calls=0;const md=navigator.mediaDevices;if(md?.getUserMedia){const old=md.getUserMedia.bind(md);md.getUserMedia=(c)=>{calls++;return old(c);};}Object.defineProperty(window,"__micCalls",{get:()=>calls});});
+      // Plain browser JS: do not let the TypeScript loader introduce __name
+      // into a serialized callback that executes outside the Node process.
+      const micProbe = `(() => { window.__micCalls = 0; const md = navigator.mediaDevices;
+        if (md && typeof md.getUserMedia === "function") {
+          const old = md.getUserMedia.bind(md);
+          md.getUserMedia = function(c) { window.__micCalls++; return old(c); };
+        }
+      })()`;
+      await ctx.addInitScript(micProbe);
       const p=await ctx.newPage(), req:string[]=[], errors:string[]=[];
       p.on("request",r=>req.push(new URL(r.url()).pathname));p.on("pageerror",e=>errors.push(e.message));
       await p.goto(base+"/");await ready(p);
       await loaded(p,'[data-testid="cart-camel"] .hall-cover-img');
       assert(!req.some(x=>/PartyShell-.*\.js$/.test(x)),"guest hall must not request voice party component");
-      assert(!req.some(x=>/update-notices-.*\.js$/.test(x)),"closed notices must not request history chunk");
+      assert(!req.some(x=>/player-notices-.*\.json$/.test(x)) && !req.some(x=>/update-notices-.*\.js$/.test(x)),"closed notices must not request history");
       assert.equal(await p.locator('.hall-updates-list article').count(),0,"closed notices must not build hidden history DOM");
       // A far-below-screen card has no src until the user scrolls nearby.
       const distant=p.getByTestId("cart-rr").first();
@@ -35,16 +43,36 @@ try{
       await distant.scrollIntoViewIfNeeded();await loaded(p,'[data-testid="cart-rr"] .hall-cover-img');
       assert(req.some(x=>x==="/assets/hall/rr-card.webp"),"original far cover loads on scroll");
       await p.evaluate(()=>window.scrollTo(0,0));
+      // Deliberately break the first history-file request. The newest notice
+      // stays readable, no whole-page reload, and retry really downloads it.
+      const routePattern = /\/assets\/player-notices-[0-9a-f]+\.json/;
+      let historyAttempts=0, navigations=0;
+      const onNav=()=>{navigations++;}; p.on("framenavigated",onNav);
+      await p.route(routePattern,async route=>{
+        if (++historyAttempts===1) await route.fulfill({status:503,contentType:"text/plain",body:"intentional weak-network failure"});
+        else await route.continue();
+      });
       await p.getByTestId("hall-notices").click();
       const dialog=p.locator(".hall-updates[open]").first();
       await dialog.getByRole("heading",{name:PLAYER_NOTICES[0]!.title,exact:true}).waitFor();
+      const retry=dialog.getByRole("button",{name:"重试",exact:true});
+      await retry.waitFor(); assert.equal(await dialog.locator("article").count(),1);
+      assert.equal(navigations,0,"history failure must not reload the hall");
+      await p.screenshot({path:join(out,kind+"-390x844-notice-retry.png")});
+      const response=p.waitForResponse(r=>routePattern.test(r.url())&&r.status()===200);
+      await retry.click();
+      const historyResponse=await response;
+      assert(historyResponse.headers()["cache-control"]?.includes("immutable"),"hashed same-origin history is immutable cached");
+      assert.equal(new URL(historyResponse.url()).origin,base);
+      assert(historyAttempts>=2);
       await p.waitForFunction(n=>document.querySelectorAll(".hall-updates[open] .hall-updates-list article").length===n,PLAYER_NOTICES.length);
+      assert.equal(navigations,0); p.off("framenavigated",onNav); await p.unroute(routePattern);
       const actual=await dialog.locator("article h3").allTextContents();
       assert.deepEqual(actual,PLAYER_NOTICES.map(n=>n.title));
       assert(UPDATE_NOTICES.some(n=>n.dev),"fixture has dev-only notices");
       assert.equal(await dialog.locator("article a").count(),PLAYER_NOTICES.filter(n=>n.source).length);
       assert.deepEqual(await dialog.locator("article a").evaluateAll(a=>a.map(e=>e.getAttribute("href"))),PLAYER_NOTICES.flatMap(n=>n.source?[n.source.url]:[]));
-      assert(req.some(x=>/update-notices-.*\.js$/.test(x)),"notice history loaded by click");
+      assert(req.some(x=>/player-notices-.*\.json$/.test(x)),"notice history loaded by click");
       assert.equal(await p.evaluate(()=>localStorage.getItem("hall:seen")),PLAYER_NOTICES[0]!.id);
       await p.screenshot({path:join(out,kind+"-390x844-notices.png")});
       await dialog.getByRole("button",{name:"关闭",exact:true}).click();
@@ -53,6 +81,19 @@ try{
       await p.locator(".hall-updates[open]").getByRole("button",{name:"关闭",exact:true}).click();
       await p.getByTestId("tab-games").click();await ready(p);
       assert.equal(await p.getByTestId("hall-notices").locator(".hall2-dot").count(),0,"seen marker retained");
+      await p.evaluate(old=>localStorage.setItem("hall:seen",old),PLAYER_NOTICES[1]!.id);
+      await p.reload();await ready(p);
+      assert.equal(await p.getByTestId("hall-notices").locator(".hall2-dot").count(),1,"a newer player notice correctly lights unread dot");
+      // Verify status page still reads the original full (including developer)
+      // catalog and displays the same six latest entries, with its own key.
+      await p.goto(base+"/?view=status");
+      await p.getByPlaceholder("管理密钥").fill("hall-proof-key");
+      await p.getByRole("button",{name:"进入",exact:true}).click();
+      const statusRecent=p.locator(".status-card").filter({has:p.getByRole("heading",{name:"最近的改动（当前线上版本）",exact:true})});
+      await statusRecent.waitFor();
+      for(const n of UPDATE_NOTICES.slice(0,6)) assert((await statusRecent.innerText()).includes(n.title));
+      assert.equal(await statusRecent.locator("details").count(),UPDATE_NOTICES.slice(0,6).filter(n=>n.dev).length);
+      await p.goto(base+"/");await ready(p);
       // Horizontal favorite shelf with many items must not eagerly download all.
       await p.evaluate(()=>{localStorage.setItem("hall:favs",JSON.stringify(["camel","ds","mq","mz","hg","rose","dy","fn","tg","bb","pq","tt","wl","gc","ld","rt","az","ma","rr"]));localStorage.removeItem("hall:view");});
       await p.reload();await ready(p);await p.evaluate(()=>window.scrollTo(0,0));
@@ -74,18 +115,25 @@ try{
       assert(req.some(x=>/PartyShell-.*\.js$/.test(x)));
       assert.equal(await p.evaluate(()=>(window as unknown as {__micCalls:number}).__micCalls),0);
       const other=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true});
-      const guest=await other.newPage();guest.on("pageerror",e=>errors.push(e.message));
+      await other.addInitScript(micProbe);const guest=await other.newPage();guest.on("pageerror",e=>errors.push(e.message));
       await guest.goto(base+"/?party="+code+"&invite=1&mode=voice");
       const joinButton=guest.getByRole("button",{name:"闭麦加入（只听）",exact:true});
       await joinButton.or(guest.locator(".party-lobby")).waitFor();if(await joinButton.isVisible())await joinButton.click();
       await guest.locator(".party-lobby").waitFor();
       await guest.reload();await guest.locator(".party-lobby").waitFor();
-      assert.equal(new URL(guest.url()).searchParams.get("party"),code);
+      assert.equal(new URL(guest.url()).searchParams.get("party"),code);assert.equal(await guest.evaluate(()=>(window as unknown as {__micCalls:number}).__micCalls),0);
       await p.reload();await p.locator(".party-lobby").waitFor();assert.equal(new URL(p.url()).searchParams.get("party"),code);
       await guest.screenshot({path:join(out,kind+"-844x390-voice-room.png")});
+      await p.goto(base+"/?game=rr");await p.getByTestId("rr-create").waitFor();
+      await p.goto(base+"/?party=new&choose=1");await p.getByRole("button",{name:"创建文字房",exact:true}).click();await p.locator(".party-lobby").waitFor();
+      const small=await browser.newContext({viewport:{width:320,height:568},isMobile:true,hasTouch:true});
+      const phone=await small.newPage();phone.on("pageerror",e=>errors.push(e.message));
+      await phone.goto(base+"/");await ready(phone);assert(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"320px hall has no horizontal overflow");
+      await phone.getByTestId("cart-camel").scrollIntoViewIfNeeded();await loaded(phone,'[data-testid="cart-camel"] .hall-cover-img');
+      await phone.screenshot({path:join(out,kind+"-320x568-hall.png")});
       assert.deepEqual(errors,[]);
-      await other.close();await ctx.close();
-      console.log("PASS",kind,"guest hall, near-viewport covers, notice history+sources+seen, favorites, public & My, closed-mic voice entry/reload");
+      await small.close();await other.close();await ctx.close();
+      console.log("PASS",kind,"guest hall and 320px, near-viewport covers, notice fault/retry+history+sources+seen+status, favorites, public & My, direct game/text/closed-mic voice entry/reload");
     }finally{await browser.close();}
   }
 }finally{server.kill();}

@@ -1,4 +1,4 @@
-import { PLAYER_NOTICES } from "./src/update-notices.ts";
+import { playerNoticeAssets } from "./notice-assets.ts";
 import { defineConfig, type Plugin } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { createHash } from "node:crypto";
@@ -100,12 +100,13 @@ const pack: Plugin = {
 };
 const shim = (f: string) => at("./src/offline/shim/" + f);
 const hallDir = join(PUBLIC, "assets/hall");
+const noticeAssets = playerNoticeAssets(true);
 export default defineConfig({
   root: at("."), base: "/offline/", publicDir: false,
-  plugins: [rewrite, tailwindcss(), pack],
+  plugins: [noticeAssets.plugin, rewrite, tailwindcss(), pack],
   resolve: { alias: [{ find: /^node:crypto$/, replacement: shim("crypto.ts") }, { find: /^node:fs$/, replacement: shim("fs.ts") }, { find: /^node:path$/, replacement: shim("path.ts") }, { find: /^socket\.io-client$/, replacement: shim("socket.ts") }] },
   define: {
-    __LATEST_PLAYER_NOTICE__: JSON.stringify(PLAYER_NOTICES[0] ?? null),
+    ...noticeAssets.define,
     __HALL_COVER_V__: JSON.stringify(Object.fromEntries(readdirSync(hallDir).filter(f => f.endsWith(".webp")).map(f => [f.replace(/\.webp$/, ""), sha(readFileSync(join(hallDir, f))).slice(0, 8)]))),
     __ASSET_SHA__: JSON.stringify("main"), __APP_VERSION__: JSON.stringify("offline"),
     "process.env": "({})",

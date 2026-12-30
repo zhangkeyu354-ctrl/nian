@@ -1,4 +1,4 @@
-import { PLAYER_NOTICES } from "./src/update-notices.ts";
+import { playerNoticeAssets } from "./notice-assets.ts";
 import { defineConfig, type Plugin } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
@@ -79,12 +79,13 @@ const pkmBrowserPayload: Plugin = {
     }
   },
 };
+const noticeAssets = playerNoticeAssets();
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
-  plugins: [tailwindcss(), browserCompat, bootBeforeCss, lazyCssAfterMain, mzStamp, pkmBrowserPayload],
+  plugins: [noticeAssets.plugin, tailwindcss(), browserCompat, bootBeforeCss, lazyCssAfterMain, mzStamp, pkmBrowserPayload],
   // 版本号：Render 构建时取提交号，本地为 local（设置页面底部显示）
   define: {
-    __LATEST_PLAYER_NOTICE__: JSON.stringify(PLAYER_NOTICES[0] ?? null),
+    ...noticeAssets.define,
     __HALL_COVER_V__: JSON.stringify(hallCoverVersions),
     // 图片备用 CDN（jsDelivr 镜像 GitHub 仓库）固定到本次构建的提交，内容和线上一致
     __ASSET_SHA__: JSON.stringify(process.env.RENDER_GIT_COMMIT || "main"),

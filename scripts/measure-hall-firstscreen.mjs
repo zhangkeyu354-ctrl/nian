@@ -19,7 +19,9 @@ browser=await chromium.launch({...(process.env.CHROMIUM?{executablePath:process.
 const profiles=[
 {name:'desktop-fast',device:{viewport:{width:1366,height:768},deviceScaleFactor:1},latency:20,down:20e6/8,up:10e6/8,cpu:1},
 {name:'phone-standard',device:devices['iPhone 13'],latency:80,down:5e6/8,up:2e6/8,cpu:4},
-{name:'phone-weak',device:devices['iPhone 13'],latency:150,down:1.6e6/8,up:768e3/8,cpu:4}
+{name:'phone-weak',device:devices['iPhone 13'],latency:150,down:1.6e6/8,up:768e3/8,cpu:4},
+{name:'phone-weak-direct-party',route:'/?party=new&choose=1',selector:'.entry-opt-voice',device:devices['iPhone 13'],latency:150,down:1.6e6/8,up:768e3/8,cpu:4},
+{name:'phone-weak-direct-game',route:'/?game=rr',selector:'[data-testid="rr-create"]',device:devices['iPhone 13'],latency:150,down:1.6e6/8,up:768e3/8,cpu:4}
 ];
 const result=[];
 const group=p=>p.includes('/assets/hall/')?'cover':p.includes('.woff')?'font':p.includes('.js')?'js':p.includes('.css')?'css':p.includes('/api/')?'api':p.includes('socket.io')?'socket':'other';
@@ -40,8 +42,8 @@ page.on('pageerror',e=>errors.push(String(e)));
 for(const cache of ['cold','warm']){
  requests.clear();errors=[];
  const t0=performance.now();
- await page.goto(origin+'/',{waitUntil:'commit',timeout:60000});
- await page.getByTestId('hall-search').waitFor({state:'visible',timeout:90000});
+ await page.goto(origin+(config.route||'/'),{waitUntil:'commit',timeout:60000});
+ await page.locator(config.selector||'[data-testid="hall-search"]').waitFor({state:'visible',timeout:90000});
  await page.waitForFunction(()=>!document.getElementById('boot'),null,{timeout:90000});
  const ready=Math.round(performance.now()-t0);
  const readyPerf=await page.evaluate(()=>({now:performance.now(),long:window.__perfLong,paint:performance.getEntriesByType('paint').map(e=>[e.name,e.startTime]),dom:document.querySelectorAll('*').length,resources:performance.getEntriesByType('resource').length}));
