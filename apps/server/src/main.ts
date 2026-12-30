@@ -436,7 +436,7 @@ const http = createServer((req, res) => {
     return;
   }
   if (url.pathname === "/api/ping") {
-    void stats.handlePing(req, res);
+    void stats.handlePing(req, res, entry.clientIP(req));
     return;
   }
   if (url.pathname === "/api/stats") {
@@ -741,7 +741,7 @@ const siteRecent = () => {
   return siteNow.size + siteLeft.size;
 };
 const noteDevice = (sock: Socket) => {
-  const d = deviceFromCookie(sock.handshake.headers.cookie, tokyoDay()) ?? stranger(sock.handshake.headers, sock.handshake.address);
+  const d = deviceFromCookie(sock.handshake.headers.cookie, tokyoDay()) ?? stranger(sock.handshake.headers, entry.clientIP(sock.request));
   deviceOf.set(sock.id, d);
   try {if(entry.originOK(sock.request, true))authenticatedRoutes.add(sock); if(accountFromSocket(sock))accountBound.add(sock.id);}catch{/* guest play continues */}
   siteNow.set(d.id, (siteNow.get(d.id) ?? 0) + 1);
