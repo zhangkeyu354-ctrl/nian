@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'apps/web/src/voice/**'
+      - 'apps/web/src/room-sync-guard.ts'
+      - 'apps/web/src/ps/ps-net.ts'
       - 'apps/web/test/voice-ice-config.test.ts'
       - 'scripts/verify-realtime-*.mts'
       - '.github/workflows/realtime-network-check.yml'
@@ -24,17 +26,30 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - run: npx vitest run apps/web/test/voice-ice-config.test.ts
-      - run: npm run build
       - run: npx playwright install --with-deps chromium
+      - name: Baseline duplicate-join measurement (temporary exact previous behavior)
+        run: |
+          set -euo pipefail
+          mkdir -p output/realtime/baseline
+          cp apps/web/src/ps/ps-net.ts "$RUNNER_TEMP/ps-net.candidate"
+          trap 'cp "$RUNNER_TEMP/ps-net.candidate" apps/web/src/ps/ps-net.ts; if [ -n "${pid:-}" ]; then kill "$pid" 2>/dev/null || true; fi' EXIT
+          sed -i 's/sync, undefined, false);/sync);/' apps/web/src/ps/ps-net.ts
+          npm run build
+          PORT=3104 DBD_DATA_DIR="$RUNNER_TEMP/realtime-baseline" node --import tsx apps/server/src/main.ts >output/realtime/baseline/server.log 2>&1 & pid=$!
+          for attempt in $(seq 1 90); do if curl -fsS 'http://localhost:3104/api/health?lite=1' >/dev/null; then break; fi; sleep 1; done
+          BASE=http://localhost:3104 OUT=output/realtime/baseline node --import tsx scripts/verify-realtime-guard.mts | tee output/realtime/baseline/guard.log
+      - run: npm run build
       - name: Local server and real browser network recovery
         run: |
           set -euo pipefail
           mkdir -p output/realtime
           PORT=3105 DBD_DATA_DIR="$RUNNER_TEMP/realtime-data" npm run server >output/realtime/server.log 2>&1 &
           for attempt in $(seq 1 90); do if curl -fsS 'http://localhost:3105/api/health?lite=1' >/dev/null; then break; fi; sleep 1; done
-          BASE=http://localhost:3105 OUT=output/realtime/guard node --import tsx scripts/verify-realtime-guard.mts | tee output/realtime/guard.log
+          EXPECT_SINGLE_JOIN=1 BASE=http://localhost:3105 OUT=output/realtime/guard node --import tsx scripts/verify-realtime-guard.mts | tee output/realtime/guard.log
           PARTY_TEST_URL=http://localhost:3105 OUT=output/realtime/voice node --import tsx scripts/verify-realtime-voice.mts | tee output/realtime/voice.log
           PARTY_TEST_URL=http://localhost:3105 SHOT=output/realtime/voice-unreachable.png node --import tsx scripts/verify-party-voice-unreachable.ts | tee output/realtime/voice-unreachable.log
+          PARTY_TEST_URL=http://localhost:3105 node --import tsx scripts/verify-party-chat-browsers.ts | tee output/realtime/chat.log
+      - run: npm run verify:lobby
       - uses: actions/upload-artifact@v4
         if: always()
         with:

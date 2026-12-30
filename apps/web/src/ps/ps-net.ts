@@ -87,7 +87,7 @@ export function usePSRoom(credentials?: { code?: string; token?: string }) {
     s.on("disconnect", () => setOnline(false));
     s.on("connect_error", () => setOnline(false));
     s.on(E.update, apply);
-    const stopGuard = roomSyncGuard(s, "ps", () => code.current, () => latest.current?.version, sync);
+    const stopGuard = roomSyncGuard(s, "ps", () => code.current, () => latest.current?.version, sync, undefined, false);
     s.on(E.emoted, (m: { seat: number; emoji: string; at: number }) => {
       setEmotes((list) => [...list.filter((x) => Date.now() - x.at < 3000), { ...m, at: Date.now() }]);
       setTimeout(() => setEmotes((list) => list.filter((x) => Date.now() - x.at < 2900)), 3000);
