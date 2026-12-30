@@ -24,6 +24,7 @@ import { favoriteGame, readPlays } from "./play-log.ts";
 import { AccountCard } from "./AccountCard.tsx";
 import { getAccount, accountEdit, subscribeAccount, accountPending } from "./account.ts";
 import { PersonalPlayHistory } from "./PersonalPlayHistory.tsx";
+import { hallNetworkLine, HallNetworkDialog } from "./HallNetworkSwitch.tsx";
 
 /** 新大厅（方案 A：游戏机桌面）。每个游戏一张「卡带」，点开从底部升起详情。 */
 
@@ -659,6 +660,8 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const [joinMsg, setJoinMsg] = useState("");
   const [choices, setChoices] = useState<{kind: string; game?: string; url: string}[]>([]);
   const [busy, setBusy] = useState(false);
+  const line = hallNetworkLine(window.location.origin);
+  const network = useRef<HTMLDialogElement>(null);
   const group = useRef<HTMLDialogElement>(null);
   const notices = useRef<HTMLDialogElement>(null);
   const latest = UPDATE_NOTICES[0]?.id ?? "";
@@ -696,7 +699,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
 
   return (
     <main className={"hall2" + (saved.y > 0 ? " restored" : "")} data-testid="hall2">
-      <header className="hall2-top">
+      <header className={"hall2-top" + (line ? " has-line-switch" : "")}>
         <span className="hall2-brand">
           <img className="hall2-logo" src="/assets/brand/logo.svg" alt="" width={34} height={34} />
           再来一局
@@ -706,6 +709,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
           <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.1 1.7-1.9 3.2-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21Z"/></svg>
           支持
         </button>}
+        {line && <button type="button" className="hall2-bell hall2-line-btn" aria-haspopup="dialog" aria-label={line.title} data-testid="hall-line" onClick={() => { haptic("tap"); network.current?.showModal(); }}>{line.title}</button>}
         <button className="hall2-bell hall2-group-btn" onClick={() => group.current?.showModal()} aria-label="加入玩家群" data-testid="hall-group">
           加群
         </button>
@@ -909,6 +913,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         </div>
       </dialog>
 
+      {line && <HallNetworkDialog dialog={network} line={line} />}
       <GroupDialog dialog={group} />
       <NoticesDialog dialog={notices} />
     </main>
