@@ -24,7 +24,7 @@ const MOMENTS: Record<string, Moment> = {
   port: { map: "SF9", round: 0, ok: q => has(q, "port") }, city: { map: "SF1", round: 5, ok: (_, m, s) => m.type === "CITY" && waiting(s)[0] === 0 }, wonders: { map: "SF8", round: 8, ok: (_, m, s) => s.phase === "main" && !s.offer && waiting(s)[0] === 0 && Object.keys(s.sv!.wonders).length > 1 },
 };
 MOMENTS.last = { ...MOMENTS.raid, fix: s => { const p = waiting(s)[0]; s.sv!.lairs = s.sv!.lairs.map((n, i) => i === p ? 1 : Math.max(1, n)); s.sv!.bonus[p] = 0; } };
-MOMENTS.sea7 = { ...MOMENTS.raid, fix: s => { const p = waiting(s)[0]; s.sv!.lairs = s.sv!.lairs.map((n, i) => i === p ? 1 : Math.max(1, n)); s.sv!.bonus[p] = 9; } };
+MOMENTS.won = { map: "base", round: 5, ok: q => has(q, "win") }; MOMENTS.won1 = { map: "SF1", round: 5, ok: q => has(q, "win") }; MOMENTS.sea7 = { ...MOMENTS.raid, fix: s => { const p = waiting(s)[0]; s.sv!.lairs = s.sv!.lairs.map((n, i) => i === p ? 1 : Math.max(1, n)); s.sv!.bonus[p] = 0; } };
 for (const k of Object.keys(WONDER) as Wonder[]) for (const n of [1, 2, 3, 4]) MOMENTS[`${k}${n}`] = { ...MOMENTS.level, fix: s => { s.sv!.wonders = { [k]: { p: 0, n: n - 1 } }; s.players[0].res = s.players[0].res.map((x, i) => Math.max(x, WONDER[k].cost[i] ?? 0)) as Five; } };
 MOMENTS.longest = { map: "base", round: 4, ok: (q, m) => m.type === "ROAD" && has(q, "longest", (x: { n: number }) => x.n > 4) }; MOMENTS.lay = { map: "base", round: 0, ok: (_, m, s) => m.type === "ROAD" && s.step > 1 }; MOMENTS.city0 = { map: "base", round: 4, ok: (_, m, s) => m.type === "CITY" && waiting(s)[0] === 0 };
 for (const k of MAP_IDS) MOMENTS["open-" + k] = { map: k, round: 0, ok: () => true };
