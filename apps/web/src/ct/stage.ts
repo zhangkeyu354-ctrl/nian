@@ -6,7 +6,7 @@ import { WONDER, type Chip, type Sea } from "../../../../packages/catan/src/sea.
 import { cue as sound } from "./sfx.ts";
 import { Water } from "./water.ts";
 import type { Close, Scene3, Site } from "./close.ts";
-import { ashoreFolk, band3, chips3, dots, FOLK3, folkNames, folkPieces, isFolk, onLand, onSea, playFolk, tileOf, wharf3, type Folk, type FolkNews } from "./folk.ts";
+import { ashoreFolk, band3, chips3, dots, FOLK3, folkNames, folkPieces, isFolk, onLand, onSea, playFolk, tally, tileOf, wharf3, type Folk, type FolkNews } from "./folk.ts";
 import { harborAt, isTrek, onTrek, overTrek, playTrek, trek3, TREK3, trekDots, trekNames, trekPieces, wet, type Trek, type TrekNews } from "./voyage.ts";
 /** 岛的舞台。地块、棋子是渲染好的图，从远到近一张张叠；镜头能拖能缩放；所有演出都在这里。 */
 export const COLORS = ["red", "blue", "orange", "white", "green", "purple"] as const;
@@ -348,7 +348,7 @@ export class Stage {
     for (const q of [...this.board.ports].sort((a, b) => this.edge(b.e).y - this.edge(a.e).y)) if (this.edge(q.e).y > 0) this.pier(g, q, now);
     for (const c of this.shore) if (c.k !== 4 && c.k !== 5) this.beach(g, c); for (const i of this.order) this.tile(g, i, now); for (const c of this.shore) if (c.k === 4 || c.k === 5) this.beach(g, c); for (const q of this.board.ports) if (this.edge(q.e).y <= 0) this.pier(g, q, now);
     if (this.seen.ep) overTrek(this, g); if (this.seen.tb) { ashoreFolk(this, g, now); onLand(this, g, now); } if (this.hop || this.fall[this.seen.robber] === 1) { const h = this.seen.robber; if (!this.hop && h >= 0) { this.hexPath(g, this.pos[h], .92); g.fillStyle = "rgba(28,20,44,.26)"; g.fill(); } }
-    if (this.spots?.kind === "road" || this.spots?.kind === "ship") this.marks(g, now); for (const i of this.order) this.token(g, i); this.trail(g, now); this.pieces(g, now); for (const q of [...this.board.ports].sort((a, b) => this.edge(b.e).y - this.edge(a.e).y)) this.plate(g, q, now); if (this.spots?.kind !== "road" && this.spots?.kind !== "ship") this.marks(g, now); this.sky(g, now);
+    if (this.spots?.kind === "road" || this.spots?.kind === "ship") this.marks(g, now); for (const i of this.order) this.token(g, i); this.trail(g, now); this.pieces(g, now); if (this.seen.tb) tally(this, g, now); for (const q of [...this.board.ports].sort((a, b) => this.edge(b.e).y - this.edge(a.e).y)) this.plate(g, q, now); if (this.spots?.kind !== "road" && this.spots?.kind !== "ship") this.marks(g, now); this.sky(g, now);
     for (const a of live) if (!a.top) a.draw?.(g, clamp((now - a.from) / a.dur), now - a.from); this.sparks(g, now, dt, false);
     const close = clamp((this.cam.k / this.fitK - 1.12) / .9) * (this.film ? 1 : 0), v = Math.max(close * .55, this.dim); if (v > .01) { const x = this.pad.l + (this.w - this.pad.l - this.pad.r) / 2, y = this.pad.t + (this.h - this.pad.t - this.pad.b) / 2, r = Math.min(this.w, this.h) * .36, q = g.createRadialGradient(x, y, r, x, y, Math.max(this.w, this.h) * .72); q.addColorStop(0, "rgba(6,16,30,0)"); q.addColorStop(1, `rgba(6,16,30,${v})`); g.fillStyle = q; g.fillRect(-20, -20, this.w + 40, this.h + 40); }
     this.tail(live, now);
