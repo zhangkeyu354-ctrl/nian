@@ -45,4 +45,9 @@ describe("卡坦岛房间", () => {
     for (const id of f.ids) f.room.connections.delete(id); const n = f.state().asks; f.wait(600_000, 5000); expect(f.state().asks).toBe(n);
   });
   it("重启接回原样；派对再来一局沿用选项", () => { const f = offline(["甲", "乙", "丙"], 0, { goal: 12, pace: "fast" }); f.wait(200_000, 1000); const again = new CtRooms(f.dir, f.now); expect(again.get(f.room.code)!.file.state).toEqual(JSON.parse(JSON.stringify(f.state()))); const p = catanParty(f.store), next = p.start([{ name: "甲" }, { name: "乙" }, { name: "丙" }] as never, { addBots: 0, settings: p.replaySettings!(f.room.code) } as never); expect(f.store.get(next.code)!.file.settings).toMatchObject({ goal: 12, pace: "fast" }); });
+  it("城市与骑士：只有配得上的图能加，换图自动去掉；三个电脑能打到底", { timeout: 60_000 }, () => {
+    const f = offline(["甲"], 3, { ck: true }); expect([!!f.state().ck, f.state().opts.goal, f.state().bank.length]).toEqual([true, 13, 8]); f.play(); expect(f.state().win).not.toBeNull();
+    const made = f.store.createParty(["甲"], 0, 3), room = f.store.get(made.code)!, id = made.seats[0].playerId, set = (settings: Partial<Settings>) => room.command(id, { type: "SETTINGS", settings }, true); room.partyHostId = id; room.connections.set(id, 1);
+    set({ map: "SF1", ck: true }); expect(room.file.settings.ck).toBe(true); set({ map: "SF3" }); expect(room.file.settings.ck).toBe(false); expect(() => set({ ck: true })).toThrow(/不能加/); set({ map: "SF4", ck: true }); room.command(id, { type: "START" }, true); expect(room.file.state!.opts.goal).toBe(16);
+  });
 });
