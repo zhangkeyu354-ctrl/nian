@@ -1,7 +1,7 @@
 import type { Move, News, Opts, View } from "./engine.ts";
 export const CT_EVENTS = { create: "ct:create", join: "ct:join", claim: "ct:claim", act: "ct:act", update: "ct:update" } as const;
 export type Pace = "slow" | "normal" | "fast";
-export const MIN = 3, MAX = 6;
+export const MIN = 2, MAX = 6;
 /** 点一下就能说的话 */
 export const PHRASES = ["有人要换木头吗？", "来点砖吧", "别动我的地！", "强盗快走开", "这价太黑了", "成交！", "好险！", "再来一局？"] as const;
 export type Settings = Opts & { pace: Pace };
@@ -26,5 +26,9 @@ export function spanOf(q: News): number {
     // 城市与骑士
     case "draw": return 1200; case "siege": return 7800; case "sack": return 2600; case "improve": return 1900; case "metro": return 5200; case "wall": return 1900; case "recruit": return 2000; case "activate": return 1100; case "promote": return 1700; case "march": return q.hit === null ? 1700 : 2400; case "flee": return 1200; case "chase": return 1300; case "toss": return 650;
     case "prog": return q.card === "invent" ? 3000 : q.take ? 2200 + 60 * q.take.reduce((a, b) => a + b, 0) : 2100; case "gift": case "give": case "swap": case "spied": return 1000; case "half": return 850; case "betray": return 1500; case "defect": return 1700;
+    // 商人与蛮族
+    case "event": return q.fresh ? 4200 : q.card === "day" ? 2000 : 3000; case "boon": case "pass": return 900; case "quake": return 1700; case "mend": return 1500; case "strong": return 2400; case "token": return 700; case "force": return 1500; case "repay": return 1000; case "sell": return 700; case "mate": return q.v === undefined ? 1000 : 1700;
+    case "fish": return 1300 + 380 * q.list.length; case "feast": return 1100; case "boot": return 1500; case "coins": return 700; case "bridge": return 4600; case "coin": case "mint": return 900; case "bid": return 800; case "vote": return 1700; case "wagon": return 2400;
+    case "land": return 1100 + 1500 * q.list.length; case "levy": return q.none ? 1700 : q.moves ? 2100 : q.e === undefined && q.h === undefined ? 1900 : 1700; case "ride": return 700 + 330 * q.path.length; case "expel": return 5400; case "foe": return 1500; case "refit": return 2300; case "swift": return 1500; case "drive": return 700 + 520 * (q.path.length - 1); case "feed": return 900; case "beat": return 2300; case "deliver": return q.good === null ? 1500 : 3600;
   }
 }

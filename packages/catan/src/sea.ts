@@ -1,11 +1,12 @@
 import { ANG, CORNERS, DIRS, MAPS, shuffle, spiral, topo, YIELD, type Board, type Hex, type Port, type Terrain } from "./board.ts";
 import { SEA_MAPS } from "./sea-maps.ts";
 /** 航海家：八个剧本和「新世界」的开局摆放。规则出处见 docs/catan/规则核对表.md。 */
-export type MapId = "base" | "SF1" | "SF2" | "SF3" | "SF4" | "SF5" | "SF6" | "SF7" | "SF8" | "SF9";
+export type MapId = "base" | "SF1" | "SF2" | "SF3" | "SF4" | "SF5" | "SF6" | "SF7" | "SF8" | "SF9" | "TB1" | "TB2" | "TB3" | "TB4" | "TB5";
 export const SCENE: Record<MapId, { name: string; goal: number; /** 每登上一座新岛加几分 */ isle: number; /** 官方规则书有没有写变化摆法 */ vary: boolean }> = {
   base: { name: "卡坦岛", goal: 10, isle: 0, vary: true },
   SF1: { name: "驶向新海岸", goal: 14, isle: 2, vary: true }, SF2: { name: "四座岛屿", goal: 13, isle: 2, vary: true }, SF3: { name: "迷雾群岛", goal: 12, isle: 0, vary: true }, SF4: { name: "穿越沙漠", goal: 14, isle: 2, vary: true },
   SF5: { name: "被遗忘的部落", goal: 13, isle: 0, vary: true }, SF6: { name: "卡坦的布匹", goal: 14, isle: 0, vary: true }, SF7: { name: "海盗群岛", goal: 10, isle: 0, vary: false }, SF8: { name: "卡坦奇观", goal: 10, isle: 1, vary: true }, SF9: { name: "新世界", goal: 12, isle: 1, vary: true },
+  TB1: { name: "卡坦渔夫", goal: 10, isle: 0, vary: true }, TB2: { name: "卡坦河流", goal: 10, isle: 0, vary: true }, TB3: { name: "商队", goal: 12, isle: 0, vary: true }, TB4: { name: "蛮族来袭", goal: 12, isle: 0, vary: true }, TB5: { name: "商人与蛮族", goal: 13, isle: 0, vary: true },
 };
 export const MAP_IDS = Object.keys(SCENE) as MapId[];
 /** 官方说明里能和城市与骑士合玩的图 */

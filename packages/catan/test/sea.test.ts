@@ -4,7 +4,7 @@ import { answer, think } from "../src/bot.ts";
 import { apply, course, longest, looseShips, open, portSpots, roadSpots, score, settleSpots, setup, shipSpots, sum, thiefSpots, track, viewFor, waiting, zero, type State } from "../src/engine.ts";
 import { isLand, makeSea, MAP_IDS, nextTo, type MapId } from "../src/sea.ts";
 const dice = (seed: number) => (n: number) => { seed = Math.imul(seed ^ seed >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; return ((seed ^ seed >>> 13) >>> 0) % n; };
-const maps = MAP_IDS.filter(x => x !== "base"), fix = (map: MapId, random = false) => ({ random, goal: 10, map });
+const maps = MAP_IDS.filter(k => k.startsWith("SF")), fix = (map: MapId, random = false) => ({ random, goal: 10, map });
 function ready(map: MapId, n = 4, seed = 7, random = false): State { const r = dice(seed), s = setup(n, fix(map, random), r); for (let k = 0; ["setup", "port"].includes(s.phase) || s.phase === "gold"; k++) { if (k > 400) throw Error("开局卡住"); const p = waiting(s)[0]; apply(s, p, think(s, p, r)!, r); } s.phase = "main"; for (const p of s.players) { p.res.forEach((k, i) => { s.bank[i] += k; }); p.res = zero(); } return s; }
 const give = (s: State, p: number, c: number[]) => c.forEach((n, i) => { s.players[p].res[i] += n; s.bank[i] -= n; }), clear = (s: State) => { s.builds = []; s.roads = {}; s.sv!.ships = {}; s.sv!.pirate = -1; };
 const tally = (a: (string | number)[]) => { const o: Record<string, number> = {}; for (const x of a) o[x] = (o[x] ?? 0) + 1; return o; };

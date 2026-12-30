@@ -1,16 +1,17 @@
 /** 卡坦岛的地图：六边形、顶点、边。坐标照官方图录：x 每半格一步，y 是行；尖角朝上。 */
 /** S 海、G 金矿、X 还没揭开的迷雾，这三样只有航海家才有 */
-export type Terrain = "W" | "H" | "P" | "F" | "M" | "D" | "S" | "G" | "X";
+/** 商人与蛮族：L 湖、B 沼泽、O 绿洲、K 城堡、Q 采石场、Z 玻璃坊 */
+export type Terrain = "W" | "H" | "P" | "F" | "M" | "D" | "S" | "G" | "X" | "L" | "B" | "O" | "K" | "Q" | "Z";
 /** 资源编号：0 木材 1 砖块 2 羊毛 3 小麦 4 矿石 */
 /** 城市与骑士多三种商品：5 纸 6 布 7 钱币 */
 export type Res = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export const RES = ["木材", "砖块", "羊毛", "小麦", "矿石", "纸", "布", "钱币"] as const;
-export const YIELD: Record<Terrain, Res | null> = { W: 0, H: 1, P: 2, F: 3, M: 4, D: null, S: null, G: null, X: null };
-export const LAND: Record<Terrain, string> = { W: "森林", H: "丘陵", P: "牧场", F: "麦田", M: "山地", D: "沙漠", S: "海", G: "金矿", X: "迷雾" };
-export interface Hex { x: number; y: number; t: Terrain; n: number }
+export const YIELD: Record<Terrain, Res | null> = { W: 0, H: 1, P: 2, F: 3, M: 4, D: null, S: null, G: null, X: null, L: null, B: null, O: null, K: null, Q: null, Z: null };
+export const LAND: Record<Terrain, string> = { W: "森林", H: "丘陵", P: "牧场", F: "麦田", M: "山地", D: "沙漠", S: "海", G: "金矿", X: "迷雾", L: "湖泊", B: "沼泽", O: "绿洲", K: "城堡", Q: "采石场", Z: "玻璃坊" };
+export interface Hex { x: number; y: number; t: Terrain; n: number; /** 河流图上和 12 同一格的 2 */ n2?: number; /** 湖的几个数字 */ ns?: number[]; /** 货场：从中间广场通往哪几个角、哪几条外边被堵住 */ sp?: number[]; bar?: number[] }
 /** t 是专港换哪种资源，-1 是什么都能三换一。d 是朝海的方向：0 东，逆时针每 60 度加一 */
 export interface Port { e: number; t: Res | -1; d: number }
-export interface Vert { x: number; y: number; hs: number[]; es: number[]; vs: number[] }
+export interface Vert { x: number; y: number; hs: number[]; es: number[]; vs: number[]; /** 货场中间的广场 */ mid?: boolean }
 export interface Edge { a: number; b: number; hs: number[] }
 export interface Topo { verts: Vert[]; edges: Edge[]; /** 每格六个顶点（北、东北、东南、南、西南、西北）和六条边（东北、东、东南、西南、西、西北） */ hv: number[][]; he: number[][] }
 export const DIRS = ["NE", "E", "SE", "SW", "W", "NW"], CORNERS = ["N", "NE", "SE", "S", "SW", "NW"];
@@ -20,13 +21,14 @@ export const ANG = [1, 0, 5, 4, 3, 2];
 const near = new WeakMap<object, Topo>(), known = new Map<string, Topo>();
 export function topo(hexes: Hex[]): Topo {
   const hit = near.get(hexes); if (hit) return hit;
-  const key = hexes.map(h => h.x + "," + h.y).join(";"); let t = known.get(key);
+  const key = hexes.map(h => h.x + "," + h.y + (h.sp ? ":" + h.sp.join("") : "")).join(";"); let t = known.get(key);
   if (!t) {
     const verts: Vert[] = [], edges: Edge[] = [], vi = new Map<string, number>(), ei = new Map<string, number>(), hv: number[][] = [], he: number[][] = [];
     hexes.forEach((h, i) => {
       const vs = VO.map(([dx, dy]) => { const x = h.x + dx, y = h.y * 3 + dy, k = x + "," + y; let v = vi.get(k); if (v === undefined) { v = verts.push({ x, y, hs: [], es: [], vs: [] }) - 1; vi.set(k, v); } verts[v].hs.push(i); return v; });
       hv.push(vs); he.push(vs.map((a, j) => { const b = vs[(j + 1) % 6], k = Math.min(a, b) + "-" + Math.max(a, b); let e = ei.get(k); if (e === undefined) { e = edges.push({ a, b, hs: [] }) - 1; ei.set(k, e); verts[a].es.push(e); verts[b].es.push(e); verts[a].vs.push(b); verts[b].vs.push(a); } edges[e].hs.push(i); return e; }));
     });
+    hexes.forEach((h, i) => { if (!h.sp) return; const v = verts.push({ x: h.x, y: h.y * 3, hs: [i], es: [], vs: [], mid: true }) - 1; for (const c of h.sp) { const a = hv[i][c], e = edges.push({ a, b: v, hs: [i, i] }) - 1; verts[a].es.push(e); verts[v].es.push(e); verts[a].vs.push(v); verts[v].vs.push(a); } });
     t = { verts, edges, hv, he }; known.set(key, t);
   }
   near.set(hexes, t); return t;
