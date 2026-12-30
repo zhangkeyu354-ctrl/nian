@@ -21,13 +21,20 @@ for (const [name, engine, sizes] of [
       const context = await browser.newContext({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:"block",
         hasTouch:width<600});
       const requests:string[]=[];
+      let closing=false;
       await context.routeWebSocket("**/*", (ws)=>ws.close());
       await context.route("**/*", async route => {
         const u=new URL(route.request().url());
         if(!origins.includes(u.origin)){await route.abort();return;}
         if(route.request().isNavigationRequest()) requests.push(route.request().url());
-        const response=await route.fetch({url:base.origin+u.pathname+u.search,maxRedirects:0});
-        await route.fulfill({response});
+        try {
+          const response=await route.fetch({url:base.origin+u.pathname+u.search,maxRedirects:0});
+          await route.fulfill({response});
+        }catch(error){
+          // WebKit may still have an image in flight at normal end-of-test
+          // context.close(); treat errors before that explicit boundary as failures.
+          if(!closing) throw error;
+        }
       });
       // Exercise actual Chromium clipboard permissions. WebKit's permission
       // refusal is explicit so the fallback can be checked independently.
@@ -122,6 +129,7 @@ for (const [name, engine, sizes] of [
       }
       assert.deepEqual(errors,[]);
       console.log("PASS",name,width,height,"three official origins, other hosts hidden, copy, bare URL, group, game and account inspection");
+      closing=true;
       await context.close();
     }
   }finally{await browser.close();}
