@@ -250,3 +250,9 @@
 @container ct (min-width: 520px) and (max-height: 519.98px) { .ct-acts > button { white-space: nowrap; font-size: 14.500px !important; gap: 3px !important; } .ct-acts > button svg { width: 15px; height: 15px; } .ct-acts > .ct-go { flex-grow: 1.6; } }
 .ct-storm { grid-template-columns: minmax(0, 1fr); } .ct-storm ul { width: 100%; }
 @container ct (min-width: 520px) and (max-height: 519.98px) { .ct-storm[data-far] { top: 8px; bottom: auto; padding: 5px 12px 6px; } .ct-storm li { padding-block: 0; } .ct-storm p { font-size: 13px; line-height: 1.25; } }
+/* 打巢穴：先只看得到人数，寨子塌了再亮骰子和结果 */
+.ct-storm { grid-template-areas: "l" "p"; } .ct-storm ul { grid-area: l; } .ct-storm > p { grid-area: p; animation: ct-in .4s var(--late) ease both; } .ct-storm > p.ct-eve { align-self: center; animation: ct-gone .25s var(--late) ease both; } .ct-storm .ct-dice, .ct-storm li em { animation: ct-in .35s var(--late) ease both; } .ct-storm li { position: relative; } .ct-storm li[data-hero] { box-shadow: inset 4px 0 0 var(--c); } .ct-storm li[data-hero]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px #e0a22c; animation: ct-in .35s var(--late) ease both; }
+@keyframes ct-gone { to { opacity: 0; } }
+/* 横屏手机：玩家牌自己占一条，地图不从底下穿过去 */
+@container ct (min-width: 520px) and (max-height: 519.98px) { .ct-in > .ct-bar, .ct-in > .ct-bar:has(> .ct-round[hidden]) { background: linear-gradient(#0f4c60, #0a3547); box-shadow: 2px 0 0 #c79255, 5px 0 0 #8b5e33, 9px 0 18px rgba(4, 28, 38, .35); } }
+@container ct (max-width: 519.98px) { .ct-storm[data-far] { top: calc(max(8px, env(safe-area-inset-top)) + 166px); } }
