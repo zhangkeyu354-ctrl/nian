@@ -1,8 +1,10 @@
 import { other, pips, YIELD, type Res } from "./board.ts";
+import { knightPlay, knightReply, knightWants } from "./knight-bot.ts";
+import { knightAt } from "./knights.ts";
 import { SCENE, WONDER, type Wonder } from "./sea.ts";
 import { levelOf, looseShips, portSpots, shipSpots, thiefSpots, track, wonderList, wonderOk, apply, builtAt, citySpots, COST, has, left, longest, open, rate, roadSpots, score, settleSpots, sum, T, zero, type Five, type Move, type Rng, type State } from "./engine.ts";
 /** 电脑玩家。只用自己看得到的东西：自己的手牌、别人的张数和场面。 */
-const income = (s: State, p: number): Five => { const t = T(s), w = zero(); for (const b of s.builds) if (b.by === p) for (const h of t.verts[b.v].hs) { const x = s.board.hexes[h], r = YIELD[x.t]; if (r !== null) w[r] += pips(x.n) * (b.city ? 2 : 1); else if (x.t === "G") for (let i = 0; i < 5; i++) w[i] += pips(x.n) * .3 * (b.city ? 2 : 1); } return w; };
+const income = (s: State, p: number): Five => { const t = T(s), w = zero(s.bank.length); for (const b of s.builds) if (b.by === p) for (const h of t.verts[b.v].hs) { const x = s.board.hexes[h], r = YIELD[x.t]; if (r !== null) { const g = s.ck && b.city && (r === 0 || r === 2 || r === 4) ? r === 0 ? 5 : r === 2 ? 6 : 7 : 0; w[r] += pips(x.n) * (b.city && !g ? 2 : 1); if (g) w[g] += pips(x.n); } else if (x.t === "G") for (let i = 0; i < 5; i++) w[i] += pips(x.n) * .3 * (b.city ? 2 : 1); } return w; };
 const BASE = [1.05, 1.05, .9, 1.15, 1.1];
 /** 一个顶点值多少：出产机会、补上缺的资源、港口 */
 function spot(s: State, p: number, v: number) {
@@ -16,7 +18,7 @@ function plan(s: State, p: number) {
   const t = T(s), dist = new Map<number, { d: number; e: number | null }>(), q: number[] = [];
   for (const [e, by] of Object.entries(s.roads)) if (by === p) for (const v of [t.edges[+e].a, t.edges[+e].b]) { const b = builtAt(s, v); if ((!b || b.by === p) && !dist.has(v)) { dist.set(v, { d: 0, e: null }); q.push(v); } }
   let best: { v: number; d: number; e: number | null; w: number } | null = null;
-  while (q.length) { const v = q.shift()!, at = dist.get(v)!; if (!builtAt(s, v) && !t.verts[v].vs.some(x => builtAt(s, x))) { const w = spot(s, p, v) / (at.d + 1.6); if (!best || w > best.w) best = { v, d: at.d, e: at.e, w }; } if (at.d >= 4 || builtAt(s, v) && builtAt(s, v)!.by !== p) continue; for (const e of t.verts[v].es) { if (s.roads[e] !== undefined) continue; const x = other(t.edges[e], v); if (dist.has(x)) continue; dist.set(x, { d: at.d + 1, e: at.e ?? e }); q.push(x); } }
+  while (q.length) { const v = q.shift()!, at = dist.get(v)!; if (!builtAt(s, v) && !knightAt(s, v) && !t.verts[v].vs.some(x => builtAt(s, x))) { const w = spot(s, p, v) / (at.d + 1.6); if (!best || w > best.w) best = { v, d: at.d, e: at.e, w }; } if (at.d >= 4 || builtAt(s, v) && builtAt(s, v)!.by !== p || knightAt(s, v) && knightAt(s, v)!.by !== p) continue; for (const e of t.verts[v].es) { if (s.roads[e] !== undefined) continue; const x = other(t.edges[e], v); if (dist.has(x)) continue; dist.set(x, { d: at.d + 1, e: at.e ?? e }); q.push(x); } }
   return best;
 }
 /** 航海家：路和船一起算，下一步该往哪边修。目标有好村址、迷雾、部落的标记、布匹村落 */
@@ -51,6 +53,7 @@ function wants(s: State, p: number, r: Rng): Want[] {
     if (chase) { const e = roads.reduce((a, b) => tryRoad(s, p, b) > tryRoad(s, p, a) ? b : a); if (tryRoad(s, p, e) > s.len[p]) out.push({ cost: COST.road, move: { type: "ROAD", e }, w: near ? 12 : 6.5 }); }
     if (pl?.e != null && L.settle > 0 && !sets.length) out.push({ cost: COST.road, move: { type: "ROAD", e: pl.e }, w: 7.5 });
   } }
+  if (s.ck) out.push(...knightWants(s, p, r));
   if (s.deck.length) out.push({ cost: COST.dev, move: { type: "BUY" }, w: near ? 8 : 4.5 + (r(10) / 10) }); return out.sort((a, b) => b.w - a.w);
 }
 function tryRoad(s: State, p: number, e: number) { return longest({ ...(s.sv ? { sv: s.sv } : {}), board: s.board, builds: s.builds, roads: { ...s.roads, [e]: p } }, p).length; }
@@ -68,9 +71,9 @@ function thief(s: State, p: number, r: Rng): Move {
 /** 金矿挑什么：先补眼下最想做的事缺的 */
 function gold(s: State, p: number, r: Rng): Five {
   const out = zero(), res = [...s.players[p].res] as Five, bank = [...s.bank] as Five, inc = income(s, p); let ws: Want[] = []; const ph = s.phase; try { if (s.sv!.after !== "setup") { s.phase = "main"; ws = wants(s, p, r); } } finally { s.phase = ph; }
-  for (let k = s.sv!.gold[p]; k > 0; k--) { let i = -1; for (const w of ws) { i = lack(res, w.cost).findIndex((n, j) => n && bank[j]); if (i >= 0) break; } if (i < 0) i = [0, 1, 2, 3, 4].filter(j => bank[j]).sort((a, b) => res[a] * 3 + inc[a] - res[b] * 3 - inc[b])[0]; out[i]++; res[i]++; bank[i]--; } return out;
+  for (let k = s.sv!.gold[p]; k > 0; k--) { let i = -1; for (const w of ws) { i = lack(res, w.cost).findIndex((n, j) => n && j < 5 && bank[j]); if (i >= 0) break; } if (i < 0) i = [0, 1, 2, 3, 4].filter(j => bank[j]).sort((a, b) => res[a] * 3 + inc[a] - res[b] * 3 - inc[b])[0]; out[i]++; res[i]++; bank[i]--; } return out;
 }
-function dump(s: State, p: number): Five { const res = [...s.players[p].res] as Five, out = zero(), inc = income(s, p); for (let k = Math.floor(sum(res) / 2); k > 0; k--) { const i = [0, 1, 2, 3, 4].filter(i => res[i]).sort((a, b) => res[b] * 2 + inc[b] * .15 - res[a] * 2 - inc[a] * .15)[0]; res[i]--; out[i]++; } return out; }
+function dump(s: State, p: number): Five { const res = [...s.players[p].res] as Five, out = zero(res.length), inc = income(s, p); for (let k = Math.floor(sum(res) / 2); k > 0; k--) { const i = res.map((_, i) => i).filter(i => res[i]).sort((a, b) => res[b] * 2 + inc[b] * .15 - res[a] * 2 - inc[a] * .15)[0]; res[i]--; out[i]++; } return out; }
 const blocked = (s: State, p: number) => { const t = T(s); if (s.board.robber < 0) return false; return t.hv[s.board.robber].some(v => builtAt(s, v)?.by === p); };
 /** 掷骰前后都想得起来用的发展牌 */
 function card(s: State, p: number, ws: Want[]): Move | null {
@@ -82,11 +85,12 @@ function card(s: State, p: number, ws: Want[]): Move | null {
   if (can("mono") && w) { const others = sum(s.players.map((q, i) => i === p ? 0 : sum(q.res))); const i = miss.findIndex(n => n); if (others >= 9 && i >= 0) return { type: "MONO", r: i as Res }; }
   return null;
 }
-const spare = (res: Five, c: Five): Five => res.map((n, i) => Math.max(0, n - c[i])) as Five;
+const spare = (res: Five, c: Five): Five => res.map((n, i) => Math.max(0, n - (c[i] ?? 0))) as Five;
 export function think(s: State, p: number, r: Rng): Move | null {
   const me = s.players[p];
   if (s.phase === "discard") return s.discard.includes(p) ? { type: "DISCARD", cs: dump(s, p) } : null;
   if (s.phase === "gold") return s.sv!.gold[p] ? { type: "PICK", cs: gold(s, p, r) } : null;
+  if (s.phase === "ask") return knightReply(s, p, r);
   if (p !== (s.pair ?? s.turn)) return null;
   if (s.phase === "port") { const es = portSpots(s, p), t = T(s), k = (s.sv!.quay.length ? s.sv!.quay.at(-1) : s.sv!.held.find(q => q.p === p)?.t) ?? -1, val = (e: number) => { let n = r(100) / 50; for (const h of t.edges[e].hs) { const x = s.board.hexes[h], q = YIELD[x.t]; if (q !== null) n += pips(x.n) * (q === k ? .1 : .3); } return n; }; return { type: "PORT", e: es.reduce((a, b) => val(b) > val(a) ? b : a) }; }
   if (s.phase === "setup") { if (s.last === null) { const v = settleSpots(s, p); return { type: "SETTLE", v: v.reduce((a, b) => spot(s, p, b) > spot(s, p, a) ? b : a) }; } const t = T(s), es = roadSpots(s, p), sail = s.sv ? shipSpots(s, p) : [], out = s.sv ? sail.filter(e => { const id = s.sv!.sea.id, v = t.verts[other(t.edges[e], s.last!)]; return id === "SF3" || id === "SF5" || id === "SF6" || (id === "SF1" || id === "SF2") && v.hs.length && r(3) > 0; }) : []; if (sail.length && (!es.length || out.length && r(4) > 0)) return { type: "SHIP", e: (out.length ? out : sail)[r((out.length || sail.length))] }; const val = (e: number) => { const v = other(t.edges[e], s.last!); return Math.max(0, ...t.verts[v].vs.filter(x => x !== s.last && !builtAt(s, x) && !t.verts[x].vs.some(q => builtAt(s, q))).map(x => spot(s, p, x))) + r(10) / 20; }; return { type: "ROAD", e: es.reduce((a, b) => val(b) > val(a) ? b : a) }; }
@@ -95,17 +99,17 @@ export function think(s: State, p: number, r: Rng): Move | null {
   if (s.phase === "steal") return { type: "STEAL", p: s.victims.reduce((a, b) => open(s, b) * 3 + sum(s.players[b].res) > open(s, a) * 3 + sum(s.players[a].res) ? b : a) };
   if (s.free && s.sv) { const go = voyage(s, p); if (go) return { type: go.ship ? "SHIP" : "ROAD", e: go.e }; const es = roadSpots(s, p), sh = shipSpots(s, p); return es.length ? { type: "ROAD", e: es[r(es.length)] } : { type: "SHIP", e: sh[r(sh.length)] }; }
   if (s.free) { const es = roadSpots(s, p), pl = plan(s, p); return { type: "ROAD", e: pl?.e != null && es.includes(pl.e) ? pl.e : es.reduce((a, b) => tryRoad(s, p, b) > tryRoad(s, p, a) ? b : a) }; }
-  const ws = wants(s, p, r), c = card(s, p, ws); if (c) return c; if (s.phase === "roll") return { type: "ROLL" };
+  const ws = wants(s, p, r), c = s.ck ? s.offer ? null : knightPlay(s, p, ws, () => robberSpot(s, p, r)) : card(s, p, ws); if (c) return c; if (s.phase === "roll") return { type: "ROLL" };
   if (s.offer) { // 有人答应就成交，都回了话还没人要就撤
     const o = s.offer, yes = o.ans.findIndex((a, i) => i !== p && a === "yes" && has(s.players[i].res, o.want)); if (yes >= 0) return { type: "DEAL", id: o.id, p: yes };
     const alt = o.ans.findIndex((a, i) => i !== p && !!a && typeof a === "object" && has(me.res, a.give) && has(s.players[i].res, a.want) && worth(s, p, a.want, a.give) > .3); if (alt >= 0) return { type: "DEAL", id: o.id, p: alt }; return { type: "CANCEL" };
   }
-  for (const w of ws) if (has(me.res, w.cost)) { const top = ws[0]; if (w === top || w.w > 7 || has(spare(me.res, w.cost), lack(me.res, top.cost)) && !w.cost.some((n, i) => n && top.cost[i] && me.res[i] - n < Math.min(me.res[i], top.cost[i])) || sum(me.res) > 7) return w.move; }
+  for (const w of ws) if (has(me.res, w.cost)) { const top = ws[0]; if (w === top || w.w > 7 || has(spare(me.res, w.cost), lack(me.res, top.cost)) && !w.cost.some((n, i) => n && top.cost[i] && me.res[i] - n < Math.min(me.res[i], top.cost[i] ?? 0)) || sum(me.res) > 7) return w.move; }
   for (const w of ws.slice(0, 2)) { // 和银行换到正好够
-    const miss = lack(me.res, w.cost), extra = spare(me.res, w.cost), n = sum(miss); if (!n) continue; const ways = ([0, 1, 2, 3, 4] as Res[]).map(i => Math.floor(extra[i] / rate(s, p, i))); if (sum(ways) < n) continue; const give = ways.findIndex(k => k > 0) as Res, get = miss.findIndex((k, i) => k && s.bank[i] > 0) as Res; if (get >= 0) return { type: "BANK", give, get };
+    const miss = lack(me.res, w.cost), extra = spare(me.res, w.cost), n = sum(miss); if (!n) continue; const ways = (me.res.map((_, i) => i) as Res[]).map(i => Math.floor(extra[i] / rate(s, p, i))); if (sum(ways) < n) continue; const give = ways.findIndex(k => k > 0) as Res, get = miss.findIndex((k, i) => k && s.bank[i] > 0) as Res; if (get >= 0) return { type: "BANK", give, get };
   }
-  if (s.pair === null && ws[0] && !asked(s, p)) { const w = ws[0], miss = lack(me.res, w.cost), extra = spare(me.res, w.cost); if (sum(miss) === 1 && sum(extra)) { const give = zero(), want = zero(), i = extra.indexOf(Math.max(...extra)); give[i] = 1; want[miss.findIndex(n => n)] = 1; if (!want[i]) return { type: "OFFER", give, want }; } }
-  if (sum(me.res) > 7) for (const i of [0, 1, 2, 3, 4] as Res[]) if (me.res[i] >= rate(s, p, i) + 1) { const w = ws[0], miss = w ? lack(me.res, w.cost) : zero(), g = miss.findIndex((n, k) => n && k !== i && s.bank[k]); if (g >= 0) return { type: "BANK", give: i, get: g as Res }; }
+  if (s.pair === null && ws[0] && !asked(s, p)) { const w = ws[0], miss = lack(me.res, w.cost), extra = spare(me.res, w.cost); if (sum(miss) === 1 && sum(extra)) { const give = zero(extra.length), want = zero(extra.length), i = extra.indexOf(Math.max(...extra)); give[i] = 1; want[miss.findIndex(n => n)] = 1; if (!want[i]) return { type: "OFFER", give, want }; } }
+  if (sum(me.res) > 7) for (const i of me.res.map((_, i) => i) as Res[]) if (me.res[i] >= rate(s, p, i) + 1) { const w = ws[0], miss = w ? lack(me.res, w.cost) : zero(), g = miss.findIndex((n, k) => n && k !== i && s.bank[k]); if (g >= 0) return { type: "BANK", give: i, get: g as Res }; }
   if (s.sv && ws[0]?.move.type !== "SHIP" && left(s, p).ship < 3) { const loose = looseShips(s, p).filter(e => !s.sv!.line[p].es.includes(e)); if (loose.length) { const from = loose[r(loose.length)], keep = s.sv.ships[from]; delete s.sv.ships[from]; let go: ReturnType<typeof voyage>; try { go = voyage(s, p); } finally { s.sv.ships[from] = keep; } if (go?.ship && go.w > 2 && shipSpots(s, p, from).includes(go.e)) return { type: "SAIL", from, e: go.e }; } }
   return { type: "END" };
 }
@@ -113,8 +117,8 @@ export function think(s: State, p: number, r: Rng): Move | null {
 const asked = (s: State, p: number) => { for (let i = s.news.length - 1; i >= 0; i--) { const q = s.news[i]; if (q.k === "turn") return false; if (q.k === "offer" && q.by === p) return true; } return false; };
 /** 拿 get 给 give，对自己值多少 */
 function worth(s: State, p: number, get: Five, give: Five) {
-  const me = s.players[p], inc = income(s, p), v = (i: number, n: number) => (1.4 + (inc[i] ? 6 / (inc[i] + 3) : 2.2)) * (n > 2 ? .55 : n > 1 ? .8 : 1.15); let n = 0; for (let i = 0; i < 5; i++) { for (let k = 0; k < get[i]; k++) n += v(i, me.res[i] + k); for (let k = 0; k < give[i]; k++) n -= v(i, me.res[i] - k); }
-  const after = me.res.map((x, i) => x + get[i] - give[i]) as Five; for (const c of [COST.settle, COST.city]) { if (sum(lack(after, c)) < sum(lack(me.res, c))) n += .8; if (!sum(lack(after, c)) && sum(lack(me.res, c))) n += 1.6; } return n;
+  const me = s.players[p], inc = income(s, p), v = (i: number, n: number) => (1.4 + (inc[i] ? 6 / (inc[i] + 3) : 2.2)) * (n > 2 ? .55 : n > 1 ? .8 : 1.15); let n = 0; for (let i = 0; i < me.res.length; i++) { for (let k = 0; k < (get[i] ?? 0); k++) n += v(i, me.res[i] + k); for (let k = 0; k < (give[i] ?? 0); k++) n -= v(i, me.res[i] - k); }
+  const after = me.res.map((x, i) => x + (get[i] ?? 0) - (give[i] ?? 0)) as Five; for (const c of [COST.settle, COST.city]) { if (sum(lack(after, c)) < sum(lack(me.res, c))) n += .8; if (!sum(lack(after, c)) && sum(lack(me.res, c))) n += 1.6; } return n;
 }
 /** 别人喊价时答不答应 */
 export function answer(s: State, p: number): Move | null {

@@ -17,11 +17,14 @@ export interface CtSnapshot {
 /** 每条动静演多久（毫秒）。前后端用同一张表：前端照着演，后端照着等 */
 export function spanOf(q: News): number {
   switch (q.k) {
-    case "open": return 3900; case "place": return 3000; case "turn": return 650; case "roll": return 1900; case "gain": { const n = q.list.reduce((k, x) => k + x.n, 0); return n ? 1400 + n * 80 : 250; }
+    case "open": return 3900; case "place": return 3000; case "turn": return 650; case "roll": return q.ev === undefined ? 1900 : q.ev === "ship" ? 3200 : 2500; case "gain": { const n = q.list.reduce((k, x) => k + x.n, 0); return n ? 1400 + n * 80 : 250; }
     case "road": return q.free ? 850 : 1150; case "settle": return q.free ? 1700 : 3600; case "city": return 5600; case "buy": return 760; case "dev": return q.card === "plenty" ? 2700 : q.card === "mono" ? 2300 + 60 * (q.take?.reduce((a, b) => a + b, 0) ?? 0) : 2000;
     case "discard": return 760; case "robber": return 2800; case "steal": return 850; case "bank": return 1150; case "trade": return 1100; case "offer": return 150; case "longest": return q.n ? 2900 : 200; case "army": return 1700; case "win": return 4600;
     // 航海家
     case "ship": return q.free ? 1100 : 1900; case "sail": return 2000; case "reveal": return 2700; case "pick": return 900; case "pirate": return 2700; case "isle": case "chip": return 1700; case "port": return 950; case "cloth": return 1250 + 110 * q.list.length; case "lift": return 850;
     case "fleet": return 1100 + Math.min(560, 2200 / q.path.length) * q.path.length + 850 * q.hits.length; case "war": return 1700; case "raid": return 5200 + 300 * q.lost.length + (q.war > q.d && !q.left ? 900 : 0); case "wonder": return 2800; case "level": return q.n === 4 ? 5200 : 4000;
+    // 城市与骑士
+    case "draw": return 1200; case "siege": return 7800; case "sack": return 2600; case "improve": return 1900; case "metro": return 5200; case "wall": return 1900; case "recruit": return 2000; case "activate": return 1100; case "promote": return 1700; case "march": return q.hit === null ? 1700 : 2400; case "flee": return 1200; case "chase": return 1300; case "toss": return 650;
+    case "prog": return q.card === "invent" ? 3000 : q.take ? 2200 + 60 * q.take.reduce((a, b) => a + b, 0) : 2100; case "gift": case "give": case "swap": case "spied": return 1000; case "half": return 850; case "betray": return 1500; case "defect": return 1700;
   }
 }

@@ -1,23 +1,26 @@
 import { ANG, makeBoard, starts, other, RES, shuffle, topo, YIELD, type Board, type Port, type Res, type Terrain, type Topo } from "./board.ts";
+import { aqueduct, asking, court, courtView, fame, foe, holds, knightAt, knightMove, pump, reply, rollAll, veil, type Court, type KnightMove, type KnightNews } from "./knights.ts";
 import { isLand, makeSea, SCENE, WONDER, type Chip, type MapId, type Sea, type Wonder } from "./sea.ts";
 /** 卡坦岛基础版规则（3–4 人，5–6 人用「双人行动」）。纯函数，不看时间、不看网络。 */
 export type Rng = (n: number) => number;
 export type Dev = "knight" | "roads" | "plenty" | "mono" | "vp";
-export type Phase = "setup" | "roll" | "discard" | "robber" | "steal" | "gold" | "port" | "main" | "over";
-export type Five = [number, number, number, number, number];
-export interface Opts { random: boolean; goal: number; map?: MapId }
+export type Phase = "setup" | "roll" | "discard" | "robber" | "steal" | "gold" | "port" | "main" | "ask" | "over";
+/** 五种资源；城市与骑士后面再接三种商品 */
+export type Five = [number, number, number, number, number, ...number[]];
+export interface Opts { random: boolean; goal: number; map?: MapId; /** 城市与骑士 */ ck?: boolean }
 export interface Player { res: Five; dev: { k: Dev; t: number }[]; knights: number; /** 掷骰一共领过多少张，结算时看 */ got: Five; stolen: number; lost: number }
 export interface Offer { id: number; by: number; give: Five; want: Five; ans: (null | "yes" | "no" | { give: Five; want: Five })[] }
-export interface Build { v: number; by: number; city: boolean }
+export interface Build { v: number; by: number; city: boolean; /** 被蛮族打回村庄、又没有村庄棋子可换：城市放倒当村庄用，要先升它 */ tip?: boolean }
 export type News = { id: number; by: number } & (
-  | { k: "open" } | { k: "place"; builds: Build[]; roads: Record<number, number>; ships?: Record<number, number> } | { k: "turn"; pair?: boolean } | { k: "roll"; d: [number, number] } | { k: "gain"; list: { p: number; h: number; v: number; r: Res; n: number }[]; short?: Res[]; start?: boolean }
-  | { k: "road"; e: number; free?: boolean } | { k: "settle"; v: number; free?: boolean } | { k: "city"; v: number } | { k: "buy"; card?: Dev } | { k: "dev"; card: Dev; r?: Res[]; take?: number[] }
+  | { k: "open" } | { k: "place"; builds: Build[]; roads: Record<number, number>; ships?: Record<number, number> } | { k: "turn"; pair?: boolean } | { k: "roll"; d: [number, number]; ev?: Court["ev"]; barb?: number } | { k: "gain"; list: { p: number; h: number; v: number; r: Res; n: number }[]; short?: Res[]; start?: boolean }
+  | { k: "road"; e: number; free?: boolean } | { k: "settle"; v: number; free?: boolean; city?: boolean } | { k: "city"; v: number } | { k: "buy"; card?: Dev } | { k: "dev"; card: Dev; r?: Res[]; take?: number[] }
   | { k: "discard"; cs: Five } | { k: "robber"; h: number; from: number } | { k: "steal"; to: number; r?: Res } | { k: "bank"; give: Five; get: Five } | { k: "trade"; to: number; give: Five; get: Five } | { k: "offer"; give: Five; want: Five }
   | { k: "longest"; from: number | null; n: number } | { k: "army"; from: number | null; n: number } | { k: "win" }
   // 航海家
   | { k: "ship"; e: number; free?: boolean } | { k: "sail"; from: number; e: number } | { k: "reveal"; h: number; t: Terrain; n: number; r?: Res } | { k: "pick"; cs: Five } | { k: "pirate"; h: number; from: number }
   | { k: "isle"; v: number; n: number } | { k: "chip"; e: number; what: "vp" | "dev" | "port"; t?: Port["t"] } | { k: "port"; e: number; t: Port["t"] } | { k: "cloth"; list: { p: number; v: number; n: number }[]; tie?: boolean } | { k: "lift"; to: number }
-  | { k: "fleet"; path: number[]; d: number; hits: { p: number; war: number; cs: Five | null }[] } | { k: "war"; e: number } | { k: "raid"; d: number; war: number; lost: number[]; left: number } | { k: "wonder"; w: Wonder } | { k: "level"; w: Wonder; n: number });
+  | { k: "fleet"; path: number[]; d: number; hits: { p: number; war: number; cs: Five | null }[] } | { k: "war"; e: number } | { k: "raid"; d: number; war: number; lost: number[]; left: number } | { k: "wonder"; w: Wonder } | { k: "level"; w: Wonder; n: number }
+  | KnightNews);
 /** 航海家多出来的状态。基础版没有这一块 */
 export interface Voyage {
   sea: Sea; ships: Record<number, number>; /** 海盗船：-1 泊在海框，null 不用海盗 */ pirate: number | null; /** 这回合造的船不能移动 */ fresh: number[]; sailed: boolean;
@@ -31,46 +34,46 @@ export interface Voyage {
 export interface State {
   board: Board; n: number; opts: Opts; players: Player[]; roads: Record<number, number>; builds: Build[]; bank: Five; deck: Dev[]; phase: Phase; back: "roll" | "main"; turn: number; pair: number | null; tick: number; round: number;
   /** 摆放阶段：第几手、刚放下的村庄 */ step: number; last: number | null; first: number;
-  dice: [number, number] | null; free: number; played: boolean; discard: number[]; victims: number[]; offer: Offer | null; offers: number; longest: number | null; army: number | null; len: number[]; win: number | null; news: News[]; seq: number; asks: number; rolls: number[]; sv?: Voyage;
+  dice: [number, number] | null; free: number; played: boolean; discard: number[]; victims: number[]; offer: Offer | null; offers: number; longest: number | null; army: number | null; len: number[]; win: number | null; news: News[]; seq: number; asks: number; rolls: number[]; sv?: Voyage; ck?: Court; /** 免费的那条只能铺路还是只能造船 */ only?: "road" | "ship";
 }
 export type Move =
   | { type: "SETTLE"; v: number } | { type: "ROAD"; e: number } | { type: "CITY"; v: number } | { type: "BUY" } | { type: "ROLL" } | { type: "END" }
   | { type: "KNIGHT" } | { type: "ROADS" } | { type: "PLENTY"; r: [Res, Res] } | { type: "MONO"; r: Res } | { type: "ROBBER"; h: number } | { type: "STEAL"; p: number } | { type: "DISCARD"; cs: Five }
   | { type: "BANK"; give: Res; get: Res } | { type: "OFFER"; give: Five; want: Five } | { type: "ANSWER"; id: number; yes: boolean; counter?: { give: Five; want: Five } } | { type: "DEAL"; id: number; p: number } | { type: "CANCEL" }
-  | { type: "SHIP"; e: number } | { type: "SAIL"; from: number; e: number } | { type: "PIRATE"; h: number } | { type: "PICK"; cs: Five } | { type: "PORT"; e: number } | { type: "LIFT"; p: number } | { type: "CLAIM"; w: Wonder } | { type: "LEVEL" };
+  | { type: "SHIP"; e: number } | { type: "SAIL"; from: number; e: number } | { type: "PIRATE"; h: number } | { type: "PICK"; cs: Five } | { type: "PORT"; e: number } | { type: "LIFT"; p: number } | { type: "CLAIM"; w: Wonder } | { type: "LEVEL" } | KnightMove;
 const no = (m: string): never => { throw Error(m); };
-export const COST = { road: [1, 1, 0, 0, 0] as Five, settle: [1, 1, 1, 1, 0] as Five, city: [0, 0, 0, 2, 3] as Five, dev: [0, 0, 1, 1, 1] as Five, ship: [1, 0, 1, 0, 0] as Five };
+export const COST = { road: [1, 1, 0, 0, 0] as Five, settle: [1, 1, 1, 1, 0] as Five, city: [0, 0, 0, 2, 3] as Five, dev: [0, 0, 1, 1, 1] as Five, ship: [1, 0, 1, 0, 0] as Five, wall: [0, 2, 0, 0, 0] as Five, recruit: [0, 0, 1, 0, 1] as Five, activate: [0, 0, 0, 1, 0] as Five };
 export const LIMIT = { road: 15, settle: 5, city: 4, ship: 15 };
-export const zero = (): Five => [0, 0, 0, 0, 0];
+export const zero = (n = 5): Five => Array(n).fill(0) as Five;
 export const sum = (a: readonly number[]) => a.reduce((n, x) => n + x, 0);
 export const has = (a: readonly number[], b: readonly number[]) => b.every((n, i) => a[i] >= n);
-const add = (a: Five, b: readonly number[], k = 1) => { for (let i = 0; i < 5; i++) a[i] += b[i] * k; };
+const add = (a: Five, b: readonly number[], k = 1) => { for (let i = 0; i < b.length; i++) a[i] += b[i] * k; };
 export const actor = (s: State) => s.pair ?? s.turn;
 export const T = (s: Pick<State, "board">): Topo => topo(s.board.hexes);
 export const builtAt = (s: Pick<State, "builds">, v: number) => s.builds.find(b => b.v === v);
-const count = (s: Pick<State, "builds">, p: number, city: boolean) => s.builds.filter(b => b.by === p && b.city === city).length;
+const count = (s: Pick<State, "builds">, p: number, city: boolean) => s.builds.filter(b => b.by === p && (b.city || !!b.tip) === city).length;
 const roadsOf = (s: Pick<State, "roads">, p: number) => Object.keys(s.roads).map(Number).filter(e => s.roads[e] === p);
 const shipsOf = (s: Pick<State, "sv">, p: number) => s.sv ? Object.keys(s.sv.ships).map(Number).filter(e => s.sv!.ships[e] === p) : [];
 /** 海盗群岛里，还没夺回的堡垒压着自己的一座村庄 */
 export const left = (s: Pick<State, "builds" | "roads" | "sv">, p: number) => ({ road: LIMIT.road - roadsOf(s, p).length, settle: LIMIT.settle - count(s, p, false) - (s.sv?.lairs[p] ? 1 : 0), city: LIMIT.city - count(s, p, true), ship: s.sv ? LIMIT.ship - shipsOf(s, p).length : 0 });
-export const open = (s: Pick<State, "builds" | "longest" | "army" | "sv">, p: number) => count(s, p, false) + 2 * count(s, p, true) + (s.longest === p ? 2 : 0) + (s.army === p ? 2 : 0) + (s.sv ? s.sv.bonus[p] + Math.floor(s.sv.cloth[p] / 2) : 0);
+export const open = (s: Pick<State, "builds" | "longest" | "army" | "sv" | "ck">, p: number) => s.builds.reduce((n, b) => n + (b.by !== p ? 0 : b.city ? 2 : 1), 0) + fame(s, p) + (s.longest === p ? 2 : 0) + (s.army === p ? 2 : 0) + (s.sv ? s.sv.bonus[p] + Math.floor(s.sv.cloth[p] / 2) : 0);
 export const score = (s: State, p: number) => open(s, p) + s.players[p].dev.filter(d => d.k === "vp").length;
-export function rate(s: Pick<State, "board" | "builds">, p: number, r: Res) { const t = T(s); let n = 4; for (const q of s.board.ports) { const e = t.edges[q.e]; if (s.builds.some(b => b.by === p && (b.v === e.a || b.v === e.b))) { if (q.t === r) return 2; if (q.t === -1) n = 3; } } return n; }
+export function rate(s: Pick<State, "board" | "builds" | "ck">, p: number, r: Res) { const t = T(s), c = s.ck; if (c && (c.fleet === r || r > 4 && c.level[p][1] >= 3 || c.merchant?.by === p && YIELD[s.board.hexes[c.merchant.h].t] === r)) return 2; let n = 4; for (const q of s.board.ports) { const e = t.edges[q.e]; if (s.builds.some(b => b.by === p && (b.v === e.a || b.v === e.b))) { if (q.t === r) return 2; if (q.t === -1) n = 3; } } return n; }
 const landEdge = (s: Pick<State, "board">, t: Topo, e: number) => t.edges[e].hs.some(h => isLand(s.board.hexes[h].t));
 /** 靠海的边：旁边有海格，或者挨着四周的海框 */
 const seaEdge = (s: Pick<State, "board">, t: Topo, e: number) => t.edges[e].hs.length < 2 || t.edges[e].hs.some(h => s.board.hexes[h].t === "S");
-const taken = (s: Pick<State, "roads" | "sv">, e: number) => s.roads[e] !== undefined || s.sv?.ships[e] !== undefined;
+export const taken = (s: Pick<State, "roads" | "sv">, e: number) => s.roads[e] !== undefined || s.sv?.ships[e] !== undefined;
 /** 能铺路的边 */
 export function roadSpots(s: State, p: number): number[] {
   const t = T(s); if (s.sv) return seaRoads(s, p, t); if (s.phase === "setup") return s.last === null ? [] : t.verts[s.last].es.filter(e => s.roads[e] === undefined); if (left(s, p).road <= 0) return [];
-  return t.edges.flatMap((e, i) => { if (s.roads[i] !== undefined) return []; const ok = [e.a, e.b].some(v => { const b = builtAt(s, v); return b ? b.by === p : t.verts[v].es.some(q => s.roads[q] === p); }); return ok ? [i] : []; });
+  return t.edges.flatMap((e, i) => { if (s.roads[i] !== undefined) return []; const ok = [e.a, e.b].some(v => { const b = builtAt(s, v); return b ? b.by === p : !foe(s, v, p) && t.verts[v].es.some(q => s.roads[q] === p); }); return ok ? [i] : []; });
 }
-const seaRoads = (s: State, p: number, t: Topo) => { if (s.phase === "setup") return s.last === null ? [] : t.verts[s.last].es.filter(e => !taken(s, e) && landEdge(s, t, e)); if (left(s, p).road <= 0) return []; return t.edges.flatMap((e, i) => !taken(s, i) && landEdge(s, t, i) && [e.a, e.b].some(v => { const b = builtAt(s, v); return b ? b.by === p : t.verts[v].es.some(q => s.roads[q] === p); }) ? [i] : []); };
+const seaRoads = (s: State, p: number, t: Topo) => { if (s.phase === "setup") return s.last === null ? [] : t.verts[s.last].es.filter(e => !taken(s, e) && landEdge(s, t, e)); if (left(s, p).road <= 0 || s.only === "ship") return []; return t.edges.flatMap((e, i) => !taken(s, i) && landEdge(s, t, i) && [e.a, e.b].some(v => { const b = builtAt(s, v); return b ? b.by === p : !foe(s, v, p) && t.verts[v].es.some(q => s.roads[q] === p); }) ? [i] : []); };
 /** 能放船的边。except 是正要挪走的那条，当它已经不在 */
 export function shipSpots(s: State, p: number, except = -1): number[] {
   const w = s.sv; if (!w) return []; const t = T(s), by = (e: number) => e === except ? undefined : w.ships[e], calm = (e: number) => w.pirate === null || w.pirate < 0 || !t.edges[e].hs.includes(w.pirate), free = (e: number) => e !== except && s.roads[e] === undefined && by(e) === undefined && seaEdge(s, t, e) && calm(e);
-  if (s.phase === "setup") return s.last === null ? [] : t.verts[s.last].es.filter(free); if (except < 0 && left(s, p).ship <= 0) return [];
-  const all = t.edges.flatMap((e, i) => free(i) && [e.a, e.b].some(v => { const b = builtAt(s, v); return b ? b.by === p : t.verts[v].es.some(q => by(q) === p); }) ? [i] : []); if (w.sea.id !== "SF7") return all;
+  if (s.phase === "setup") return s.last === null ? [] : t.verts[s.last].es.filter(free); if (except < 0 && (left(s, p).ship <= 0 || s.only === "road")) return [];
+  const all = t.edges.flatMap((e, i) => free(i) && [e.a, e.b].some(v => { const b = builtAt(s, v); return b ? b.by === p : !foe(s, v, p) && t.verts[v].es.some(q => by(q) === p); }) ? [i] : []); if (w.sea.id !== "SF7") return all;
   const next = new Set(course(s, p, except)); return all.filter(e => next.has(e) || homeCoast(s, t, e));
 }
 /** 海盗群岛：主岛岸边的边，可以随意开航线 */
@@ -90,7 +93,7 @@ export function course(s: State, p: number, except = -1): number[] {
 /** 能挪动的船：有一头空着（没连自己的船、建筑或已通商的村落），不是这回合造的，也不挨着海盗 */
 export function looseShips(s: State, p: number): number[] {
   const w = s.sv; if (!w || w.sailed || s.phase !== "main" || s.free) return []; const t = T(s);
-  return shipsOf(s, p).filter(e => !w.fresh.includes(e) && !(w.pirate !== null && w.pirate >= 0 && t.edges[e].hs.includes(w.pirate)) && [t.edges[e].a, t.edges[e].b].some(v => builtAt(s, v)?.by !== p && !t.verts[v].es.some(q => q !== e && w.ships[q] === p) && !w.sea.towns.some((x, i) => x.v === v && w.ties[p].includes(i))));
+  return shipsOf(s, p).filter(e => !w.fresh.includes(e) && !(w.pirate !== null && w.pirate >= 0 && t.edges[e].hs.includes(w.pirate)) && [t.edges[e].a, t.edges[e].b].every(v => knightAt(s, v)?.by !== p || t.verts[v].es.some(q => q !== e && (w.ships[q] === p || s.roads[q] === p))) && [t.edges[e].a, t.edges[e].b].some(v => builtAt(s, v)?.by !== p && knightAt(s, v)?.by !== p && !t.verts[v].es.some(q => q !== e && w.ships[q] === p) && !w.sea.towns.some((x, i) => x.v === v && w.ties[p].includes(i))));
 }
 /** 自己的沿海建筑旁能放港口的边：港口之间至少隔一条边 */
 export function portSpots(s: State, p: number): number[] {
@@ -98,32 +101,32 @@ export function portSpots(s: State, p: number): number[] {
 }
 /** 强盗、海盗能去的地方；-1 是把海盗放回海框 */
 export function thiefSpots(s: State, p: number): { robber: number[]; pirate: number[] } {
-  const w = s.sv, hs = s.board.hexes; return { robber: hs.flatMap((h, i) => i !== s.board.robber && isLand(h.t) && (!w?.sea.numbered || h.n) ? [i] : []), pirate: !w || w.pirate === null || w.sea.id === "SF7" || w.sea.id === "SF6" && !w.ties[p].length ? [] : [...(w.pirate >= 0 ? [-1] : []), ...hs.flatMap((h, i) => h.t === "S" && i !== w.pirate ? [i] : [])] };
+  const w = s.sv, hs = s.board.hexes; return { robber: s.ck?.hunt === "pirate" ? [] : hs.flatMap((h, i) => i !== s.board.robber && isLand(h.t) && (!w?.sea.numbered || h.n) ? [i] : []), pirate: !w || s.ck?.hunt === "robber" || w.pirate === null || w.sea.id === "SF7" || w.sea.id === "SF6" && !w.ties[p].length ? [] : [...(w.pirate >= 0 ? [-1] : []), ...hs.flatMap((h, i) => h.t === "S" && i !== w.pirate ? [i] : [])] };
 }
 export function settleSpots(s: State, p: number): number[] {
   const t = T(s), setup = s.phase === "setup"; if (setup ? s.last !== null : left(s, p).settle <= 0) return [];
-  return t.verts.flatMap((v, i) => builtAt(s, i) || v.vs.some(q => builtAt(s, q)) || !setup && !v.es.some(e => s.roads[e] === p || s.sv?.ships[e] === p) || s.sv && !seaSettle(s, p, i, setup) ? [] : [i]);
+  return t.verts.flatMap((v, i) => builtAt(s, i) || knightAt(s, i) || v.vs.some(q => builtAt(s, q)) || !setup && !v.es.some(e => s.roads[e] === p || s.sv?.ships[e] === p) || s.sv && !seaSettle(s, p, i, setup) ? [] : [i]);
 }
 function seaSettle(s: State, p: number, v: number, setup: boolean) {
   const w = s.sv!, t = T(s), hs = t.verts[v].hs.map(h => s.board.hexes[h]); if (!hs.some(h => isLand(h.t))) return false; if (setup && w.sea.start && !w.sea.start.includes(v)) return false; if (w.sea.numbered && !hs.some(h => h.n && isLand(h.t))) return false;
   if (w.sea.id === "SF7") { const home = homeIsle(s, t); if (!t.verts[v].hs.some(h => w.sea.isle[h] === home)) return !setup && v === w.sea.beach[p] && w.line[p].es.length > 0 && track(s, p).includes(v); } return true;
 }
-export const citySpots = (s: State, p: number) => left(s, p).city <= 0 ? [] : s.builds.filter(b => b.by === p && !b.city).map(b => b.v);
+export const citySpots = (s: State, p: number) => { const tip = s.builds.filter(b => b.by === p && b.tip); return tip.length ? tip.map(b => b.v) : left(s, p).city <= 0 ? [] : s.builds.filter(b => b.by === p && !b.city).map(b => b.v); };
 /** 最长的一条路：同一段不走两次，被别人的房子截断 */
-export function longest(s: Pick<State, "board" | "roads" | "builds" | "sv">, p: number): number[] {
+export function longest(s: Pick<State, "board" | "roads" | "builds" | "sv" | "ck">, p: number): number[] {
   if (s.sv) return seaLongest(s, p); const t = T(s), mine = roadsOf(s, p), used = new Set<number>(); let best: number[] = []; const path: number[] = [];
-  const walk = (v: number) => { if (path.length > best.length) best = [...path]; const b = builtAt(s, v); if (b && b.by !== p && path.length) return; for (const e of t.verts[v].es) if (s.roads[e] === p && !used.has(e)) { used.add(e); path.push(e); walk(other(t.edges[e], v)); path.pop(); used.delete(e); } };
+  const walk = (v: number) => { if (path.length > best.length) best = [...path]; const b = builtAt(s, v); if ((b && b.by !== p || foe(s, v, p)) && path.length) return; for (const e of t.verts[v].es) if (s.roads[e] === p && !used.has(e)) { used.add(e); path.push(e); walk(other(t.edges[e], v)); path.pop(); used.delete(e); } };
   for (const v of new Set(mine.flatMap(e => [t.edges[e].a, t.edges[e].b]))) walk(v); return best;
 }
 /** 路和船只有在自己的建筑那里才接得上 */
-function seaLongest(s: Pick<State, "board" | "roads" | "builds" | "sv">, p: number): number[] {
+function seaLongest(s: Pick<State, "board" | "roads" | "builds" | "sv" | "ck">, p: number): number[] {
   const t = T(s), w = s.sv!, kind = (e: number) => s.roads[e] === p ? 1 : w.ships[e] === p ? 2 : 0, mine = [...roadsOf(s, p), ...shipsOf(s, p)], used = new Set<number>(), path: number[] = []; let best: number[] = [];
-  const walk = (v: number, from: number) => { if (path.length > best.length) best = [...path]; const b = builtAt(s, v); if (b && b.by !== p && path.length) return; for (const e of t.verts[v].es) { const k = kind(e); if (!k || used.has(e) || from && k !== from && b?.by !== p) continue; used.add(e); path.push(e); walk(other(t.edges[e], v), k); path.pop(); used.delete(e); } };
+  const walk = (v: number, from: number) => { if (path.length > best.length) best = [...path]; const b = builtAt(s, v); if ((b && b.by !== p || foe(s, v, p)) && path.length) return; for (const e of t.verts[v].es) { const k = kind(e); if (!k || used.has(e) || from && k !== from && b?.by !== p) continue; used.add(e); path.push(e); walk(other(t.edges[e], v), k); path.pop(); used.delete(e); } };
   for (const v of new Set(mine.flatMap(e => [t.edges[e].a, t.edges[e].b]))) walk(v, 0); return best;
 }
 type Plain = News extends infer N ? N extends News ? Omit<N, "id" | "by"> : never : never;
-function say(s: State, by: number, x: Plain) { s.news.push({ id: ++s.seq, by, ...x } as News); if (s.news.length > 60) s.news.splice(0, s.news.length - 60); }
-function checkRoads(s: State) {
+export function say(s: State, by: number, x: Plain) { s.news.push({ id: ++s.seq, by, ...x } as News); if (s.news.length > 60) s.news.splice(0, s.news.length - 60); }
+export function checkRoads(s: State) {
   s.len = s.players.map((_, p) => longest(s, p).length); if (s.sv && (s.sv.sea.id === "SF6" || s.sv.sea.id === "SF7")) return; const max = Math.max(...s.len), old = s.longest; let next: number | null;
   if (max < 5) next = null; else { const top = s.len.flatMap((n, p) => n === max ? [p] : []); next = old !== null && top.includes(old) ? old : top.length === 1 ? top[0] : null; }
   if (next !== old) { s.longest = next; say(s, next ?? old!, { k: "longest", from: next === null ? null : old, n: next === null ? 0 : max }); }
@@ -139,18 +142,20 @@ export function wonderOk(s: State, p: number, k: Wonder) {
   switch (k) { case "castle": return city.length > 0 && score(s, p) >= 6; case "monument": return s.len[p] >= 5 && city.some(b => s.board.ports.some(q => t.edges[q.e].a === b.v || t.edges[q.e].b === b.v)); case "bridge": return on(w.sea.bridge); case "wall": return on(w.sea.wall); case "light": return on(w.sea.light); default: return city.length >= 2; }
 }
 export const wonderList = (n: number): Wonder[] => n > 4 ? ["castle", "monument", "bridge", "wall", "theater", "light", "library"] : ["castle", "monument", "bridge", "wall", "theater"];
-function checkWin(s: State) { const p = actor(s); if (!["setup", "port", "gold"].includes(s.phase) && s.win === null && reached(s, p)) { s.win = p; s.phase = "over"; s.offer = null; say(s, p, { k: "win" }); } }
+export function checkWin(s: State) { const p = actor(s); if (!["setup", "port", "gold", "ask"].includes(s.phase) && s.win === null && reached(s, p)) { s.win = p; s.phase = "over"; s.offer = null; say(s, p, { k: "win" }); } }
 export function setup(n: number, opts: Opts, r: Rng): State {
   if (opts.map && opts.map !== "base") return seaSetup(n, opts, r);
-  const big = n > 4, board = makeBoard(big ? "big" : "small", opts.random, r), deck: Dev[] = shuffle([...Array(big ? 20 : 14).fill("knight"), ...Array(5).fill("vp"), ...(["roads", "plenty", "mono"] as Dev[]).flatMap(k => Array(big ? 3 : 2).fill(k))], r), first = r(n), c = big ? 24 : 19;
+  const big = n > 4, board = makeBoard(big ? "big" : opts.ck ? "knights" : "small", opts.random, r), deck: Dev[] = shuffle([...Array(big ? 20 : 14).fill("knight"), ...Array(5).fill("vp"), ...(["roads", "plenty", "mono"] as Dev[]).flatMap(k => Array(big ? 3 : 2).fill(k))], r), first = r(n), c = big ? 24 : 19;
   const s: State = { board, n, opts, players: Array.from({ length: n }, () => ({ res: zero(), dev: [], knights: 0, got: zero(), stolen: 0, lost: 0 })), roads: {}, builds: [], bank: [c, c, c, c, c], deck, phase: "setup", back: "main", turn: first, pair: null, tick: 1, round: 0, step: 0, last: null, first, dice: null, free: 0, played: false, discard: [], victims: [], offer: null, offers: 0, longest: null, army: null, len: Array(n).fill(0), win: null, news: [], seq: 0, asks: 1, rolls: Array(13).fill(0) };
-  say(s, first, { k: "open" }); if (opts.random) return s;
+  if (opts.ck) enlist(s, r); say(s, first, { k: "open" }); if (opts.random || opts.ck) return s;
   // 固定图：村庄和路照规则书摆好，直接领开局资源。5 人时没人用的那个颜色只摆村庄、不摆路，占着位置（by 等于人数，不属于任何人）
   const t = T(s), all = starts(big ? "big" : "small"); all.slice(0, big ? 6 : n).forEach((two, p) => two.forEach(q => { s.builds.push({ v: q.v, by: p, city: false }); if (p < n) s.roads[q.e] = p; }));
   say(s, first, { k: "place", builds: s.builds.map(b => ({ ...b })), roads: { ...s.roads } });
   const list = all.slice(0, n).flatMap((two, p) => t.verts[two[1].v].hs.flatMap(h => { const q = YIELD[board.hexes[h].t]; return q === null ? [] : [{ p, h, v: two[1].v, r: q, n: 1 }]; }));
   gain(s, list); say(s, first, { k: "gain", list, start: true }); s.step = 2 * n; begin(s, first); return s;
 }
+/** 换上城市与骑士那一套：加商品、不用发展牌、强盗先不上岛 */
+function enlist(s: State, r: Rng) { s.opts = { ...s.opts, goal: s.sv ? s.opts.goal + 2 : 13 }; s.deck = []; const g = s.n > 4 ? 18 : 12; s.bank.push(g, g, g); for (const p of s.players) { p.res = zero(8); p.got = zero(8); } s.ck = court(s.n, { robber: s.board.robber, pirate: s.sv?.pirate ?? null }, r); s.board.robber = -1; if (s.sv && s.sv.pirate !== null) s.sv.pirate = -1; }
 const cardsFor = (n: number, r: Rng, vp = true): Dev[] => { const big = n > 4; return shuffle([...Array(big ? 20 : 14).fill("knight"), ...Array(vp ? 5 : 0).fill("vp"), ...(["roads", "plenty", "mono"] as Dev[]).flatMap(k => Array(big ? 3 : 2).fill(k))], r); };
 function seaSetup(n: number, o: Opts, r: Rng): State {
   const id = o.map!, m = makeSea(id, n, o.random, r), c = n > 4 ? 24 : 19, first = r(n), opts: Opts = { ...o, goal: SCENE[id].goal, random: o.random && SCENE[id].vary }, no0 = () => Array(n).fill(0) as number[];
@@ -158,6 +163,7 @@ function seaSetup(n: number, o: Opts, r: Rng): State {
   let deck = cardsFor(n, r, id !== "SF7" || n > 3); if (id === "SF7") deck = deck.map(k => k === "vp" ? "knight" : k); const stash = id === "SF5" ? deck.splice(deck.length - Object.values(m.chips).filter(x => x.k === "dev").length) : [];
   const sv: Voyage = { sea: m.sea, ships: {}, pirate: m.pirate, fresh: [], sailed: false, gold: no0(), after: "main", hold: false, bonus: no0(), been: Array.from({ length: n }, () => []), chips: m.chips, stash, fog: m.fog, held: [], quay: m.quay, cloth: no0(), stock: m.sea.towns.map(() => 5), pile: m.sea.towns.length ? 10 : 0, ties: Array.from({ length: n }, () => []), war: [], line: Array.from({ length: n }, () => ({ root: -1, es: [] })), lairs: m.sea.forts.map(() => 3), wonders: {}, lift: false };
   const s: State = { board: m.board, n, opts, players: Array.from({ length: n }, () => ({ res: zero(), dev: [], knights: 0, got: zero(), stolen: 0, lost: 0 })), roads: {}, builds: [], bank: [c, c, c, c, c], deck, phase: "setup", back: "main", turn: first, pair: null, tick: 1, round: 0, step: 0, last: null, first, dice: null, free: 0, played: false, discard: [], victims: [], offer: null, offers: 0, longest: null, army: null, len: no0(), win: null, news: [], seq: 0, asks: 1, rolls: Array(13).fill(0), sv };
+  if (o.ck) enlist(s, r);
   say(s, first, { k: "open" }); if (m.sea.east.length) { m.sea.east.forEach((q, p) => { s.builds.push({ v: q.v, by: p, city: false }); sv.ships[q.e] = p; }); checkRoads(s); say(s, first, { k: "place", builds: s.builds.map(b => ({ ...b })), roads: {}, ships: { ...sv.ships } }); }
   if (sv.quay.length) s.phase = "port"; return s;
 }
@@ -208,11 +214,13 @@ function raid(s: State, p: number, r: Rng) {
   if (war > d) { w.lairs[p]--; if (!w.lairs[p]) s.builds.push({ v: w.sea.forts[p], by: p, city: false }); } else for (let i = war < d ? 2 : 1; i > 0 && w.line[p].es.length; i--) { const e = w.line[p].es.pop()!; delete w.ships[e]; w.war = w.war.filter(x => x !== e); lost.push(e); }
   say(s, p, { k: "raid", d, war, lost, left: w.lairs[p] }); if (w.lairs.every(n => !n)) w.pirate = null; checkWin(s);
 }
+/** 有城市时另给哪种商品：森林出纸、牧场出布、山地出钱币 */
+const GOOD: Partial<Record<Res, Res>> = { 0: 5, 2: 6, 4: 7 };
 /** 掷出 total 时谁领什么；不够分的那种谁都不领，除非只有一个人要 */
 export function harvest(s: State, total: number) {
   const t = T(s), list: { p: number; h: number; v: number; r: Res; n: number }[] = [], short: Res[] = [];
-  s.board.hexes.forEach((h, i) => { const r = YIELD[h.t]; if (h.n !== total || i === s.board.robber || r === null) return; for (const v of t.hv[i]) { const b = builtAt(s, v); if (b && b.by < s.n) list.push({ p: b.by, h: i, v, r, n: b.city ? 2 : 1 }); } });
-  for (let r = 0 as Res; r < 5; r++) { const mine = list.filter(x => x.r === r), need = sum(mine.map(x => x.n)); if (need <= s.bank[r]) continue; short.push(r); let rest = new Set(mine.map(x => x.p)).size === 1 ? s.bank[r] : 0; for (const x of mine) { x.n = Math.min(x.n, rest); rest -= x.n; } }
+  s.board.hexes.forEach((h, i) => { const r = YIELD[h.t]; if (h.n !== total || i === s.board.robber || r === null) return; for (const v of t.hv[i]) { const b = builtAt(s, v); if (!b || b.by >= s.n) continue; const good = s.ck && b.city ? GOOD[r] : undefined; list.push({ p: b.by, h: i, v, r, n: b.city && good === undefined ? 2 : 1 }); if (good !== undefined) list.push({ p: b.by, h: i, v, r: good, n: 1 }); } });
+  for (let r = 0 as Res; r < s.bank.length; r++) { const mine = list.filter(x => x.r === r), need = sum(mine.map(x => x.n)); if (need <= s.bank[r]) continue; short.push(r); let rest = new Set(mine.map(x => x.p)).size === 1 ? s.bank[r] : 0; for (const x of mine) { x.n = Math.min(x.n, rest); rest -= x.n; } }
   return { list: list.filter(x => x.n), short };
 }
 /** 金矿和布匹村落的产出 */
@@ -221,21 +229,23 @@ function seaHarvest(s: State, p: number, total: number) {
   const list: { p: number; v: number; n: number }[] = []; w.sea.towns.forEach((q, i) => { if (q.n !== total || !w.stock[i]) return; for (let k = 0; k < s.n; k++) { const x = (p + k) % s.n; if (!w.ties[x].includes(i)) continue; if (w.stock[i]) w.stock[i]--; else if (w.pile) w.pile--; else continue; w.cloth[x]++; list.push({ p: x, v: q.v, n: 1 }); } }); if (list.length) say(s, p, { k: "cloth", list });
 }
 function gain(s: State, list: ReturnType<typeof harvest>["list"]) { for (const x of list) { s.players[x.p].res[x.r] += x.n; s.players[x.p].got[x.r] += x.n; s.bank[x.r] -= x.n; } }
-function pay(s: State, p: number, c: Five) { if (!has(s.players[p].res, c)) no("资源不够"); add(s.players[p].res, c, -1); add(s.bank, c); }
+export function pay(s: State, p: number, c: Five, bad = "资源不够") { if (!has(s.players[p].res, c)) no(bad); add(s.players[p].res, c, -1); add(s.bank, c); }
 function clothOver(s: State) { const w = s.sv; if (w?.sea.id !== "SF6" || w.stock.filter(n => !n).length < 5) return false; const order = Array.from({ length: s.n }, (_, i) => (s.turn + i) % s.n), best = order.reduce((a, b) => score(s, b) - score(s, a) || w.cloth[b] - w.cloth[a] ? (score(s, b) - score(s, a) || w.cloth[b] - w.cloth[a]) > 0 ? b : a : a); s.win = best; s.phase = "over"; s.offer = null; say(s, best, { k: "win" }); return true; }
-function begin(s: State, p: number) { s.turn = p; if (s.sv) { s.sv.fresh = []; s.sv.sailed = false; } s.pair = null; s.phase = "roll"; s.dice = null; s.played = false; s.free = 0; s.offer = null; s.tick++; if (p === s.first) s.round++; say(s, p, { k: "turn" }); checkWin(s); }
+function fresh(s: State) { delete s.only; if (s.ck) { s.ck.fleet = null; s.ck.harbor = []; s.ck.hunt = null; } }
+function begin(s: State, p: number) { fresh(s); s.turn = p; if (s.sv) { s.sv.fresh = []; s.sv.sailed = false; } s.pair = null; s.phase = "roll"; s.dice = null; s.played = false; s.free = 0; s.offer = null; s.tick++; if (p === s.first) s.round++; say(s, p, { k: "turn" }); checkWin(s); }
 function toRobber(s: State) {
+  if (s.ck) { s.ck.hunt = null; if (!s.ck.raids) { s.phase = s.back; return; } }
   if (s.sv?.sea.id !== "SF7") { s.phase = "robber"; return; } // 海盗群岛没有强盗：直接选一个人偷一张
   const p = actor(s); s.victims = s.players.flatMap((q, i) => i !== p && sum(q.res) ? [i] : []); s.sv.lift = false; s.phase = s.victims.length ? "steal" : s.back;
 }
 function use(s: State, p: number, k: Dev) {
   if (s.phase !== "roll" && s.phase !== "main") no("现在不能用发展牌"); if (s.free) no("先把路铺完"); if (s.played) no("一回合只能用一张发展牌"); const i = s.players[p].dev.findIndex(d => d.k === k && d.t !== s.tick); if (i < 0) no("这张牌刚买，下回合才能用"); s.players[p].dev.splice(i, 1); s.played = true; s.offer = null;
 }
-const five = (a: unknown): a is Five => Array.isArray(a) && a.length === 5 && a.every(n => Number.isInteger(n) && n >= 0 && n <= 30);
-const isRes = (r: unknown): r is Res => Number.isInteger(r) && (r as number) >= 0 && (r as number) < 5;
+const five = (a: unknown): a is Five => Array.isArray(a) && (a.length === 5 || a.length === 8) && a.every(n => Number.isInteger(n) && n >= 0 && n <= 30);
+export const isRes = (r: unknown): r is Res => Number.isInteger(r) && (r as number) >= 0 && (r as number) < 8;
 function swapOk(give: Five, want: Five) { if (!five(give) || !five(want)) no("交易内容不对"); if (!sum(give) || !sum(want)) no("两边都要拿出东西"); if (give.some((n, i) => n && want[i])) no("不能用同一种资源换同一种"); }
 /** 现在在等哪些人 */
-export function waiting(s: State): number[] { return s.phase === "over" ? [] : s.phase === "gold" ? s.sv!.gold.flatMap((n, i) => n ? [i] : []) : s.phase === "discard" ? s.discard : [actor(s)]; }
+export function waiting(s: State): number[] { return s.phase === "over" ? [] : s.phase === "gold" ? s.sv!.gold.flatMap((n, i) => n ? [i] : []) : s.phase === "discard" ? s.discard : s.phase === "ask" ? asking(s).map(a => a.p) : [actor(s)]; }
 export function apply(s: State, p: number, m: Move, r: Rng) {
   if (s.phase === "over") no("这一局已经结束"); if (!Number.isInteger(p) || p < 0 || p >= s.n) no("请先坐下"); const me = s.players[p], t = T(s);
   if (m.type === "DISCARD") {
@@ -246,15 +256,16 @@ export function apply(s: State, p: number, m: Move, r: Rng) {
     const o = s.offer; if (!o || o.id !== m.id) return void no("这笔交易已经撤了"); if (p === o.by) no("等别人回话"); if (m.counter) { const c = m.counter; swapOk(c.give, c.want); if (!has(me.res, c.want)) no("你没有这么多"); o.ans[p] = { give: [...c.give], want: [...c.want] }; } else { if (m.yes && !has(me.res, o.want)) no("你没有这么多"); o.ans[p] = m.yes ? "yes" : "no"; } return;
   }
   if (m.type === "PICK") {
-    const w = s.sv; if (!w || s.phase !== "gold" || !w.gold[p]) return void no("现在不用挑资源"); if (!five(m.cs) || sum(m.cs) !== w.gold[p]) no(`要正好挑 ${w.gold[p]} 张`); if (!has(s.bank, m.cs)) no("银行没有这么多"); add(me.res, m.cs); add(me.got, m.cs); add(s.bank, m.cs, -1); w.gold[p] = 0; s.asks++; say(s, p, { k: "pick", cs: [...m.cs] });
+    const w = s.sv; if (!w || s.phase !== "gold" || !w.gold[p]) return void no("现在不用挑资源"); if (!five(m.cs) || sum(m.cs) !== w.gold[p]) no(`要正好挑 ${w.gold[p]} 张`); if (sum(m.cs.slice(5))) no("金矿只出资源"); if (!has(s.bank, m.cs)) no("银行没有这么多"); add(me.res, m.cs); add(me.got, m.cs); add(s.bank, m.cs, -1); w.gold[p] = 0; s.asks++; say(s, p, { k: "pick", cs: [...m.cs] });
     s.phase = w.after; if (askGold(s)) return; if (w.hold) { w.hold = false; produce(s, actor(s)); return; } if (s.phase === "main" || s.phase === "roll") askPort(s, actor(s)); checkWin(s); return;
   }
-  if (p !== actor(s)) no("还没轮到你"); if (s.phase === "discard") no("等大家弃完牌"); if (s.phase === "gold") no("等大家从金矿挑完"); if (s.phase === "port" && m.type !== "PORT") no("先把港口放好"); s.asks++;
+  if (m.type === "REPLY") { if (!s.ck) no("没有这个操作"); reply(s, p, m, r); return; }
+  if (p !== actor(s)) no("还没轮到你"); if (s.phase === "ask") no("等大家选完"); if (s.phase === "discard") no("等大家弃完牌"); if (s.phase === "gold") no("等大家从金矿挑完"); if (s.phase === "port" && m.type !== "PORT") no("先把港口放好"); s.asks++;
   const main = () => { if (s.phase !== "main") no(s.phase === "roll" ? "先掷骰子" : "现在不能这样做"); if (s.free) no("先把免费的路铺完"); };
   switch (m.type) {
     case "SETTLE": {
       if (!settleSpots(s, p).includes(m.v)) { if (s.phase !== "setup" && left(s, p).settle <= 0) no("村庄用完了，先升级一座"); no("这里不能盖村庄"); }
-      if (s.phase === "setup") { s.builds.push({ v: m.v, by: p, city: false }); s.last = m.v; say(s, p, { k: "settle", v: m.v, free: true }); if (s.sv) landfall(s, p, m.v, true); return; }
+      if (s.phase === "setup") { const big = !!s.ck && s.step >= s.n; s.builds.push({ v: m.v, by: p, city: big }); s.last = m.v; say(s, p, { k: "settle", v: m.v, free: true, ...(big ? { city: true } : {}) }); if (s.sv) landfall(s, p, m.v, true); return; }
       main(); pay(s, p, COST.settle); s.builds.push({ v: m.v, by: p, city: false }); s.offer = null; say(s, p, { k: "settle", v: m.v }); if (s.sv) landfall(s, p, m.v, false); checkRoads(s); checkWin(s); return;
     }
     case "ROAD": {
@@ -263,12 +274,12 @@ export function apply(s: State, p: number, m: Move, r: Rng) {
         s.roads[m.e] = p; say(s, p, { k: "road", e: m.e, free: true }); if (s.sv) explore(s, p, m.e); placed(s, p); return;
       }
       const free = s.free > 0; if (free) { if (s.phase !== "main" && s.phase !== "roll") no("现在不能铺路"); s.free--; } else { main(); pay(s, p, COST.road); }
-      s.roads[m.e] = p; s.offer = null; say(s, p, { k: "road", e: m.e, ...(free ? { free: true } : {}) }); if (s.sv) explore(s, p, m.e); if (s.free && !roadSpots(s, p).length && !shipSpots(s, p).length) s.free = 0; checkRoads(s); checkWin(s); askGold(s); return;
+      s.roads[m.e] = p; s.offer = null; say(s, p, { k: "road", e: m.e, ...(free ? { free: true } : {}) }); if (s.sv) explore(s, p, m.e); if (s.free && !roadSpots(s, p).length && !shipSpots(s, p).length) s.free = 0; if (!s.free) delete s.only; checkRoads(s); checkWin(s); askGold(s); return;
     }
     case "SHIP": {
       const w = s.sv; if (!w) return void no("这一局没有船"); if (!shipSpots(s, p).includes(m.e)) no(s.phase !== "setup" && left(s, p).ship <= 0 ? "船用完了" : "这里不能放船"); if (s.phase === "setup") { w.ships[m.e] = p; say(s, p, { k: "ship", e: m.e, free: true }); arrive(s, p, m.e); placed(s, p); return; }
       const free = s.free > 0; if (free) { if (s.phase !== "main" && s.phase !== "roll") no("现在不能造船"); s.free--; } else { main(); pay(s, p, COST.ship); }
-      w.ships[m.e] = p; w.fresh.push(m.e); s.offer = null; say(s, p, { k: "ship", e: m.e, ...(free ? { free: true } : {}) }); arrive(s, p, m.e); if (s.free && !roadSpots(s, p).length && !shipSpots(s, p).length) s.free = 0; checkRoads(s); checkWin(s); if (!askGold(s)) askPort(s, p); return;
+      w.ships[m.e] = p; w.fresh.push(m.e); s.offer = null; say(s, p, { k: "ship", e: m.e, ...(free ? { free: true } : {}) }); arrive(s, p, m.e); if (s.free && !roadSpots(s, p).length && !shipSpots(s, p).length) s.free = 0; if (!s.free) delete s.only; checkRoads(s); checkWin(s); if (!askGold(s)) askPort(s, p); return;
     }
     case "SAIL": {
       main(); const w = s.sv; if (!w) return void no("这一局没有船"); if (w.sailed) no("一回合只能移动一条船"); if (!looseShips(s, p).includes(m.from)) no("这条船现在不能动"); if (!shipSpots(s, p, m.from).includes(m.e)) no("不能移到这里");
@@ -286,10 +297,10 @@ export function apply(s: State, p: number, m: Move, r: Rng) {
       s.victims = m.h < 0 ? [] : [...new Set(t.he[m.h].flatMap(e => { const q = w.ships[e]; return q !== undefined && q !== p && (sum(s.players[q].res) || w.cloth[q]) ? [q] : []; }))]; w.lift = s.victims.some(q => w.cloth[q] > 0); if (!s.victims.length) s.phase = s.back; else if (s.victims.length === 1 && !w.lift) steal(s, p, s.victims[0], r); else s.phase = "steal"; return;
     }
     case "LIFT": { const w = s.sv; if (!w || s.phase !== "steal" || !w.lift || !s.victims.includes(m.p) || !w.cloth[m.p]) return void no("不能偷这个人的布"); w.cloth[m.p]--; w.cloth[p]++; w.lift = false; s.victims = []; s.phase = s.back; say(s, p, { k: "lift", to: m.p }); checkWin(s); return; }
-    case "CITY": { main(); if (!citySpots(s, p).includes(m.v)) no(left(s, p).city <= 0 ? "城市用完了" : "只能升级自己的村庄"); pay(s, p, COST.city); builtAt(s, m.v)!.city = true; s.offer = null; say(s, p, { k: "city", v: m.v }); checkWin(s); return; }
-    case "BUY": { main(); if (!s.deck.length) no("发展牌卖完了"); pay(s, p, COST.dev); const k = s.deck.pop()!; me.dev.push({ k, t: s.tick }); s.offer = null; say(s, p, { k: "buy", card: k }); checkWin(s); return; }
+    case "CITY": { main(); if (!citySpots(s, p).includes(m.v)) no(s.builds.some(b => b.by === p && b.tip) ? "先把放倒的那座城市升回来" : left(s, p).city <= 0 ? "城市用完了" : "只能升级自己的村庄"); pay(s, p, COST.city); { const b = builtAt(s, m.v)!; b.city = true; delete b.tip; } s.offer = null; say(s, p, { k: "city", v: m.v }); checkWin(s); return; }
+    case "BUY": { main(); if (s.ck) no("这一局没有发展牌"); if (!s.deck.length) no("发展牌卖完了"); pay(s, p, COST.dev); const k = s.deck.pop()!; me.dev.push({ k, t: s.tick }); s.offer = null; say(s, p, { k: "buy", card: k }); checkWin(s); return; }
     case "ROLL": {
-      if (s.phase !== "roll") no("这回合已经掷过了"); if (s.free) no("先把免费的路铺完"); const d: [number, number] = [r(6) + 1, r(6) + 1], n = d[0] + d[1]; s.dice = d; s.rolls[n]++; say(s, p, { k: "roll", d }); s.phase = "main"; s.back = "main";
+      if (s.phase !== "roll") no("这回合已经掷过了"); if (s.free) no("先把免费的路铺完"); if (s.ck) { rollAll(s, p, r); return; } const d: [number, number] = [r(6) + 1, r(6) + 1], n = d[0] + d[1]; s.dice = d; s.rolls[n]++; say(s, p, { k: "roll", d }); s.phase = "main"; s.back = "main";
       if (s.sv?.sea.id === "SF7") { fleet(s, p, Math.min(d[0], d[1]), r); if (askGold(s)) { s.sv.hold = true; return; } } produce(s, p); return;
     }
     case "KNIGHT": { if (s.sv?.sea.id === "SF7") { const e = nextWar(s, p); if (e === null) return void no("没有能改成战船的船"); use(s, p, "knight"); me.knights++; s.sv.war.push(e); say(s, p, { k: "dev", card: "knight" }); say(s, p, { k: "war", e }); return; } const back = s.phase; use(s, p, "knight"); s.back = back as "roll" | "main"; me.knights++; say(s, p, { k: "dev", card: "knight" }); if (me.knights >= 3 && s.army !== p && (s.army === null || me.knights > s.players[s.army].knights)) { const from = s.army; s.army = p; say(s, p, { k: "army", from, n: me.knights }); } toRobber(s); checkWin(s); return; }
@@ -301,7 +312,7 @@ export function apply(s: State, p: number, m: Move, r: Rng) {
       s.victims = [...new Set(t.hv[m.h].flatMap(v => { const b = builtAt(s, v); return b && b.by !== p && b.by < s.n && sum(s.players[b.by].res) ? [b.by] : []; }))]; if (!s.victims.length) s.phase = s.back; else if (s.victims.length === 1) steal(s, p, s.victims[0], r); else s.phase = "steal"; return;
     }
     case "STEAL": if (s.phase !== "steal" || !s.victims.includes(m.p)) no("不能偷这个人"); if (!sum(s.players[m.p].res)) no("他没有资源牌"); if (s.sv) s.sv.lift = false; steal(s, p, m.p, r); return;
-    case "BANK": { main(); if (!isRes(m.give) || !isRes(m.get) || m.give === m.get) no("选两种不同的资源"); const k = rate(s, p, m.give); if (me.res[m.give] < k) no(`要 ${k} 张${RES[m.give]}才能换`); if (!s.bank[m.get]) no(`银行没有${RES[m.get]}了`); const give = zero(), get = zero(); give[m.give] = k; get[m.get] = 1; add(me.res, give, -1); add(s.bank, give); add(me.res, get); add(s.bank, get, -1); s.offer = null; say(s, p, { k: "bank", give, get }); return; }
+    case "BANK": { main(); if (!isRes(m.give) || !isRes(m.get) || m.give === m.get || m.give >= s.bank.length || m.get >= s.bank.length) no("选两种不同的资源"); const k = rate(s, p, m.give); if (me.res[m.give] < k) no(`要 ${k} 张${RES[m.give]}才能换`); if (!s.bank[m.get]) no(`银行没有${RES[m.get]}了`); const give = zero(s.bank.length), get = zero(s.bank.length); give[m.give] = k; get[m.get] = 1; add(me.res, give, -1); add(s.bank, give); add(me.res, get); add(s.bank, get, -1); s.offer = null; say(s, p, { k: "bank", give, get }); return; }
     case "OFFER": { main(); if (s.pair !== null) no("副行动只能和银行换"); swapOk(m.give, m.want); if (!has(me.res, m.give)) no("你没有这么多"); s.offer = { id: ++s.offers, by: p, give: [...m.give], want: [...m.want], ans: Array(s.n).fill(null) }; say(s, p, { k: "offer", give: [...m.give], want: [...m.want] }); return; }
     case "DEAL": {
       main(); const o = s.offer; if (!o || o.id !== m.id) return void no("这笔交易已经撤了"); const a = o.ans[m.p]; if (!a || a === "no") return void no("对方还没答应"); const give = a === "yes" ? o.give : a.give, get = a === "yes" ? o.want : a.want, you = s.players[m.p];
@@ -309,15 +320,20 @@ export function apply(s: State, p: number, m: Move, r: Rng) {
     }
     case "CANCEL": s.offer = null; return;
     case "END": {
-      main(); s.offer = null; if (s.sv) { raid(s, p, r); if (s.win !== null) return; s.sv.fresh = []; s.sv.sailed = false; } if (s.pair === null && s.n > 4) { s.pair = (s.turn + 3) % s.n; s.played = false; s.tick++; say(s, s.pair, { k: "turn", pair: true }); checkWin(s); return; } if (clothOver(s)) return; begin(s, (s.turn + 1) % s.n); return;
+      main(); s.offer = null; const c = s.ck; if (c && c.cards[p].length > 4) { c.asks.push({ p, b: 0, k: "toss", n: c.cards[p].length - 4 }); c.next = "end"; pump(s, r); return; } finish(s, p, r); return;
     }
+    case "RECRUIT": case "PROMOTE": case "ACTIVATE": case "WALL": case "MARCH": case "CHASE": case "IMPROVE": case "HARBOR": case "CARD": if (!s.ck) no("这一局没有骑士"); knightMove(s, p, m, r); return;
     default: no("没有这个操作");
   }
 }
+/** 回合收尾，交给下一个人 */
+export function finish(s: State, p: number, r: Rng) {
+  if (s.sv) { raid(s, p, r); if (s.win !== null) return; s.sv.fresh = []; s.sv.sailed = false; } if (s.pair === null && s.n > 4) { s.pair = (s.turn + 3) % s.n; fresh(s); s.played = false; s.tick++; say(s, s.pair, { k: "turn", pair: true }); checkWin(s); return; } if (clothOver(s)) return; begin(s, (s.turn + 1) % s.n);
+}
 /** 掷完骰子（海盗群岛先打完仗）：7 就弃牌、赶强盗；别的数字就领资源 */
-function produce(s: State, p: number) {
-  const n = s.dice![0] + s.dice![1]; if (n === 7) { s.discard = s.players.flatMap((q, i) => sum(q.res) > 7 ? [i] : []); if (s.discard.length) s.phase = "discard"; else toRobber(s); return; }
-  const { list, short } = harvest(s, n); gain(s, list); say(s, p, { k: "gain", list, ...(short.length ? { short } : {}) }); if (s.sv) { seaHarvest(s, p, n); if (!askGold(s)) checkWin(s); }
+export function produce(s: State, p: number) {
+  const n = s.dice![0] + s.dice![1]; if (n === 7) { s.discard = s.players.flatMap((q, i) => sum(q.res) > holds(s, i) ? [i] : []); if (s.discard.length) s.phase = "discard"; else toRobber(s); return; }
+  const { list, short } = harvest(s, n); gain(s, list); say(s, p, { k: "gain", list, ...(short.length ? { short } : {}) }); if (s.sv) { seaHarvest(s, p, n); } if (s.ck) aqueduct(s, new Set([...list.map(x => x.p), ...(s.sv?.gold ?? []).flatMap((k, i) => k ? [i] : [])])); if (!askGold(s)) checkWin(s);
 }
 /** 开局放完一座村庄和它的路或船：最后一轮领资源，换下一个人 */
 function placed(s: State, p: number) {
@@ -325,21 +341,21 @@ function placed(s: State, p: number) {
   if (s.step >= (k - 1) * s.n) { const list = t.verts[s.last!].hs.flatMap(h => { const q = YIELD[s.board.hexes[h].t]; return q === null ? [] : [{ p, h, v: s.last!, r: q, n: 1 }]; }); gain(s, list); say(s, p, { k: "gain", list, start: true }); }
   if (s.sv) s.sv.gold[p] += gold; s.last = null; s.step++; if (s.step === k * s.n) { if (s.sv) checkRoads(s); begin(s, s.first); } else { const i = s.step % s.n; s.turn = (s.first + (Math.floor(s.step / s.n) % 2 ? s.n - 1 - i : i)) % s.n; } askGold(s);
 }
-function steal(s: State, p: number, q: number, r: Rng) { const you = s.players[q], pool = you.res.flatMap((n, i) => Array(n).fill(i) as Res[]), x = pool[r(pool.length)]; you.res[x]--; you.lost++; s.players[p].res[x]++; s.players[p].stolen++; s.victims = []; s.phase = s.back; say(s, p, { k: "steal", to: q, r: x }); }
+export function steal(s: State, p: number, q: number, r: Rng) { const you = s.players[q], pool = you.res.flatMap((n, i) => Array(n).fill(i) as Res[]), x = pool[r(pool.length)]; you.res[x]--; you.lost++; s.players[p].res[x]++; s.players[p].stolen++; s.victims = []; s.phase = s.back; say(s, p, { k: "steal", to: q, r: x }); }
 export interface Seat { cards: number; dev: number; knights: number; open: number; roads: number; left: ReturnType<typeof left> }
 export interface View {
   board: Board; n: number; opts: Opts; me: number; phase: Phase; turn: number; pair: number | null; tick: number; round: number; step: number; last: number | null; first: number; asks: number; roads: Record<number, number>; builds: Build[]; bank: Five; deck: number; dice: State["dice"]; free: number; played: boolean;
   seats: Seat[]; res: Five | null; hand: { k: Dev; fresh: boolean }[]; discard: number[]; victims: number[]; offer: Offer | null; longest: number | null; army: number | null; win: number | null; news: News[]; seq: number; wait: number[];
-  spots: { road: number[]; settle: number[]; city: number[]; ship?: number[]; loose?: number[]; port?: number[]; thief?: { robber: number[]; pirate: number[] } } | null; sv?: Omit<Voyage, "stash" | "fog"> & { fog: number; level: number[]; raid: number[]; claim: Wonder[]; nextWar: number | null }; rates: number[] | null; end: { score: number[]; vp: number[]; got: Five[]; stolen: number[]; lost: number[]; rolls: number[] } | null;
+  spots: { road: number[]; settle: number[]; city: number[]; ship?: number[]; loose?: number[]; port?: number[]; thief?: { robber: number[]; pirate: number[] } } | null; ck?: ReturnType<typeof courtView>; only?: "road" | "ship"; sv?: Omit<Voyage, "stash" | "fog"> & { fog: number; level: number[]; raid: number[]; claim: Wonder[]; nextWar: number | null }; rates: number[] | null; end: { score: number[]; vp: number[]; got: Five[]; stolen: number[]; lost: number[]; rolls: number[] } | null;
 }
 function seaView(s: State, me: number): NonNullable<View["sv"]> { const { stash: _, fog, ...w } = s.sv!, on = me >= 0 && me < s.n; return { ...w, quay: w.quay.slice(-1), fog: fog.t.length, level: s.players.map((_, i) => levelOf(s, i)), raid: w.sea.id === "SF7" ? s.players.map((_, i) => inLine(s, i)) : [], claim: on && w.sea.id === "SF8" ? wonderList(s.n).filter(k => !w.wonders[k] && wonderOk(s, me, k)) : [], nextWar: on && w.sea.id === "SF7" ? nextWar(s, me) : null }; }
 export function viewFor(s: State, me: number): View {
   const on = me >= 0 && me < s.n, mine = on && s.win === null && waiting(s).includes(me), over = s.win !== null;
-  const hide = (q: News): News => q.k === "steal" && me !== q.by && me !== q.to ? { ...q, r: undefined } : q.k === "buy" && me !== q.by ? { ...q, card: undefined } : q;
+  const hide = (q: News): News => q.k === "steal" && me !== q.by && me !== q.to ? { ...q, r: undefined } : q.k === "buy" && me !== q.by ? { ...q, card: undefined } : veil(q, me);
   return {
     board: s.board, n: s.n, opts: s.opts, me, phase: s.phase, turn: s.turn, pair: s.pair, tick: s.tick, round: s.round, step: s.step, last: s.last, first: s.first, asks: s.asks, roads: s.roads, builds: s.builds, bank: s.bank, deck: s.deck.length, dice: s.dice, free: s.free, played: s.played,
-    seats: s.players.map((p, i) => ({ cards: sum(p.res), dev: p.dev.length, knights: p.knights, open: open(s, i), roads: s.len[i], left: left(s, i) })), res: on ? s.players[me].res : null, hand: on ? s.players[me].dev.map(d => ({ k: d.k, fresh: d.t === s.tick })) : [], discard: s.discard, victims: s.victims, offer: s.offer, longest: s.longest, army: s.army, win: s.win, news: s.news.map(hide), seq: s.seq, wait: waiting(s), ...(s.sv ? { sv: seaView(s, me) } : {}),
-    spots: mine ? { road: roadSpots(s, me), settle: settleSpots(s, me), city: s.phase === "setup" ? [] : citySpots(s, me), ...(s.sv ? { ship: shipSpots(s, me), loose: looseShips(s, me), port: s.phase === "port" ? portSpots(s, me) : [], thief: thiefSpots(s, me) } : {}) } : null, rates: on ? ([0, 1, 2, 3, 4] as Res[]).map(r => rate(s, me, r)) : null,
+    seats: s.players.map((p, i) => ({ cards: sum(p.res), dev: p.dev.length, knights: p.knights, open: open(s, i), roads: s.len[i], left: left(s, i) })), res: on ? s.players[me].res : null, hand: on ? s.players[me].dev.map(d => ({ k: d.k, fresh: d.t === s.tick })) : [], discard: s.discard, victims: s.victims, offer: s.offer, longest: s.longest, army: s.army, win: s.win, news: s.news.map(hide), seq: s.seq, wait: waiting(s), ...(s.sv ? { sv: seaView(s, me) } : {}), ...(s.ck ? { ck: courtView(s, me) } : {}), ...(s.only ? { only: s.only } : {}),
+    spots: mine ? { road: roadSpots(s, me), settle: settleSpots(s, me), city: s.phase === "setup" ? [] : citySpots(s, me), ...(s.sv ? { ship: shipSpots(s, me), loose: looseShips(s, me), port: s.phase === "port" ? portSpots(s, me) : [], thief: thiefSpots(s, me) } : {}) } : null, rates: on ? (s.bank.map((_, i) => i) as Res[]).map(r => rate(s, me, r)) : null,
     end: over ? { score: s.players.map((_, i) => score(s, i)), vp: s.players.map(p => p.dev.filter(d => d.k === "vp").length), got: s.players.map(p => p.got), stolen: s.players.map(p => p.stolen), lost: s.players.map(p => p.lost), rolls: s.rolls } : null,
   };
 }

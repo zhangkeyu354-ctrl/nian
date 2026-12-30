@@ -17,7 +17,7 @@ export const CT_BOT_MS = 1200;
 /** 断线满这么久、且还有真人在桌上，才由电脑代打；回来就停。 */
 export const CT_OFFLINE_MS = 45_000;
 /** 每一步给多少秒，到点替他走最稳的一步 */
-export const CT_LIMIT = { setup: 75, roll: 30, discard: 45, robber: 45, steal: 30, main: 120, pair: 75, gold: 45, port: 45 } as const;
+export const CT_LIMIT = { setup: 75, roll: 30, discard: 45, robber: 45, steal: 30, main: 120, pair: 75, gold: 45, port: 45, ask: 40 } as const;
 /** 自己回合里每动一下，至少还剩这么多秒 */
 const CT_MORE = 40_000;
 /** 电脑喊价后等真人回话多久 */
