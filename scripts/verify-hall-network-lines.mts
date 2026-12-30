@@ -29,13 +29,13 @@ for (const [name, engine, sizes] of [
         const response=await route.fetch({url:base.origin+u.pathname+u.search,maxRedirects:0});
         await route.fulfill({response});
       });
-      // Deterministically exercise both clipboard success and refusal/manual copy.
-      await context.addInitScript(({deny})=>{
-        Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async (s:string)=>{
-          if(deny)throw new Error("test clipboard denied");
-          (window as any).__copiedLine=s;
-        }}});
-      },{deny:name==="webkit"});
+      // Exercise actual Chromium clipboard permissions. WebKit's permission
+      // refusal is explicit so the fallback can be checked independently.
+      if(name==="chromium"){
+        await context.grantPermissions(["clipboard-read","clipboard-write"],{origin:main});
+      }else{
+        await context.addInitScript({content:`Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async()=>{throw new Error("test clipboard denied")}}});document.execCommand=()=>false;`});
+      }
       const page=await context.newPage();
       const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
       const load=async(origin:string)=>{
@@ -78,7 +78,7 @@ for (const [name, engine, sizes] of [
       await dialog.getByTestId("hall-line-copy-0").click();
       if(name==="chromium"){
         await dialog.getByText("已复制",{exact:true}).waitFor();
-        assert.equal(await page.evaluate(()=>(window as any).__copiedLine),backups[0]+"/");
+        assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),backups[0]+"/");
       }else{
         await dialog.getByText("请长按上方网址复制",{exact:true}).waitFor();
         assert.equal(await dialog.locator("input").first().evaluate(e=>e.selectionEnd),backups[0].length+1);
