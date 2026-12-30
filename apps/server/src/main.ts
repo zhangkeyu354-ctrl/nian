@@ -124,6 +124,7 @@ import { createFeedback } from "./feedback.ts";
 import { createStats, tokyoDay } from "./stats.ts";
 import { deviceFromCookie, stranger, isStranger, type Device } from "./device.ts";
 import { tableState } from "./table-state.ts";
+import { deployedEntryPolicy } from "./entry-policy.ts";
 import { createAccounts } from "./accounts.ts";
 import { createPersonalPlayHistory, historyMarker, historyTableState, type HistoryTable } from "./personal-play-history.ts";
 import { countActiveTableDevices, eligibleTableConnection, isTableActivityEvent } from "./active-table-devices.ts";
@@ -132,7 +133,7 @@ import { GAME_NAMES, gameCodeOfRoom, statsGameName } from "./game-names.ts";
 import { extname, join, normalize, resolve } from "node:path";
 import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
-import { Server } from "socket.io";
+import { Server, type Socket } from "socket.io";
 import QRCode from "qrcode";
 import { attachDrawingParty } from "./drawing-rooms.ts";
 import { RoomStore, errorText, type Room } from "./rooms.ts";
@@ -219,7 +220,8 @@ const feedback = createFeedback(resolve(process.env.FEEDBACK_FILE ?? join(DATA, 
 // 每日访问统计：长期只存每天的汇总数字，不存任何个人信息（见 stats.ts）
 const stats = createStats(process.env.STATUS_KEY || process.env.FEEDBACK_KEY, KEEPS_ROOMS ? join(DATA, "../stats.json") : undefined);
 void stats.load();
-const accounts = (() => { try { return createAccounts(join(DATA, "../accounts.sqlite"), PUBLIC_URL); } catch { console.warn("账号服务暂时不可用；游客功能不受影响"); return null; } })();
+const entry = deployedEntryPolicy(PUBLIC_URL, process.env.DBD_BACKUP_ORIGINS, process.env.DBD_BACKUP_TRUST_VERIFIED_INGRESS);
+const accounts = (() => { try { return createAccounts(join(DATA, "../accounts.sqlite"), PUBLIC_URL, entry); } catch { console.warn("账号服务暂时不可用；游客功能不受影响"); return null; } })();
 const MAX_ROOMS = Number(process.env.DBD_MAX_ROOMS ?? 200);
 const VERSION = (process.env.RENDER_GIT_COMMIT ?? "").slice(0, 7) || "local";
 
@@ -307,7 +309,7 @@ const http = createServer((req, res) => {
   if (url.pathname === "/api/di/lan-invite" && req.method === "GET") {
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader("cache-control", "no-store");
-    res.end(JSON.stringify({ origins: diInviteOrigins }));
+    res.end(JSON.stringify({ origins: entry.alias(req) ? [] : diInviteOrigins }));
     return;
   }
   if (url.pathname === "/api/health" && url.searchParams.has("lite")) {
@@ -449,7 +451,7 @@ const http = createServer((req, res) => {
     return;
   }
   if (url.pathname === "/api/feedback") {
-    void feedback.handle(req, res, url);
+    void feedback.handle(req, res, url, entry.clientIP(req));
     return;
   }
   if (url.pathname === "/api/party/public" && req.method === "GET") {
@@ -546,12 +548,13 @@ const http = createServer((req, res) => {
     return;
   }
   if (url.pathname === "/api/info") {
+    res.setHeader("cache-control", "no-store");
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.end(
       JSON.stringify({
         port: PORT,
-        lan: lanAddresses(),
-        publicUrl: PUBLIC_URL || null,
+        lan: entry.alias(req) ? [] : lanAddresses(),
+        publicUrl: entry.alias(req) || PUBLIC_URL || null,
       }),
     );
     return;
@@ -685,7 +688,14 @@ const BR_CACHE = new Map<string, { etag: string; body: Buffer }>();
 // 2026-11-28：开启 WebSocket 压缩（Render 流量里 WebSocket 占约 70%，快照是重复度很高的 JSON，压缩后通常只剩 1/5～1/10）。
 import { camelParty } from "./party-adapters/camel.ts";
 import { attachCamel } from "./camel.ts";
-const io = new Server(http, { cors: { origin: true }, perMessageDeflate: { threshold: 512 }, httpCompression: { threshold: 512 } });
+const io = new Server(http, {
+  cors: { origin: true }, perMessageDeflate: { threshold: 512 }, httpCompression: { threshold: 512 },
+  // Apply supplier-origin policy to new transports, not merely to account attribution.
+  // Primary-only installs continue accepting their existing guest LAN/native clients.
+  allowRequest(req, done) {
+    done(null, (!entry.enabled && !entry.claimed(req)) || entry.originOK(req, true));
+  },
+});
 const camelStore = attachCamel(io, resolve(process.env.CU_DATA_DIR ?? join(DATA, "../camel2014")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 io.of('/').setMaxListeners(32);
 const cleverStore = attachClever(io, resolve(process.env.CLEVER_DATA_DIR ?? join(DATA, '../clever-rooms')), MAX_ROOMS, ROOM_IDLE_MS, code => partyOwnsRoom(io, "clever", code));
@@ -714,11 +724,11 @@ let siteBroadcast: { text: string; until: number } | null = null;
 const deviceOf = new Map<string, Device>();
 // Once a connection was authenticated it cannot silently become a guest on revocation.
 const accountBound = new Set<string>();
-function accountFromSocket(headers:Record<string,unknown>&{cookie?:string}) {
-  if(!accounts)return null;
-  const origin=headers.origin;
-  if(typeof origin==="string")try{const u=new URL(origin);if(PUBLIC_URL?u.origin!==new URL(PUBLIC_URL).origin:u.host!==headers.host)return null;}catch{return null;}
-  return accounts.sessionAccount(headers.cookie);
+// Cache the route decision while the initial HTTP transport socket is live.
+const authenticatedRoutes = new WeakSet<object>();
+function accountFromSocket(socket: { handshake: { headers: { cookie?: string } } }) {
+  if (!accounts || !authenticatedRoutes.has(socket)) return null;
+  return accounts.sessionAccount(socket.handshake.headers.cookie);
 }
 /** 全站在线：设备 → 有几条连接（提示频道和游戏连接都看，有的网络只通其中一种）；关掉页面或切到后台断线的，记下离开时刻 */
 const siteNow = new Map<string, number>();
@@ -732,10 +742,10 @@ const siteRecent = () => {
   for (const [id, at] of siteLeft) if (at < since) siteLeft.delete(id);
   return siteNow.size + siteLeft.size;
 };
-const noteDevice = (sock: { id: string; handshake: { address: string; headers: Record<string, unknown> & { cookie?: string } }; on(ev: "disconnect", f: () => void): unknown }) => {
+const noteDevice = (sock: Socket) => {
   const d = deviceFromCookie(sock.handshake.headers.cookie, tokyoDay()) ?? stranger(sock.handshake.headers, sock.handshake.address);
   deviceOf.set(sock.id, d);
-  try {if(accountFromSocket(sock.handshake.headers))accountBound.add(sock.id);}catch{/* guest play continues */}
+  try {if(entry.originOK(sock.request, true))authenticatedRoutes.add(sock); if(accountFromSocket(sock))accountBound.add(sock.id);}catch{/* guest play continues */}
   siteNow.set(d.id, (siteNow.get(d.id) ?? 0) + 1);
   siteLeft.delete(d.id);
   stats.live(siteNow.size, 0);
@@ -1562,7 +1572,7 @@ setInterval(() => {
     for (const id of members) {
       const d = deviceOf.get(id), socket = sockets.get(id);
       if(socket && eligibleTableConnection(key,code,room,socket.data)) {
-        const uid=accountFromSocket(socket.handshake.headers);
+        const uid=accountFromSocket(socket);
         if(uid)historyMembers.add("account:"+uid);
         else if(d&&!isStranger(d)&&!accountBound.has(socket.id))historyMembers.add(d.id);
       }
@@ -1592,7 +1602,7 @@ setInterval(() => {
   for (const socket of io.sockets.sockets.values()) {
     const code = wtStore?.statsBindingCode(socket.id), d = deviceOf.get(socket.id);
     if(!code)continue;
-    const uid=accountFromSocket(socket.handshake.headers);
+    const uid=accountFromSocket(socket);
     const member=uid?"account:"+uid:(d&&!isStranger(d)&&!accountBound.has(socket.id)?d.id:null);
     if(!member)continue;
     const members=wtHistory.get(code)??new Set<string>();members.add(member);wtHistory.set(code,members);
