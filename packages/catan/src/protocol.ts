@@ -1,0 +1,24 @@
+import type { Move, News, Opts, View } from "./engine.ts";
+export const CT_EVENTS = { create: "ct:create", join: "ct:join", claim: "ct:claim", act: "ct:act", update: "ct:update" } as const;
+export type Pace = "slow" | "normal" | "fast";
+export const MIN = 3, MAX = 6;
+/** 点一下就能说的话 */
+export const PHRASES = ["有人要换木头吗？", "来点砖吧", "别动我的地！", "强盗快走开", "这价太黑了", "成交！", "好险！", "再来一局？"] as const;
+export type Settings = Opts & { pace: Pace };
+export type CtAction = Move | { type: "START" | "LOBBY" | "ADD_BOT" } | { type: "SETTINGS"; settings: Partial<Settings> } | { type: "SAY"; n: number } | { type: "KICK_OFFLINE" | "TRANSFER_HOST" | "REMOVE_BOT"; target: string };
+export interface CtPlayer { id: string; name: string; online: boolean; host: boolean; bot?: boolean; /** 电脑正在代打 */ auto?: boolean }
+export interface Line { id: number; seat: number; n: number }
+export interface CtSnapshot {
+  code: string; version: number; mySeat: string | null; match: number; settings: Settings; players: CtPlayer[]; view: View | null; chat: Line[];
+  wait: { seconds: number; total: number; offline: number[] } | null;
+  /** 打完多久了（毫秒）。刷新回来的人直接看结果，不重演 */
+  since: number | null;
+}
+/** 每条动静演多久（毫秒）。前后端用同一张表：前端照着演，后端照着等 */
+export function spanOf(q: News): number {
+  switch (q.k) {
+    case "open": return 3900; case "turn": return 650; case "roll": return 1650; case "gain": { const n = q.list.reduce((k, x) => k + x.n, 0); return n ? 1150 + n * 70 : 250; }
+    case "road": return 560; case "settle": return 950; case "city": return 1150; case "buy": return 760; case "dev": return q.card === "plenty" ? 2100 : q.card === "mono" ? 1500 + 60 * (q.take?.reduce((a, b) => a + b, 0) ?? 0) : 1300;
+    case "discard": return 760; case "robber": return 1000; case "steal": return 850; case "bank": return 1150; case "trade": return 1100; case "offer": return 150; case "longest": return q.n ? 1900 : 200; case "army": return 1700; case "win": return 2600;
+  }
+}
