@@ -816,8 +816,24 @@ html:has(.hall-with-nav) { background: #120e0b; }
 .hall-line-btn:focus-visible,.hall-line-dialog :is(a,button,input):focus-visible {outline:2px solid #ffd68c;outline-offset:2px;}
 @media(prefers-reduced-motion:reduce) {.hall-line-open,.hall-line-copy {transition:none;}}
 
+.hall-line-probe {margin:12px 0 14px;padding:10px 12px;border-radius:12px;border:1px solid #92744877;background:#1f1914;}
+.hall-line-probe header {display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;}
+.hall-line-probe header strong {font-weight:750;color:#ffdc99;}
+.hall-line-probe header button {border:1px solid #a98b5a66;border-radius:8px;padding:8px 9px;min-height:36px;background:#392c20;color:#eed4a4;font:inherit;font-size:12px;cursor:pointer;}
+.hall-line-probe header button:disabled {opacity:.65;cursor:default;}
+.hall-line-probe [role=status] {color:#f3e1bd;font-size:13px;}
+.hall-line-current {display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #6e573775;font-size:12px;}
+.hall-line-current b {color:#efe0c8;white-space:nowrap;}
+.hall-line-current span {text-align:right;color:#c6b394;}
+.hall-line-result {display:flex;justify-content:flex-end;align-items:center;gap:6px;min-height:21px;font-size:12px;color:#c6b394;}
+.hall-line-result b {margin-right:auto;color:#ffe0a1;font-size:11px;background:#8a642d55;border:1px solid #c49b5966;border-radius:6px;padding:0 5px;}
+.hall-line-body .hall-line-switch-warning {font-size:12px;color:#f0c67f;margin:0 0 4px;}
+.hall-line-body .hall-line-probe-limit {font-size:12px;color:#bda98e;margin-top:12px;}
+.hall-line-dialog .hall-line-note {margin-bottom:0;}
 /* On short landscape screens keep both alternate destinations visible together. */
 @media(min-width:601px) and (max-height:480px) {
+  .hall-line-probe {margin:7px 0 6px;padding:7px 10px;}
+  .hall-line-current {margin-top:4px;padding-top:4px;}
   .hall-line-links {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
   .hall-line-open,.hall-line-copy {padding:8px 9px;font-size:13px;}
   .hall-line-address {font-size:10px!important;}

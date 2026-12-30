@@ -123,6 +123,7 @@ import { createStats, tokyoDay } from "./stats.ts";
 import { deviceFromCookie, stranger, isStranger, type Device } from "./device.ts";
 import { tableState } from "./table-state.ts";
 import { deployedEntryPolicy } from "./entry-policy.ts";
+import { createRouteProbe, ROUTE_PROBE_PATH } from "./route-probe.ts";
 import { createAccounts } from "./accounts.ts";
 import { createPersonalPlayHistory, historyMarker, historyTableState, type HistoryTable } from "./personal-play-history.ts";
 import { countActiveTableDevices, eligibleTableConnection, isTableActivityEvent } from "./active-table-devices.ts";
@@ -219,6 +220,7 @@ const feedback = createFeedback(resolve(process.env.FEEDBACK_FILE ?? join(DATA, 
 const stats = createStats(process.env.STATUS_KEY || process.env.FEEDBACK_KEY, KEEPS_ROOMS ? join(DATA, "../stats.json") : undefined);
 void stats.load();
 const entry = deployedEntryPolicy(PUBLIC_URL, process.env.DBD_BACKUP_ORIGINS, process.env.DBD_BACKUP_TRUST_VERIFIED_INGRESS);
+const routeProbe = createRouteProbe(PUBLIC_URL, entry);
 const accounts = (() => { try { return createAccounts(join(DATA, "../accounts.sqlite"), PUBLIC_URL, entry); } catch { console.warn("账号服务暂时不可用；游客功能不受影响"); return null; } })();
 const MAX_ROOMS = Number(process.env.DBD_MAX_ROOMS ?? 200);
 const VERSION = (process.env.RENDER_GIT_COMMIT ?? "").slice(0, 7) || "local";
@@ -299,6 +301,7 @@ const http = createServer((req, res) => {
   }
   // 只私下分享给朋友：不让搜索引擎收录
   res.setHeader("x-robots-tag", "noindex, nofollow");
+  if (url.pathname === ROUTE_PROBE_PATH) { routeProbe(req, res, url); return; }
   if (url.pathname.startsWith("/api/account/")) {
     if(accounts) void accounts.handle(req,res,url.pathname);
     else {res.statusCode=503;res.setHeader("cache-control","no-store");res.setHeader("content-type","application/json; charset=utf-8");res.end(JSON.stringify({error:"账号服务暂时不可用，游客仍可正常游玩"}));}

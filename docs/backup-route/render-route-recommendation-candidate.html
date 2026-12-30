@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>再来一局 · 网站搬家</title>
+<style>
+:root{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff8e6;background:#103e32}
+*{box-sizing:border-box}body{min-height:100vh;min-height:100svh;margin:0;display:grid;place-items:center;padding:16px;background:linear-gradient(145deg,#207653,#0c392b)}
+main{width:min(100%,500px);background:#124a37;border:2px solid #b6e3ca;border-radius:22px;box-shadow:0 12px 40px #07190b55;padding:20px;text-align:center}
+.label{font-size:13px;font-weight:750;color:#d0eedd;letter-spacing:.07em}h1{font-size:clamp(26px,6vw,35px);line-height:1.25;margin:9px 0}p{font-size:14px;line-height:1.55;color:#dcf2e6;margin:6px 0}
+.route-panel{margin-top:11px;text-align:left}.route-panel header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.route-panel header strong{font-size:14px;color:#f9eabb}.route-panel [data-route-status]{min-height:2em;font-size:13px;margin:7px 0}
+.cards{display:grid;gap:8px}
+section{padding:10px;border:1px solid #8fcaa966;border-radius:12px;background:#0c3d2d}
+section[data-recommended=true]{outline:2px solid #ffda71;background:#25583a}
+.route-status{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#deecd4;gap:6px;margin-bottom:5px}.route-status strong{font-size:14px}.route-badge{display:none;color:#ffda71;font-weight:bold;font-size:12px}section[data-recommended=true] .route-badge{display:inline}
+.actions{display:flex;align-items:stretch;gap:6px}
+a.button,button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#d8f0e0;color:#233c30;text-decoration:none;padding:8px 11px;border:1px solid #b6e3ca;border-radius:9px;font:700 15px/1.3 system-ui,sans-serif;cursor:pointer}
+a.button{flex:1;justify-content:space-between;gap:5px}section[data-recommended=true] a.button{background:#ffda71;border-color:#f3cc65}
+button{background:transparent;color:#e5f5eb;border-color:#8fcaa9;padding:6px 9px;font-size:13px;white-space:nowrap}button:disabled{opacity:.6;cursor:default}
+button[data-route-retry]{min-height:34px}a.button:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #fff4b9;outline-offset:2px}
+label,small{display:block;font-size:12px;color:#c9e7d7}input{background:#0d3929;color:#fff8e6;border:1px solid #8fcaa955;border-radius:6px;display:block;width:100%;padding:7px 4px;font-size:12px;text-align:center;user-select:text;-webkit-user-select:text;margin-top:6px;min-width:0}
+small[data-route-copy-status]:not(:empty){margin-top:4px;color:#ffda71}
+.note{font-size:12px;line-height:1.5;margin-top:11px;color:#d6e8d9}
+@media(max-height:650px){body{padding:10px}main{padding:13px}h1{margin:6px 0;font-size:25px}section{padding:8px}p{font-size:13px}}
+@media(orientation:landscape) and (min-width:640px){main{width:min(100%,850px)}.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.route-status{align-items:flex-start;flex-wrap:wrap}.actions a.button,.actions button{padding:7px;font-size:13px}.route-panel [data-route-status]{min-height:0}}
+button[hidden]{display:none!important}</style></head><body><main>
+<div class="label">再来一局 · 搬家通知</div>
+<h1>网站搬家啦！</h1><p>这个旧网站不再更新。请和朋友一起到新家继续玩。</p>
+<div class="route-panel" id="route-options">
+<header><strong>试试适合你的线路</strong><button hidden data-route-retry type="button">检测线路</button></header>
+<p data-route-status role="status" aria-live="polite">无需等待检测，下面的网址可直接打开或长按复制。</p>
+<div class="cards">
+<section data-route-url="https://43-132-188-224.sslip.io/"><div class="route-status"><strong>主站 <span class="route-badge">本次建议</span></strong><span data-route-result>待检测</span></div><div class="actions"><a class="button" href="https://43-132-188-224.sslip.io/" rel="noreferrer" referrerpolicy="no-referrer">前往新网站 →</a><button hidden type="button" data-route-copy>复制网址</button></div><label><input readonly aria-label="主站网址，可长按复制" type="text" value="https://43-132-188-224.sslip.io/" spellcheck="false"></label><small role="status" data-route-copy-status></small></section>
+<section data-route-url="https://152-175-245-117.sslip.io/"><div class="route-status"><strong>备用线路 1 <span class="route-badge">本次建议</span></strong><span data-route-result>待检测</span></div><div class="actions"><a class="button" href="https://152-175-245-117.sslip.io/" rel="noreferrer" referrerpolicy="no-referrer">打开备用线路 1 →</a><button hidden type="button" data-route-copy>复制网址</button></div><label><input readonly aria-label="备用线路1网址，可长按复制" type="text" value="https://152-175-245-117.sslip.io/" spellcheck="false"></label><small role="status" data-route-copy-status></small></section>
+<section data-route-url="https://152.175.245.117.nip.io/"><div class="route-status"><strong>备用线路 2 <span class="route-badge">本次建议</span></strong><span data-route-result>待检测</span></div><div class="actions"><a class="button" href="https://152.175.245.117.nip.io/" rel="noreferrer" referrerpolicy="no-referrer">打开备用线路 2 →</a><button hidden type="button" data-route-copy>复制网址</button></div><label><input readonly aria-label="备用线路2网址，可长按复制" type="text" value="https://152.175.245.117.nip.io/" spellcheck="false"></label><small role="status" data-route-copy-status></small></section>
+</div></div>
+<p class="note">三个网址进入同一个游戏服务器；两个备用网址共用一台备用机器。换网址后账号需重新登录，游客本地记录不共享，建议打完再切换。</p>
+<p class="note">检测仅参考短请求，不代表实际图片、语音或对局速度。未测通也可手动尝试。本页需要先能打开；它不能让完全无法连接的旧网址自动跳转。</p>
+<noscript><p class="note">当前未开启 JavaScript，仍可以直接打开网址或长按网址复制。</p></noscript>
+</main><script>
+/* Shared, standalone browser-only route probe. Kept independent of the game
+ * bundle: only loaded when a visitor opens diagnostics, not while playing. */
+(function(root) {
+  "use strict";
+  var lines = [
+    { url:"https://43-132-188-224.sslip.io/", name:"主站" },
+    { url:"https://152-175-245-117.sslip.io/", name:"备用线路 1" },
+    { url:"https://152.175.245.117.nip.io/", name:"备用线路 2" }
+  ];
+  var timeout=2600, tries=3, cooldown=30000;
+  function supported() {
+    if(!(typeof root.fetch==="function" && typeof root.AbortController==="function" &&
+      typeof root.Promise==="function" && typeof root.Request==="function" && root.crypto && typeof root.crypto.getRandomValues==="function"))return false;
+    try{var r=new root.Request(lines[0].url,{credentials:"omit",referrer:"",referrerPolicy:"no-referrer"});return r.credentials==="omit" && r.referrer==="" && r.referrerPolicy==="no-referrer";}catch(e){return false;}
+  }
+  function clock() { return root.performance && typeof root.performance.now==="function" ? root.performance.now() : Date.now(); }
+  function nonce() {
+    var bytes=new Uint8Array(16), out="";
+    root.crypto.getRandomValues(bytes);
+    for(var i=0;i<bytes.length;i++) out+=("0"+bytes[i].toString(16)).slice(-2);
+    return out;
+  }
+  function sample(line, signal) {
+    if(signal && signal.aborted) return Promise.resolve(null);
+    var controller=new root.AbortController(), n=nonce(), start=clock(), timer, stop;
+    function clean() { clearTimeout(timer); if(signal) signal.removeEventListener("abort",stop); }
+    return new Promise(function(resolve) {
+      var done=false;
+      function finish(value){if(done)return;done=true;clean();resolve(value);}
+      stop=function(){finish(null);controller.abort();};
+      if(signal) signal.addEventListener("abort",stop);
+      timer=setTimeout(stop,timeout);
+      // GET/simple CORS, no cookies even on the current origin, no room URL
+      // or Referer, no custom headers, no redirects, unique random challenge.
+      Promise.resolve().then(function() {
+        return root.fetch(line.url+"route-probe/v1?n="+n,{
+          method:"GET", mode:"cors", credentials:"omit", cache:"no-store",
+          redirect:"error", referrer:"", referrerPolicy:"no-referrer", signal:controller.signal
+        });
+      }).then(function(r) {
+        if(r.status!==200 || r.type==="opaque" || r.type==="opaqueredirect" || r.redirected ||
+          !/^text\/plain(?:;|$)/i.test(r.headers.get("content-type")||"") ||
+          Number(r.headers.get("content-length")||0)>100) return null;
+        return r.text();
+      }).then(function(body){
+        finish(body==="zl-route-v1:"+n ? Math.max(0,Math.round(clock()-start)) : null);
+      }).catch(function(){finish(null);});
+    });
+  }
+  function summarize(line, samples) {
+    var good=samples.filter(function(x){return typeof x==="number" && isFinite(x) && x>=0;}).sort(function(a,b){return a-b;});
+    var m=good.length?Math.round((good[Math.floor((good.length-1)/2)]+good[Math.floor(good.length/2)])/2):null;
+    return {url:line.url,name:line.name,passed:good.length,total:samples.length,ms:m};
+  }
+  function compare(a,b){return b.passed-a.passed||(a.ms===null?Infinity:a.ms)-(b.ms===null?Infinity:b.ms);}
+  function clearlyFaster(a,b){return b.ms!==null && a.ms!==null && (b.ms-a.ms)>=Math.max(80,b.ms*0.20);}
+  function choose(results,current) {
+    var eligible=results.filter(function(x){return x.passed>=2;}).sort(compare);
+    if(!eligible.length) return {url:null,kind:"none"};
+    var best=eligible[0], here=eligible.filter(function(x){return x.url===current;})[0];
+    // Keep a reliable current line when speed differences are small. Never
+    // suggest a switch because of one lucky result or a negligible lead.
+    if(here && here.passed===best.passed && !clearlyFaster(best,here)) {
+      return {url:here.url,kind:"stay"};
+    }
+    var second=eligible[1];
+    if(second && second.passed===best.passed && !clearlyFaster(best,second)) {
+      return {url:null,kind:"similar"};
+    }
+    return {url:best.url,kind:best.passed===3?"recommend":"available"};
+  }
+  function resultText(result) {
+    if(!result) return "待检测";
+    if(!result.passed) return "未测通 · 0/"+result.total+" 次";
+    return (result.passed===result.total?"已测通":"暂不稳定")+" · "+
+      result.ms+" ms · "+result.passed+"/"+result.total+" 次";
+  }
+  function message(result,current) {
+    if(!result) return "轻量检测只需少量流量，不影响手动打开网址。";
+    var name=lines.filter(function(x){return x.url===result.url;})[0];
+    if(result.kind==="stay") return "当前线路未明显落后，可继续使用。";
+    if(result.kind==="recommend") return "本次建议："+name.name+"。你可以手动打开。";
+    if(result.kind==="available") return "本次可尝试："+name.name+"，仍有超时，请实际体验。";
+    if(result.kind==="similar") return "本次可用线路速度接近，可任选成功次数多的入口。";
+    return "暂未测出稳定线路；可能是超时、浏览器限制或服务暂不可用，仍可手动尝试。";
+  }
+  function measure(signal) {
+    if(!supported()) return Promise.resolve(null);
+    // Each path is tested once per round, in parallel, 3 rounds total. All
+    // outcomes counted; median of successful samples rather than lucky best.
+    var samples=lines.map(function(){return [];});
+    function round(i) {
+      if(signal && signal.aborted) return Promise.resolve(null);
+      if(i===tries) return Promise.resolve(lines.map(function(l,j){return summarize(l,samples[j]);}));
+      return Promise.all(lines.map(function(l,j){return sample(l,signal).then(function(x){samples[j].push(x);});}))
+        .then(function(){return round(i+1);});
+    }
+    return round(0);
+  }
+
+  // Optional plain HTML adapter for the light diagnostic page and migration
+  // page. Links/readonly fields are ordinary HTML and remain without JS.
+  function mount(section) {
+    var current=section.getAttribute("data-current") || "";
+    if(!current || current==="auto") current=location.origin+"/";
+    var status=section.querySelector("[data-route-status]"),button=section.querySelector("[data-route-retry]");
+    var cards=section.querySelectorAll("[data-route-url]"),last=0,controller,tick;
+    function show(s){if(status)status.textContent=s;}
+    function readyButton() {
+      if(!button)return;
+      var left=Math.max(0,Math.ceil((last+cooldown-Date.now())/1000));
+      button.disabled=!!left;
+      button.textContent=left?"重新检测 ("+left+"秒)":"重新检测";
+      if(!left){clearInterval(tick);tick=undefined;}
+    }
+    function run() {
+      if(last && Date.now()-last<cooldown)return;
+      if(!supported()) {show("此浏览器暂不支持自动检测，请直接打开下方网址。");return;}
+      last=Date.now();controller=new root.AbortController();
+      if(button){readyButton();tick=setInterval(readyButton,1000);}
+      show("正在进行 3 次短检测… 手动入口仍可直接使用。");
+      var active=controller;
+      measure(active.signal).then(function(results) {
+        if(controller!==active || !results)return;
+        controller=null;
+        var decision=choose(results,current);
+        for(var i=0;i<cards.length;i++){
+          var card=cards[i], url=card.getAttribute("data-route-url"),
+            r=results.filter(function(x){return x.url===url;})[0], text=card.querySelector("[data-route-result]");
+          if(text)text.textContent=resultText(r);
+          if(decision.url===url && decision.kind!=="stay")card.setAttribute("data-recommended","true");
+          else card.removeAttribute("data-recommended");
+        }
+        show(message(decision,current));
+      }).catch(function(){if(controller===active){controller=null;show("检测未完成，请手动尝试入口。");}});
+    }
+    for(var j=0;j<cards.length;j++) (function(card){
+      var copy=card.querySelector("[data-route-copy]"),field=card.querySelector("input"),feedback=card.querySelector("[data-route-copy-status]");
+      if(!copy||!field)return;
+      copy.hidden=false;
+      function notice(text){if(feedback)feedback.textContent=text;}
+      function fallback(){field.focus();field.select();try{field.setSelectionRange(0,field.value.length);}catch(e){}
+        var ok=false;try{ok=document.execCommand("copy");}catch(e){}
+        notice(ok?"网址已复制":"请长按上方网址复制。");}
+      copy.addEventListener("click",function(){
+        if(navigator.clipboard && navigator.clipboard.writeText) {
+          try {navigator.clipboard.writeText(field.value).then(function(){notice("网址已复制");},fallback);}
+          catch(e){fallback();}
+        }else fallback();
+      });
+    })(cards[j]);
+    if(button){button.hidden=false;button.addEventListener("click",run);}
+    root.addEventListener("pagehide",function(){
+      if(controller){controller.abort();controller=null;show("检测已停止，请稍后重测或手动打开网址。");}
+      clearInterval(tick);tick=undefined;
+    });
+    root.addEventListener("pageshow",function(e){if(e.persisted && last && button){readyButton();if(button.disabled)tick=setInterval(readyButton,1000);}});
+    if(section.hasAttribute("data-auto-route-probe"))run();
+  }
+  root.ZailaiRouteProbe={lines:lines, supported:supported, measure:measure, summarize:summarize,
+    choose:choose,resultText:resultText,message:message,mount:mount,cooldown:cooldown};
+})(typeof window==="object"?window:globalThis);
+window.ZailaiRouteProbe.mount(document.getElementById("route-options"));
+</script></body></html>
