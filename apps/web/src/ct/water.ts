@@ -10,7 +10,7 @@ float land(vec2 p){float d=9.;for(int i=0;i<40;i++){if(i>=cnt)break;d=min(d,hex(
 void main(){
   vec2 q=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y);vec2 g=vec2((q.x-cam.x)/cam.z,-(q.y-cam.y)/(cam.z*.788));
   vec2 w=vec2(fb(g*1.5+t*.09),fb(g*1.5+7.3-t*.07))-.5;float d=land(g+w*.16);
-  float s=land(g+vec2(-.16,-.20));
+  float s=land(g+vec2(-.16,-.20));d-=.20;
   vec3 deep=vec3(.028,.285,.415),mid=vec3(.040,.430,.535),sh=vec3(.190,.660,.650),sand=vec3(.56,.80,.66);
   vec3 c=mix(mid,deep,smoothstep(.6,3.4,d+w.x*1.2));c=mix(sh,c,smoothstep(.02,.95,d+w.y*.35));c=mix(sand,c,smoothstep(-.02,.20,d));
   // 水纹：两层慢慢错开的亮线
@@ -21,8 +21,9 @@ void main(){
   float br=smoothstep(.50,.72,n(g*3.1+vec2(t*.05,t*.12)))*(.4+.6*n(g*9.));
   for(int i=0;i<3;i++){float ph=fract(t*.085+float(i)/3.);float r=(1.-ph)*.62;float wv=1.-smoothstep(.0,.030+.02*ph,abs(d-r));c=mix(c,vec3(.93,1.,.98),wv*br*smoothstep(0.,.25,ph)*(.10+.42*ph));}
   c=mix(c,vec3(.95,1.,.97),(1.-smoothstep(.015,.075+.03*w.x,d))*.8);
-  c*=1.-.34*(1.-smoothstep(-.12,.12,s))*smoothstep(-.02,.05,d);
+  c*=1.-.34*(1.-smoothstep(-.12,.12,s))*smoothstep(-.22,-.15,d);
   // 远处压暗一点，眼睛留在岛上
+  float gl=n(g*vec2(9.,16.)+vec2(t*.5,-t*.3))*n(g*vec2(13.,21.)-vec2(t*.4,t*.55));c+=smoothstep(.74,.92,gl)*vec3(.8,1.,.95)*.22*smoothstep(.3,1.2,d);
   vec2 u=q/res-.5;c*=1.-dot(u,u)*.38;c=mix(c,c*vec3(.45,.5,.8),night);
   gl_FragColor=vec4(c,1.);}`;
 export class Water {

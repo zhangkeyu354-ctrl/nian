@@ -61,12 +61,10 @@ function spiral(hexes: Hex[], r: Rng) {
   }
   return out;
 }
-export function redsTouch(hexes: Hex[]) { const red = hexes.filter(h => h.n === 6 || h.n === 8); return red.some(a => red.some(b => a !== b && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) <= 2 && (Math.abs(a.y - b.y) === 1 ? Math.abs(a.x - b.x) === 1 : a.y === b.y))); }
 export function makeBoard(size: MapSize, random: boolean, r: Rng): Board {
   const base = fixed(size); if (!random) { const ds = base.hexes.flatMap((h, i) => h.t === "D" ? [i] : []); return { ...base, robber: ds[r(ds.length)] }; }
-  for (let tries = 0; ; tries++) {
+  {
     const ts = shuffle(base.hexes.map(h => h.t), r), hexes = base.hexes.map((h, i) => ({ ...h, t: ts[i], n: 0 })), chips = [...MAPS[size].chips]; for (const i of spiral(hexes, r)) if (hexes[i].t !== "D") hexes[i].n = chips.shift()!;
-    if (redsTouch(hexes) && tries < 200) continue;
     const kinds = shuffle(base.ports.map(p => p.t), r), ds = hexes.flatMap((h, i) => h.t === "D" ? [i] : []); return { hexes, ports: base.ports.map((p, i) => ({ ...p, t: kinds[i] })), robber: ds[r(ds.length)] };
   }
 }

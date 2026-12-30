@@ -17,8 +17,8 @@ export interface CtSnapshot {
 /** 每条动静演多久（毫秒）。前后端用同一张表：前端照着演，后端照着等 */
 export function spanOf(q: News): number {
   switch (q.k) {
-    case "open": return 3900; case "turn": return 650; case "roll": return 1650; case "gain": { const n = q.list.reduce((k, x) => k + x.n, 0); return n ? 1150 + n * 70 : 250; }
-    case "road": return 560; case "settle": return 950; case "city": return 1150; case "buy": return 760; case "dev": return q.card === "plenty" ? 2100 : q.card === "mono" ? 1500 + 60 * (q.take?.reduce((a, b) => a + b, 0) ?? 0) : 1300;
-    case "discard": return 760; case "robber": return 1000; case "steal": return 850; case "bank": return 1150; case "trade": return 1100; case "offer": return 150; case "longest": return q.n ? 1900 : 200; case "army": return 1700; case "win": return 2600;
+    case "open": return 3900; case "turn": return 650; case "roll": return 1900; case "gain": { const n = q.list.reduce((k, x) => k + x.n, 0); return n ? 1400 + n * 80 : 250; }
+    case "road": return q.free ? 850 : 1150; case "settle": return q.free ? 1700 : 2500; case "city": return 3600; case "buy": return 760; case "dev": return q.card === "plenty" ? 2700 : q.card === "mono" ? 2300 + 60 * (q.take?.reduce((a, b) => a + b, 0) ?? 0) : 2000;
+    case "discard": return 760; case "robber": return 1900; case "steal": return 850; case "bank": return 1150; case "trade": return 1100; case "offer": return 150; case "longest": return q.n ? 2900 : 200; case "army": return 1700; case "win": return 4600;
   }
 }

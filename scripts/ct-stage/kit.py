@@ -12,10 +12,10 @@ def reset():
     s.cycles.use_denoising = True; s.cycles.max_bounces = 5; s.cycles.transparent_max_bounces = 8
     s.render.film_transparent = True; s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - High Contrast"
     s.view_settings.exposure = .28; s.render.image_settings.color_mode = "RGBA"; s.render.threads_mode = "FIXED"; s.render.threads = int(os.environ.get("T", "4"))
-    w = bpy.data.worlds.new("w"); s.world = w; w.use_nodes = True; bg = w.node_tree.nodes["Background"]; bg.inputs[0].default_value = (.60, .74, 1, 1); bg.inputs[1].default_value = .62
+    w = bpy.data.worlds.new("w"); s.world = w; w.use_nodes = True; bg = w.node_tree.nodes["Background"]; bg.inputs[0].default_value = (.60, .74, 1, 1); bg.inputs[1].default_value = .50
     def sun(rot, power, color, angle):
         l = bpy.data.lights.new("s", "SUN"); l.energy = power; l.color = color; l.angle = angle; o = bpy.data.objects.new("s", l); o.rotation_euler = rot; s.collection.objects.link(o)
-    sun((math.radians(42), math.radians(-24), math.radians(-18)), 4.6, (1, .89, .70), .06)   # 左上后方来的暖太阳
+    sun((math.radians(48), math.radians(-28), math.radians(-18)), 5.0, (1, .87, .66), .05)   # 左上后方来的暖太阳
     sun((math.radians(-50), math.radians(30), 0), .7, (.62, .76, 1), .6)
     return s
 
@@ -118,7 +118,7 @@ def edge(x, y):
     """离六边形边有多远（中心是 .866，边上是 0）"""
     return APO - np.maximum.reduce([abs(x), abs(x * .5 + y * APO), abs(x * .5 - y * APO)])
 TOP = .13
-def slab(height, color, n=230, rim=.085, sand="#e9cf96", seed=0, m=None):
+def slab(height, color, n=230, rim=.072, sand="#ddc088", seed=0, m=None, turf="#7f9f45"):
     """带沙边的地块：height(x,y,e)->z，color(x,y,z,e)->(…,4)。返回取高度的函数。"""
     # 极坐标式六边形网格：每圈都贴着六边形，边缘整齐
     rings = n // 2; pts = [(0., 0.)]; idx = [[0]]
@@ -145,20 +145,27 @@ def slab(height, color, n=230, rim=.085, sand="#e9cf96", seed=0, m=None):
     c = np.asarray(color(x, y, z, e), float)
     if c.shape[-1] == 3: c = np.concatenate([c, np.ones(c.shape[:-1] + (1,))], -1)
     s = np.array(srgb(sand)); s2 = np.array(srgb("#c9a468")); sc = mix(s, s2, fbm(x * 22, y * 22, seed + 7) * .7)
-    c = mix(sc, c, sm(.35, .75, k)); c[:, 3] = 1
+    rut = np.exp(-((e - .030) / .010) ** 2); sc = mix(sc, np.array(srgb("#a98550")), rut * .55)      # 边上是走出来的土路，带车辙
+    if turf: sc = mix(sc, np.array(srgb(turf)), sm(.52, .66, fbm(x * 9, y * 9, seed + 41)) * sm(.02, .05, e) * .9)
+    c = mix(sc, c, sm(.35, .75, k)); c = mix(c, c * np.array([.45, .40, .42, 1]), np.exp(-((k - .30) / .22) ** 2) * .45); c[:, 3] = 1
     ob = mesh("land", np.stack([x, y, z], 1), f, m or mat("land", None, .92, vcol=True, bump=.35, scale=70), col=c)
     # 侧面：上层土、下层石
     h = [(math.sin(math.pi / 3 * i) * .992, math.cos(math.pi / 3 * i) * .992) for i in range(6)]; N = 40; ring = []
     for i in range(6):
         a, b = h[i], h[(i + 1) % 6]; ring += [(a[0] + (b[0] - a[0]) * j / N, a[1] + (b[1] - a[1]) * j / N) for j in range(N)]
-    lv = [TOP - .05, TOP - .09, .02, -.06, -.16]; v = []; col = []
+    lv = [TOP - .042, TOP - .09, .02, -.06, -.16]; v = []; col = []
     for q, zz in enumerate(lv):
         for (X, Y) in ring:
             nn = float(fbm(np.array(X * 6 + q), np.array(Y * 6), seed + 33)); g = 1 + (nn - .5) * .02 * q; v.append((X * g, Y * g, zz)); cc = np.array(srgb(["#e0c284", "#cfa765", "#a97c4b", "#8a6644", "#6b5644"][q])) * (.8 + .4 * nn); cc[3] = 1; col.append(cc)
     L = len(ring); fs = [(q * L + i, q * L + (i + 1) % L, (q + 1) * L + (i + 1) % L, (q + 1) * L + i) for q in range(len(lv) - 1) for i in range(L)]
     mesh("side", v, fs, mat("side", None, .95, vcol=True, bump=.6, scale=26), col=col)
     from scipy.spatial import cKDTree
-    T = cKDTree(P); return lambda X, Y: float(z[T.query((X, Y))[1]])
+    T = cKDTree(P); rng = random.Random(seed + 5); peb = [mat("peb%d" % i, h, .9, bump=.6) for i, h in enumerate(("#cfc4ae", "#a59a88", "#e6dcc4"))]   # 路边碎石和草簇
+    for i in range(70):
+        kk = rng.randrange(6); t = rng.random(); q = 1 - rng.uniform(.012, .075); a, b2 = cor[kk], cor[(kk + 1) % 6]; X, Y = (a[0] * (1 - t) + b2[0] * t) * q, (a[1] * (1 - t) + b2[1] * t) * q; zz = float(z[T.query((X, Y))[1]])
+        if turf and i % 3 == 0: [prim("cone", mat("rimtuft", turf, .9, vary=.3), (X + rng.uniform(-.012, .012), Y + rng.uniform(-.01, .01), zz + .014), (.012, .012, .045), (rng.uniform(-.5, .5), rng.uniform(-.5, .5), 0), seg=5) for _ in range(4)]
+        else: g = rng.uniform(.012, .030); prim("ico", rng.choice(peb), (X, Y, zz + g * .2), (g, g * .8, g * .6), (0, 0, rng.random() * 6), seg=1)
+    return lambda X, Y: float(z[T.query((X, Y))[1]])
 def scatter(rng, n, ok, gap, tries=6000):
     """在地块里撒点：ok(x,y) 决定能不能放，gap 是最小间距（可以是函数）"""
     out = []
