@@ -294,7 +294,8 @@ W, TOP, BOT = 4.6, 4.05, -.55
 @contextmanager
 def hero():
     b = have(); yield; HERO.update(o.name for o in bpy.data.objects if o not in b)
-def front(o): MASK.add(o.name); return o
+def front(o): MASK.add(o.name); return o  # 挡在生物前面的景：抠图时在这里挖洞
+def foam(o): HERO.add(o.name); return o  # 贴着生物的浪花：跟生物一起抠，单独摆出来（结算页）才不会缺一块
 def world(key="#fff0da", fill="#cfe0f6", rim="#fff4e0", amb="#dbe4f0", e=1.0, side=-1, ambk=.5, rimk=1.0, samples=48, exposure=-.12, up=.10):
     """搭好镜头和三盏灯。side 是主灯在哪边"""
     HERO.clear(); MASK.clear(); X = int(920 * Q); scene(X, X, 5, (0, 0, 1.4), samples=int(os.environ.get("SAMP", samples)), alpha=False, exposure=exposure); s = bpy.context.scene; s.cycles.max_bounces = 7; s.cycles.transparent_max_bounces = 12; s.cycles_curves.shape = "RIBBONS" if hasattr(s, "cycles_curves") else None; s.render.threads_mode = "FIXED"; s.render.threads = int(os.environ.get("TH", 1))
