@@ -99,6 +99,10 @@ try{
  assert.equal((await get(edge+"/api/feedback",{"content-type":"application/json"},"POST",payload,"127.0.0.2")).status,200);
  assert.equal(JSON.parse((await get(main+"/api/feedback?key=local-only")).body).items.length,6);
  console.log("PASS feedback written to local file, 5/10min per IP, separate TCP clients independent");
+ if(process.argv.includes("--stats-check")){
+  const {verifyBackupStats}=await import("./verify-backup-entry-stats.mjs");
+  await verifyBackupStats({main,edge,other,cert:crt,get});
+ }
  if(!process.argv.includes("--http-only")){
   const qa=proc(process.execPath,["--import","tsx","scripts/verify-backup-entry-games.mts",main,edge,other,out]);
   const [exit]=await once(qa,"exit");assert.equal(exit,0);

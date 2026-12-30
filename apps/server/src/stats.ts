@@ -334,7 +334,8 @@ export function createStats(secret: string | undefined, file?: string) {
     });
 
   /** POST /api/ping {d: 设备随机编号, f: 第一次来的日期}：数「今天来了多少台设备」。cookie 里有编号的以 cookie 为准 */
-  async function handlePing(req: IncomingMessage, res: ServerResponse) {
+  // clientIP 由 HTTP 入口统一按可信代理策略解析；统计层不自行相信请求转发头。
+  async function handlePing(req: IncomingMessage, res: ServerResponse, clientIP: string) {
     res.setHeader("cache-control", "no-store");
     res.statusCode = 204;
     try {
@@ -351,8 +352,7 @@ export function createStats(secret: string | undefined, file?: string) {
           cookies.push("zl_o=ok; Path=/; Max-Age=" + Math.max(1, Math.ceil((Date.parse(dayAfter(today, 1) + "T00:00:00+09:00") - Date.now()) / 1000)) + "; SameSite=Lax");
         }
         res.setHeader("set-cookie", cookies);
-        const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",")[0].trim();
-        if (!seenDevices.has(hashDevice(device.id)) && !limited(ip)) countDevice(device.id, device.first);
+        if (!seenDevices.has(hashDevice(device.id)) && !limited(clientIP)) countDevice(device.id, device.first);
       }
     } catch {}
     res.end();
