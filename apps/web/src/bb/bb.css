@@ -78,8 +78,11 @@
 
 /* ── 线架 ── */
 .bb-row { position: relative; display: flex; justify-content: center; width: max-content; max-width: 100%; margin: 0 auto; touch-action: pan-y; cursor: pointer; } .bb-stand .bb-row { width: 100%; border: 6px solid #0000; border-bottom-width: 7px; border-image: url("/assets/bb/u-slot.webp") 24 fill / 8px stretch; }
+.bb-wire-strip { position: relative; display: flex; flex: none; width: max-content; }
+/* A clue sits below the two wire faces, inside the frame and its scroll area. */
+.bb-wire-strip[data-linked] { padding-bottom: 16px; }
 .bb-slot { flex: none; width: var(--tw); position: relative; }
-.bb-tie { position: absolute; z-index: 3; bottom: -9px; translate: -50% 0; width: 24px; height: 17px; border-radius: 4px; background: #e9b93f; border: 1.5px solid #2d2006; font: 800 14px/14px sans-serif; text-align: center; pointer-events: none; color: #2d2006; }
+.bb-tie { position: absolute; z-index: 3; bottom: 0; translate: -50% 0; box-sizing: border-box; width: clamp(12px, calc(var(--tw) - 1px), 24px); height: 15px; border-radius: 4px; background: #e9b93f; border: 1.5px solid #2d2006; display: grid; place-items: center; font: 800 12px/1 sans-serif; text-align: center; pointer-events: none; color: #2d2006; }
 .bb-tie[data-k="eq"] { background: #9ed8c4; }
 .bb-table { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .bb-stands { --cols: 14; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; gap: 5px; padding: 3px 4px 7px; container: stands / size; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
