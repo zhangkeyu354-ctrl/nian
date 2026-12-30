@@ -48,12 +48,16 @@ async function make(browser:Browser,engine:string,mode:Mode,width=390,height=844
         await route.fulfill({status:200,contentType:"text/html",headers:{"access-control-allow-origin":h.origin||primary},body:"<html>captive portal</html>"});return;
       }
       if(mode==="one-success"&&!(u.origin===backup1&&c===1)){await route.abort("failed");return;}
+      // Playwright fulfilled responses bypass Chromium's actual CORS filter.
+      // The real TLS test below proves CORS refusal via an unlisted/credentialed
+      // caller. Here model the resulting rejected fetch in the UI.
+      if(mode==="cors-failure"&&u.origin!==primary){await route.abort("failed");return;}
       if(mode==="timeout"&&u.origin!==primary)delay=3000;
       if(mode==="batch-close")delay=900;
       await wait(delay);
       const headers:Record<string,string>={"content-type":"text/plain; charset=utf-8","cache-control":"no-store"};
       // Browser enforces actual CORS for these synthetic responses. No ACAC.
-      if(h.origin && !(mode==="failed"&&u.origin===backup2) && !(mode==="cors-failure"&&u.origin!==primary))headers["access-control-allow-origin"]=h.origin;
+      if(h.origin && !(mode==="failed"&&u.origin===backup2))headers["access-control-allow-origin"]=h.origin;
       await route.fulfill({status:200,headers,body:"zl-route-v1:"+n}).catch(()=>{});
       return;
     }
@@ -101,6 +105,7 @@ try{
       await screenshot(qa.page,"real-render-candidate");
       await qa.context.grantPermissions(["clipboard-read","clipboard-write"],{origin:old});
       await qa.page.locator("[data-route-copy]").first().click();
+      await qa.page.getByText("网址已复制",{exact:true}).waitFor();
       assert.equal(await qa.page.evaluate(()=>navigator.clipboard.readText()),primary+"/");
     }
     assert.deepEqual(qa.errors,[]);
