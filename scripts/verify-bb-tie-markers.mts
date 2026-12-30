@@ -103,13 +103,23 @@ try {
   for(const [j,room] of rooms.entries()){
     const {eq,ne}=fixtures[j],[actor,other]=room.pages;
     for(const p of room.pages){await p.reload();await still(p);}
-    for(const [id,slots] of [["12",eq],["1",ne]] as const){await equip(actor,id);for(const i of slots)await chooseWire(actor,i);await go(actor);await still(actor);}
+    for(const [id,slots] of [["12",eq],["1",ne]] as const){await equip(actor,id);await chooseWire(actor,slots[0]);if(await actor.locator('[data-wire="'+slots[1]+'"]').getAttribute("data-state")!=="on")await chooseWire(actor,slots[1]);await go(actor);await still(actor);}
     let count=0,worst=0;
     for(const [idx,p] of [actor,other].entries()){
       for(const [w,h] of [[320,568],[360,640],[390,660],[390,844],[844,390],[1366,768]]){
         await p.setViewportSize({width:w,height:h});
+        if(j===0&&idx===1){
+          const edge=await p.locator(".bb-stands").evaluate((r,id)=>{
+            r.scrollTop=0;
+            const eq=r.querySelector('[data-tie="'+id+'"]')!,bottom=eq.getBoundingClientRect().bottom;
+            const last=r.lastElementChild!,clip=r.getBoundingClientRect();
+            return {last:last.contains(eq),overshoot:Math.round((bottom-Math.min(clip.bottom,innerHeight))*10)/10,overflow:r.scrollHeight-r.clientHeight};
+          },eq.join("-"));
+          assert(edge.last,"fixture should place this observer's mark in the bottommost rack");console.log("five-player last rack, no scroll",w,h,edge);
+          if(w===390&&h>=660)assert(edge.overshoot<=1,"bottom marker should already be visible at this portrait size");
+        }
         for(const [k,pair] of [["eq",eq],["ne",ne]] as const){worst=Math.max(worst,await geometry(p,pair,k));count++;}
-        if(idx===1&&w===390&&h===660)await shot(p,room.mode+"-mission8");
+        if(idx===1&&((w===390&&h===660)||(j===0&&(w===844||w===1366))))await shot(p,room.mode+"-mission8-"+w+"x"+h);
       }
     }
     await other.reload();await still(other);await geometry(other,eq,"eq");await geometry(other,ne,"ne");
@@ -118,3 +128,4 @@ try {
   }
   assert.deepEqual(errors,[]);
 }finally{await browser.close();await stopServer();}
+
