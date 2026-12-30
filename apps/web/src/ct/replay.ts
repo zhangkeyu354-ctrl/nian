@@ -11,6 +11,7 @@ export function reduce(s: Shown, q: News, me: number): Shown {
   switch (q.k) {
     case "turn": if (q.pair) n.pair = q.by; else { n.turn = q.by; n.pair = null; } break;
     case "gain": for (const x of q.list) { const a = [0, 0, 0, 0, 0]; a[x.r] = x.n; give(x.p, a); } break;
+    case "place": n.builds = q.builds; n.roads = q.roads; break;
     case "road": n.roads = { ...s.roads, [q.e]: q.by }; if (!q.free) give(q.by, COST.road, -1); break;
     case "settle": n.builds = [...s.builds, { v: q.v, by: q.by, city: false }]; if (!q.free) give(q.by, COST.settle, -1); break;
     case "city": n.builds = s.builds.map(b => b.v === q.v ? { ...b, city: true } : b); give(q.by, COST.city, -1); break;
@@ -25,7 +26,7 @@ export function reduce(s: Shown, q: News, me: number): Shown {
 }
 export function useReplay(v: View, stage: RefObject<Stage | null>, ready: boolean) {
   // 开局那一刻进来的人看落岛；半路进来的直接看现在
-  const fresh = v.seq <= 2, blank = (): Shown => ({ ...settle(v), roads: {}, builds: [] }), [at, setAt] = useState<Shown>(() => fresh ? blank() : settle(v)), [q, setQ] = useState<News | null>(null), [done, setDone] = useState(!fresh), last = useRef(fresh ? 0 : v.seq), newest = useRef(v), running = useRef(false), alive = useRef(true); newest.current = v;
+  const fresh = v.seq <= (v.news.some(x => x.k === "place") ? 4 : 2), blank = (): Shown => ({ ...settle(v), roads: {}, builds: [] }), [at, setAt] = useState<Shown>(() => fresh ? blank() : settle(v)), [q, setQ] = useState<News | null>(null), [done, setDone] = useState(!fresh), last = useRef(fresh ? 0 : v.seq), newest = useRef(v), running = useRef(false), alive = useRef(true); newest.current = v;
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
     if (!ready || running.current) return; if (last.current >= v.seq) { setAt(settle(v)); return; } running.current = true; setDone(false);

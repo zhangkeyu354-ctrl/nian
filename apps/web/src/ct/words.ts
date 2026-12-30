@@ -13,7 +13,7 @@ export const pack = (a: readonly number[]) => a.flatMap((n, r) => n ? [`${n} ${R
 export function line(q: News, v: View, who: (i: number) => string): string {
   const w = who(q.by);
   switch (q.k) {
-    case "open": return `${w}先摆`; case "turn": return q.pair ? `${w}可以顺便建造` : `轮到${w}`; case "roll": return `${w}掷出 ${q.d[0] + q.d[1]}`;
+    case "open": return v.opts.random ? `${w}先摆` : "新手固定图"; case "place": return "每人两座村庄、两段路已经摆好"; case "turn": return q.pair ? `${w}可以顺便建造` : `轮到${w}`; case "roll": return `${w}掷出 ${q.d[0] + q.d[1]}`;
     case "gain": { const by = new Map<number, number[]>(); for (const x of q.list) { const a = by.get(x.p) ?? [0, 0, 0, 0, 0]; a[x.r] += x.n; by.set(x.p, a); } const s = [...by].map(([p, a]) => `${who(p)}得 ${pack(a)}`).join("；"); return (s || "这次没人有收获") + (q.short?.length ? `。${q.short.map(r => RES[r]).join("、")}不够分` : ""); }
     case "road": return `${w}铺了一段路`; case "settle": return `${w}盖了一座村庄`; case "city": return `${w}把村庄升成了城市`; case "buy": return q.card ? `你买到「${DEV[q.card].name}」` : `${w}买了一张发展牌`;
     case "dev": return q.card === "plenty" ? `${w}用「丰收年」拿了${q.r!.map(r => RES[r]).join("和")}` : q.card === "mono" ? `${w}用「垄断」收走 ${q.take!.reduce((a, b) => a + b, 0)} 张${RES[q.r![0]]}` : `${w}用了「${DEV[q.card].name}」`;

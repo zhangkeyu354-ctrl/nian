@@ -1,4 +1,4 @@
-import { makeBoard, other, RES, shuffle, topo, YIELD, type Board, type Res, type Topo } from "./board.ts";
+import { makeBoard, starts, other, RES, shuffle, topo, YIELD, type Board, type Res, type Topo } from "./board.ts";
 /** 卡坦岛基础版规则（3–4 人，5–6 人用「双人行动」）。纯函数，不看时间、不看网络。 */
 export type Rng = (n: number) => number;
 export type Dev = "knight" | "roads" | "plenty" | "mono" | "vp";
@@ -9,7 +9,7 @@ export interface Player { res: Five; dev: { k: Dev; t: number }[]; knights: numb
 export interface Offer { id: number; by: number; give: Five; want: Five; ans: (null | "yes" | "no" | { give: Five; want: Five })[] }
 export interface Build { v: number; by: number; city: boolean }
 export type News = { id: number; by: number } & (
-  | { k: "open" } | { k: "turn"; pair?: boolean } | { k: "roll"; d: [number, number] } | { k: "gain"; list: { p: number; h: number; v: number; r: Res; n: number }[]; short?: Res[]; start?: boolean }
+  | { k: "open" } | { k: "place"; builds: Build[]; roads: Record<number, number> } | { k: "turn"; pair?: boolean } | { k: "roll"; d: [number, number] } | { k: "gain"; list: { p: number; h: number; v: number; r: Res; n: number }[]; short?: Res[]; start?: boolean }
   | { k: "road"; e: number; free?: boolean } | { k: "settle"; v: number; free?: boolean } | { k: "city"; v: number } | { k: "buy"; card?: Dev } | { k: "dev"; card: Dev; r?: Res[]; take?: number[] }
   | { k: "discard"; cs: Five } | { k: "robber"; h: number; from: number } | { k: "steal"; to: number; r?: Res } | { k: "bank"; give: Five; get: Five } | { k: "trade"; to: number; give: Five; get: Five } | { k: "offer"; give: Five; want: Five }
   | { k: "longest"; from: number | null; n: number } | { k: "army"; from: number | null; n: number } | { k: "win" });
@@ -65,12 +65,17 @@ function checkWin(s: State) { const p = actor(s); if (s.phase !== "setup" && s.w
 export function setup(n: number, opts: Opts, r: Rng): State {
   const big = n > 4, board = makeBoard(big ? "big" : "small", opts.random, r), deck: Dev[] = shuffle([...Array(big ? 20 : 14).fill("knight"), ...Array(5).fill("vp"), ...(["roads", "plenty", "mono"] as Dev[]).flatMap(k => Array(big ? 3 : 2).fill(k))], r), first = r(n), c = big ? 24 : 19;
   const s: State = { board, n, opts, players: Array.from({ length: n }, () => ({ res: zero(), dev: [], knights: 0, got: zero(), stolen: 0, lost: 0 })), roads: {}, builds: [], bank: [c, c, c, c, c], deck, phase: "setup", back: "main", turn: first, pair: null, tick: 1, round: 0, step: 0, last: null, first, dice: null, free: 0, played: false, discard: [], victims: [], offer: null, offers: 0, longest: null, army: null, len: Array(n).fill(0), win: null, news: [], seq: 0, asks: 1, rolls: Array(13).fill(0) };
-  say(s, first, { k: "open" }); return s;
+  say(s, first, { k: "open" }); if (opts.random) return s;
+  // 固定图：村庄和路照规则书摆好，直接领开局资源。5 人时没人用的那个颜色只摆村庄、不摆路，占着位置（by 等于人数，不属于任何人）
+  const t = T(s), all = starts(big ? "big" : "small"); all.slice(0, big ? 6 : n).forEach((two, p) => two.forEach(q => { s.builds.push({ v: q.v, by: p, city: false }); if (p < n) s.roads[q.e] = p; }));
+  say(s, first, { k: "place", builds: s.builds.map(b => ({ ...b })), roads: { ...s.roads } });
+  const list = all.slice(0, n).flatMap((two, p) => t.verts[two[1].v].hs.flatMap(h => { const q = YIELD[board.hexes[h].t]; return q === null ? [] : [{ p, h, v: two[1].v, r: q, n: 1 }]; }));
+  gain(s, list); say(s, first, { k: "gain", list, start: true }); s.step = 2 * n; begin(s, first); return s;
 }
 /** 掷出 total 时谁领什么；不够分的那种谁都不领，除非只有一个人要 */
 export function harvest(s: State, total: number) {
   const t = T(s), list: { p: number; h: number; v: number; r: Res; n: number }[] = [], short: Res[] = [];
-  s.board.hexes.forEach((h, i) => { const r = YIELD[h.t]; if (h.n !== total || i === s.board.robber || r === null) return; for (const v of t.hv[i]) { const b = builtAt(s, v); if (b) list.push({ p: b.by, h: i, v, r, n: b.city ? 2 : 1 }); } });
+  s.board.hexes.forEach((h, i) => { const r = YIELD[h.t]; if (h.n !== total || i === s.board.robber || r === null) return; for (const v of t.hv[i]) { const b = builtAt(s, v); if (b && b.by < s.n) list.push({ p: b.by, h: i, v, r, n: b.city ? 2 : 1 }); } });
   for (let r = 0 as Res; r < 5; r++) { const mine = list.filter(x => x.r === r), need = sum(mine.map(x => x.n)); if (need <= s.bank[r]) continue; short.push(r); let rest = new Set(mine.map(x => x.p)).size === 1 ? s.bank[r] : 0; for (const x of mine) { x.n = Math.min(x.n, rest); rest -= x.n; } }
   return { list: list.filter(x => x.n), short };
 }
@@ -126,7 +131,7 @@ export function apply(s: State, p: number, m: Move, r: Rng) {
     case "MONO": { if (!isRes(m.r)) no("选一种资源"); use(s, p, "mono"); const take = s.players.map((q, i) => i === p ? 0 : q.res[m.r]); s.players.forEach((q, i) => { if (i !== p) { q.lost += q.res[m.r]; q.res[m.r] = 0; } }); me.res[m.r] += sum(take); me.stolen += sum(take); say(s, p, { k: "dev", card: "mono", r: [m.r], take }); return; }
     case "ROBBER": {
       if (s.phase !== "robber") no("现在不用移动强盗"); if (!Number.isInteger(m.h) || !s.board.hexes[m.h]) no("选一块地"); if (m.h === s.board.robber) no("强盗要换个地方"); const from = s.board.robber; s.board.robber = m.h; say(s, p, { k: "robber", h: m.h, from });
-      s.victims = [...new Set(t.hv[m.h].flatMap(v => { const b = builtAt(s, v); return b && b.by !== p && sum(s.players[b.by].res) ? [b.by] : []; }))]; if (!s.victims.length) s.phase = s.back; else if (s.victims.length === 1) steal(s, p, s.victims[0], r); else s.phase = "steal"; return;
+      s.victims = [...new Set(t.hv[m.h].flatMap(v => { const b = builtAt(s, v); return b && b.by !== p && b.by < s.n && sum(s.players[b.by].res) ? [b.by] : []; }))]; if (!s.victims.length) s.phase = s.back; else if (s.victims.length === 1) steal(s, p, s.victims[0], r); else s.phase = "steal"; return;
     }
     case "STEAL": if (s.phase !== "steal" || !s.victims.includes(m.p)) no("不能偷这个人"); steal(s, p, m.p, r); return;
     case "BANK": { main(); if (!isRes(m.give) || !isRes(m.get) || m.give === m.get) no("选两种不同的资源"); const k = rate(s, p, m.give); if (me.res[m.give] < k) no(`要 ${k} 张${RES[m.give]}才能换`); if (!s.bank[m.get]) no(`银行没有${RES[m.get]}了`); const give = zero(), get = zero(); give[m.give] = k; get[m.get] = 1; add(me.res, give, -1); add(s.bank, give); add(me.res, get); add(s.bank, get, -1); s.offer = null; say(s, p, { k: "bank", give, get }); return; }

@@ -33,7 +33,7 @@ function wants(s: State, p: number, r: Rng): Want[] {
 function tryRoad(s: State, p: number, e: number) { return longest({ board: s.board, builds: s.builds, roads: { ...s.roads, [e]: p } }, p).length; }
 const lack = (res: Five, c: Five): Five => c.map((n, i) => Math.max(0, n - res[i])) as Five;
 function robberSpot(s: State, p: number, r: Rng) {
-  const t = T(s), val = (h: number) => { if (h === s.board.robber) return -99; const x = s.board.hexes[h]; let n = r(10) / 20; for (const v of t.hv[h]) { const b = builtAt(s, v); if (!b) continue; const k = pips(x.n) * (b.city ? 2 : 1); if (b.by === p) n -= k * 2.5; else n += k * (.6 + open(s, b.by) * .16) + (sum(s.players[b.by].res) ? 1 : 0); } return n; };
+  const t = T(s), val = (h: number) => { if (h === s.board.robber) return -99; const x = s.board.hexes[h]; let n = r(10) / 20; for (const v of t.hv[h]) { const b = builtAt(s, v); if (!b || b.by >= s.n) continue; const k = pips(x.n) * (b.city ? 2 : 1); if (b.by === p) n -= k * 2.5; else n += k * (.6 + open(s, b.by) * .16) + (sum(s.players[b.by].res) ? 1 : 0); } return n; };
   return s.board.hexes.map((_, i) => i).reduce((a, b) => val(b) > val(a) ? b : a);
 }
 function dump(s: State, p: number): Five { const res = [...s.players[p].res] as Five, out = zero(), inc = income(s, p); for (let k = Math.floor(sum(res) / 2); k > 0; k--) { const i = [0, 1, 2, 3, 4].filter(i => res[i]).sort((a, b) => res[b] * 2 + inc[b] * .15 - res[a] * 2 - inc[a] * .15)[0]; res[i]--; out[i]++; } return out; }

@@ -32,10 +32,12 @@ export const other = (e: Edge, v: number) => e.a === v ? e.b : e.a;
 /** 点数出现的机会：2–12 分别有几种掷法 */
 export const pips = (n: number) => n ? 6 - Math.abs(7 - n) : 0;
 
-/** 官方图（2025 版规则书），港口位置按原图的木栈桥逐个核对过 */
+/** 官方图（2025 版规则书），港口位置按原图的木栈桥逐个核对过。
+ * 字母按上面的 Terrain：W 森林、F 麦田（资料包里是反的，W 小麦、F 森林，这里已换过来）。
+ * start：固定开局每种颜色的两座村庄，「格子.顶点/路」，第二座是图上描黑边、领开局资源的那座。顺序同座位颜色：红蓝橙白绿紫。 */
 const MAPS = {
-  small: { rows: ["D W8 P11", "H6 P3 F4 M9", "F10 W5 H12 F11 P5", "W2 H9 M4 F8", "M6 W3 P10"], ports: "0.0.NW:3;0.1.NE:P;1.3.NE:3;2.4.E:3;3.3.SE:H;4.1.SE:F;4.0.SW:3;3.0.W:W;1.0.W:M", chips: [5, 2, 6, 3, 8, 10, 9, 12, 11, 4, 8, 10, 9, 4, 5, 6, 3, 11] },
-  big: { rows: ["H10 P6 D", "H6 W2 M9 H11", "F3 M11 F5 W10 P4", "D P5 W4 M6 P3 W8", "F12 M10 P2 H4 F11", "F8 W3 F9 W5", "H9 P12 M8"], ports: "0.0.NW:3;0.1.NE:P;1.3.NE:3;3.5.E:3;4.4.SE:H;6.2.E:P;6.1.SE:F;6.0.SW:3;5.0.W:W;3.0.SW:3;2.0.W:M", chips: [2, 5, 4, 6, 3, 9, 8, 11, 11, 10, 6, 3, 8, 4, 8, 10, 11, 12, 10, 5, 4, 9, 5, 9, 12, 3, 2, 6] },
+  small: { rows: ["D F8 P11", "H6 P3 W4 M9", "W10 F5 H12 W11 P5", "F2 H9 M4 W8", "M6 F3 P10"], ports: "0.0.NW:3;0.1.NE:P;1.3.NE:3;2.4.E:3;3.3.SE:H;4.1.SE:W;4.0.SW:3;3.0.W:F;1.0.W:M", chips: [5, 2, 6, 3, 8, 10, 9, 12, 11, 4, 8, 10, 9, 4, 5, 6, 3, 11], start: ["4.0.N/NW 1.2.N/NW", "3.3.N/NW 4.1.N/NW", "1.2.SE/E 2.1.N/NW", "4.2.N/NW 3.1.N/NW"] },
+  big: { rows: ["H10 P6 D", "H6 F2 M9 H11", "W3 M11 W5 F10 P4", "D P5 F4 M6 P3 F8", "W12 M10 P2 H4 W11", "W8 F3 W9 F5", "H9 P12 M8"], ports: "0.0.NW:3;0.1.NE:P;1.3.NE:3;3.5.E:3;4.4.SE:H;6.2.E:P;6.1.SE:W;6.0.SW:3;5.0.W:F;3.0.SW:3;2.0.W:M", chips: [2, 5, 4, 6, 3, 9, 8, 11, 11, 10, 6, 3, 8, 4, 8, 10, 11, 12, 10, 5, 4, 9, 5, 9, 12, 3, 2, 6], start: ["2.0.N/NE 4.1.N/NW", "4.4.NE/NE 4.3.N/3.3.E", "6.0.NW/NW 4.2.N/NW", "2.4.N/NW 3.3.N/2.2.E", "0.0.NE/E 3.2.N/2.1.E", "6.2.NE/NE 5.2.N/NE"] },
 } as const;
 export type MapSize = keyof typeof MAPS;
 export interface Board { hexes: Hex[]; ports: Port[]; robber: number }
@@ -46,6 +48,11 @@ function fixed(size: MapSize): Board {
   rows.forEach((row, y) => row.forEach((k, c) => { at.set(y + "." + c, hexes.length); hexes.push({ x: w - row.length + 2 * c, y, t: k[0] as Terrain, n: Number(k.slice(1)) || 0 }); }));
   const T = topo(hexes), ports = m.ports.split(";").map(p => { const [pos, t] = p.split(":"), [y, c, d] = pos.split("."), j = DIR.indexOf(d); return { e: T.he[at.get(y + "." + c)!][j], t: (t === "3" ? -1 : YIELD[t as Terrain]) as Port["t"], d: ANG[j] }; });
   return { hexes, ports, robber: hexes.findIndex(h => h.t === "D") };
+}
+/** 固定开局：每种颜色两座村庄各配一段路 */
+export function starts(size: MapSize): { v: number; e: number }[][] {
+  const b = fixed(size), T = topo(b.hexes), at = new Map<string, number>(); let i = 0; MAPS[size].rows.forEach((r, y) => r.split(" ").forEach((_, c) => at.set(y + "." + c, i++))); const V = ["N", "NE", "SE", "S", "SW", "NW"];
+  return MAPS[size].start.map(c => c.split(" ").map(p => { const [a, road] = p.split("/"), [y, x, v] = a.split("."), r = road.split("."), h = at.get(y + "." + x)!, k = r.length > 1 ? at.get(r[0] + "." + r[1])! : h; return { v: T.hv[h][V.indexOf(v)], e: T.he[k][DIR.indexOf(r[r.length - 1])] }; }));
 }
 /** 从一个角开始逆时针一圈圈往里绕 */
 function spiral(hexes: Hex[], r: Rng) {

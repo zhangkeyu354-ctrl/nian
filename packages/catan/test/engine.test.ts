@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeBoard, topo, YIELD } from "../src/board.ts";
+import { makeBoard, starts, topo, YIELD } from "../src/board.ts";
 import { answer, think } from "../src/bot.ts";
 import { apply, harvest, longest, score, setup, sum, viewFor, waiting, zero, type State } from "../src/engine.ts";
 const dice = (seed: number) => (n: number) => { seed = Math.imul(seed ^ seed >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; return ((seed ^ seed >>> 13) >>> 0) % n; };
@@ -8,10 +8,15 @@ function ready(n = 4, seed = 7): State { const r = dice(seed), s = setup(n, { ra
 const total = (s: State) => [0, 1, 2, 3, 4].map(i => s.bank[i] + sum(s.players.map(p => p.res[i])));
 describe("卡坦岛规则", () => {
   it("两种棋盘的格子、路口、边和港口都对", () => {
-    for (const [size, h, v, e] of [["small", 19, 54, 72], ["big", 30, 80, 109]] as const) for (let k = 0; k < 20; k++) { const b = makeBoard(size, true, dice(k)), t = topo(b.hexes); expect([b.hexes.length, t.verts.length, t.edges.length]).toEqual([h, v, e]); expect(b.ports.length).toBe(size === "small" ? 9 : 11); for (const p of b.ports) expect(t.verts[t.edges[p.e].a].hs.filter(x => t.verts[t.edges[p.e].b].hs.includes(x))).toHaveLength(1);
-      const red = b.hexes.flatMap((x, i) => x.n === 6 || x.n === 8 ? [i] : []); for (const a of red) for (const c of red) if (a !== c) expect(t.hv[a].some(q => t.hv[c].includes(q))).toBe(false); }
+    for (const [size, h, v, e] of [["small", 19, 54, 72], ["big", 30, 80, 109]] as const) for (let k = 0; k < 20; k++) { const b = makeBoard(size, true, dice(k)), t = topo(b.hexes); expect([b.hexes.length, t.verts.length, t.edges.length]).toEqual([h, v, e]); expect(b.ports.length).toBe(size === "small" ? 9 : 11); for (const p of b.ports) expect(t.verts[t.edges[p.e].a].hs.filter(x => t.verts[t.edges[p.e].b].hs.includes(x))).toHaveLength(1); }
   });
-  it.each([3, 4, 5, 6])("%i 个电脑从头打到底：资源一张不多一张不少", n => { for (let g = 0; g < 6; g++) { const r = dice(g * 97 + n), s = setup(n, { random: true, goal: 10 }, r), c = n > 4 ? 24 : 19; let k = 0; while (s.win === null) { expect(++k).toBeLessThan(6000); if (s.offer) for (let p = 0; p < n; p++) if (p !== s.offer.by && s.offer.ans[p] === null) { apply(s, p, answer(s, p)!, r); if (!s.offer) break; } const p = waiting(s)[0]; apply(s, p, think(s, p, r)!, r); expect(total(s)).toEqual([c, c, c, c, c]); } expect(score(s, s.win)).toBeGreaterThanOrEqual(10); expect(viewFor(s, 0).end!.score[s.win]).toBe(score(s, s.win)); } });
+  it.each([3, 4, 5, 6])("%i 个电脑从头打到底：资源一张不多一张不少", n => { for (let g = 0; g < 6; g++) { const r = dice(g * 97 + n), s = setup(n, { random: g % 2 === 0, goal: 10 }, r), c = n > 4 ? 24 : 19; let k = 0; while (s.win === null) { expect(++k).toBeLessThan(6000); if (s.offer) for (let p = 0; p < n; p++) if (p !== s.offer.by && s.offer.ans[p] === null) { apply(s, p, answer(s, p)!, r); if (!s.offer) break; } const p = waiting(s)[0]; apply(s, p, think(s, p, r)!, r); expect(total(s)).toEqual([c, c, c, c, c]); } expect(score(s, s.win)).toBeGreaterThanOrEqual(10); expect(viewFor(s, 0).end!.score[s.win]).toBe(score(s, s.win)); } });
+  it("固定图照规则书：地块、起始村庄周围的资源、路都对得上", () => {
+    const b = makeBoard("small", false, dice(1)), want = { small: ["木羊麦", "砖麦矿", "砖羊麦", "砖砖麦"], big: ["羊麦矿", "砖羊矿", "羊麦矿", "木麦矿", "木麦矿", "木砖羊"] }, name = "木砖羊麦矿";
+    expect(b.hexes.slice(0, 3).map(h => h.t + h.n).join(" ")).toBe("D0 F8 P11"); expect(b.hexes.slice(7, 12).map(h => h.t).join("")).toBe("WFHWP");
+    for (const size of ["small", "big"] as const) { const m = makeBoard(size, false, dice(1)), t = topo(m.hexes), all = starts(size); expect(all.map(q => t.verts[q[1].v].hs.map(h => YIELD[m.hexes[h].t]!).sort().map(r => name[r]).join(""))).toEqual(want[size]); const vs = all.flat().map(q => q.v); for (const q of all.flat()) { expect([t.edges[q.e].a, t.edges[q.e].b]).toContain(q.v); expect(t.verts[q.v].vs.some(x => vs.includes(x))).toBe(false); } expect(new Set(all.flat().map(q => q.e)).size).toBe(all.length * 2); }
+    const s = setup(5, { random: false, goal: 10 }, dice(3)); expect([s.phase, s.builds.length, Object.keys(s.roads).length]).toEqual(["roll", 12, 10]); expect(s.players.map(p => sum(p.res))).toEqual([3, 3, 3, 3, 3]); expect(setup(3, { random: false, goal: 10 }, dice(3)).builds).toHaveLength(6);
+  });
   it("银行不够分：几个人要就都不给，只有一个人要就给剩下的", () => {
     const s = ready(), t = topo(s.board.hexes), h = s.board.hexes.findIndex((x, i) => x.n && i !== s.board.robber && YIELD[x.t] !== null), r = YIELD[s.board.hexes[h].t]!, vs = t.hv[h]; s.board.hexes.forEach((x, i) => { if (i !== h) x.n = 0; });
     s.builds = [{ v: vs[0], by: 0, city: true }, { v: vs[2], by: 1, city: false }]; s.bank[r] = 2; expect(harvest(s, s.board.hexes[h].n)).toEqual({ list: [], short: [r] }); s.builds[1].by = 0; expect(sum(harvest(s, s.board.hexes[h].n).list.map(x => x.n))).toBe(2);

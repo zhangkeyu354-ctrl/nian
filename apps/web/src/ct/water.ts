@@ -21,6 +21,7 @@ void main(){
   float br=smoothstep(.50,.72,n(g*3.1+vec2(t*.05,t*.12)))*(.4+.6*n(g*9.));
   for(int i=0;i<3;i++){float ph=fract(t*.085+float(i)/3.);float r=(1.-ph)*.62;float wv=1.-smoothstep(.0,.030+.02*ph,abs(d-r));c=mix(c,vec3(.93,1.,.98),wv*br*smoothstep(0.,.25,ph)*(.10+.42*ph));}
   c=mix(c,vec3(.95,1.,.97),(1.-smoothstep(.015,.075+.03*w.x,d))*.8);
+  c=mix(c,vec3(.55,.50,.34),1.-smoothstep(-.34,-.16,d));
   c*=1.-.34*(1.-smoothstep(-.12,.12,s))*smoothstep(-.22,-.15,d);
   // 远处压暗一点，眼睛留在岛上
   float gl=n(g*vec2(9.,16.)+vec2(t*.5,-t*.3))*n(g*vec2(13.,21.)-vec2(t*.4,t*.55));c+=smoothstep(.74,.92,gl)*vec3(.8,1.,.95)*.22*smoothstep(.3,1.2,d);
