@@ -42,12 +42,13 @@ export function useCoverImage(id: string, eager = true) {
   const cur = st.id === id ? st : { id, stage: savedCoverRoute(), loaded: false };
   if (st.id !== id) setSt(cur);
   const ref = useRef<HTMLImageElement | null>(null);
-  // Safari 14 and similar engines ignore loading="lazy". Gate off-screen URLs explicitly,
-  // while all eager/visible slots are still loaded immediately.
-  const manualLazy = typeof HTMLImageElement !== "undefined" &&
-    !("loading" in HTMLImageElement.prototype) && typeof IntersectionObserver === "function";
+  // Native lazy loading often prefetches several screens of images on a slow
+  // connection. Gate non-eager URLs close to the viewport on every supporting
+  // browser (including Safari 14, which can ignore loading="lazy"). This also
+  // avoids polling off-screen images which have not started loading.
+  const manualLazy = typeof IntersectionObserver === "function";
   const [visible, setVisible] = useState(!manualLazy || eager);
-  const canLoad = !manualLazy || eager || visible;
+  const canLoad = !manualLazy || eager || visible || cur.loaded;
   useEffect(() => {
     const img = ref.current;
     if (canLoad || !img) return;

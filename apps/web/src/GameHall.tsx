@@ -7,7 +7,11 @@ import "./game-lobby.css";
 import "./game-hall.css";
 import { ObjectArt } from "./rr/Objects.tsx";
 import { FakeArtistCover, TelephoneCover } from "./drawing/Covers.tsx";
-import { PLAYER_NOTICES as UPDATE_NOTICES } from "./update-notices.ts";
+// 内置最新一条玩家公告，未打开完整历史前无需下载旧公告和开发者条目。
+type PlayerNotice = (typeof import("./update-notices.ts").PLAYER_NOTICES)[number];
+declare const __LATEST_PLAYER_NOTICE__: PlayerNotice | null;
+declare const __PLAYER_NOTICE_HISTORY_URL__: string;
+const LATEST_NOTICE = typeof __LATEST_PLAYER_NOTICE__ === "undefined" ? null : __LATEST_PLAYER_NOTICE__;
 import { FeedbackSheet } from "./SiteFeedback.tsx";
 import { getNickname, setNickname, NICKNAME_MAX } from "./nickname.ts";
 import { TucanoCover } from "./tc/cards.tsx";
@@ -333,7 +337,7 @@ function Cart({ g, onOpen, small, i = 0, eager = false, solo }: { g: Game; onOpe
       data-testid={"cart-" + g.id}
     >
       <span className={`cart-art${g.fill ? " fill" : ""}`} style={{ background: g.bg }}>
-        <Cover g={g} kind="card" eager={eager || small} />
+        <Cover g={g} kind="card" eager={eager} />
         {isNewGame(g) && <span className="cart-new">新</span>}
         {isUpdatedGame(g) && <span className="cart-new cart-updated">更新</span>}
         {g.isBeta && <span className="cart-beta">测试</span>}
@@ -606,7 +610,30 @@ function GroupDialog({ dialog }: { dialog: DialogRef }) {
     </dialog>
   );
 }
-function NoticesDialog({ dialog }: { dialog: DialogRef }) {
+function NoticesDialog({ dialog, requested }: { dialog: DialogRef; requested: boolean }) {
+  const [history, setHistory] = useState<PlayerNotice[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!requested || history) return;
+    const controller = new AbortController();
+    const url = typeof __PLAYER_NOTICE_HISTORY_URL__ === "string" ? __PLAYER_NOTICE_HISTORY_URL__ : "";
+    if (!url) { setFailed(true); return; }
+    // A transient history-file failure must not activate the global game
+    // chunk recovery/reload logic. Retry fetches the immutable file again.
+    void fetch(url, { signal: controller.signal, cache: attempt ? "reload" : "default" })
+      .then(async response => {
+        if (!response.ok) throw new Error("notice history " + response.status);
+        const entries = await response.json() as PlayerNotice[];
+        if (!Array.isArray(entries) || (entries[0]?.id ?? "") !== (LATEST_NOTICE?.id ?? "") || entries.some(n => n.dev))
+          throw new Error("notice history version");
+        if (!controller.signal.aborted) setHistory(entries);
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [requested, history, attempt]);
+  // 最新一条在慢网也能立即看到；完整历史使用同源内容指纹静态文件，可长期缓存。
+  const shown = history ?? (requested && LATEST_NOTICE ? [LATEST_NOTICE] : []);
   return (
     <dialog className="hall-updates" ref={dialog} aria-labelledby="hall2-updates-title" onClick={(e) => e.target === e.currentTarget && dialog.current?.close()} {...dialogDrag()}>
       <header className="hall-updates-head">
@@ -616,7 +643,7 @@ function NoticesDialog({ dialog }: { dialog: DialogRef }) {
         </button>
       </header>
       <div className="hall-updates-list">
-        {UPDATE_NOTICES.map((n) => (
+        {shown.map((n) => (
           <article key={n.id}>
             <p className="hall-updates-meta">
               <time dateTime={n.date}>{n.date}</time> · {n.game}
@@ -626,6 +653,7 @@ function NoticesDialog({ dialog }: { dialog: DialogRef }) {
               {n.source && <p><a href={n.source.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline", color: "inherit" }}>{n.source.label}</a></p>}
           </article>
         ))}
+        {requested && !history && <p className="hall-updates-meta" role="status">{failed ? <>历史公告暂时加载失败，最新一条仍可阅读。 <button type="button" className="hall-updates-retry" onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>重试</button> 若网站刚更新，请刷新页面后再打开。</> : "正在加载历史公告…"}</p>}
       </div>
     </dialog>
   );
@@ -666,7 +694,8 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const [networkOpenSequence, setNetworkOpenSequence] = useState(0);
   const group = useRef<HTMLDialogElement>(null);
   const notices = useRef<HTMLDialogElement>(null);
-  const latest = UPDATE_NOTICES[0]?.id ?? "";
+  const [noticesOpened, setNoticesOpened] = useState(false);
+  const latest = LATEST_NOTICE?.id ?? "";
   const [unread, setUnread] = useState(() => store.get("hall:seen") !== latest);
   useEffect(() => {
     document.title = "再来一局";
@@ -721,6 +750,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
         <button
           className="hall2-bell"
           onClick={() => {
+            setNoticesOpened(true);
             if (notices.current && !notices.current.open) notices.current.showModal();
             store.set("hall:seen", latest);
             setUnread(false);
@@ -917,7 +947,7 @@ export function GameHall({ publicRooms = [] }: { publicRooms?: Room[] }) {
 
       {line && <HallNetworkDialog dialog={network} line={line} openSequence={networkOpenSequence} />}
       <GroupDialog dialog={group} />
-      <NoticesDialog dialog={notices} />
+      <NoticesDialog dialog={notices} requested={noticesOpened} />
     </main>
   );
 }
@@ -940,7 +970,8 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
   const [fb, setFb] = useState(false);
   const group = useRef<HTMLDialogElement>(null);
   const notices = useRef<HTMLDialogElement>(null);
-  const latest = UPDATE_NOTICES[0]?.id ?? "";
+  const [noticesOpened, setNoticesOpened] = useState(false);
+  const latest = LATEST_NOTICE?.id ?? "";
   const [unread, setUnread] = useState(() => store.get("hall:seen") !== latest);
   const [hapticOn, setHapticOn] = useHapticSetting();
   useEffect(()=>{document.title="我的 · 再来一局";const update=()=>{setCurrentAccount(getAccount());setRecentList(recentIds());setNick(getNickname());setDraft(getNickname());setEditing(!getNickname());};const unsub=subscribeAccount(update);update();return unsub;},[]);
@@ -1031,11 +1062,11 @@ export function MyPage({ publicRooms = [] }: { publicRooms?: Room[] }) {
           <HomeScreenRow />
           <button type="button" className="me-row" onClick={() => { haptic("tap"); group.current?.showModal(); }}><span>加玩家群</span><em aria-hidden="true">›</em></button>
           <button type="button" className="me-row" onClick={() => { haptic("tap"); setFb(true); }}><span>提建议、报问题</span><em aria-hidden="true">›</em></button>
-          <button type="button" className="me-row" data-testid="me-notices" onClick={() => { haptic("tap"); notices.current?.showModal(); store.set("hall:seen", latest); setUnread(false); }}><span>更新公告</span>{unread && <b className="me-unread">有新的</b>}<em aria-hidden="true">›</em></button>
+          <button type="button" className="me-row" data-testid="me-notices" onClick={() => { haptic("tap"); setNoticesOpened(true); notices.current?.showModal(); store.set("hall:seen", latest); setUnread(false); }}><span>更新公告</span>{unread && <b className="me-unread">有新的</b>}<em aria-hidden="true">›</em></button>
         </div>
       </section>
       <GroupDialog dialog={group} />
-      <NoticesDialog dialog={notices} />
+      <NoticesDialog dialog={notices} requested={noticesOpened} />
       {fb && <FeedbackSheet games={GAMES.map((g) => g.title)} onClose={() => setFb(false)} />}
       {open && <Detail g={open.g} origin={open.origin} closing={closing} publicRooms={publicRooms} onClose={close} />}
     </main>

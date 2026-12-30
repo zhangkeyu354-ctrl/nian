@@ -838,3 +838,8 @@ html:has(.hall-with-nav) { background: #120e0b; }
   .hall-line-open,.hall-line-copy {padding:8px 9px;font-size:13px;}
   .hall-line-address {font-size:10px!important;}
 }
+
+/* Historical announcements retry uses the existing warm hall palette. */
+.hall-updates-retry { min-height: 44px; min-width: 48px; padding: 0 12px; border: 1px solid #8f7656; border-radius: 10px; color: #f7ead7; background: #624b35; font: inherit; font-weight: 600; cursor: pointer; }
+.hall-updates-retry:active { background: #4a3828; }
+.hall-updates-retry:focus-visible { outline: 2px solid #d9b46e; outline-offset: 2px; }
