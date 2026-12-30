@@ -236,4 +236,4 @@ if __name__ == "__main__":
         reset(); back(k); flat(os.path.join(out, f"back-{k}.png")); print("ok back", k, flush=True)
     for k, f in (("paper", paperpile), ("cloth", clothpile), ("coin", coinpile)):
         if want and "good-" + k not in want: continue
-        reset(); f(); shoot(os.path.join(out, f"good-{k}.png"), 1.12, 1.12, 0, .22, ppu=300); print("ok good", k, flush=True)
+        reset(); f(); w = 1.36 if k == "paper" else 1.12; shoot(os.path.join(out, f"good-{k}.png"), w, w, 0, .22, ppu=336 / w, cx=.12 if k == "paper" else 0); print("ok good", k, flush=True)
