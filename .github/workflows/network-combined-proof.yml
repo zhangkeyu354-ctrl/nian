@@ -123,8 +123,24 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
+      - name: Install exact previously verified Caddy versions
+        run: |
+          set -euo pipefail
+          for version in 2.10.2 2.6.2; do
+            dir="$RUNNER_TEMP/caddy-$version"
+            mkdir -p "$dir"
+            (
+              cd "$dir"
+              archive="caddy_${version}_linux_amd64.tar.gz"
+              curl -fsSLO "https://github.com/caddyserver/caddy/releases/download/v${version}/$archive"
+              curl -fsSLO "https://github.com/caddyserver/caddy/releases/download/v${version}/caddy_${version}_checksums.txt"
+              grep -F "$archive" "caddy_${version}_checksums.txt" | sha256sum -c -
+              tar xzf "$archive" caddy
+              ./caddy version
+            )
+          done
       - name: Three entry points, local TLS/proxy/CORS, no live production traffic
-        run: node scripts/verify-backup-entry.mjs --route-check --route-browser --http-only
+        run: CADDY_PRIMARY_BIN="$RUNNER_TEMP/caddy-2.10.2/caddy" CADDY_BIN="$RUNNER_TEMP/caddy-2.6.2/caddy" OPENSSL_BIN=/usr/bin/openssl node scripts/verify-backup-entry.mjs --route-check --route-browser --http-only
       - name: Actual browser transport loss, voice and chat
         run: |
           set -euo pipefail
