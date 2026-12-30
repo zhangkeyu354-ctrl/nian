@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, vi } from "vitest";
-import { cleanDevice, deviceFromCookie } from "../src/device.ts";
+import { cleanDevice, deviceFromCookie, stranger } from "../src/device.ts";
+import { entryPolicy } from "../src/entry-policy.ts";
 import { createStats, dayAfter, tokyoDay } from "../src/stats.ts";
 
 describe("每日统计", () => {
@@ -30,12 +31,58 @@ describe("每日统计", () => {
 });
 
 const id = (n: number) => String(n).padStart(24, "a");
-async function ping(s: ReturnType<typeof createStats>, body: object, cookie?: string) {
+type PingRoute = {headers: IncomingMessage["headers"];socket: Pick<IncomingMessage["socket"],"remoteAddress">};
+const direct = entryPolicy();
+const localDirect: PingRoute = {headers: {"x-forwarded-for": "1.2.3.4"}, socket: {remoteAddress:"198.51.100.1"}};
+async function ping(s: ReturnType<typeof createStats>, body: object, cookie?: string, route = localDirect, policy = direct) {
   const headers: Record<string, string | string[]> = {};
-  const req = Object.assign(Readable.from([JSON.stringify(body)]), { method: "POST", headers: { cookie, "x-forwarded-for": "1.2.3.4" }, socket: {} });
-  await s.handlePing(req as unknown as IncomingMessage, { setHeader: (k: string, v: string | string[]) => { headers[k] = v; }, end() {} } as unknown as ServerResponse);
+  const req = Object.assign(Readable.from([JSON.stringify(body)]), { method: "POST", headers: { ...route.headers, cookie }, socket: route.socket });
+  await s.handlePing(req as unknown as IncomingMessage, { setHeader: (k: string, v: string | string[]) => { headers[k] = v; }, end() {} } as unknown as ServerResponse, policy.clientIP(req));
   return headers;
 }
+
+describe("主站与备用线路共享统计，但按可信客户端网络限流", () => {
+  const main="https://primary.test",a="https://edge.test",b="https://other.test",policy=entryPolicy(main,a+","+b,"1");
+  const first="198.51.100.10",second="198.51.100.11";
+  const route=(ip:string,origin=a):PingRoute=>({socket:{remoteAddress:"127.0.0.1"},headers:{
+    host:"primary.test", "x-forwarded-for":"192.0.2.20", "x-zl-entry-origin":origin,
+    "x-zl-verified-entry":"1","x-zl-client-ip":ip,"user-agent":"same test UA"
+  }});
+  it("同一备机回源的不同用户网络独立限流，同一真实网络换备用域也不能绕限流",async()=>{
+    const s=createStats("k");
+    for(let i=0;i<300;i++) await ping(s,{d:id(i),f:"old"},undefined,route(first),policy);
+    await ping(s,{d:id(300),f:"old"},undefined,route(first,b),policy);
+    expect(s._days[tokyoDay()].devices).toBe(300);
+    await ping(s,{d:id(301),f:"old"},undefined,route(second,b),policy);
+    expect(s._days[tokyoDay()].devices).toBe(301);
+    // A valid device cookie is authoritative; the same identity is counted
+    // once, and different IDs on the same IP/UA are never joined.
+    await ping(s,{d:id(303),f:"old"},`zl_d=${id(301)}.old`,route(second),policy);
+    await ping(s,{d:id(304),f:"old"},undefined,route(second),policy);
+    expect(s._days[tokyoDay()].devices).toBe(302);
+    expect(JSON.stringify(s._days)).not.toContain(first);
+  });
+  it("未验证客户端伪造 XFF、入口标识和客户 IP 不能绕过限流",async()=>{
+    const s=createStats("k");
+    for(let i=0;i<302;i++){
+      const r={...route("198.51.100."+(1+i%250)),socket:{remoteAddress:"203.0.113.10"}}; // Not the trusted local ingress.
+      r.headers["x-forwarded-for"]="203.0.113."+(1+i%250);
+      await ping(s,{d:id(1000+i),f:"old"},undefined,r,policy);
+    }
+    expect(s._days[tokyoDay()].devices).toBe(300);
+  });
+  it("无 cookie 才用临时 IP+UA 区分设备，真实不同备机客户不会合并；伪造转发头无效",()=>{
+    const x=route(first),y=route(second),z=route(first,b);
+    const dx=stranger(x.headers,policy.clientIP(x)),dy=stranger(y.headers,policy.clientIP(y)),dz=stranger(z.headers,policy.clientIP(z));
+    expect(dx.id).not.toBe(dy.id);expect(dx.id).toBe(dz.id);
+    expect(dx.id).not.toContain("192.0.2.20");
+    const untrusted={...route(first),socket:{remoteAddress:"203.0.113.20"}};
+    expect(stranger(untrusted.headers,policy.clientIP(untrusted)).id).toBe("?203.0.113.20|same test UA");
+    const s=createStats("k");s.countPlayer(dx);s.countPlayer(dz);s.countPlayer(dy);
+    expect(s._days[tokyoDay()]).toMatchObject({players:2,devices:0});
+    expect(JSON.stringify(s._days)).not.toContain("same test UA");
+  });
+});
 
 describe("来访、玩家和留存", () => {
   const dir = mkdtempSync(join(tmpdir(), "stats-")), file = join(dir, "stats.json");
