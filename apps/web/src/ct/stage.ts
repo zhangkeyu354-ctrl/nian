@@ -3,6 +3,7 @@ import type { Build, News } from "../../../../packages/catan/src/engine.ts";
 import { spanOf } from "../../../../packages/catan/src/protocol.ts";
 import { cue as sound } from "./sfx.ts";
 import { Water } from "./water.ts";
+import type { Close, Scene3 } from "./close.ts";
 /** 岛的舞台。地块、棋子是渲染好的图，从远到近一张张叠；镜头能拖能缩放；所有演出都在这里。 */
 export const COLORS = ["red", "blue", "orange", "white", "green", "purple"] as const;
 export const TINT = ["#c22a1e", "#2468c4", "#e87a12", "#efe6d2", "#2f8f3f", "#7f45b8"];
@@ -53,8 +54,20 @@ export class Stage {
     this.water = new Water(waterCanvas); this.g = canvas.getContext("2d")!; this.f = fx.getContext("2d")!; this.resize();
     canvas.addEventListener("pointerdown", this.press); canvas.addEventListener("pointermove", this.drag); canvas.addEventListener("pointerup", this.release); canvas.addEventListener("pointercancel", this.release); canvas.addEventListener("wheel", this.wheel, { passive: false }); this.raf = requestAnimationFrame(this.frame);
   }
+  // ---------- 近景 3D ----------
+  private close: Close | null = null; private asked = false; private veil = false;
+  /** 有空时把近景要的模型下好、编好。机器太老、省流量、不要动画的，就一直用平面画法 */
+  async prep() {
+    const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }; if (this.asked || this.quiet || this.calm || this.dead || typeof DecompressionStream === "undefined" || n.connection?.saveData || (n.deviceMemory ?? 8) < 3 || (n.hardwareConcurrency ?? 8) < 4) return; this.asked = true; try { if (localStorage.getItem("ct-flat") === "1") return; } catch { /* 无 */ }
+    try { const m = await import("./close.ts"); if (this.dead || !m.able()) return; const c = new m.Close(this.canvas.parentElement!), s = this.scene3(); await c.setLand(s, k => cache.get(k) ?? null); await c.warm(s); if (this.dead) c.free(); else this.close = c; } catch (e) { console.warn("近景没准备好，用平面画法", e); }
+  }
+  private scene3(): Scene3 {
+    const hx = new Float32Array(120); this.pos.forEach((p, i) => { hx[i * 3] = p.x; hx[i * 3 + 1] = p.y; hx[i * 3 + 2] = 1; }); const TALL = { W: .5, H: .55, P: .2, F: .35, M: .8, D: .25 };
+    return { tiles: this.board.hexes.map((h, i) => ({ name: `tile-${KIND[h.t]}-${this.look[i]}`, ...this.pos[i], tall: h.t === "F" && this.look[i] === 0 ? .6 : TALL[h.t] })), coasts: this.shore.map(c => ({ name: `coast-${c.k}-${c.v}`, ...this.pos[c.h] })), tokens: this.board.hexes.flatMap((h, i) => h.n ? [{ n: h.n, ...this.pos[i] }] : []), piers: this.board.ports.map(q => ({ ...this.edge(q.e), d: q.d, t: q.t })), hx, count: this.pos.length,
+      roads: Object.entries(this.seen.roads).map(([e, by]) => ({ ...this.edge(+e), a: [Math.PI / 2, Math.PI / 6, -Math.PI / 6][this.turnOf(+e)], c: COLORS[by] })), builds: this.seen.builds.map(b => ({ v: b.v, ...this.vert(b.v), c: COLORS[b.by], city: b.city })), robber: { x: this.robber.x, y: this.robber.y } };
+  }
   private cue(k: Cue) { if (!this.quiet && !this.mute) sound(k); }
-  free() { this.dead = true; cancelAnimationFrame(this.raf); this.water.free(); for (const c of this.scaled.values()) c.width = 0; }
+  free() { this.dead = true; this.close?.free(); cancelAnimationFrame(this.raf); this.water.free(); for (const c of this.scaled.values()) c.width = 0; }
   // ---------- 摆好 ----------
   setBoard(b: Board) {
     this.board = b; this.T = topo(b.hexes); this.pos = b.hexes.map(h => ({ x: h.x * S3, y: -h.y * 1.5 })); const cx = this.pos.reduce((n, p) => n + p.x, 0) / this.pos.length, cy = this.pos.reduce((n, p) => n + p.y, 0) / this.pos.length; this.mid = { x: cx, y: cy }; this.pos = this.pos.map(p => ({ x: p.x - cx, y: p.y - cy }));
@@ -83,7 +96,7 @@ export class Stage {
     const X = lerp((cx - a.x) / a.k, (cx - b.x) / b.k, m), Y = lerp((cy - a.y) / a.k, (cy - b.y) / b.k, m); this.cam = { k, x: cx - X * k, y: cy - Y * k };
   }
   /** 点一下就跳过正在演的这一段 */
-  skip() { const d = this.done; if (!d) return false; this.done = null; this.mute = true; for (let i = 0; i < 4 && this.anims.length; i++) { const l = this.anims; this.anims = []; for (const a of l) { a.draw && !a.top && a.draw(this.g, 1, a.dur); a.end?.(); } } this.mute = false; this.film = null; this.sites.clear(); this.pop.clear(); this.lit = null; this.dirty = true; this.dim = 0; d(); return true; }
+  skip() { const d = this.done; if (!d) return false; this.close?.end(); this.done = null; this.mute = true; for (let i = 0; i < 4 && this.anims.length; i++) { const l = this.anims; this.anims = []; for (const a of l) { a.draw && !a.top && a.draw(this.g, 1, a.dur); a.end?.(); } } this.mute = false; this.film = null; this.sites.clear(); this.pop.clear(); this.lit = null; this.dirty = true; this.dim = 0; d(); return true; }
   get zoomed() { return this.moved; }
   private X(x: number) { return this.cam.x + x * this.cam.k; }
   private Y(y: number, z = 0) { return this.cam.y - y * this.cam.k * EL - z * this.cam.k * UP; }
@@ -108,7 +121,7 @@ export class Stage {
   private wheel = (e: WheelEvent) => { e.preventDefault(); const p = this.spot(e), k = clamp(this.goal.k * Math.exp(-e.deltaY * .0016), this.fitK * .8, this.fitK * 4), r = k / this.goal.k; this.put({ k, x: p.x + (this.goal.x - p.x) * r, y: p.y + (this.goal.y - p.y) * r }); };
   private hexAt(p: Pt) { let best = -1, d = 1; this.pos.forEach((q, i) => { const x = (p.x - this.cam.x) / this.cam.k - q.x, y = -(p.y - this.cam.y + TOP * this.cam.k * UP) / (this.cam.k * EL) - q.y, n = Math.max(Math.abs(x), Math.abs(x) * .5 + Math.abs(y) * S3) / S3; if (n < d) { d = n; best = i; } }); return best; }
   private tap(p: Pt) {
-    if (this.film && this.skip()) return;
+    if ((this.film || this.close?.busy) && this.skip()) return;
     const s = this.spots; if (s?.kind === "hex") { const h = this.hexAt(p); if (s.ids.includes(h)) this.onPick?.(h); return; }
     if (s) { let best = -1, d = Math.max(24, this.cam.k * .42); for (const i of s.ids) { const q = s.kind === "road" ? this.edge(i) : this.vert(i), a = this.at(q.x, q.y), n = Math.hypot(a.x - p.x, a.y - p.y); if (n < d) { d = n; best = i; } } if (best >= 0) { this.onPick?.(best); return; } }
     const h = this.hexAt(p); if (h >= 0 && !this.spots) this.onHex?.(h, p);
@@ -200,20 +213,24 @@ export class Stage {
     const m = cache.get("boat" + i); if (!m) return; const p = this.at(x, y, Math.sin(t * 1.3) * .02), k = this.cam.k; g.save(); g.translate(p.x, p.y); g.rotate(Math.sin(t * 1.1) * .035); if (flip) g.scale(-1, 1); g.fillStyle = "rgba(230,255,252,.30)"; g.beginPath(); g.ellipse(0, k * .05, k * .36, k * .10, 0, 0, 7); g.fill(); g.drawImage(m, -k * .5, -k * .72, k, k * 1.07); g.restore();
   }
   private frame = (now: number) => {
-    if (this.dead) return; this.raf = requestAnimationFrame(this.frame); const busy = this.anims.length || this.bits.length || this.down.size || this.dice || this.pop.size || this.film || this.sites.size || this.hopBy >= 0 || Math.abs(this.cam.k - this.goal.k) > .05 || Math.hypot(this.cam.x - this.goal.x, this.cam.y - this.goal.y) > .3; if (!busy && now - this.last < 32) return; const dt = Math.min(60, now - this.last); this.last = now; if (!this.pos.length || !this.w) return;
+    if (this.dead) return; this.raf = requestAnimationFrame(this.frame); const busy = this.anims.length || this.bits.length || this.down.size || this.dice || this.pop.size || this.film || this.close?.busy || this.sites.size || this.hopBy >= 0 || Math.abs(this.cam.k - this.goal.k) > .05 || Math.hypot(this.cam.x - this.goal.x, this.cam.y - this.goal.y) > .3; if (!busy && now - this.last < 32) return; const dt = Math.min(60, now - this.last); this.last = now; if (!this.pos.length || !this.w) return;
     if (this.film) this.roll(now); const e = this.film ? 0 : 1 - Math.exp(-dt / 110); this.cam.x += (this.goal.x - this.cam.x) * e; this.cam.y += (this.goal.y - this.cam.y) * e; this.cam.k += (this.goal.k - this.cam.k) * e;
     const g = this.g, d = this.dpr; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, this.w, this.h); if (this.shake > .1) { this.shake *= Math.exp(-dt / 90); g.translate((Math.random() - .5) * this.shake, (Math.random() - .5) * this.shake); }
+    const c3 = this.close, deep = !!c3?.busy && c3.draw(now); if (this.veil && !c3?.busy) { this.veil = false; if (c3?.slow) { this.close = null; c3.free(); try { localStorage.setItem("ct-flat", "1"); } catch { /* 无 */ } } } const live = this.anims.filter(a => now >= a.from); if (deep) return this.tail(live, now);
     this.pos.forEach((p, i) => { this.water.hx[i * 3] = p.x; this.water.hx[i * 3 + 1] = p.y; this.water.hx[i * 3 + 2] = this.fall[i] >= .36 ? 1 : 0; }); this.water.draw(this.w, this.h, Math.min(1, 900 / Math.max(this.w, this.h)), this.cam.x, this.cam.y, this.cam.k, (now - this.t0) / 1000 + 20);
-    for (const a of this.anims) if (now >= a.from) a.draw === undefined || a.top || 0; const live = this.anims.filter(a => now >= a.from);
     for (const q of [...this.board.ports].sort((a, b) => this.edge(b.e).y - this.edge(a.e).y)) if (this.edge(q.e).y > 0) this.pier(g, q, now);
     for (const c of this.shore) if (c.k !== 4 && c.k !== 5) this.beach(g, c); for (const i of this.order) this.tile(g, i, now); for (const c of this.shore) if (c.k === 4 || c.k === 5) this.beach(g, c); for (const q of this.board.ports) if (this.edge(q.e).y <= 0) this.pier(g, q, now);
     if (this.hop || this.fall[this.seen.robber] === 1) { const h = this.seen.robber; if (!this.hop) { this.hexPath(g, this.pos[h], .92); g.fillStyle = "rgba(28,20,44,.26)"; g.fill(); } }
     if (this.spots?.kind === "road") this.marks(g, now); for (const i of this.order) this.token(g, i); this.trail(g, now); this.pieces(g, now); if (this.spots?.kind !== "road") this.marks(g, now); this.sky(g, now);
     for (const a of live) if (!a.top) a.draw?.(g, clamp((now - a.from) / a.dur), now - a.from); this.sparks(g, now, dt, false);
     const close = clamp((this.cam.k / this.fitK - 1.12) / .9) * (this.film ? 1 : 0), v = Math.max(close * .55, this.dim); if (v > .01) { const x = this.pad.l + (this.w - this.pad.l - this.pad.r) / 2, y = this.pad.t + (this.h - this.pad.t - this.pad.b) / 2, r = Math.min(this.w, this.h) * .36, q = g.createRadialGradient(x, y, r, x, y, Math.max(this.w, this.h) * .72); q.addColorStop(0, "rgba(6,16,30,0)"); q.addColorStop(1, `rgba(6,16,30,${v})`); g.fillStyle = q; g.fillRect(-20, -20, this.w + 40, this.h + 40); }
-    const f = this.f; f.setTransform(d, 0, 0, d, 0, 0); if (this.dirty || live.some(a => a.top) || this.dice || this.bits.some(b => b.paper)) { f.clearRect(0, 0, this.w, this.h); this.dirty = false; for (const a of live) if (a.top) { a.draw?.(f, clamp((now - a.from) / a.dur), now - a.from); this.dirty = true; } if (this.dice) { this.drawDice(f, now); this.dirty = true; } this.sparks(f, now, 0, true); if (this.bits.some(b => b.paper)) this.dirty = true; }
-    const over = this.anims.filter(a => now >= a.from + a.dur); if (over.length) { this.anims = this.anims.filter(a => !over.includes(a)); for (const a of over) a.end?.(); }
+    this.tail(live, now);
   };
+  /** 最上面一层（飞的牌、骰子、彩纸），再把演完的收走 */
+  private tail(live: Anim[], now: number) {
+    const d = this.dpr, f = this.f; f.setTransform(d, 0, 0, d, 0, 0); if (this.dirty || live.some(a => a.top) || this.dice || this.bits.some(b => b.paper)) { f.clearRect(0, 0, this.w, this.h); this.dirty = false; for (const a of live) if (a.top) { a.draw?.(f, clamp((now - a.from) / a.dur), now - a.from); this.dirty = true; } if (this.dice) { this.drawDice(f, now); this.dirty = true; } this.sparks(f, now, 0, true); if (this.bits.some(b => b.paper)) this.dirty = true; }
+    const over = this.anims.filter(a => now >= a.from + a.dur); if (over.length) { this.anims = this.anims.filter(a => !over.includes(a)); for (const a of over) a.end?.(); }
+  }
   private dirty = false;
   private sparks(g: CanvasRenderingContext2D, now: number, dt: number, paper: boolean) {
     if (!this.bits.length) return; for (const b of this.bits) { if (!!b.paper !== paper) continue; const u = (now - b.at) / b.life; if (u < 0 || u > 1) continue; const s = (now - b.at) / 1000;
@@ -268,7 +285,9 @@ export class Stage {
         for (let i = 0; i < 6; i++) this.later(span * (.1 + i * .085), () => { const u = (i + .5) / 6; this.dust(lerp(f.x, t.x, u), lerp(f.y, t.y, u), ["#e9d3a2", "#cbb07a", "#f7ead0"], 6, .45); if (i % 2 === 0) this.cue("road"); }); break;
       }
       case "settle": case "city": {
-        const city = q.k === "city", p = this.vert(q.v), at = (u: number, f: () => void) => this.later(span * u, f); this.sites.set(q.v, { at: now, dur: span, city }); arrive(); when = -1; const z = this.near(city ? 1.12 : q.k === "settle" && q.free ? .7 : 1), wood = ["#f0d6a0", "#d3a25f", "#fff3d6"];
+        const city = q.k === "city", p = this.vert(q.v); if (city && this.close?.ready && !this.moved && !this.quiet) {
+          this.close.start(this.scene3(), { v: q.v, ...p, c: COLORS[q.by] }, this.cam, () => this.goal, this.pad, now, span); this.veil = true; when = 300; const at = (u: number, f: () => void) => this.later(span * u, f); at(.15, () => this.cue("road")); at(.245, () => this.cue("drop")); [.31, .37, .43, .49, .55, .61].forEach(u => at(u, () => this.cue("road"))); at(.672, () => this.cue("city")); break;
+        } const at = (u: number, f: () => void) => this.later(span * u, f); this.sites.set(q.v, { at: now, dur: span, city }); arrive(); when = -1; const z = this.near(city ? 1.12 : q.k === "settle" && q.free ? .7 : 1), wood = ["#f0d6a0", "#d3a25f", "#fff3d6"];
         this.shoot(city ? [{ t: span * .17, p, zoom: z * .92 }, { t: span * .62, p, zoom: z * 1.08 }, { t: span * .74, p: { x: p.x, y: p.y + .12 }, zoom: z * .94 }, { t: span * .88, p: { x: p.x, y: p.y + .12 }, zoom: z * .98 }, { t: span }] : [{ t: span * .22, p, zoom: z * .94 }, { t: span * .62, p, zoom: z * 1.06 }, { t: span * .84, p, zoom: z }, { t: span }]);
         const knock = (u: number, i: number) => at(u, () => { this.cue("road"); this.spark(p, i); this.shake = 1.5; });
         if (city) { at(.10, () => this.dust(p.x, p.y, wood, 10, .6)); [.12, .16, .20].forEach(knock); at(.235, () => { this.cloud(p, 26, 1.2); this.shake = 4; this.cue("drop"); }); [.33, .38, .47, .53, .59].forEach(knock); }
