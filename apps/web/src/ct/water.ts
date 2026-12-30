@@ -1,12 +1,12 @@
 /** 海面：一张着色器画的水。离岸近的地方浅，浪沿着海岸一圈圈推开，地块的影子落在水上。 */
 const VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 /** 海的颜色：近景 3D 也用这一份，两边对得上。g 是地面坐标，返回颜色，d 是离岸多远 */
-export const SEA = `uniform float t;uniform vec3 hx[40];uniform int cnt;uniform float night;
+export const SEA = `uniform float t;uniform vec3 hx[48];uniform int cnt;uniform float night;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
 float hex(vec2 p){p=abs(p);return max(p.x,p.x*.5+p.y*.8660254)-.8660254;}
-float land(vec2 p){float d=9.;for(int i=0;i<40;i++){if(i>=cnt)break;d=min(d,hex(p-hx[i].xy)+(1.-hx[i].z)*2.6);}return d;}
+float land(vec2 p){float d=9.;for(int i=0;i<48;i++){if(i>=cnt)break;d=min(d,hex(p-hx[i].xy)+(1.-hx[i].z)*2.6);}return d;}
 vec3 sea(vec2 g,out float d){
   vec2 w=vec2(fb(g*1.5+t*.09),fb(g*1.5+7.3-t*.07))-.5;d=land(g+w*.16);
   float s=land(g+vec2(-.16,-.20));d-=.20;
@@ -33,7 +33,7 @@ void main(){
   gl_FragColor=vec4(c,1.);}`;
 export class Water {
   private gl: WebGLRenderingContext | null; private at: Record<string, WebGLUniformLocation | null> = {};
-  readonly hx = new Float32Array(120); count = 0;
+  readonly hx = new Float32Array(144); count = 0;
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = this.gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, powerPreference: "low-power" }); if (!gl) return;
     const make = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); return s; }, p = gl.createProgram()!;

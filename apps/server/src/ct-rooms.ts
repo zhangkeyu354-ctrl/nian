@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { apply, score, setup, viewFor, waiting, type Move, type State } from "../../../packages/catan/src/engine.ts";
 import { answer, safe, think } from "../../../packages/catan/src/bot.ts";
+import { MAP_IDS } from "../../../packages/catan/src/sea.ts";
 import { MAX, MIN, CT_EVENTS, PHRASES, spanOf, type Line, type CtAction, type CtSnapshot, type Pace, type Settings } from "../../../packages/catan/src/protocol.ts";
 import { afterEmpty } from "./empty-table.ts";
 import { onEngineClose } from "./engine-close.ts";
@@ -16,12 +17,12 @@ export const CT_BOT_MS = 1200;
 /** 断线满这么久、且还有真人在桌上，才由电脑代打；回来就停。 */
 export const CT_OFFLINE_MS = 45_000;
 /** 每一步给多少秒，到点替他走最稳的一步 */
-export const CT_LIMIT = { setup: 75, roll: 30, discard: 45, robber: 45, steal: 30, main: 120, pair: 75 } as const;
+export const CT_LIMIT = { setup: 75, roll: 30, discard: 45, robber: 45, steal: 30, main: 120, pair: 75, gold: 45, port: 45 } as const;
 /** 自己回合里每动一下，至少还剩这么多秒 */
 const CT_MORE = 40_000;
 /** 电脑喊价后等真人回话多久 */
 const CT_TALK = 14_000;
-const DEFAULT: Settings = { random: true, goal: 10, pace: "normal" };
+const DEFAULT: Settings = { map: "base", random: true, goal: 10, pace: "normal" };
 const RATE: Record<Pace, number> = { slow: 1.8, normal: 1, fast: .65 };
 
 type Seat = { id: string; name: string; token: string; bot?: true };
@@ -94,6 +95,7 @@ export class CtRoom {
     if (raw.pace !== undefined) { if (!Object.hasOwn(RATE, raw.pace)) fail("没有这个节奏"); next.pace = raw.pace; }
     if (raw.random !== undefined) { if (typeof raw.random !== "boolean") fail("没有这个选项"); next.random = raw.random; }
     if (raw.goal !== undefined) { if (![8, 10, 12].includes(raw.goal)) fail("没有这个选项"); next.goal = raw.goal; }
+    if (raw.map !== undefined) { if (!MAP_IDS.includes(raw.map)) fail("没有这个剧本"); next.map = raw.map; }
     this.transact(() => { f.settings = next; });
   }
   command(id: string, action: CtAction, party: boolean) {
@@ -105,7 +107,7 @@ export class CtRoom {
     switch (action.type) {
       case "START": {
         if (!lead || !lobby && (!over || party)) fail("仅房主可以开局"); if (n < MIN) fail(`至少要 ${MIN} 个人，可以加电脑`); if (f.players.some(p => !this.live(p)) && lobby) fail("请等所有玩家进入房间再开局");
-        this.transact(() => { const { random, goal } = f.settings; f.state = setup(n, { random, goal }, randomInt); f.match++; f.chat = []; this.shown = 0; this.ready = 0; }); return;
+        this.transact(() => { const { random, goal, map } = f.settings; f.state = setup(n, map && map !== "base" ? { random, goal, map } : { random, goal }, randomInt); f.match++; f.chat = []; this.shown = 0; this.ready = 0; }); return;
       }
       case "LOBBY": if (party) fail("请回到房间开始下一局"); if (!lead || !over) fail("等房主决定下一步"); this.transact(() => { f.state = null; }); return;
       case "SETTINGS": if (!isHost || !lobby) fail("仅房主可以调整"); this.setting(action.settings); return;

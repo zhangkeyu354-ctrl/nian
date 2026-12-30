@@ -1,7 +1,7 @@
 """近景 3D 用的模型：把 tiles.py、pieces.py 捏好的东西减面、烤上环境光遮蔽，写成网页直接读的小文件。
 python3 bake3d.py 输出目录 名字…（tile-forest-0 coast-3-1 city settlement road token-8 robber）；不带名字就列出全部。
 文件（gzip）：头 4 个 uint32 = 顶点数、索引数、颜色套数、零件数；接着 位置 int16×4（×8192，第四个是零件顺序 0–32767）、法线 int8×4（第四个是发光 0–127）、颜色 uint8×4×套数、索引 uint32。y 朝上，z 朝镜头。"""
-import sys, math, gzip, os, random; from kit import *; import tiles, pieces, props
+import sys, math, gzip, os, random; from kit import *; import tiles, pieces, props, sea
 COL = list(pieces.COLORS)
 JOBS = {f"tile-{k}-{v}": (lambda f=f, v=v: f(v), 34000 if k == "pasture" else 15000) for k, (f, n) in tiles.TILES.items() for v in range(n)}
 JOBS |= {f"coast-{k}-{v}": (lambda k=k, v=v: tiles.coast(k, v), 2600) for k in range(6) for v in range(2)}
@@ -14,6 +14,7 @@ def sails():
         a = k * math.pi / 2; c, s = math.cos(a), math.sin(a); L = .23; prim("box", w, (c * L / 2, 0, s * L / 2), (L, .012, .012), (0, -a, 0)); prim("box", q, (c * L * .62 - s * .028, .005, s * L * .62 + c * .028), (L * .7, .006, .05), (0, -a, 0))
 JOBS |= {"pier": (lambda: props.pier(0), 5000), "scaf": (lambda: pieces.scaffold(.74, 0, .74), 5000), "sails": (sails, 1000)}
 MULTI = ("city", "settlement", "road")
+JOBS |= {f"tile-gold-{v}": (lambda v=v: sea.gold(v), 17000) for v in range(2)} | {f"tile-fog-{v}": (lambda v=v: sea.fog(v), 13000) for v in range(2)} | {f"ship-{k}": (lambda c="red", k=k: sea.ship(c, k), 6500) for k in range(3)} | {f"pirate-{k}": (lambda k=k: sea.ship("red", k, True, True, 1.32), 8000) for k in (1, 2)}
 def colour(m):
     p = m.node_tree.nodes["Principled BSDF"]; c = np.array(p.inputs["Base Color"].default_value[:3]); e = p.inputs["Emission Strength"].default_value; vary = 0
     for n in m.node_tree.nodes:
@@ -89,5 +90,6 @@ if __name__ == "__main__":
                     if nm.split(".")[0] == "trkred": x[b["mats"] == i] = srgb("#2c3850" if c == "white" else "#efe3c6")[:3]
                     elif k and nm.split(".")[0].endswith("red"): x[b["mats"] == i] = colour(table[c][k])[0]
                 cols.append(x)
+        elif n.startswith("ship"): bs = [build(lambda c=c: fn(c), budget) for c in COL]; b = bs[0]; cols = [x["col"] for x in bs]; assert len({len(c) for c in cols}) == 1
         else: b = build(fn, budget); cols = [b["col"]]
         print("ok", n, "原来", b["total"], "顶点/面/字节", *pack(f"{out}/{n}.bin", b, cols), "零件", b["parts"], flush=True)

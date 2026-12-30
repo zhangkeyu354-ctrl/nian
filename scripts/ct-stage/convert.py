@@ -15,6 +15,8 @@ def one(f):
     elif k in ("settlement", "city", "robber", "token", "frame", "shell") or k.startswith("road"): save(shade(Image.open(f)), n, 90)
     elif k in ("wood", "brick", "wool", "wheat", "ore") : save(Image.open(f).convert("RGBA"), n, 90, 224)
     elif k in ("scaf", "sign") or k.startswith("coast"): save(Image.open(f).convert("RGBA"), n, 86)
+    elif k in ("gold", "fog", "ship0", "ship1", "ship2", "war0", "war1", "war2", "pirate", "pirate2", "mark"): save(Image.open(f).convert("RGBA"), n, 88)
+    elif k in ("village", "fort", "beach", "cloth", "lair", "wonder"): save(shade(Image.open(f)), n, 88, 420 if k == "wonder" else None)
     elif k.startswith("pier"): save(Image.open(f).convert("RGBA"), n, 86)
 def fresh(f): o = f"{D}/{os.path.basename(f)[:-4]}.webp"; return os.path.exists(o) and os.path.getmtime(o) > os.path.getmtime(f)   # 没变过的不重压
 from concurrent.futures import ThreadPoolExecutor

@@ -1,8 +1,14 @@
+import { SCENE, type MapId } from "../../../../packages/catan/src/sea.ts";
 import { Pic } from "./Table.tsx";
+import { STORY } from "./words.ts";
 import { Sheet } from "./parts.tsx";
 const COSTS: [string, string, string[]][] = [["road1-red", "路", ["wood", "brick"]], ["settlement-red", "村庄，1 分", ["wood", "brick", "wool", "wheat"]], ["city-red", "城市，2 分", ["wheat", "wheat", "ore", "ore", "ore"]], ["dev-back", "发展牌", ["wool", "wheat", "ore"]]];
-export const Rules = ({ close }: { close: () => void }) => <Sheet title="怎么玩" close={close} wide><div className="ct-rules">
-  <p>在岛上铺路、盖村庄、升城市。轮到自己时凑够 10 分就赢（房主可以改成 8 或 12 分）。</p>
+export const Rules = ({ close, map = "base" }: { close: () => void; map?: MapId }) => <Sheet title="怎么玩" close={close} wide><div className="ct-rules">
+  {map !== "base" && <><h3>这一局：{SCENE[map].name}</h3>{!["SF7", "SF8"].includes(map) && <p>轮到自己时先到 {SCENE[map].goal} 分的人赢。</p>}{STORY[map].more.map(t => <p key={t}>{t}</p>)}
+    <h3>船</h3><ul className="ct-costs"><li><Pic k="ship1-red"/><b>船</b><span><Pic k="wood"/><Pic k="wool"/></span></li></ul><p>船放在海上和岸边的六角格边上，要接着自己的船或房子。船和路不能直接相连，中间得有自己的村庄或城市。村庄也可以接着船来盖，所以能上别的岛。每人最多 15 条船。</p><p>一回合能开走一条船：它得有一头是空的，也不是这回合刚造的。开局的第一段可以是路，也可以是船。</p>
+    {map !== "SF7" && map !== "SF8" && <><h3>海盗船</h3><p>掷出 7 或用骑士时，可以不动强盗，改成把海盗开到一格海上，再从旁边有船的一家偷一张。海盗旁边不能放船，也不能开船。</p></>}<h3>金矿</h3><p>掷出金矿的数字时，旁边每座村庄任选 1 张资源，每座城市任选 2 张。</p>
+    <p>路和船连在一起算贸易路线，最长的那条到 5 段得 2 分。下面是和基础版一样的规则。</p></>}
+  <p>在岛上铺路、盖村庄、升城市。{map === "base" && "轮到自己时凑够 10 分就赢（房主可以改成 8 或 12 分）。"}</p>
   <h3>开局</h3><p>按顺序每人放一座村庄和一段路，再倒着来一遍。第二座村庄旁边的地，各给你一张资源。</p>
   <h3>一回合做什么</h3><p>先掷两颗骰子。点数和地上的数字一样，那块地旁边每座村庄得 1 张资源，每座城市得 2 张，不管是谁的回合。然后可以交易、建造，顺序随意，想做几次都行。</p>
   <p>银行里某种资源不够分时，这种谁都不拿；只有一个人该拿的话，剩多少给多少。</p>
