@@ -97,6 +97,11 @@ export const catalog: Catalog = {
     {section:"base",name:"深海任务",kind:"physical",note:"合作方提供的英文规则书第 3–22 页及航海日志第 8、10、15、16、18、21 页。",sources:[]},
     {section:"house",name:"本站开放范围",kind:"site",note:"航海日志 32 关和自由练习都能玩，派对从第 1 关开始，再开一局就接着打。96 种任务的文字与难度依据网友整理的资料，与规则书、日志或实物冲突时以后者为准。双人由船长操作托诺娅，规则书没写清双人怎么求救换牌，暂不开放。",sources:[]},
   ],
+  mt: [
+    { section: "base", name: "基本规则 · 2–8 人", kind: "official", note: "布 1 张陷阱、摸牌或出牌、正好 10 张喊「松饼时间」，照出版社 2019 年英文规则书。中文牌名和效果是本站自己写的。", sources: [{ title: "Big Potato · Muffin Time 英文规则书（2019）", url: "https://www.ehgaming.com/wp-content/uploads/2020/10/Muffin-Time-card-game-rules.pdf", locator: "全文" }] },
+    { section: "base", name: "230 张牌：基础 120、派对 40、彩虹 40、众筹 30", kind: "community", note: "每张牌的效果照玩家对着实物整理的牌表。几版写法不一样的，按最早的英文版。2026 年黄盒新加的 50 张没有完整牌面，没有放进来。", sources: [{ title: "RTenjo · 实物盘点牌表", url: "https://www.reddit.com/r/TomSka/comments/hrjq1h/asdf_movie_muffin_time_card_game_card_list_facts/", locator: "全表" }] },
+    { section: "house", name: "网上改的地方", kind: "site", note: "比身高、比脚大这类牌，换成不涉及隐私的小问题。干瞪眼、抢东西改成按钮抢按。要抓别人说话、动作的陷阱，靠自己点开指认，对方不认就全桌投票。开局可以关掉这些真人互动牌。", sources: [] },
+  ],
   tg: [
     { section: "base", name: "基础规则、挑战牌、专家牌 · 3–6 人", kind: "official", note: "筹码、亮牌、金库、警报、10 张挑战和 10 位专家，照出版社英文规则书。中文牌名是本站译的。", sources: [{ title: "KOSMOS · The Gang 英文规则书", url: "https://cdn.shopify.com/s/files/1/0104/6331/3977/files/683887_TheGang_Manual-Web_051624.pdf?v=1780594213", locator: "全文" }] },
     { section: "base", name: "7–10 人和撤退筹码", kind: "official", note: "0 星筹码、撤退筹码的枚数和放法，照出版社多人扩充的规则书。", sources: [{ title: "KOSMOS · The Gang 7–10 人规则书", url: "https://cdn.shopify.com/s/files/1/0104/6331/3977/files/683891-TheGang710-Manual.pdf?v=1780594137", locator: "全文" }] },
