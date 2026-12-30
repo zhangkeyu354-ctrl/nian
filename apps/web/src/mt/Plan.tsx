@@ -36,6 +36,6 @@ export function Plan({ v, me, names, c, x, set }: { v: View; me: number; names: 
     default: return null;
   }
 }
-/** 步进器上显示着默认数，没动过也算选了；两个人玩时对手只有一个，不用选 */
+/** 手里只剩这一张时没有牌可挑，也算挑好了；步进器上显示着默认数，没动过也算选了；两个人玩时对手只有一个，不用选 */
 const ONE = ["foe", "opt2", "mine1", "mine2", "mineAny", "count"];
-export const fill = (v: View, me: number, c: number, x0: Params): Params => { const d = CARDS[effective(v, c, x0)], x = v.n === 2 && ONE.includes(d.need ?? "") ? { to: 1 - me, ...x0 } : x0; return d.need === "goal" ? { v: v.goal, ...x } : d.need === "map" ? { m: v.sizes.map(() => 0), ...x } : d.need === "count" && d.id !== "RAINBOW-023" ? { v: 0, ...x } : x; };
+export const fill = (v: View, me: number, c: number, x0: Params): Params => { const d = CARDS[effective(v, c, x0)], bare = ["mine1", "mine2", "mineAny"].includes(d.need ?? "") && !(v.hands[me] ?? []).some(y => y !== c && y !== x0.with) ? { cs: [] } : {}, x = v.n === 2 && ONE.includes(d.need ?? "") ? { to: 1 - me, ...bare, ...x0 } : { ...bare, ...x0 }; return d.need === "goal" ? { v: v.goal, ...x } : d.need === "map" ? { m: v.sizes.map(() => 0), ...x } : d.need === "count" && d.id !== "RAINBOW-023" ? { v: 0, ...x } : x; };

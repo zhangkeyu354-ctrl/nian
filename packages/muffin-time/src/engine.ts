@@ -165,7 +165,7 @@ export function whyNeed(s: State, me: number, d: number, x: Params, c = d): stri
     case "two": return seat(x.to) && seat(x.to2) && x.to !== x.to2 ? null : "先选两个人";
     case "opt2": return x.v === 1 || x.v === 0 && foe(x.to) ? null : "先选一种";
     case "mine1": case "mine2": { const k = Math.min(2, size(s, me) - +s.hands[me].includes(c)); return !mine(x.cs) || x.cs.length !== k ? `先挑 ${k} 张手牌` : foe(x.to) ? null : "再选送给谁"; }
-    case "mineAny": return mine(x.cs) && (d !== id["RAINBOW-020"] || foe(x.to)) ? null : "先挑手牌";
+    case "mineAny": return !mine(x.cs) ? "先挑手牌" : d !== id["RAINBOW-020"] || foe(x.to) ? null : "再选送给谁";
     case "used": { const l = s.heap.filter(y => s.used[y] === me); return !l.length || l.includes(x.cs?.[0] ?? -1) ? null : "先从弃牌堆挑一张你用过的"; }
     case "last10": return !s.heap.length || s.heap.slice(-10).includes(x.cs?.[0] ?? -1) ? null : "先从弃牌堆挑一张";
     case "goal": return Number.isInteger(x.v) && x.v! >= 1 && x.v! <= 20 ? null : "先选一个数";
