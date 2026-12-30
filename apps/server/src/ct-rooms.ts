@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { apply, score, setup, viewFor, waiting, type Move, type State } from "../../../packages/catan/src/engine.ts";
 import { answer, safe, think } from "../../../packages/catan/src/bot.ts";
-import { MAP_IDS } from "../../../packages/catan/src/sea.ts";
+import { CK_MAPS, MAP_IDS } from "../../../packages/catan/src/sea.ts";
 import { MAX, MIN, CT_EVENTS, PHRASES, spanOf, type Line, type CtAction, type CtSnapshot, type Pace, type Settings } from "../../../packages/catan/src/protocol.ts";
 import { afterEmpty } from "./empty-table.ts";
 import { onEngineClose } from "./engine-close.ts";
@@ -22,7 +22,7 @@ export const CT_LIMIT = { setup: 75, roll: 30, discard: 45, robber: 45, steal: 3
 const CT_MORE = 40_000;
 /** 电脑喊价后等真人回话多久 */
 const CT_TALK = 14_000;
-const DEFAULT: Settings = { map: "base", random: true, goal: 10, pace: "normal" };
+const DEFAULT: Settings = { map: "base", random: true, goal: 10, ck: false, pace: "normal" };
 const RATE: Record<Pace, number> = { slow: 1.8, normal: 1, fast: .65 };
 
 type Seat = { id: string; name: string; token: string; bot?: true };
@@ -96,6 +96,9 @@ export class CtRoom {
     if (raw.random !== undefined) { if (typeof raw.random !== "boolean") fail("没有这个选项"); next.random = raw.random; }
     if (raw.goal !== undefined) { if (![8, 10, 12].includes(raw.goal)) fail("没有这个选项"); next.goal = raw.goal; }
     if (raw.map !== undefined) { if (!MAP_IDS.includes(raw.map)) fail("没有这个剧本"); next.map = raw.map; }
+    if (raw.ck !== undefined) { if (typeof raw.ck !== "boolean") fail("没有这个选项"); next.ck = raw.ck; }
+    // 城市与骑士只和基础图、新岸线、穿越沙漠合玩
+    if (next.ck && !CK_MAPS.includes(next.map ?? "base")) { if (raw.ck) fail("这个剧本不能加城市与骑士"); next.ck = false; }
     this.transact(() => { f.settings = next; });
   }
   command(id: string, action: CtAction, party: boolean) {
@@ -107,7 +110,7 @@ export class CtRoom {
     switch (action.type) {
       case "START": {
         if (!lead || !lobby && (!over || party)) fail("仅房主可以开局"); if (n < MIN) fail(`至少要 ${MIN} 个人，可以加电脑`); if (f.players.some(p => !this.live(p)) && lobby) fail("请等所有玩家进入房间再开局");
-        this.transact(() => { const { random, goal, map } = f.settings; f.state = setup(n, map && map !== "base" ? { random, goal, map } : { random, goal }, randomInt); f.match++; f.chat = []; this.shown = 0; this.ready = 0; }); return;
+        this.transact(() => { const { random, goal, map, ck } = f.settings; f.state = setup(n, { random, goal, ...(map && map !== "base" ? { map } : {}), ...(ck ? { ck } : {}) }, randomInt); f.match++; f.chat = []; this.shown = 0; this.ready = 0; }); return;
       }
       case "LOBBY": if (party) fail("请回到房间开始下一局"); if (!lead || !over) fail("等房主决定下一步"); this.transact(() => { f.state = null; }); return;
       case "SETTINGS": if (!isHost || !lobby) fail("仅房主可以调整"); this.setting(action.settings); return;
@@ -136,7 +139,7 @@ export class CtRoom {
     const s = this.file.state, now = this.now(); if (!s || s.win !== null) { this.step = { key: "", from: 0, until: 0, total: 0 }; return; }
     if (s.seq > this.shown) { const played = s.news.filter(q => q.id > this.shown).reduce((n, q) => n + spanOf(q), 0); this.shown = s.seq; this.ready = Math.max(this.ready, now) + Math.min(12_000, played) * PACE; }
     if (s.offer && s.offer.id !== this.offered.id) this.offered = { id: s.offer.id, at: now };
-    const kind = s.phase === "main" && s.pair !== null ? "pair" : s.phase as Exclude<typeof s.phase, "over">, key = this.file.match + ":" + s.tick + ":" + kind + (s.phase === "setup" ? s.step + "/" + s.last : s.phase === "main" ? "" : s.rolls.reduce((a, b) => a + b, 0) + "/" + s.players[s.turn].knights), rate = RATE[this.file.settings.pace];
+    const kind = s.phase === "main" && s.pair !== null ? "pair" : s.phase as Exclude<typeof s.phase, "over">, key = this.file.match + ":" + s.tick + ":" + kind + (s.phase === "setup" ? s.step + "/" + s.last : s.phase === "main" ? "" : s.phase === "ask" ? s.asks : s.rolls.reduce((a, b) => a + b, 0) + "/" + s.players[s.turn].knights), rate = RATE[this.file.settings.pace];
     if (this.step.key !== key) { const total = CT_LIMIT[kind] * 1000 * rate, from = Math.max(now, this.ready); this.step = { key, from, until: from + total, total }; this.due.clear(); this.asks = s.asks; return; }
     if (this.asks !== s.asks) { this.asks = s.asks; this.due.clear(); if (s.phase === "main") this.step.until = Math.max(this.step.until, Math.max(now, this.ready) + CT_MORE * rate); }
   }

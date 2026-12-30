@@ -8,6 +8,8 @@ export const SCENE: Record<MapId, { name: string; goal: number; /** 每登上一
   SF5: { name: "被遗忘的部落", goal: 13, isle: 0, vary: true }, SF6: { name: "卡坦的布匹", goal: 14, isle: 0, vary: true }, SF7: { name: "海盗群岛", goal: 10, isle: 0, vary: false }, SF8: { name: "卡坦奇观", goal: 10, isle: 1, vary: true }, SF9: { name: "新世界", goal: 12, isle: 1, vary: true },
 };
 export const MAP_IDS = Object.keys(SCENE) as MapId[];
+/** 官方说明里能和城市与骑士合玩的图 */
+export const CK_MAPS: readonly MapId[] = ["base", "SF1", "SF4"];
 type Rng = (n: number) => number;
 /** 一张图开局后不变的东西 */
 export interface Sea {

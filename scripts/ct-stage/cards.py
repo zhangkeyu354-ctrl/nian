@@ -6,7 +6,7 @@ from tiles import blob, rock, oak, S
 from pieces import pal, base
 def group(fn, loc=(0, 0, 0), s=1, rz=0):
     """把一段画法整个挪过去、放大、转一下"""
-    old = set(bpy.data.objects); fn(); new = [o for o in bpy.data.objects if o not in old and o.type == "MESH"]; e = bpy.data.objects.new("g", None); bpy.context.scene.collection.objects.link(e)
+    old = set(bpy.data.objects); fn(); new = [o for o in bpy.data.objects if o not in old and o.type in ("MESH", "FONT")]; e = bpy.data.objects.new("g", None); bpy.context.scene.collection.objects.link(e)
     for o in new: o.parent = e
     e.location = loc; e.scale = (s,) * 3; e.rotation_euler = (0, 0, rz); return e
 def ground(c, c2, back, low=None, sun=(-34, 0, -52), warm=(1, .80, .55), power=5.2):

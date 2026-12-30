@@ -15,6 +15,18 @@ export const PROGS: Record<Prog, string> = { alchemy: "炼金术", crane: "起�
 export const TRACK = ["科学", "贸易", "政治"] as const;
 export const STEP = [["学校", "图书馆", "引水渠", "剧院", "大学"], ["市场", "贸易所", "商人行会", "银行", "大交易所"], ["市政厅", "大使馆", "要塞", "法院", "最高议会"]] as const;
 export const RANK = ["", "普通骑士", "强壮骑士", "无敌骑士"] as const;
+/** 每张进步牌的用法，照规则书用自己的话写。use 是按钮上的字，没有就是翻开直接算分 */
+export const PLAY: Record<Prog, { text: string; use: string }> = {
+  alchemy: { text: "掷骰子之前用。两颗数字骰的点数由你来定，事件骰照常掷。", use: "按这个点数掷" }, crane: { text: "这回合升一次城市发展，少付 1 张商品。", use: "升这一条" }, engineer: { text: "免费给自己的一座城市筑一道城墙。", use: "筑在这里" }, invent: { text: "把两块地上的数字对调。2、6、8、12 不能动。", use: "对调这两块" },
+  irrigate: { text: "你的房子挨着几块麦田，每块给你 2 张小麦。", use: "收小麦" }, medicine: { text: "这次升城市只要 2 张矿石和 1 张小麦。", use: "升这座" }, mining: { text: "你的房子挨着几座矿山，每座给你 2 张矿石。", use: "收矿石" }, roads: { text: "免费铺 2 段路。玩航海家时也可以造船。", use: "免费铺路" },
+  smith: { text: "免费给最多 2 个骑士各升一级。升到无敌骑士仍然要先有要塞。", use: "升级" }, print: { text: "翻开就算 1 分，不会被偷走。", use: "" }, harbor: { text: "这回合可以找每个人各换一次：你给 1 张资源，对方要给你 1 张商品，给哪种由对方挑。对方没有商品就不换。", use: "打开商港" }, guild: { text: "选一个分数比你高的人，看他的手牌，挑 2 张拿走。", use: "看他的手牌" },
+  merchant: { text: "把商人放到挨着你房子的一块地上。商人归你的时候，这种资源 2 换 1，还多算 1 分。", use: "放在这里" }, fleet: { text: "选一种资源或商品，这回合用它和银行都是 2 换 1。", use: "就用它" }, resmono: { text: "说一种资源，每个人都要给你 2 张，不够就有几张给几张。", use: "向大家要" }, trademono: { text: "说一种商品，有的人每人给你 1 张。", use: "向大家要" },
+  charter: { text: "翻开就算 1 分，不会被偷走。", use: "" }, diplomat: { text: "拿掉任意一段空头的路，也就是有一头什么都没接的路。拿的是自己的，可以马上免费铺到别处。", use: "拿掉这段" }, warlord: { text: "把自己所有的骑士一次叫醒，不用付小麦。", use: "全部叫醒" }, spy: { text: "看一个人手里的进步牌，可以拿走一张。", use: "看他的牌" },
+  intrigue: { text: "把站在你路边的一个别家骑士赶走。他能退就退，没地方退就回到主人手边。", use: "赶走他" }, sabotage: { text: "分数和你一样或者比你高的人，都要弃掉一半的资源和商品。", use: "让他们弃牌" }, tax: { text: "把强盗移到新的地上，那块地旁边的每家都被你抽 1 张。蛮族来过一次以后才能用。", use: "把强盗放这里" }, treason: { text: "选一个人，他要拿掉自己的一个骑士。你可以免费放上一个同样强或者弱一些的骑士。", use: "策反他" }, wedding: { text: "分数比你高的人，每人挑 2 张资源或商品送给你。", use: "收贺礼" },
+};
+/** 三条发展线升到第三级得到的本领 */
+export const PERK = ["掷骰后什么都没拿到，就从银行任选 1 张资源", "所有商品都能 2 张换 1 张", "可以把骑士升到最强的无敌骑士"] as const;
+export const GATE = ["绿", "黄", "蓝"] as const;
 export const pack = (a: readonly number[]) => a.flatMap((n, r) => n ? [`${n} ${RES[r]}`] : []).join("、");
 /** 每个剧本一句话，再加几条和基础版不一样的地方 */
 export const STORY: Record<MapId, { blurb: string; more: string[] }> = {
@@ -35,9 +47,9 @@ export const devText = (k: Dev, map: MapId = "base") => k === "knight" && map ==
 export function line(q: News, v: View, who: (i: number) => string): string {
   const w = who(q.by);
   switch (q.k) {
-    case "open": return v.phase === "port" ? `${w}先放港口` : v.opts.random || v.sv ? `${w}先摆` : "新手固定图"; case "place": return q.ships ? "每人一座村庄、一条船已经摆好" : "每人两座村庄、两段路已经摆好"; case "turn": return q.pair ? `${w}可以顺便建造` : `轮到${w}`; case "roll": return `${w}掷出 ${q.d[0] + q.d[1]}`;
+    case "open": return v.phase === "port" ? `${w}先放港口` : v.opts.random || v.sv ? `${w}先摆` : "新手固定图"; case "place": return q.ships ? "每人一座村庄、一条船已经摆好" : "每人两座村庄、两段路已经摆好"; case "turn": return q.pair ? `${w}可以顺便建造` : `轮到${w}`; case "roll": return `${w}掷出 ${q.d[0] + q.d[1]}` + (q.ev === undefined || q.ev === null ? "" : q.ev === "ship" ? "，蛮族船前进一步" : `，${GATE[q.ev]}城门，看红骰 ${q.d[1]}`);
     case "gain": { const by = new Map<number, number[]>(); for (const x of q.list) { const a = by.get(x.p) ?? [0, 0, 0, 0, 0, 0, 0, 0]; a[x.r] += x.n; by.set(x.p, a); } const s = [...by].map(([p, a]) => `${who(p)}得 ${pack(a)}`).join("；"); return (s || "这次没人有收获") + (q.short?.length ? `。${q.short.map(r => RES[r]).join("、")}不够分` : ""); }
-    case "road": return `${w}铺了一段路`; case "settle": return `${w}盖了一座村庄`; case "city": return `${w}把村庄升成了城市`; case "buy": return q.card ? `你买到「${DEV[q.card].name}」` : `${w}买了一张发展牌`;
+    case "road": return `${w}铺了一段路`; case "settle": return `${w}盖了一座${q.city ? "城市" : "村庄"}`; case "city": return `${w}把村庄升成了城市`; case "buy": return q.card ? `你买到「${DEV[q.card].name}」` : `${w}买了一张发展牌`;
     case "dev": return q.card === "plenty" ? `${w}用「丰收年」拿了${q.r!.map(r => RES[r]).join("和")}` : q.card === "mono" ? `${w}用「垄断」收走 ${q.take!.reduce((a, b) => a + b, 0)} 张${RES[q.r![0]]}` : `${w}用了「${DEV[q.card].name}」`;
     case "discard": return `${w}弃掉 ${pack(q.cs)}`; case "robber": return `${w}把强盗放到${LAND[v.board.hexes[q.h].t]}${v.board.hexes[q.h].n || ""}`; case "steal": return `${w}偷了${who(q.to)} 1 张${q.r === undefined ? "资源" : RES[q.r]}`;
     case "bank": return `${w}用 ${pack(q.give)}换到 ${pack(q.get)}`; case "trade": return `${w}拿 ${pack(q.give)}，和${who(q.to)}换到 ${pack(q.get)}`; case "offer": return `${w}想用 ${pack(q.give)}换 ${pack(q.want)}`;
