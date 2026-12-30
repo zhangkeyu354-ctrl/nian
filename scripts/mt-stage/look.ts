@@ -1,5 +1,5 @@
 // 摆一个指定的局面看版式：先 build，再 npx tsx scripts/mt-stage/look.ts 输出目录
-// LOOK_PARTY=1 派对房；LOOK_BOTS 电脑数；LOOK_SIZE 逗号分隔的宽x高；LOOK_TRAPS 自己的陷阱数；LOOK_HAND 手牌数；LOOK_PICK 选中哪张牌（编号）
+// LOOK_PARTY=1 派对房；LOOK_BOTS 电脑数；LOOK_SIZE 逗号分隔的宽x高；LOOK_TRAPS 自己的陷阱数；LOOK_HAND 手牌数；LOOK_PICK 选中哪张牌（编号）；LOOK_BOT 逼第一个电脑打这张，同时我开着自己的陷阱看（验证要回应的东西没被挡住）
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,6 +19,8 @@ await snap("候场"); await p.getByTestId("mt-start").click(); await p.locator("
 const f = join(dir, readdirSync(dir).find(x => x.endsWith(".json"))!), room = JSON.parse(readFileSync(f, "utf8")), key = Object.keys(room).find(k => room[k]?.deck)!, s = room[key], take = (n: number, ok: (c: number) => boolean) => { const g: number[] = []; for (let i = 0; i < s.deck.length && g.length < n;) if (ok(s.deck[i])) g.push(s.deck.splice(i, 1)[0]); else i++; return g; };
 const pick = E.LOOK_PICK ? CARDS.findIndex(c => c.id === E.LOOK_PICK) : -1; if (pick >= 0) { s.deck = s.deck.filter((c: number) => c !== pick); for (const h of s.hands) { const i = h.indexOf(pick); if (i >= 0) h.splice(i, 1); } s.hands[0].unshift(pick); }
 const want = Number(E.LOOK_HAND ?? 7); s.hands[0].push(...take(Math.max(0, want - s.hands[0].length), () => true)); s.hands[0].length = Math.min(want, s.hands[0].length); s.traps[0] = take(Number(E.LOOK_TRAPS ?? 0), c => CARDS[c].kind === "trap").map(c => ({ c, up: false })); s.turn = 0; s.ask = null; s.q = []; s.must = s.must.map(() => false);
-writeFileSync(f, JSON.stringify(room)); await up(); await p.reload(); await p.locator(".mt-hand button").first().waitFor({ timeout: 20_000 }); await p.waitForTimeout(700); await snap("局中");
+const force = E.LOOK_BOT ? CARDS.findIndex(c => c.id === E.LOOK_BOT) : -1; if (force >= 0) { s.deck = s.deck.filter((c: number) => c !== force); for (const h of s.hands) { const i = h.indexOf(force); if (i >= 0) h.splice(i, 1); } s.deck.push(...s.hands[1].splice(0)); s.hands[1] = [force]; s.turn = 1; s.must[1] = true; s.hands[0] = s.hands[0].filter((c: number) => CARDS[c].kind !== "counter"); }
+writeFileSync(f, JSON.stringify(room)); await up(); await p.reload(); await p.locator(".mt-hand button").first().waitFor({ timeout: 20_000 }); if (force >= 0) { await p.locator(".mt-traps button").first().click(); await p.screenshot({ path: `${out}/开着陷阱.png` }); await p.waitForTimeout(400); for (let i = 0; i < 80 && await p.locator(".mt-traps button").count() && !await p.locator(".mt-in > .mt-mask .mt-timer, .mt-veil").count(); i++) await p.waitForTimeout(100); await p.waitForTimeout(400); console.log("还开着的弹窗：", await p.locator(".mt-in > .mt-mask h2").allTextContents()); }
+else await p.waitForTimeout(700); await snap("局中");
 if (pick >= 0) { await p.getByTestId("mt-c" + pick).click(); await p.waitForTimeout(200); const o = p.locator(".mt-dock .mt-seg button"); if (await o.count()) await o.first().click(); await snap("选牌"); }
 await browser.close(); await down(); rmSync(data, { recursive: true, force: true }); process.exit(0);

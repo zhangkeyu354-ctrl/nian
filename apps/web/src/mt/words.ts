@@ -14,7 +14,7 @@ export function line(x: News, who: (i: number | undefined) => string): string {
     case "spin": return "大家的手牌转了一圈"; case "swap": return `${w}和${t}换了手牌`; case "halves": return `${w}和${t}平分了手牌`; case "pool": return `所有手牌混在一起重新分，每人 ${n} 张`; case "bury": return `${w}的 ${n} 张手牌塞回了牌库`; case "chair": return "陷阱留在原地，大家挪了一个座位"; case "reverse": return "换个方向轮流"; case "restart": return "这一局从头开始"; case "reshuffle": return "弃牌堆洗回牌库"; case "heapback": return "弃牌堆整叠放回牌库";
     case "banana": return "香蕉皮混进了牌库"; case "slip": return `${w}踩到香蕉皮`; case "chase": return `${w}抽到「来追我呀」`; case "goal": return `现在要 ${n} 张才算赢`; case "coin": return `${w}抛出${n ? "正面" : "反面"}`; case "skip": return `${w}这一回合跳过`; case "willskip": return `${w}下一回合要跳过`; case "jump": return `马上轮到${w}`; case "bear": return `${w}摸到了月亮熊`; case "held": return `现在不能获胜，${w}再等一轮`; case "tie": return `一样${x.s === "most" ? "多" : "少"}，再等一轮`;
     case "guess": return `${w}有 ${n} 张行动牌，${x.s === "ok" ? "猜中了" : "没猜中"}`; case "nowish": return `${w}没有这种牌`; case "nolemon": return "谁手里都没有「我的柠檬」"; case "forced": return `${by}逼${w}打出${c}`; case "aimed": return `${by}点了${w}的名`;
-    case "accuse": return `${by}翻开${c}，说抓到${w}了`; case "guilty": return `${w}认了`; case "innocent": return `这次不算`; case "spotted": return `${by}点破了${w}头上的${c}`; case "poll": return `${x.s}都答完了`; case "game": return `${c}有结果了`;
+    case "accuse": return `${by}翻开${c}，说抓到${w}了`; case "guilty": return `${w}认了`; case "innocent": return `这次不算`; case "spotted": return `${by}点破了${w}头上的${c}`; case "poll": return `「${x.s}」都答完了`; case "game": return `${c}有结果了`;
     default: return "";
   }
 }
