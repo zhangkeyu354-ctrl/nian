@@ -1,0 +1,52 @@
+# Branch-only verification workflow. Removed before merging.
+name: hall-network-proof
+on:
+  push:
+    branches: ['dot/hall-backup-line-20261229']
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npx vitest run apps/web/test/hall-network-line.test.ts apps/web/test/account-play-log.test.ts apps/web/test/account-progress.test.ts apps/web/test/personal-play-history.test.ts apps/server/test/accounts.test.ts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Verify real built hall under isolated origins
+        shell: bash
+        run: |
+          set -euo pipefail
+          PORT=3400 HOST=127.0.0.1 DBD_DATA_DIR="$RUNNER_TEMP/hall-line-proof/rooms" ASSET_CDN_BASE=off WT_DISABLE=1 node --import tsx apps/server/src/main.ts > "$RUNNER_TEMP/hall-line-server.log" 2>&1 &
+          PID=$!; trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3400/api/health?lite=1 >/dev/null && break; sleep 1; done
+          node --import tsx scripts/verify-hall-network-lines.mts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hall-network-browser-proof
+          path: output/hall-network
+          retention-days: 7
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run verify:lobby
+      - run: node --import tsx scripts/verify-accounts.mts
+      - name: Public party invitation regression
+        run: npm run verify:party-public-browsers
