@@ -162,9 +162,9 @@ export function toCorsair(s: State, back: "main" | "sail") { const e = s.ep!; e.
 /** 移动阶段结束时，站满三个船员的巢穴一起打 */
 function conquer(s: State, r: Rng) {
   const e = s.ep!; for (const l of e.lairs) {
-    if (l.won !== null || sum(l.men) < 3) continue; const a = actor(s), who = Array.from({ length: s.n }, (_, i) => (a + i) % s.n).filter(p => l.men[p]); for (const p of who) { cash(s, p, 2); advance(s, p, "lair"); }
+    if (l.won !== null || sum(l.men) < 3) continue; const a = actor(s), who = Array.from({ length: s.n }, (_, i) => (a + i) % s.n).filter(p => l.men[p]);
     const rolls = new Map(who.map(p => [p, [r(6) + 1]])), total = (p: number) => rolls.get(p)!.at(-1)! + l.men[p]; let top = who; for (;;) { const m = Math.max(...top.map(total)); top = top.filter(p => total(p) === m); const k = Math.max(...top.map(p => l.men[p])); top = top.filter(p => l.men[p] === k); if (top.length < 2) break; for (const p of top) rolls.get(p)!.push(r(6) + 1); }
-    const hero = top[0], list = who.map(p => ({ p, men: l.men[p], d: rolls.get(p)!, at: 0 })); advance(s, hero, "lair"); l.men[hero]--; l.won = s.tick; const n = e.dens.pop()!; s.board.hexes[l.h].n = n; for (const x of list) x.at = e.track.lair[x.p]; say(s, hero, { k: "conquer", h: l.h, n, list, hero });
+    const hero = top[0], list = who.map(p => ({ p, men: l.men[p], d: rolls.get(p)!, at: Math.min(TRACK.lair.length - 1, e.track.lair[p] + (p === hero ? 2 : 1)) })); l.men[hero]--; l.won = s.tick; const n = e.dens.pop()!; s.board.hexes[l.h].n = n; say(s, hero, { k: "conquer", h: l.h, n, list, hero }); for (const p of who) { cash(s, p, 2); advance(s, p, "lair"); } advance(s, hero, "lair");
   }
 }
 /** 上一步摆完了，轮到下一步；全摆完就领开局资源 */

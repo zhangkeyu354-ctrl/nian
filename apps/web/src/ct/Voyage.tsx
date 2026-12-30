@@ -19,8 +19,19 @@ export const trekPoints = (at: Shown, i: number) => at.ep ? epScore(real(at), i)
 export function Purse({ at, i, me }: { at: Shown; i: number; me: number }) {
   const t = at.ep; if (!t) return null; const n = t.boats.filter(b => b.by === i).length; return <span className="ct-loot ct-purse" data-n={1 + QUESTS[t.id].length}><span aria-label={`金币 ${t.gold[i]} 枚`} data-at={i === me ? "purse" : undefined}><Pic k="gcoin"/>{t.gold[i]}</span>{!QUESTS[t.id].length && <span aria-label={`船 ${n} 条`}><Pic k={"ship1-" + COLORS[i]}/>{n}</span>}{QUESTS[t.id].map(q => <span key={q} aria-label={`${QUEST[q]} ${TRACK[q][t.track[q][i]] + (t.lead[q] === i ? 1 : 0)} 分${t.lead[q] === i ? `，${LEAD[q]}` : ""}`} data-top={t.lead[q] === i || undefined}><Pic k={"lead-" + q}/>{TRACK[q][t.track[q][i]] + (t.lead[q] === i ? 1 : 0)}</span>)}</span>;
 }
+/** 点一块地时说它是什么、有什么用；普通的地返回空 */
+export function plot(at: Shown, h: number): string | null {
+  const t = at.ep, x = at.board.hexes[h]; if (!t) return null;
+  if (t.corsair?.h === h) return "海盗船在这里。别人的船从旁边经过，要给它的主人 1 枚金币";
+  if (x.t === "S") return "船沿着六角格的边走"; if (x.t === "X") return "船头或船尾碰到它就会翻开";
+  if (x.t === "C") return "把鱼和香料运到船锚旁边交货，任务往前走";
+  if (x.t === "I") { const q = t.shoals.find(q => q.h === h); return `找鱼时掷出 ${q?.n} 就来一网鱼，空船停过来就能收${q?.fish ? "。现在有一网" : ""}`; }
+  if (x.t === "N") { const f = t.farms.find(f => f.h === h); return f ? `派 1 名船员住下，换 1 袋香料，还能学会「${SKILL[f.skill].name}」：${SKILL[f.skill].text}。还剩 ${f.sacks} 袋` : null; }
+  if (x.t === "G") { const l = t.lairs.find(l => l.h === h); return l && l.won === null ? `海盗巢穴，上面有 ${l.men.reduce((a, b) => a + b, 0)} 名船员。站满 3 名，这回合结束时就打下来` : `掷出 ${x.n}：旁边每座村庄、港湾村得 2 枚金币`; }
+  return null;
+}
 /** 一条任务轨：每格几分，谁走到了哪 */
-export function Rail({ q, at, hot }: { q: Quest; at: Shown; hot?: number }) { const t = at.ep!; return <div className="ct-rail" data-q={q}><h3><Pic k={"lead-" + q}/>{QUEST[q]}<small>{t.lead[q] === null ? `走得最远的人是${LEAD[q]}，多 1 分` : `${LEAD[q]}多 1 分`}</small></h3><ol>{TRACK[q].map((n, k) => { const ps = t.track[q].flatMap((x, p) => x === k ? [p] : []); return <li key={k} data-hot={hot !== undefined && t.track[q][hot] === k || undefined}><b>{n}</b><span data-n={ps.length}>{ps.map(p => <i key={p} style={tint(p)} data-light={p === 3 || undefined} data-lead={t.lead[q] === p || undefined} data-me={p === hot || undefined}><Pic k={"peg-" + COLORS[p]}/></i>)}</span></li>; })}</ol></div>; }
+export function Rail({ q, at, hot }: { q: Quest; at: Shown; hot?: number }) { const t = at.ep!; return <div className="ct-rail" data-q={q}><h3><Pic k={"lead-" + q}/>{QUEST[q]}<small>{t.lead[q] === null ? `领先的人多 1 分` : `${LEAD[q]}多 1 分`}</small></h3><ol>{TRACK[q].map((n, k) => { const ps = t.track[q].flatMap((x, p) => x === k ? [p] : []); return <li key={k} data-hot={hot !== undefined && t.track[q][hot] === k || undefined}><b>{n}</b><span data-n={ps.length}>{ps.map(p => <i key={p} style={tint(p)} data-light={p === 3 || undefined} data-lead={t.lead[q] === p || undefined} data-me={p === hot || undefined}><Pic k={"peg-" + COLORS[p]}/></i>)}</span></li>; })}</ol></div>; }
 export function Quests({ at, close }: { at: Shown; close: () => void }) { const t = at.ep!; return <Sheet title="任务" close={close}>{QUESTS[t.id].length ? QUESTS[t.id].map(q => <Rail key={q} q={q} at={at}/>) : <p className="ct-hint">这个剧本没有任务，比谁先把村庄盖满新大陆：村庄 1 分，港湾村 2 分，到 8 分就赢。</p>}{t.farms.length > 0 && <><h3 className="ct-cap">香料村落的本领</h3><div className="ct-deals">{(["swift", "guard", "gold"] as Skill[]).map(k => { const n = t.farms.filter(f => f.skill === k).length; return n ? <span key={k} className="ct-skill"><Pic k={"skill-" + k}/><span>{SKILL[k].name}<small>{SKILL[k].text}。放一名船员在那里就能用</small></span></span> : null; })}</div></>}</Sheet>; }
 
 type Mode = { k: "harbor" } | { k: "launch" } | { k: "hire"; what: "settler" | "crew" } | { k: "gold" } | { k: "quests" } | { k: "found" } | { k: "shift"; v: number } | { k: "crew"; h: number } | null;
@@ -84,7 +95,7 @@ export function useVoyage({ v, me, at, mine, main, res, names, go, Btn, busy, on
 }
 /** 大事摆到正中：打下巢穴、交货、村落的本领、最强标记 */
 export function VoyageShow({ q, who, at }: { q: News; who: (i: number) => string; at: Shown }) {
-  if (q.k === "conquer") return <div className="ct-fight ct-storm" data-far style={{ "--c": TINT[q.hero] } as CSSProperties}><ul>{q.list.map(x => <li key={x.p} style={tint(x.p)} data-light={x.p === 3 || undefined} data-hero={x.p === q.hero || undefined}><b>{who(x.p)}</b><span>{x.men} 名船员</span><span className="ct-dice">{x.d.map((d, i) => <i key={i} className="ct-pip" data-d={d}>{Array.from({ length: d }, (_, j) => <u key={j}/>)}</i>)}</span><em>{x.men + x.d.at(-1)!}</em></li>)}</ul><p>{`巢穴打下来了，参加的人各走 1 格、得 2 枚金币，${who(q.hero)}立了头功，再走 1 格`}</p></div>;
+  if (q.k === "conquer") return <div className="ct-fight ct-storm" data-far style={{ "--c": TINT[q.hero] } as CSSProperties}><ul>{q.list.map(x => <li key={x.p} style={tint(x.p)} data-light={x.p === 3 || undefined} data-hero={x.p === q.hero || undefined}><b>{who(x.p)}</b><span>{x.men} 名船员</span><span className="ct-dice">{x.d.map((d, i) => <i key={i} className="ct-pip" data-d={d}>{Array.from({ length: d }, (_, j) => <u key={j}/>)}</i>)}</span><em>{x.men + x.d.at(-1)!}</em></li>)}</ul><p>{`每人走 1 格、得 2 枚金币，${who(q.hero)}立了头功，多走 1 格`}</p></div>;
   if (q.k === "council") return <div className="ct-raise ct-deliver" key={q.id}><Rail q={q.what} at={at} hot={q.by}/></div>;
   if (q.k === "land2" && q.skill) return <div className="ct-raise ct-learn" style={tint(q.by)}><Pic k={"skill-" + q.skill}/><span><b>{SKILL[q.skill].name}</b><small>{SKILL[q.skill].text}</small>{q.sack && <em>换到 1 袋香料</em>}</span></div>;
   if (q.k === "lead") return <div className="ct-raise ct-learn" style={tint(q.by)}><Pic k={"lead-" + q.q}/><span><b>{LEAD[q.q]}</b><small>{who(q.by)}走得最远</small><em>+1 分</em></span></div>;
