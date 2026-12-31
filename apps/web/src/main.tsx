@@ -89,6 +89,7 @@ const Cubirds = lazy(() => import("./fn/Cubirds.tsx").then(m => ({ default: m.Cu
 const Mascarade = lazy(() => import("./mq/Mascarade.tsx").then(m => ({ default: m.Mascarade })));
 const Mz = lazy(() => import("./mz/Mz.tsx").then(m => ({ default: m.Mz })));
 const HalliGalli = lazy(() => import("./hg/HalliGalli.tsx").then(m => ({ default: m.HalliGalli })));
+const SkyTeam = lazy(() => import("./sky/SkyTeam.tsx").then(m => ({ default: m.SkyTeam })));
 const EternalDecks = lazy(() => import("./ed/EternalDecks.tsx").then(m => ({ default: m.EternalDecks })));
 const Mindbug = lazy(() => import("./mb/Mindbug.tsx").then(m => ({ default: m.Mindbug })));
 const Catan = lazy(() => import("./ct/Catan.tsx").then(m => ({ default: m.Catan })));
@@ -176,6 +177,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "mz": return <Mz {...credentials} />;
     case "hg": return <HalliGalli {...credentials} />;
     case "ds": return <iframe title="深海任务" key={credentials.code} src="/deep-sea.html?party=1" style={{width:"100%",height:"100%",display:"block",border:0}} onLoad={e=>e.currentTarget.contentWindow?.postMessage({ds:credentials},location.origin)} />;
+    case "sky": return <SkyTeam {...credentials} />;
     case "ed": return <EternalDecks {...credentials} />;
     case "mb": return <Mindbug {...credentials} />;
     case "ct": return <Catan {...credentials} />;
@@ -327,6 +329,8 @@ function mountSite(){if (!resumeIfDropped()) { watchRoom(); createRoot(document.
       <Suspense fallback={null}><Collect /></Suspense>
     ) : q.get("game") === "fn" ? (
       <Suspense fallback={null}><Cubirds /></Suspense>
+    ) : q.get("game") === "sky" ? (
+      <Suspense fallback={null}><SkyTeam /></Suspense>
     ) : q.get("game") === "ed" ? (
       <Suspense fallback={null}><EternalDecks /></Suspense>
     ) : q.get("game") === "mb" ? (
