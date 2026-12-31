@@ -1,3 +1,4 @@
+import type { Stage } from "../../../../packages/eternal-decks/src/engine.ts";
 import { FIELDS, INFO, recipeName, taskName, COLNAME, type AnyRecipe, type Card, type Ev, type FieldId, type Seatcol, type TaskKind } from "../../../../packages/eternal-decks/src/engine.ts";
 import { cardName } from "./art.tsx";
 import type { Cue } from "./sfx.ts";
@@ -22,3 +23,19 @@ export function say(e: Ev, name: Name): string {
   }
 }
 export const SOUND: Record<string, Cue> = { play: "play", river: "river", draw: "draw", wake: "wake", field: "field", clear: "clear", close: "close", camp: "play", puzzle: "puzzle", hurt: "hurt", hp: "heart", key: "key", star: "star", jewel: "jewel", craft: "craft", ability: "able", swap: "flip", give: "give", drain: "drain", take: "give", prize: "give", heart: "heart", reveal: "flip", tasks: "flip", discs: "star", task: "task", newtask: "flip", mill: "off", kappa: "off", wreck: "breaks", steal: "breaks", attack: "quake", gkplay: "bone", gkmiss: "bone", gkcard: "bone", shuffle: "shuffle", medusa: "give", kraken: "river", brew: "craft", board: "task", keybonus: "key", keyrare: "river", dragon: "dragon", disc: "tick", cat: "wake", catgem: "star", keep: "give", golemgem: "jewel", lend: "give", first: "press" };
+
+/** 每种场地「哪一行都一样」那条怎么算 */
+export const neighbor = (f: string) => f === "LABYRINTH" ? "相邻的牌不能同色。这一圈要放双数张时，正中间两张数字相同，其他相邻的牌不能同数字" : f === "CASTLE" || f === "LOST" ? "这一行本来就要同一种颜色，所以同色能相邻，同数字不行" : f === "FOG" ? "这一行本来就要同一个数字，所以同数字能相邻，同色不行" : "相邻的牌不能同色，也不能同数字";
+/** 每一章的目标怎么完成。桌上点目标条、菜单里的七章都用这份 */
+export const STAGE_HOW: Record<Stage, [string, string][]> = {
+  P: [["怎么过关", "三行都放满三圈，叫醒九个族"], ["宝石", "这一章不用手牌做宝石。叫醒魔像以后，把它身上的宝石送给一个醒着的族"], ["送牌", "不花爱心，也没有能力牌"]],
+  A: [["怎么过关", "一起拿到 4 颗星星"], ["能力牌那颗", "全队一共打出三张自然族的能力牌，得一颗星星"]],
+  B: [["怎么过关", "上面一行住着四个幽灵。每叫醒一个，它就搬到镇上，得一把钥匙"], ["镇上", "镇上只站一位，后来的会把前一位换到大家的复苏区"], ["节日", "翻开节日时，每回合可以出一张或两张牌"]],
+  C: [["怎么解谜", "每层有两张图案，在三行场地里拼出其中一张，就拿一把钥匙，换下一层。四层都解开就过关"], ["怎么对图案", "图案从上到下就是场地的三行，从左到右就是相邻的几列。可以在任何一列开始，不能转，也不能翻"], ["空格子", "图案里空着的地方不限，有牌没牌、什么颜色都行"], ["什么牌算数", "只看颜色，不看数字。双色牌哪种颜色都算，稀有牌、营地牌和换上场的牛头人能力牌当任何颜色。没盖住的骷髅不算"], ["要当场拼成", "放下最后一张时图案正好成了才算。放满一行会清空，留意别把拼到一半的冲掉"]],
+  D: [["怎么打伤害", "用同色的数字牌盖住骷髅，牌上是几就扣几点体力。稀有牌和营地牌也能盖，但不扣体力"], ["怎么拿钥匙", "四把钥匙分别在体力 15、10、5、0。打到线上就拿一把，多打的不算，体力回到 20，再打下一把"], ["守门人行动", "它隔几回合翻一张牌。翻到骷髅，就从上往下找第一行能放的放进去，都放不了就弃掉。翻到能力牌，会洗大家的手牌，或者替你们做一颗宝石"], ["牌翻完了", "它的牌堆空了以后，再轮到它行动，大家就输"]],
+  E: [["怎么拿钥匙", "每种颜色完成两个任务，得一把钥匙。四把拿齐就过关"], ["谁来完成", "自己的任务自己做。点自己的牌库能看任务写了什么"], ["别人的任务", "平时看不见，拿到第二颗星星会亮出来"]],
+  F: [["四件事，每件一把钥匙", "谁先谁后都行，四把拿齐就过关"], ["三种宝石", "从手里做出任意三张、三张同数字、1、5、9 这三种宝石"], ["个人复苏", "叫醒一族时可以放到自己的个人复苏区，诅咒只管你一个人。四种颜色都放上就成了，缺一种颜色时，可以从河里换一枚圆片补上"], ["五张 5 或 7", "河里正好是五张 5 或 7，稀有牌也算"], ["星星", "拿到 4 颗星星。这一章做 1、5、9 不给星星，河里两张绿 3 加三张 8 能换一颗"], ["龙", "下面一行走完四圈，龙就醒来。以后河边没有奖励牌也不会输"]],
+};
+export const PLUS_HOW: Partial<Record<Stage, string>> = { B: "守门人也会行动，隔几回合往场上放一张骷髅。它的牌堆空了再轮到它，大家就输。节日里必须一次出两张", C: "两张图案要同时在场上，左边那张在左、右边那张在右。稀有牌、营地牌和能力牌不能当颜色", D: "拿钥匙的线是 10、5、0、0，每把都要由写着的那种颜色的人来打。最后一把要正好打到 0。拿到钥匙以后，多打的点数要从自己牌库弃牌，守门人还会反击一次", E: "任务要由你的上一位替你完成。四把钥匙拿齐以后，第 4 颗星星要最后拿" };
+/** 故事模式里每章多出来的要求 */
+export const TALE_HOW = (st: Stage) => st === "B" ? "叫醒三个幽灵，再放满上面一行，猫带着最后一把钥匙回来。还要做完六种宝石，送给六个族" : st === "E" ? "没有起始任务。除了四把钥匙，还要让九个族都戴上宝石" : "除了上面这些，还要做完六种宝石，送给六个族";

@@ -61,7 +61,7 @@ export const FIELDS = {
   RIVERSIDE: { name: "河畔", rule: "只能放单数", hard: 3 }, VALLEY: { name: "山谷", rule: "只能放双数", hard: 4 }, DESERT: { name: "沙漠", rule: "相邻数字必须连着，比如 4 旁边只能是 3 或 5", hard: 5 },
   SWAMP: { name: "沼泽", rule: "颜色按红、蓝、绿、黄循环，只能放 1 到 5", hard: 5 },
   CASTLE: { name: "城堡", rule: "整行同一种颜色，数字越放越大", hard: 4 }, LOST: { name: "迷途森林", rule: "整行同一种颜色，相邻数字至少差 3", hard: 4 }, FOG: { name: "迷雾", rule: "整行同一个数字，相邻颜色不同", hard: 4 },
-  FESTIVAL: { name: "节日", rule: "没有额外规则；翻开期间，全桌每回合可以出一张或两张牌", hard: 1 }, LABYRINTH: { name: "迷宫", rule: "左右数字对称：第一张和最后一张相同，往里依次类推", hard: 4 },
+  FESTIVAL: { name: "节日", rule: "没有额外规则；翻开期间，全桌每回合可以出一张或两张牌", hard: 1 }, LABYRINTH: { name: "迷宫", rule: "左右数字对称：第一张和最后一张相同，往里依次类推，颜色不用对称", hard: 4 },
 } as const;
 export type FieldId = keyof typeof FIELDS;
 export const TEN: FieldId[] = ["CAMP", "MOUNTAIN", "CAVE", "FOREST", "LAKE", "GRASSLAND", "RIVERSIDE", "VALLEY", "DESERT", "SWAMP"];
