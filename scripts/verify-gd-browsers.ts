@@ -1,0 +1,80 @@
+// 掼蛋浏览器验收：先 npm run build 再运行。全部用点击玩。
+//   normal：两个人（手机竖屏，其中一台 360×640）加两个电脑，打两副（有进贡），中途刷新、横着玩一次，再来一局。
+//   wide：一个人和电脑打一副，GD_SIZE 定尺寸，GD_MODE 定玩法（up、turn、six）。
+//   party：派对房选游戏、打完一局、回派对结算。
+// GD_ONLY、GD_OUT、GD_PORT、GD_SIZE、GD_SECONDS、PW_CHROME 可改。
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium, type Page } from "playwright";
+import type { GdSnapshot } from "../packages/guandan/src/protocol.ts";
+
+const only = process.env.GD_ONLY, PORT = Number(process.env.GD_PORT ?? 7100 + Math.floor(Math.random() * 800)), base = `http://127.0.0.1:${PORT}`, out = process.env.GD_OUT ?? join(tmpdir(), "gd-screens"), SECONDS = Number(process.env.GD_SECONDS ?? 150); mkdirSync(out, { recursive: true });
+const data = mkdtempSync(join(tmpdir(), "gd-verify-")), env: Record<string, string> = { ...(process.env as Record<string, string>), PORT: String(PORT), HOST: "127.0.0.1", WT_DISABLE: "1", GD_PACE: process.env.GD_PACE ?? "0.06" };
+for (const k of ["GD", "DBD", "PARTY"]) env[k + "_DATA_DIR"] = join(data, k.toLowerCase());
+const log = openSync(join(data, "server.log"), "w"), server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], { env, stdio: ["ignore", log, log] }); process.on("exit", () => server.kill("SIGKILL"));
+for (let i = 0; i < 150; i++) { try { if ((await fetch(base + "/api/health")).ok) break; } catch { /* 还没起来 */ } await new Promise(r => setTimeout(r, 200)); }
+const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {}), rng = (n: number) => Math.floor(Math.random() * n), errors = new Set<string>(), layout = new Set<string>(), latest = new Map<Page, GdSnapshot>(), taken = new Set<string>(), seen = new Set<string>(), results: string[] = [];
+const open = async (who: string, width = 390, height = 844, name = "") => {
+  const p = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: width < 1000 ? 2 : 1, isMobile: width < 1000, hasTouch: true })).newPage(); await p.addInitScript("globalThis.__name = f => f"); if (name) await p.addInitScript(n => { try { localStorage.setItem("zl:nickname", n); } catch { /* */ } }, name); p.setDefaultTimeout(20_000);
+  p.on("websocket", ws => ws.on("framereceived", f => { const t = String(f.payload), i = t.indexOf("["); if (!/^4[23]/.test(t) || i < 0) return; try { const a = JSON.parse(t.slice(i)), s = a[0] === "gd:update" ? a[1] : a[0]?.snapshot; if (s?.settings) latest.set(p, s); } catch { /* 别的消息 */ } }));
+  p.on("pageerror", e => errors.add(`${who} 页面报错：${e.stack ?? e.message}`)); p.on("console", m => { if (m.type() === "error" && !/status of 404|ERR_TUNNEL/.test(m.text())) errors.add(`${who} 控制台：${m.text()}`); });
+  p.on("response", r => { if (r.status() >= 400 && !/pwa-lantern-192/.test(r.url())) errors.add(`${who} HTTP ${r.status()}：${r.url()}`); }); return p;
+};
+const shot = async (p: Page, name: string) => { if (taken.has(name)) return; taken.add(name); await p.screenshot({ path: `${out}/${name}.png`, timeout: 8000 }).catch(() => {}); };
+/** 能点的东西和字：不出屏、不太小、没被别的盖住、字没伸出自己的框；每张手牌都留得出点按的地方 */
+const check = async (p: Page, where: string) => { for (const x of await p.evaluate(() => {
+  const moving = (e: Element | null): boolean => !!e && (e.getAnimations().some(a => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity) || moving(e.parentElement)), tilt = !!document.querySelector(".gd-turn[data-tilt]");
+  const bad: string[] = [], W = innerWidth, H = innerHeight, root = document.querySelector(".gd")!; if (!root) return ["没有画面"]; if (document.documentElement.scrollWidth > W + 1) bad.push("能横着滑");
+  const top = [...root.querySelectorAll(".gd-mask:not([hidden]), .gd-score")].at(-1), scope = top ?? root;
+  for (const e of scope.querySelectorAll<HTMLElement>("button, .gd-tag, .gd-hint, h2, .gd-lv b, .gd-order b, .gd-left")) {
+    const r = e.getBoundingClientRect(); if (!r.width || !e.checkVisibility() || moving(e)) continue; const name = `${e.className || e.tagName} ${(e.getAttribute("aria-label") ?? e.textContent ?? "").slice(0, 14)}`, roll = e.closest(".gd-body, .gd-front, .gd-paper") as HTMLElement | null, rolls = !!roll && roll.scrollHeight > roll.clientHeight + 1;
+    if (!rolls && (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > H + 1)) bad.push(`出屏 ${name} ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
+    if (e.tagName === "BUTTON" && !rolls && !(e as HTMLButtonElement).disabled) { const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (hit && !e.contains(hit) && !hit.contains(e) && !hit.closest(".gd-bub, .gd-tip, .gd-memo")) bad.push(`被盖住 ${name} ← ${hit.className || hit.tagName}`); if (Math.min(r.width, r.height) < 36) bad.push(`太小 ${name} ${Math.round(r.width)}×${Math.round(r.height)}`); }
+    if (e.tagName === "BUTTON" && !tilt && e.scrollWidth > e.clientWidth + 2) bad.push(`字伸出 ${name}`);
+  }
+  if (!top && !root.querySelector(".gd-memo, .gd-tip")) { const cards = [...root.querySelectorAll<HTMLElement>("[data-hand]")]; if (!cards.some(moving)) for (const e of cards) { const r = e.getBoundingClientRect(), pts = tilt ? [[r.right - 5, r.top + 10], [r.right - 5, r.top + 20]] : [[r.left + 10, r.top + 5], [r.left + 20, r.top + 5]]; if (!pts.some(([x, y]) => document.elementFromPoint(x, y)?.closest("[data-hand]") === e)) bad.push(`手牌点不到 ${e.dataset.hand} ← ${document.elementFromPoint(pts[0][0], pts[0][1])?.className}`); } }
+  return bad; })) if (!layout.has(`${where}：${x}`)) { layout.add(`${where}：${x}`); if (layout.size < 30) await shot(p, `问题-${layout.size}`); } };
+const click = (p: Page, q: string) => p.locator(q).first().click({ timeout: 900 }).then(() => true, () => false), count = (p: Page, q: string) => p.locator(q).count();
+const tapCard = async (p: Page, id: string) => { const at = await p.evaluate(i => { const e = document.querySelector(`[data-hand="${i}"]`), t = !!document.querySelector(".gd-turn[data-tilt]"); if (!e) return null; const r = e.getBoundingClientRect(); return t ? [r.right - 5, r.top + 12] : [r.left + 12, r.top + 5]; }, id); if (at) await p.mouse.click(at[0], at[1]); };
+/** 看这块屏现在该做什么，像人一样点一步 */
+const done = new Map<Page, string>();
+async function step(p: Page, tag: string) {
+  const s = latest.get(p), v = s?.view; if (!v || v.phase === "over") return; const me = s.players.findIndex(x => x.id === s.mySeat), key = v.hand + ":" + v.step + v.phase; if (!v.waits.includes(me) || done.get(p) === key && rng(6)) return;
+  if (v.phase === "score") { await p.getByTestId("gd-result").waitFor({ timeout: 9000 }).catch(() => errors.add(tag + " 没出一副的结果")); await p.waitForTimeout(1500); await shot(p, tag + "一副结果"); await check(p, tag + "一副结果"); if (await click(p, "[data-testid=gd-next]")) { done.set(p, key); seen.add("下一副"); } return; }
+  if (v.phase === "gift") { await p.waitForTimeout(500); const id = await p.locator("[data-hand]:not([data-no])").last().getAttribute("data-hand").catch(() => null); if (!id) return; await tapCard(p, id); await p.waitForTimeout(200); await shot(p, tag + "还牌"); await check(p, tag + "还牌"); if (await click(p, "[data-testid=gd-give]")) { done.set(p, key); seen.add("还牌"); } return; }
+  if (await count(p, "[data-testid=gd-take]")) { seen.add("接回托管"); await click(p, "[data-testid=gd-take]"); return; } if (!await count(p, "[data-testid=gd-hint]")) { if (await click(p, "[data-testid=gd-pass]")) seen.add("要不起"); return; }
+  if (v.last && !rng(4)) { if (await click(p, "[data-testid=gd-pass]")) { done.set(p, key); seen.add("不要"); } return; }
+  if (!v.last && !rng(3)) { const id = await p.locator("[data-hand]").last().getAttribute("data-hand"); await tapCard(p, id!); seen.add("点牌"); } else { await click(p, "[data-testid=gd-hint]"); if (!rng(3)) await click(p, "[data-testid=gd-hint]"); seen.add("提示"); }
+  await p.waitForTimeout(200); await shot(p, tag + "选好牌"); if (!rng(4)) await check(p, tag + "选好牌"); if (await click(p, "[data-testid=gd-play]:not(:disabled)")) { done.set(p, key); seen.add("出牌"); await p.waitForTimeout(60); if (await count(p, ".gd-ways button")) { await shot(p, tag + "当什么出"); await check(p, tag + "当什么出"); await click(p, ".gd-ways button"); seen.add("选当什么"); } }
+}
+async function play(list: [Page, string][], where: string, extra?: (hand: number, n: number) => Promise<void>) {
+  const t0 = Date.now(); let still = Date.now(), last = "", n = 0;
+  while (true) { if (Date.now() - t0 > SECONDS * 1000) { errors.add(`${where} ${SECONDS} 秒没打完`); return false; } await Promise.all(list.map(([p, tag]) => step(p, tag))); const v = latest.get(list[0][0])?.view; if (!v || v.phase === "over") return true; await extra?.(v.hand, n); if (n++ % 30 === 9) for (const [p, tag] of list) { await check(p, where); await shot(p, `${tag}第${v.hand}副`); }
+    const key = `${v.seq}:${v.step}:${v.phase}:${v.ready.length}`; if (key !== last) { last = key; still = Date.now(); } if (Date.now() - still > 40_000) { errors.add(`${where} 卡住：${v.phase} 轮到 ${v.turn}`); for (const [p, tag] of list) await shot(p, `${tag}卡住`); return false; } await list[0][0].waitForTimeout(50); }
+}
+const ended = async (a: Page, tag: string) => { await a.getByTestId("gd-result").waitFor({ timeout: 15_000 }).catch(() => errors.add(tag + " 没出结算")); await a.waitForTimeout(1600); await shot(a, tag + "结束"); await check(a, tag + "结束"); };
+const cards = (p: Page) => p.locator("[data-hand]").first().waitFor();
+async function normal() {
+  const a = await open("房主"), b = await open("朋友", 360, 640); await a.goto(base + "/?game=gd"); await a.locator(".gd-poster").waitFor(); await a.waitForTimeout(400); await shot(a, "入口"); await check(a, "入口"); await a.getByLabel("昵称").fill("阿满"); await a.getByRole("button", { name: "开一桌" }).click(); const code = (await a.getByTestId("gd-code").textContent())!;
+  await b.goto(`${base}/?game=gd`); await b.locator(".gd-poster").waitFor(); await b.waitForTimeout(400); await check(b, "入口小屏"); await b.getByLabel("昵称").fill("小葵"); await b.getByLabel("朋友的房号").fill(code); await b.getByRole("button", { name: "进朋友的桌" }).click(); await a.getByText("小葵").first().waitFor(); await a.getByRole("button", { name: "8 副" }).waitFor(); await a.waitForTimeout(300); await shot(a, "候场-房主"); await shot(b, "候场-朋友"); await check(a, "候场"); await check(b, "候场小屏");
+  await a.getByRole("button", { name: "4 副" }).click(); await a.getByRole("button", { name: "A", exact: true }).click(); await a.waitForTimeout(200); await a.getByTestId("gd-start").click(); for (const p of [a, b]) { await cards(p); const tip = p.getByRole("button", { name: /就竖着|先不用|知道了/ }).first(); await p.waitForTimeout(2900); await shot(p, "推荐横着玩-" + (p === a ? "主" : "友")); await tip.click({ timeout: 1500 }).catch(() => errors.add("推荐横着玩的提示关不掉")); }
+  let turned = 0; const ok = await play([[a, "主-"], [b, "友-"]], "四人局", async (_, n) => { if (n === 6) { await b.reload(); await cards(b); } if (n === 14 && !turned++) { await b.getByTestId("gd-tilt").click(); await b.waitForTimeout(500); await shot(b, "友-横着玩"); await check(b, "横着玩"); } if (n === 60) { await b.getByTestId("gd-tilt").click({ timeout: 900 }).catch(() => {}); } });
+  if (ok) { await ended(a, "主-"); await ended(b, "友-"); await a.getByTestId("gd-again").click(); await a.waitForTimeout(1200); if (latest.get(a)?.view?.phase === "over") errors.add("再来一局没开起来"); } results.push(`四人局${ok ? "打完" : "没打完"}（${latest.get(a)?.view?.hand} 副）`); await a.context().close(); await b.context().close();
+}
+async function wide() {
+  const [w, h] = (process.env.GD_SIZE ?? "844x390").split("x").map(Number), mode = process.env.GD_MODE ?? "up", a = await open("屏", w, h, "阿满"), t = `${w}-${mode}-`; await a.goto(base + "/?game=gd"); await a.locator(".gd-poster").waitFor(); await a.waitForTimeout(400); await shot(a, t + "入口"); await check(a, t + "入口"); await a.getByRole("button", { name: "开一桌" }).click(); await a.getByTestId("gd-mode-" + mode).click(); await a.waitForTimeout(200); await a.getByRole("button", { name: /^1 副/ }).click(); await a.getByTestId("gd-shuffle").click(); await a.waitForTimeout(300); await shot(a, t + "候场"); await check(a, t + "候场"); await a.getByTestId("gd-start").click(); await cards(a); await a.waitForTimeout(1500);
+  await a.getByLabel("菜单").first().click(); await a.waitForTimeout(300); await shot(a, t + "菜单"); await check(a, t + "菜单"); await a.getByRole("button", { name: "怎么玩" }).click(); for (const tab of ["先看这个", "牌型", "升级进贡", "其他玩法"]) { await a.locator(".gd-seg button", { hasText: tab }).click(); await a.waitForTimeout(150); const bad = await a.evaluate(() => { const b = [...document.querySelectorAll(".gd-body")].at(-1)!; b.scrollTop = 1e6; const r = b.querySelector(".gd-rules")!.lastElementChild!.getBoundingClientRect(); b.scrollTop = 0; return r.bottom > innerHeight + 1; }); if (bad) layout.add(t + "规则滚不到底 " + tab); } for (let i = 0; i < 3 && await count(a, ".gd-mask:not([hidden])"); i++) { await a.keyboard.press("Escape"); await a.waitForTimeout(200); }
+  await a.getByTestId("gd-score").click(); await a.waitForTimeout(250); await shot(a, t + "记牌器"); await a.getByTestId("gd-score").click(); await a.getByTestId("gd-sort").click(); await a.waitForTimeout(500); await shot(a, t + "理牌"); await check(a, t + "理牌"); await a.getByLabel("说句话").click(); await a.waitForTimeout(300); await check(a, t + "说话"); await click(a, ".gd-says button");
+  const ok = await play([[a, t]], `${t}人机局`); if (ok) await ended(a, t); results.push(`${t}人机局${ok ? "打完" : "没打完"}`); await a.context().close();
+}
+async function party() {
+  const a = await open("派对房主", 390, 844, "阿满"), b = await open("派对玩家", 844, 390, "小葵"); await a.goto(base + "/?party=new"); await a.locator(".party-lobby").waitFor({ timeout: 20_000 }); await b.goto(base + "/?party=" + new URL(a.url()).searchParams.get("party")); await b.locator(".party-lobby").waitFor(); await a.waitForTimeout(600); await a.locator('.party-games button[data-game="gd"]').click(); await a.waitForTimeout(400); await shot(a, "派对-选游戏"); await a.locator(".party-detail .party-start-button").click();
+  for (const p of [a, b]) await p.getByRole("button", { name: "我看懂了" }).click({ timeout: 6000 }).catch(() => {}); for (const p of [a, b]) await p.locator(".gd-ring").waitFor({ timeout: 20_000 }); await a.waitForTimeout(400); await shot(a, "派对-候场-房主"); await shot(b, "派对-候场-玩家"); await check(a, "派对候场"); await check(b, "派对候场横屏"); await a.getByRole("button", { name: /^1 副/ }).click(); await a.waitForTimeout(200); await a.getByTestId("gd-start").click(); for (const p of [a, b]) await cards(p); await a.waitForTimeout(2900); await a.getByRole("button", { name: /就竖着|先不用|知道了/ }).first().click({ timeout: 1500 }).catch(() => {}); await shot(a, "派对-开局-房主"); await shot(b, "派对-开局-玩家");
+  const ok = await play([[a, "派主-"], [b, "派友-"]], "派对局"); if (ok) { await a.waitForTimeout(700); await shot(a, "派对-牌桌结算"); for (const p of [a, b]) await p.locator(".party-result").waitFor({ timeout: 25_000 }).catch(() => errors.add("没回派对结算")); await a.waitForTimeout(500); await shot(a, "派对-结算"); } results.push(`派对局${ok ? "打完" : "没打完"}`); await a.context().close(); await b.context().close();
+}
+for (const [k, f] of Object.entries({ normal, wide, party })) if (!only || only === k) await f().catch(async e => { for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await shot(p, `${k}-中断-${i}`); errors.add(`${k} 中断：${e.stack ?? e}`); });
+console.log(results.join("，")); console.log("用到：" + [...seen].join("、")); console.log(`版式 ${layout.size} 条\n` + [...layout].slice(0, 45).join("\n")); console.log(`报错 ${errors.size} 条\n` + [...errors].slice(0, 12).join("\n"));
+const text = readFileSync(join(data, "server.log"), "utf8"); if (/Error|错误/.test(text)) console.log("服务器：" + text.split("\n").filter(l => /Error|错误/.test(l)).slice(0, 5).join("\n"));
+await browser.close(); server.kill("SIGKILL"); rmSync(data, { recursive: true, force: true }); process.exit(errors.size || layout.size ? 1 : 0);
