@@ -137,3 +137,5 @@
 /* 飞行演出 */
 .sky-flyer, .sky-ring { position: absolute; z-index: 20; pointer-events: none; max-width: none; } .sky-ring { border: 3px solid; border-radius: 12px; }
 .sky .sky-jet.sky-bye { animation: sky-bye 1.4s cubic-bezier(.5, 0, .8, .6) both; } @keyframes sky-bye { 30% { transform: translate(6%, -6%) rotate(-10deg); } to { transform: translate(260%, -190%) rotate(-24deg) scale(1.5); opacity: 0; } }
+/* 电脑上机票靠左，把停好的飞机让出来 */
+@media (min-width: 900px) and (min-aspect-ratio: 11/10) { .sky-final .sky-pass { align-self: flex-start; margin-left: 5vw; margin-bottom: auto; } .sky-final[data-win] .sky-final-pic img { object-position: 50% 88%; animation-name: sky-arrive-w; } .sky-final .sky-emotes { align-self: flex-start; margin-left: 5vw; } } @keyframes sky-arrive-w { from { transform: scale(1.42) translate(3%, 0); } to { transform: scale(1.22) translate(8%, -3%); } }
