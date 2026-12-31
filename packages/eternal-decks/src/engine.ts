@@ -7,7 +7,7 @@ export type StarSrc = "j1" | "j2" | "nine" | "r159" | "lap4" | "abil" | "river" 
 export interface Cell { card: Card | null; camp?: true; face?: true; lr?: [Col, Col]; under: Card[] }
 export interface Row { cells: Cell[]; sleep: Eid[]; fields: FieldId[]; /** 第几圈，从 1 数 */ lap: number; closed: boolean; /** 营地奖励牌放在第几格，后面只看通用规则 */ camp: number }
 export interface Awake { e: Eid; jewel?: AnyRecipe | "golem" | "store" | "cat"; /** 个人复苏区：哪种颜色的板，归哪一席 */ own?: Seatcol; seat?: number }
-export interface Task { id: number; k: TaskKind; done?: true }
+export interface Task { id: number; k: TaskKind; done?: true; /** 别人的任务，还看不见 */ hidden?: true }
 export interface Seat { col: Seatcol; /** 两人局的第二种颜色 */ col2?: Seatcol; hand: Card[]; deck: Card[]; size: number; perk?: Perk; tasks: Task[]; drew: number; /** 沟通圆片放在哪 */ marks: (string | null)[]; /** 单人：还剩几枚圆片能抽牌 */ discs: number }
 export type Ask =
   | { k: "revive"; seat: number; row: number } | { k: "camp"; seat: number } | { k: "star"; seat: number; to: "hand" | "dragon" } | { k: "take"; seat: number } | { k: "kappa"; seat: number }
@@ -562,3 +562,10 @@ export function silently<T>(f: () => T): T { const old = quiet; quiet = true; tr
 /** 现在在等谁 */
 export const waiting = (s: State): number[] => s.step === "over" ? [] : s.step === "first" ? s.seats.map((_, i) => i) : s.step === "ask" ? [s.ask!.seat] : [s.seat];
 export const taskName = (k: TaskKind) => TASKS[k].name;
+
+/** 过关后这一局做到的挑战 */
+export function feats(s: State): string[] {
+  if (!s.result?.win || s.cfg.stage === "P") return []; const st = s.cfg.stage, out: string[] = [];
+  if (!s.left.length) out.push("full"); if (s.awake.length > 2 && [...s.awake, ...(s.town ? [s.town] : [])].every(a => a.jewel)) out.push("purest"); if (s.hearts === 3) out.push("kind"); if (shared(s).length + (s.town ? 1 : 0) >= 9) out.push("nine");
+  if (!s.stats.rareTop) out.push("bare"); if (st === "C" && !s.stats.wild) out.push("honest"); if (st === "D" && !s.stats.over) out.push("exact"); if (s.bonus.length >= 3) out.push("dry"); return out;
+}

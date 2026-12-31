@@ -10,8 +10,8 @@ export const parts = (c: Color): Col[] => c === "RG" ? ["R", "G"] : c === "BY" ?
 export const ETERNALS = ["A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "C4", "D1", "D2", "D3", "D4", "E1", "E2", "E3", "E4", "F1", "F2", "F3"] as const;
 export type Eid = (typeof ETERNALS)[number];
 export type Family = "A" | "B" | "C" | "D" | "E" | "F";
-/** n 数字牌，r 稀有牌，a 能力牌，s 骷髅牌，w 白骷髅 */
-export type Kind = "n" | "r" | "a" | "s" | "w";
+/** n 数字牌，r 稀有牌，a 能力牌，s 骷髅牌，w 白骷髅，h 看不见只有牌背 */
+export type Kind = "n" | "r" | "a" | "s" | "w" | "h";
 /** 守门人的两张能力牌、钥匙奖励的爱心牌也算能力牌 */
 export type Aid = Eid | "KJ" | "KS" | "KH";
 /** o 是牌背：起始牌写颜色，族牌写族，x 随机牌，v 河里的稀有，p 紫星牌，k 守门人牌 */
@@ -130,3 +130,9 @@ export const PERKS = {
   guardian: { name: "稀有守护者", kind: "高手", text: "不能把稀有牌放进场地" }, sealed: { name: "封印的贤者", kind: "高手", text: "能力牌打出去没有效果" }, broken: { name: "破碎的心", kind: "高手", text: "不能花爱心" }, two: { name: "两张的人", kind: "高手", text: "回合结束只补到 2 张牌" },
 } as const;
 export type Perk = keyof typeof PERKS;
+
+/** 一局打完看看顺手做到了什么。规则书「创意模式」里能自动判断的几样 */
+export const FEATS: Record<string, { name: string; text: string }> = {
+  full: { name: "满天星", text: "拿到这一关全部的星星" }, purest: { name: "不留诅咒", text: "过关时每个复苏的族都有宝石" }, kind: { name: "心都还在", text: "过关时还有 3 颗爱心" }, nine: { name: "九族全醒", text: "九个族都复苏了" },
+  bare: { name: "山顶没有稀有牌", text: "整局没有把稀有牌放进上面一行" }, honest: { name: "不靠稀有解谜", text: "解开的谜题里没有稀有牌、营地牌" }, exact: { name: "分毫不差", text: "打守门人时一点伤害都没有浪费" }, dry: { name: "细水长流", text: "过关时河边的奖励牌一张没用" },
+};
