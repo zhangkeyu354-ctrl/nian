@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean; source?: { label: string; url: string } }> = [
+  { id: "2026-12-31-ct", date: "2026-12-31", game: "卡坦岛", title: "新游戏：卡坦岛", text: "· 2–6 人，一局 60–90 分钟，人不够可以加电脑\n· 铺路、盖村庄、升城市，掷出几点那块地就发资源，缺什么就找朋友换\n· 整座岛都是立体的，盖房子、升城市、赶强盗都有镜头，不想看点一下就跳过\n· 第一次玩可以选「新手固定图」，村庄和路已经摆好\n· 四盒扩展也一起上了：航海家、城市与骑士、商人与蛮族、探险家与海盗，一共 19 个剧本，开局前点「换」就能选；城市与骑士在「扩展」里打开" },
+  { id: "2026-12-31-ct-dev", dev: true, date: "2026-12-31", game: "卡坦岛", title: "卡坦岛首版（Claude）", text: "代号 ct。规则 packages/catan：board.ts 是地图和固定开局，engine.ts 是规则，bot.ts 是电脑，只用自己看得到的。房间 ct-rooms.ts，派对 party-adapters/ct.ts。画面在 apps/web/src/ct：stage.ts 用画布从后往前叠地块和棋子，water.ts 是海，replay.ts 一条条演动静，服务器按 protocol.ts 的 spanOf 等同样久。地块、棋子、牌面、封面由 scripts/ct-stage 的 Blender 脚本渲染，改了文案要重跑 scripts/ct-stage/font.py。大厅标题字体改到 title-v29。和官方规则书的逐条对照见 docs/catan/规则核对表.md。四盒扩展都做了：sea.ts 航海家，knights.ts 城市与骑士，tb.ts 商人与蛮族，ep.ts 探险家与海盗；两人局在商人与蛮族里。规则书没说清的都标在 docs/catan/规则.md。没做：航海家和商人与蛮族合玩。" },
   { id: "2026-12-31-gh-guest-portraits", date: "2026-12-31", game: "奥地利大饭店", title: "奥地利大饭店：排队客人重新看得见了", text: "修复部分旧版手机浏览器中，五张排队客人卡缩成细线、看不见人像的问题。现在可以看清客人，再点开查看点单和奖励。" },
   { id: "2026-12-31-mi-fruit-dice", date: "2026-12-31", game: "美味水果串", title: "美味水果串：修复手机上看不见骰面", text: "修复部分旧版手机浏览器掷骰后骰盘缩起来的问题。现在能看清五颗水果骰，点选后可正常重掷。" },
   { id: "2026-12-30-bb-pair-detector", date: "2026-12-30", game: "炸弹克星", title: "炸弹克星：线架标记和双头探测器", text: "· 第 8 关的等号、不等号现在显示在对应两张牌之间的下方，不再挤到下一排。\n· 手里只剩黄线时，不会误开双头探测器，仍可按普通规则行动。探测尚未确认时，可点「取消探测」重新选择，不消耗道具。" },

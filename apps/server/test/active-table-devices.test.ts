@@ -50,7 +50,7 @@ it("scopes activity to its game channel; party, voice, join, reload and passive 
 // party is not a playable table. A new registered game must choose a binding and
 // real operation event here instead of silently losing this metric.
 const adapterBindings = {
-  player: "ab aw ag avalon quest bb ca cr dc di dy fn gc gh hg hw jx ld ll lv mb md mi mq mz nd pkm pq rt sc scout mt tg tt tw uc we wl ww",
+  player: "ab aw ag avalon quest bb ca cr ct dc di dy fn gc gh hg hw jx ld ll lv mb md mi mq mz nd pkm pq rt sc scout mt tg tt tw uc we wl ww",
   seat: "bf cb cn gm kb lc lt ma nm rr sd ta un wm dbd",
   token: "az ba cs cz dd dm dp du fl fv hd hm nn ps rk sk sp ss tc xb",
   nested: "ek itb", closure: "camel clever ds rose", internal: "wt",
@@ -58,7 +58,7 @@ const adapterBindings = {
 const actionGroups = {
   command: "ma cn rr xb kb nm lt wm cb gm sd cz un lc bf ta cs itb",
   action: "dm rk ss du tc hm az sp dd ps sk nn hd fl fv dp scout rt di nd jx tw avalon quest dc sc md hw ww ba wt",
-  act: "mb ll ek pkm cr gh mi gc tt wl bb mt tg dy fn hg mz mq pq lv ld ab aw ag uc we ca",
+  act: "mb ll ek pkm cr gh mi gc tt wl bb mt tg dy fn hg mz mq pq lv ld ab aw ag uc we ca ct",
 };
 const specialActivity: Record<string, [string, object]> = { dbd: ["game:command", {}], camel: ["camel:command", { kind: "play" }], clever: ["command", { op: "play" }], ds: ["act", { type: "play" }], rose: ["rose", { type: "move" }] };
 const activities = Object.fromEntries(Object.entries(actionGroups).flatMap(([suffix, games]) => games.split(" ").map(g => [g, [`${g}:${suffix}`, {}] as [string, object]])));
