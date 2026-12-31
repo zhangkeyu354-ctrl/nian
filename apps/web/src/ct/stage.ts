@@ -588,8 +588,8 @@ export class Stage {
   /** 海面上空的烟花 */
   burst(i: number, cs: string[]) { const R = Math.max(...this.pos.map(p => Math.hypot(p.x, p.y))), a = i * 2.4 + .7, x = Math.cos(a) * R * .8, y = Math.sin(a) * R * .55 + 1, H = 2.6 + (i % 3) * .5, c = cs[i % cs.length]; this.cue("tile"); this.add({ from: performance.now(), dur: 1500, draw: (g, u) => { const k = this.cam.k; g.save(); g.globalCompositeOperation = "lighter"; g.lineCap = "round"; if (u < .28) { const v = out(u / .28), p = this.at(x, y, H * v), q = this.at(x, y, H * v - .35); g.strokeStyle = "#ffe9b0"; g.lineWidth = k * .035; g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(p.x, p.y); g.stroke(); } else { const v = (u - .28) / .72, o = this.at(x, y, H), e = out(v); g.globalAlpha = (1 - v) ** 1.2; for (let j = 0; j < 30; j++) { const t = j * 2.399, r = (j % 2 ? 1 : .62) * k * 1.15 * e, px = o.x + Math.cos(t) * r, py = o.y + Math.sin(t) * r + v * v * k * .5; g.strokeStyle = j % 5 ? c : "#fff7dc"; g.lineWidth = k * .035; g.beginPath(); g.moveTo(lerp(o.x, px, .82), lerp(o.y, py, .82)); g.lineTo(px, py); g.stroke(); } } g.restore(); } }); }
   /** 这块地四周的六条边 */
-  rim(h: number) { return this.T.he[h]; }
-  touches(v: number, h: number) { return this.T.hv[h].includes(v); }
+  rim(h: number) { return this.T.he[h] ?? []; }
+  touches(v: number, h: number) { return this.T.hv[h]?.includes(v) ?? false; }
   /** 点一块地时给外面用的说明 */
   about(h: number) { const x = this.board.hexes[h], r = YIELD[x.t]; return { t: x.t, land: LAND[x.t], n: x.n, pirate: this.seen.sea?.pirate === h, r, pips: pips(x.n), robber: this.seen.robber === h }; }
 }
