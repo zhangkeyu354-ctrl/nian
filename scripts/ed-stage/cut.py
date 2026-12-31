@@ -56,7 +56,7 @@ def put(p, col, z, t=1.0, gloss=0, grad="y"):
     if isinstance(p, (list, tuple)): p = unary_union(list(p))
     p = clean(p).buffer(0)
     if p.is_empty or p.area < 1e-5: return p
-    PIECES.append((p, col if isinstance(col, (list, tuple)) else (col, col), z, t, gloss, grad)); return p
+    PIECES.append((p, col if isinstance(col, (list, tuple)) else (col, col), z + (len(PIECES) % 5) * .05, t, gloss, grad)); return p
 def steps(p, cols, z, inset=.03, dz=.6, n=None, shift=(0, 0)):
     """一层比一层小地往上摞，颜色跟着变"""
     n = n or len(cols); q = p
@@ -75,6 +75,7 @@ def scales(region, cols, z, r=.09, dz=.12, flip=False, k=1.0):
 def eyes(x, y, r, z, iris="#ffd23c", white="#fff4d6", dark="#17111f", a=0, slit=False, sx=1.35):
     for q in (-1, 1): e = C(0, 0, r * sx, r, 0); e = mv(rot(e, a), x, y); f = (lambda p: p if q > 0 else mir(p)); put(f(e.buffer(r * .22)), dark, z, .7); put(f(e), white, z + .5, .7); put(f(C(x, y, r * .78)), iris, z + 1, .7); put(f(C(x, y, r * (.26 if slit else .42), r * .72 if slit else None)), dark, z + 1.5, .7, 1); put(f(C(x + r * .22 * q * (1 if q > 0 else 1), y + r * .28, r * .16)), "#ffffff", z + 2, .5)
 # ---- 渲染 ----
+FLAT = [False]  # 汉字的笔画尖角一倒角就会拉出长条，画标题时关掉
 def render(out, W=700, H=840, span=2.12, samples=40, base=None, cam=(0, 0), pieces=None, sun=(-.55, .8), light=1.0):
     import bpy
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.render.engine = "CYCLES"; s.cycles.samples = int(os.environ.get("SAMP", samples)); s.cycles.use_denoising = True; s.render.resolution_x, s.render.resolution_y = int(W * Q), int(H * Q); s.render.film_transparent = base is None; s.view_settings.view_transform = "Standard"; s.cycles.max_bounces = 4; s.render.threads_mode = "FIXED"; s.render.threads = int(os.environ.get("TH", 1)); s.render.image_settings.file_format = "PNG"; s.render.image_settings.color_mode = "RGBA"; s.cycles.pixel_filter_type = "BLACKMAN_HARRIS"
@@ -95,12 +96,12 @@ def render(out, W=700, H=840, span=2.12, samples=40, base=None, cam=(0, 0), piec
         if gloss == 2: b.inputs["Metallic"].default_value = .9; b.inputs["Roughness"].default_value = .32
         mats[key] = m; return m
     for p, col, z, t, gloss, grad in (pieces or PIECES):
-        cu = bpy.data.curves.new("c", "CURVE"); cu.dimensions = "2D"; cu.fill_mode = "BOTH"; th = LZ * .82 * t; cu.extrude = th / 2; cu.bevel_depth = min(.0045, th * .4); cu.bevel_resolution = 1; cu.offset = -cu.bevel_depth
+        cu = bpy.data.curves.new("c", "CURVE"); cu.dimensions = "2D"; cu.fill_mode = "BOTH"; th = LZ * .82 * t; cu.extrude = th / 2; cu.bevel_depth = 0 if FLAT[0] else min(.0045, th * .4); cu.bevel_resolution = 1; cu.offset = -cu.bevel_depth
         for g in (p.geoms if hasattr(p, "geoms") else [p]):
             if g.geom_type != "Polygon" or g.area < 2e-5: continue
             g = g.simplify(.0012)
             for ring in [g.exterior, *g.interiors]:
-                R = list(ring.coords)[:-1]
+                R = [a for a, b in zip(ring.coords, ring.coords[1:]) if math.hypot(a[0] - b[0], a[1] - b[1]) > 4e-4]
                 if len(R) < 3: continue
                 sp = cu.splines.new("POLY"); sp.points.add(len(R) - 1); sp.points.foreach_set("co", [v for a in R for v in (a[0], a[1], 0, 1)]); sp.use_cyclic_u = True
         if not cu.splines: continue
