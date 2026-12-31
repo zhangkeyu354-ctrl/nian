@@ -358,7 +358,7 @@ export class DrawingRoom {
     this.save();
   }
 }
-export function attachDrawingParty(io: Server, directory: string) {
+export function attachDrawingParty(io: Server, directory: string, maxRooms = DRAWING_MAX_ROOMS) {
   mkdirSync(directory, { recursive: true });
   const rooms = new Map<string, DrawingRoom>();
   for (const name of readdirSync(directory)) {
@@ -392,7 +392,7 @@ export function attachDrawingParty(io: Server, directory: string) {
     const idle = [...rooms].filter(([, r]) => now - r.file.updated > DRAWING_IDLE_MS && !io.sockets.adapter.rooms.get(channel(r))?.size)
       .sort((a, b) => a[1].file.updated - b[1].file.updated);
     for (const [code] of idle) {
-      if (rooms.size < DRAWING_MAX_ROOMS) break;
+      if (rooms.size < maxRooms) break;
       rooms.delete(code);
       for (const suffix of [".json", ".json.ink"]) try { rmSync(join(directory, code + suffix)); } catch {}
     }
@@ -488,8 +488,8 @@ export function attachDrawingParty(io: Server, directory: string) {
         req.count > 10
       )
         throw Error("无效游戏或人数");
-      if (rooms.size >= DRAWING_MAX_ROOMS) pruneDrawingRooms();
-      if (rooms.size >= DRAWING_MAX_ROOMS) throw Error("绘画房间已满");
+      if (rooms.size >= maxRooms) pruneDrawingRooms();
+      if (rooms.size >= maxRooms) throw Error("绘画房间已满");
       const code = randomBytes(4)
         .toString("hex")
         .slice(0, 6)

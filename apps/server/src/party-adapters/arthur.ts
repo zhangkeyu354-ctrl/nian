@@ -36,7 +36,6 @@ function adapter<S extends { phase: string }>(
   }
   function allocate() {
     if (store.createPartyRoom) return store.createPartyRoom();
-    if (store.rooms.size >= 200) throw Error("房间数量已满");
     let code: string;
     do {
       code = Array.from(

@@ -1,3 +1,4 @@
+import { createRoomAdmission, emergencyRoomCap, installRoomAdmission, sampleRoomResources } from "./room-admission.ts";
 import { deepSeaParty } from "./party-adapters/ds.ts";
 import { attachDeepSea } from "./deep-sea-rooms.ts";
 import { cutName } from "./name.ts";
@@ -221,7 +222,7 @@ const PUBLIC_URL = (
   process.env.RENDER_EXTERNAL_URL ??
   ""
 ).replace(/\/+$/, "");
-/** 长时间无人操作的房间自动清理（默认 24 小时）；同时存在的房间上限 */
+/** 长时间无人操作的房间自动清理（默认 24 小时），不因开房容量而提前删对局。 */
 const ROOM_IDLE_MS = Number(process.env.DBD_ROOM_IDLE_HOURS ?? 24) * 3600_000;
 const feedback = createFeedback(resolve(process.env.FEEDBACK_FILE ?? join(DATA, "../feedback.jsonl")));
 // 每日访问统计：长期只存每天的汇总数字，不存任何个人信息（见 stats.ts）
@@ -230,7 +231,8 @@ void stats.load();
 const entry = deployedEntryPolicy(PUBLIC_URL, process.env.DBD_BACKUP_ORIGINS, process.env.DBD_BACKUP_TRUST_VERIFIED_INGRESS);
 const routeProbe = createRouteProbe(PUBLIC_URL, entry);
 const accounts = (() => { try { return createAccounts(join(DATA, "../accounts.sqlite"), PUBLIC_URL, entry); } catch { console.warn("账号服务暂时不可用；游客功能不受影响"); return null; } })();
-const MAX_ROOMS = Number(process.env.DBD_MAX_ROOMS ?? 200);
+// 不再把未过期存档数量当作正常玩家的开房门槛。仅管理员主动设置新的应急参数才限单游戏数量。
+const MAX_ROOMS = emergencyRoomCap(process.env.DBD_EMERGENCY_GAME_ROOM_CAP);
 const VERSION = (process.env.RENDER_GIT_COMMIT ?? "").slice(0, 7) || "local";
 
 export function lanAddresses() {
@@ -705,6 +707,12 @@ const io = new Server(http, {
     done(null, (!entry.enabled && !entry.claimed(req)) || entry.originOK(req, true));
   },
 });
+// 统一拦截真正的新建房请求，先于普通桌、派对和独立游戏注册。
+installRoomAdmission(io, socket => {
+  const d = deviceFromCookie(socket.handshake.headers.cookie, tokyoDay());
+  // 不读客户端自报的IP；从既有的可信入口策略取地址。游客Cookie缺失时退回连接来源。
+  return d?.id ?? entry.clientIP(socket.request);
+}, createRoomAdmission({ sample: () => sampleRoomResources(resolve(DATA, "..")) }));
 const camelStore = attachCamel(io, resolve(process.env.CU_DATA_DIR ?? join(DATA, "../camel2014")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 io.of('/').setMaxListeners(32);
 const cleverStore = attachClever(io, resolve(process.env.CLEVER_DATA_DIR ?? join(DATA, '../clever-rooms')), MAX_ROOMS, ROOM_IDLE_MS, code => partyOwnsRoom(io, "clever", code));
@@ -815,7 +823,7 @@ const wtStore = process.env.WT_DISABLE !== "1"
       { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS, allowCandidateCounts: process.env.WT_ALLOW_CANDIDATE_COUNTS !== "0" },
     )
   : null;
-const dpStore = attachDrawingParty(io, resolve(process.env.DP_DATA_DIR ?? join(DATA, "../dp-rooms")));
+const dpStore = attachDrawingParty(io, resolve(process.env.DP_DATA_DIR ?? join(DATA, "../dp-rooms")), MAX_ROOMS);
 const llStore = attachLoveLetter(io, resolve(process.env.LL_DATA_DIR ?? join(DATA, "../ll-rooms")), {maxRooms: MAX_ROOMS,idleMs: ROOM_IDLE_MS});
 const scoutStore = attachScout(io, resolve(process.env.SCOUT_DATA_DIR ?? join(DATA, "../scout-rooms")), {maxRooms: MAX_ROOMS,idleMs: ROOM_IDLE_MS});
 const rtStore = attachRichTown(io, resolve(process.env.RT_DATA_DIR ?? join(DATA, "../rt-rooms")), {maxRooms: MAX_ROOMS,idleMs: ROOM_IDLE_MS});
