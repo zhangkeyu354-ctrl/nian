@@ -91,6 +91,7 @@ const Mz = lazy(() => import("./mz/Mz.tsx").then(m => ({ default: m.Mz })));
 const HalliGalli = lazy(() => import("./hg/HalliGalli.tsx").then(m => ({ default: m.HalliGalli })));
 const EternalDecks = lazy(() => import("./ed/EternalDecks.tsx").then(m => ({ default: m.EternalDecks })));
 const Mindbug = lazy(() => import("./mb/Mindbug.tsx").then(m => ({ default: m.Mindbug })));
+const Catan = lazy(() => import("./ct/Catan.tsx").then(m => ({ default: m.Catan })));
 const TheGang = lazy(() => import("./tg/TheGang.tsx").then(m => ({ default: m.TheGang })));
 const Muffin = lazy(() => import("./mt/Muffin.tsx").then(m => ({ default: m.Muffin })));
 const BombBusters = lazy(() => import("./bb/BombBusters.tsx").then(m => ({ default: m.BombBusters })));
@@ -177,6 +178,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "ds": return <iframe title="深海任务" key={credentials.code} src="/deep-sea.html?party=1" style={{width:"100%",height:"100%",display:"block",border:0}} onLoad={e=>e.currentTarget.contentWindow?.postMessage({ds:credentials},location.origin)} />;
     case "ed": return <EternalDecks {...credentials} />;
     case "mb": return <Mindbug {...credentials} />;
+    case "ct": return <Catan {...credentials} />;
     case "tg": return <TheGang {...credentials} />;
     case "mt": return <Muffin {...credentials} />;
     case "lv": return <LasVegas {...credentials} />;
@@ -329,6 +331,8 @@ function mountSite(){if (!resumeIfDropped()) { watchRoom(); createRoot(document.
       <Suspense fallback={null}><EternalDecks /></Suspense>
     ) : q.get("game") === "mb" ? (
       <Suspense fallback={null}><Mindbug /></Suspense>
+    ) : q.get("game") === "ct" ? (
+      <Suspense fallback={null}><Catan /></Suspense>
     ) : q.get("game") === "mt" ? (
       <Suspense fallback={null}><Muffin /></Suspense>
     ) : q.get("game") === "tg" ? (
