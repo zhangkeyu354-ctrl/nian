@@ -9,7 +9,7 @@ export interface Put { v: number; seat: Seat; kind: Kind }
 export type Step = "talk" | "antic" | "turn" | "token" | "black" | "reroll" | "swap" | "over";
 export type Loss = "spin" | "crash" | "turn" | "overshoot" | "short" | "fuel" | "empty" | "speed" | "landing" | "quit";
 export interface Check { k: "clear" | "switches" | "level" | "speed" | "intern" | "ice"; ok: boolean }
-export interface Result { win: boolean; why?: Loss; /** 缺的必放位置 */ miss?: string[]; checks?: Check[]; round: number }
+export interface Result { win: boolean; why?: Loss; /** 缺的必放位置 */ miss?: string[]; checks?: Check[]; /** 限时的时间到了才输的 */ late?: boolean; round: number }
 export interface Ev { n: number; t: string; seat?: Seat; at?: string; v?: number; a?: number; b?: number; c?: number; k?: string; l?: number[]; to?: Seat }
 export interface Cfg { id: string; perks: Perk[]; /** 限时关每轮几秒，不限时是 0 */ seconds: number; /** 全程不讨论 */ mute: boolean }
 export interface State {
@@ -204,7 +204,7 @@ function run(s: State, p: Seat, m: Move, rng: Rng, out: (e: Ev) => void) {
       at("turn"); if (!s.cfg.perks.includes("team")) fail("这局没有协作能力"); if (s.used.swap) fail("协作每轮只能用一次"); mine(m.die); if (!s.hands[other(p)].length) fail("同伴没有骰子可换了"); s.ask = { back: "turn", done: [p === 0, p === 1], pick: p ? [null, m.die] : [m.die, null], by: p }; s.step = "swap"; tell("offer", { seat: p }); return;
     }
     case "SWAP_BACK": at("swap"); s.step = "turn"; s.ask = null; tell("offerback", { seat: p }); return;
-    case "TIMEOUT": if (!s.cfg.seconds || s.step === "talk") fail("这一局不限时"); s.ask = null; s.step = "turn"; tell("timeout"); finish(s, rng, tell); return;
+    case "TIMEOUT": if (!s.cfg.seconds || s.step === "talk") fail("这一局不限时"); s.ask = null; s.step = "turn"; tell("timeout"); finish(s, rng, tell); if ((s as State).result?.why === "empty") s.result!.late = true; return;
     case "GIVEUP": lose(s, tell, "quit"); return;
     default: fail("没有这个操作");
   }
