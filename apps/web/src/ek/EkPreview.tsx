@@ -217,7 +217,7 @@ function Entry({ onEnter }: { onEnter: (code: string) => void }) {
             前往房间
           </button>
         </form>
-        <a href="/?party=new&choose=1">去站内开房间</a>
+        {!hasRoomInvitation() && <a href="/?party=new&choose=1">去站内开房间</a>}
         {error && (
           <p className="ek-error" role="status">
             {error}
