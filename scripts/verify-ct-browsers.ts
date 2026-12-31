@@ -26,6 +26,11 @@ const shot = async (p: Page, name: string) => { if (taken.has(name)) return; tak
 const check = async (p: Page, where: string) => { for (const x of await p.evaluate(() => {
   const moving = (e: Element | null): boolean => !!e && (e.getAnimations().some(a => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity) || moving(e.parentElement)), bad: string[] = [], W = innerWidth, H = innerHeight, root = document.querySelector(".ct"); if (!root) return ["没有画面"]; if (document.documentElement.scrollWidth > W + 1) bad.push("能横着滑");
   const top = [...root.querySelectorAll(".ct-mask:not([hidden]), .ct-end")].at(-1), scope = top ?? root;
+  // Unlike generic invisible controls, a resource card must never have a zero-sized box.
+  if (!top) for (const e of root.querySelectorAll<HTMLElement>(".ct-hand .ct-res")) {
+    const r = e.getBoundingClientRect(), label = e.querySelector<HTMLElement>("small"), art = e.querySelector<HTMLElement>("img");
+    if (r.width < 28 || r.height < 42 || !label || label.getBoundingClientRect().height < 11 || !art || art.getBoundingClientRect().height < 22) bad.push(`资源牌塌缩 ${e.getAttribute("aria-label")} ${Math.round(r.width)}×${Math.round(r.height)}`);
+  }
   for (const e of scope.querySelectorAll<HTMLElement>("button, h2, h3, .ct-hint, .ct-who b, .ct-seat, .ct-make small, .ct-swap small")) {
     const r = e.getBoundingClientRect(); if (!r.width || !e.checkVisibility() || moving(e)) continue; const name = `${e.className || e.tagName} ${(e.getAttribute("aria-label") ?? e.textContent ?? "").slice(0, 14)}`, roll = e.closest(".ct-body, .ct-form") as HTMLElement | null, rolls = !!roll && roll.scrollHeight > roll.clientHeight + 1;
     if (!rolls && (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > H + 1)) bad.push(`出屏 ${name} ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
