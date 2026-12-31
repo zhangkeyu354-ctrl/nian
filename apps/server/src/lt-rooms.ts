@@ -1,6 +1,6 @@
 import { cutName } from "./name.ts";
 import { afterEmpty } from "./empty-table.ts";
-import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
+import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -387,7 +387,7 @@ const sockRoom = (code: string) => "lt:" + code;
 
 export function attachLiarsTavern(io: Server, dataDir: string, opts: { maxRooms: number; idleMs: number }) {
   const store = new LTRoomStore(dataDir);
-  const busy = (code: string) => (io.sockets.adapter.rooms.get(sockRoom(code))?.size ?? 0) > 0;
+  const busy = (code: string) => (io.sockets.adapter.rooms.get(sockRoom(code))?.size ?? 0) > 0 || partyOwnsRoom(io, "lt", code);
   setInterval(() => {
     const n = store.prune(opts.idleMs, busy);
     if (n) console.log(`清理闲置骗子酒馆房间 ${n} 个`);
