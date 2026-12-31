@@ -230,8 +230,13 @@ export function canMake(s: State, seat: number, r: Recipe, cards: Card[]): boole
 }
 /** 一次最多用几张做宝石 */
 export const maxCraft = (s: State, seat: number) => hexOn(s, seat, "four") && s.seats[seat].hand.length === 4 ? 4 : 3;
+const riverOk = (c: Card, t: string) => t === "*" || c.k === "r" || (t === "S" ? c.k === "s" : t === "PS" ? c.k === "s" && c.c === "P" : t === "57" ? c.k === "n" && (c.n === 5 || c.n === 7) : t === "8" ? c.k === "n" && c.n === 8 : t === "G3" ? c.k === "n" && c.n === 3 && has(c.c, "G") : t === "D" ? false : (c.k === "n" || c.k === "s") && has(c.c, t as Col));
+/** 河里最多有几张对得上这个配方，电脑估局面用 */
+export function riverMatch(cards: Card[], r: RiverRecipe): number {
+  const need = RIVERS[r].need, go = (i: number, mask: number): number => { if (i === cards.length) return 0; let b = go(i + 1, mask); for (let k = 0; k < need.length; k++) if (!(mask >> k & 1) && riverOk(cards[i], need[k])) b = Math.max(b, 1 + go(i + 1, mask | 1 << k)); return b; }; return go(0, 0);
+}
 export function riverFits(cards: Card[], r: RiverRecipe): boolean {
-  const need = [...RIVERS[r].need], ok = (c: Card, t: string) => t === "*" || c.k === "r" || (t === "S" ? c.k === "s" : t === "PS" ? c.k === "s" && c.c === "P" : t === "57" ? c.k === "n" && (c.n === 5 || c.n === 7) : t === "8" ? c.k === "n" && c.n === 8 : t === "G3" ? c.k === "n" && c.n === 3 && has(c.c, "G") : t === "D" ? false : (c.k === "n" || c.k === "s") && has(c.c, t as Col));
+  const need = [...RIVERS[r].need], ok = riverOk;
   const go = (i: number, usedMask: number): boolean => i === need.length || cards.some((c, j) => !(usedMask >> j & 1) && ok(c, need[i]) && go(i + 1, usedMask | 1 << j)); return go(0, 0);
 }
 /** 静默那章的最后一颗：九个族都有宝石，三颗魔像宝石、爱猫宝石都送出去了，就送给猫 */

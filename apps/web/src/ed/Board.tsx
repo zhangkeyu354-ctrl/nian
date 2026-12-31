@@ -49,6 +49,7 @@ const Pattern = ({ p, off }: { p: string[]; off?: boolean }) => <span className=
 /** 每一关自己的目标 */
 export function StagePanel({ v, e }: { v: View; e: Ev | null }) {
   const st = v.cfg.stage, every = v.seats.length === 3 ? 3 : 4, wait = every - v.acts % every, gk = v.gk && <span className="ed-gk" data-at="gk"><Img s="m/b-k"/><span><b>{wait === 1 ? "这回合后" : `${wait} 回合后`}它行动</b><small>{v.gk.length <= 3 ? `再翻 ${v.gk.length} 张就输` : `牌剩 ${v.gk.length} 张`}</small></span></span>;
+  if (st === "P") return <div className="ed-panel" data-k="A"><span className="ed-gk"><Img s="e/F1-s"/><span><b>叫醒魔像，送出它身上的宝石</b><small>练习不用手牌做宝石</small></span></span></div>;
   if (st === "A") { const l = v.left.includes("abil") || v.stars.some(s => s.src === "abil"); return l ? <div className="ed-panel" data-k="A"><span className="ed-gk"><Img s="t/star"/><span><b>自然族的能力牌用了 {Math.min(3, v.abil)} / 3 张</b><small>用满三张得一颗星星</small></span></span></div> : null; }
   if (st === "B") return gk ? <div className="ed-panel">{gk}</div> : null;
   if (st === "C") { const plus = v.cfg.level === "plus", lv = Math.min(3, v.level), a = puzzle(v, 0, lv), b = puzzle(v, 1, lv); return <div className="ed-panel" data-k="C"><span className="ed-steps">{SEATS.map((c, i) => <i key={c} data-col={c} data-got={i < v.level || undefined} data-on={i === v.level || undefined}>{i + 1}</i>)}</span><span className="ed-puz"><Pattern p={a}/><em>{plus ? "和" : "或"}</em><Pattern p={b}/></span><small>{v.level > 3 ? "四层都解开了" : plus ? "两个都要拼出来，左边那张在左" : "三行里拼出一个"}</small></div>; }

@@ -1,7 +1,7 @@
-import { allPlays, apply, boardsLeft, campRows, canAct, combos, curses, fieldOf, fieldWhy, firstOk, giveWhy, has, isWild, naked, openRecipes, ownCard, canMake, catTakes, discUses, drawCount, freePlays, gemReady, keepWhy, maxCraft, plays, puzzle, shuffle, silently, slots, targets, twice, waiting, type Card, type Eid, type Move, type Recipe, type Rng, type Stage, type State } from "./engine.ts";
+import { allPlays, apply, boardsLeft, campRows, canAct, combos, curses, fieldOf, fieldWhy, firstOk, giveWhy, has, isWild, naked, openRecipes, ownCard, canMake, catTakes, discUses, drawCount, freePlays, gemReady, keepWhy, maxCraft, plays, puzzle, riverMatch, shuffle, silently, slots, targets, twice, waiting, RIVERS, type RiverRecipe, type Card, type Eid, type Move, type Recipe, type Rng, type Stage, type State } from "./engine.ts";
 
 /** 电脑玩家：只看自己的手牌和桌上公开的东西，把每种走法试一步，挑局面最好的。权重是让它自己打几万局调出来的。 */
-export const BASE = { star: 55.8, key: 143.1, awake: 43.9, heart: 5.34, curseA: 4.47, curseB: 50.6, curseC: 21.3, curseD: 8.45, line: 1.33, river2: 0.31, river1: 3.28, bonus: 35.9, dry: 17.8, dryNear: 46.8, abil: 12.4, done2: 49.0, done1: 7.51, skull: 8.04, ready: 10.6, short: 27.5, tight: 5.62, open: 7.57, closed: 18.2, poor: 115.7, poorScale: 1.83, cards: 1.04, last: 73.3, rare: 30.6, power: 6.1, starCard: 7.28, fit: 3.8, fit2: 0.68, same: 5.71, varied: 0.31, mark: 3.01, help: 4.51, give: 23.4, puzzle: 25.6, damage: 15.7, task: 52.7, own: 25.2, board: 33.3, brew: 9.33 };
+export const BASE = { star: 55.8, key: 143.1, awake: 43.9, heart: 5.34, curseA: 4.47, curseB: 50.6, curseC: 21.3, curseD: 8.45, line: 1.33, river2: 0.31, river1: 3.28, bonus: 35.9, dry: 17.8, dryNear: 46.8, abil: 12.4, done2: 49.0, done1: 7.51, skull: 8.04, ready: 10.6, short: 27.5, tight: 5.62, open: 7.57, closed: 18.2, poor: 115.7, poorScale: 1.83, cards: 1.04, last: 73.3, rare: 30.6, power: 6.1, starCard: 7.28, fit: 3.8, fit2: 0.68, same: 5.71, varied: 0.31, mark: 3.01, help: 4.51, give: 23.4, puzzle: 25.6, damage: 15.7, task: 52.7, own: 25.2, board: 33.3, brew: 9.33, plan: 0 };
 /** 每一章的打法不一样，单独调过的权重 */
 export const BY: Partial<Record<Stage, Partial<typeof BASE>>> = {
   A: { star: 107, key: 178, awake: 45.8, heart: 3.32, curseA: 5.14, curseB: 31.7, curseD: 10.5, line: 1.76, river1: 3.29, bonus: 31.9, dryNear: 39.3, done2: 63.7, done1: 8.18, skull: 14.1, ready: 20.9, short: 29.9, tight: 7.48, open: 8.59, closed: 13.2, poorScale: 2.3, cards: 0.67, power: 12.8, starCard: 16, fit: 3.03, fit2: 0.615, mark: 3.99, help: 10.8, give: 65.8, puzzle: 29.5, damage: 20.6, task: 111, own: 32.6, board: 96 },
@@ -55,6 +55,11 @@ export function value(s: State, me: number): number {
   if (st === "C") v += puzzleValue(s); if (st === "D") { v += (20 - s.hp) * W.damage; for (const r of s.rows) for (const c of r.cells) if (naked(c)) v -= c.card!.k === "w" ? 1 : 3; }
   if (st === "E") { v += Object.values(s.keyc).reduce((a, b) => a + b!, 0) * W.task; if (s.stars.length >= (s.cfg.level === "plus" ? 2 : 1) && s.stars.length < 4 && ownCard(s, me)) v += W.own; if (p.tasks.some(t => t.k === "rare" && !t.done) && p.hand.some(c => c.k === "r")) v += 10; }
   if (s.tale) v += s.used.length * 40 + s.awake.filter(a => a.jewel).length * 14 + s.tale.golems.reduce((a, g) => a + g.kept.length, 0) * 26 + s.seats.reduce((a, q) => a + q.discs, 0) * 12;
+  if (st === "F" && W.plan) {
+    const done = ["any3", "trio", "r159"].filter(r => s.used.includes(r as Recipe)).length, discs = Object.keys(s.discsOn).length; let top = 0, all = 0;
+    for (const k of Object.keys(RIVERS) as RiverRecipe[]) { if (s.used.includes(k)) continue; const m = riverMatch(s.river, k), need = RIVERS[k].need.length; if (!m || need - m > 5 - s.river.length) continue; const g = RIVERS[k].gain, x = (g === "key" ? W.key : g === "star" ? W.star : g === "disc" ? W.board * 1.4 : W.awake) * (m / need) ** 2; top = Math.max(top, x); all += x; }
+    v += W.plan * (top * .75 + all * .1 + W.key * .6 * ((done / 3) ** 2 + (discs / 4) ** 2 + (Math.min(4, s.stars.length) / 4) ** 2));
+  }
   if (st === "F") v += Object.keys(s.discsOn).length * W.board + s.used.length * W.brew + (p.hand.some(c => c.k === "s") && s.keyRare === null ? -4 : 0);
   return v;
 }
