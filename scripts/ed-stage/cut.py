@@ -1,11 +1,13 @@
-"""立体剪纸：先用平面几何拼出一层层纸，再到 Blender 里做成有厚度的纸，打侧光渲染。
-坐标：横 -1..1，竖 -1.2..1.2，z 是第几层。用法见 cast.py。要装 bpy、shapely。"""
+"""几何工具：曲线、花瓣、卷须、鳞片、星，画的先后和颜色记在 PIECES 里，交给 ink.py 出图。
+坐标：横 -1..1，竖 -1.2..1.2，y 朝上。要装 shapely、fonttools。"""
 import math, os, sys, random
 import numpy as np
 from shapely.geometry import Polygon, MultiPolygon, Point, box as sbox, LineString
 from shapely.ops import unary_union
 from shapely import affinity as af
-pi = math.pi; Q = float(os.environ.get("Q", 1))
+from fontTools.ttLib import TTFont
+from fontTools.pens.recordingPen import DecomposingRecordingPen
+pi = math.pi; FD = os.environ.get("FONTS", "/tmp/fonts"); _F = {}  # 字体：Sancreek、Rye、Noto Serif SC，都是 OFL
 PIECES = []
 def rgb(h): h = h.lstrip("#"); return [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
 def lin(c): return [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in c]
@@ -74,46 +76,35 @@ def scales(region, cols, z, r=.09, dz=.12, flip=False, k=1.0):
     return z + rows * dz
 def eyes(x, y, r, z, iris="#ffd23c", white="#fff4d6", dark="#17111f", a=0, slit=False, sx=1.35):
     for q in (-1, 1): e = C(0, 0, r * sx, r, 0); e = mv(rot(e, a), x, y); f = (lambda p: p if q > 0 else mir(p)); put(f(e.buffer(r * .22)), dark, z, .7); put(f(e), white, z + .5, .7); put(f(C(x, y, r * .78)), iris, z + 1, .7); put(f(C(x, y, r * (.26 if slit else .42), r * .72 if slit else None)), dark, z + 1.5, .7, 1); put(f(C(x + r * .22 * q * (1 if q > 0 else 1), y + r * .28, r * .16)), "#ffffff", z + 2, .5)
-# ---- 渲染 ----
-FLAT = [False]  # 汉字的笔画尖角一倒角就会拉出长条，画标题时关掉
-def render(out, W=700, H=840, span=2.12, samples=40, base=None, cam=(0, 0), pieces=None, sun=(-.55, .8), light=1.0):
-    import bpy
-    bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.render.engine = "CYCLES"; s.cycles.samples = int(os.environ.get("SAMP", samples)); s.cycles.use_denoising = True; s.render.resolution_x, s.render.resolution_y = int(W * Q), int(H * Q); s.render.film_transparent = base is None; s.view_settings.view_transform = "Standard"; s.cycles.max_bounces = 4; s.render.threads_mode = "FIXED"; s.render.threads = int(os.environ.get("TH", 1)); s.render.image_settings.file_format = "PNG"; s.render.image_settings.color_mode = "RGBA"; s.cycles.pixel_filter_type = "BLACKMAN_HARRIS"
-    LZ = .021; mats = {}
-    def mat(c, gloss, grad):
-        key = (tuple(c), gloss, grad)
-        if key in mats: return mats[key]
-        m = bpy.data.materials.new("m"); m.use_nodes = True; T = m.node_tree; N, L = T.nodes, T.links; b = N["Principled BSDF"]; co = N.new("ShaderNodeTexCoord"); no = N.new("ShaderNodeTexNoise"); no.inputs["Scale"].default_value = 26; no.inputs["Detail"].default_value = 8; no.inputs["Roughness"].default_value = .7; L.new(co.outputs["Object"], no.inputs["Vector"])
-        if tuple(c)[0] == tuple(c)[1]: src = N.new("ShaderNodeRGB"); src.outputs[0].default_value = (*lin(rgb(c[0])), 1); src = src.outputs[0]
-        else:
-            g = N.new("ShaderNodeSeparateXYZ"); L.new(co.outputs["Generated"], g.inputs[0]); r = N.new("ShaderNodeValToRGB"); r.color_ramp.elements[0].color = (*lin(rgb(c[1])), 1); r.color_ramp.elements[1].color = (*lin(rgb(c[0])), 1); r.color_ramp.color_mode = "RGB"
-            for k in range(1, len(c) - 1): e = r.color_ramp.elements.new(1 - k / (len(c) - 1)); e.color = (*lin(rgb(c[k])), 1)
-            if len(c) > 2: r.color_ramp.elements[0].color = (*lin(rgb(c[-1])), 1)
-            L.new(g.outputs["Y" if grad == "y" else "X"], r.inputs[0]); src = r.outputs[0]
-        # 纸纤维：颜色轻轻深浅，切口露出一点浅色纸芯
-        mx = N.new("ShaderNodeMix"); mx.data_type = "RGBA"; mx.blend_type = "OVERLAY"; mx.inputs[0].default_value = .26; L.new(src, mx.inputs[6]); L.new(no.outputs["Color"] if False else no.outputs["Fac"], mx.inputs[7]); ge = N.new("ShaderNodeNewGeometry"); sp = N.new("ShaderNodeSeparateXYZ"); L.new(ge.outputs["Normal"], sp.inputs[0]); mr = N.new("ShaderNodeMapRange"); mr.inputs[1].default_value = .35; mr.inputs[2].default_value = .9; mr.inputs[3].default_value = .42; mr.inputs[4].default_value = 0; L.new(sp.outputs["Z"], mr.inputs[0]); m2 = N.new("ShaderNodeMix"); m2.data_type = "RGBA"; L.new(mr.outputs[0], m2.inputs[0]); L.new(mx.outputs[2], m2.inputs[6]); m2.inputs[7].default_value = (.95, .88, .76, 1); L.new(m2.outputs[2], b.inputs["Base Color"])
-        bu = N.new("ShaderNodeBump"); bu.inputs["Strength"].default_value = .22; bu.inputs["Distance"].default_value = .012; n2 = N.new("ShaderNodeTexNoise"); n2.inputs["Scale"].default_value = 70; n2.inputs["Detail"].default_value = 6; L.new(co.outputs["Object"], n2.inputs["Vector"]); L.new(n2.outputs["Fac"], bu.inputs["Height"]); L.new(bu.outputs[0], b.inputs["Normal"]); b.inputs["Roughness"].default_value = .25 if gloss else .74; b.inputs["Specular IOR Level"].default_value = .6 if gloss else .25
-        if gloss == 2: b.inputs["Metallic"].default_value = .9; b.inputs["Roughness"].default_value = .32
-        mats[key] = m; return m
-    for p, col, z, t, gloss, grad in (pieces or PIECES):
-        cu = bpy.data.curves.new("c", "CURVE"); cu.dimensions = "2D"; cu.fill_mode = "BOTH"; th = LZ * .82 * t; cu.extrude = th / 2; cu.bevel_depth = 0 if FLAT[0] else min(.0045, th * .4); cu.bevel_resolution = 1; cu.offset = -cu.bevel_depth
-        for g in (p.geoms if hasattr(p, "geoms") else [p]):
-            if g.geom_type != "Polygon" or g.area < 2e-5: continue
-            g = g.simplify(.0012)
-            for ring in [g.exterior, *g.interiors]:
-                R = [a for a, b in zip(ring.coords, ring.coords[1:]) if math.hypot(a[0] - b[0], a[1] - b[1]) > 4e-4]
-                if len(R) < 3: continue
-                sp = cu.splines.new("POLY"); sp.points.add(len(R) - 1); sp.points.foreach_set("co", [v for a in R for v in (a[0], a[1], 0, 1)]); sp.use_cyclic_u = True
-        if not cu.splines: continue
-        o = bpy.data.objects.new("c", cu); o.location.z = z * LZ; cu.materials.append(mat(col, gloss, grad)); s.collection.objects.link(o)
-    if base:
-        me = bpy.data.meshes.new("b"); k = span * 2; me.from_pydata([(-k, -k, -LZ), (k, -k, -LZ), (k, k, -LZ), (-k, k, -LZ)], [], [(0, 1, 2, 3)]); me.materials.append(mat((base, base), 0, "y")); s.collection.objects.link(bpy.data.objects.new("b", me))
-    cd = bpy.data.cameras.new("c"); cd.type = "ORTHO"; cd.ortho_scale = span * max(1, H / W); co = bpy.data.objects.new("c", cd); co.location = (*cam, 6); s.collection.objects.link(co); s.camera = co
-    def lamp(x, y, z, size, e, col):
-        l = bpy.data.lights.new("l", "AREA"); l.size = size; l.energy = e * light; l.color = col; o = bpy.data.objects.new("l", l); o.location = (x, y, z); d = np.array([0, 0, 0]) - np.array([x, y, z]); from mathutils import Vector; o.rotation_euler = Vector(d).to_track_quat("-Z", "Y").to_euler(); s.collection.objects.link(o)
-    lamp(sun[0] * 4, sun[1] * 4, 3.2, 1.0, 215, (1, .95, .87)); lamp(3, -1.5, 4, 4, 62, (.80, .86, 1)); w = bpy.data.worlds.new("w"); s.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.9, .92, 1, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .42
-    s.render.filepath = out; bpy.ops.render.render(write_still=True)
-def main(cast, **kw):
-    """python xx.py 输出目录 份数 第几份 [名字…]"""
-    out, n, i, *names = sys.argv[1:]; os.makedirs(out, exist_ok=True); L = [k for k in cast if not names or k in names][int(i)::int(n)]
-    for k in L: PIECES.clear(); random.seed(k); r = cast[k]() or {}; render(os.path.join(out, k + ".png"), **{**kw, **r}); print(k, len(PIECES), flush=True)
+# ---- 字 ----
+def glyph(ch, font="Sancreek-Regular.ttf", fill=False):
+    """把一个字变成形状，大小统一成高 1、居中"""
+    if font not in _F:
+        f = TTFont(os.path.join(FD, font))
+        if "fvar" in f: from fontTools.varLib.instancer import instantiateVariableFont; f = instantiateVariableFont(f, {"wght": 900})
+        _F[font] = f
+    f = _F[font]; gs = f.getGlyphSet(); pen = DecomposingRecordingPen(gs); gs[f.getBestCmap()[ord(ch)]].draw(pen); rings = []; cur = []
+    for op, a in pen.value:
+        if op == "moveTo": cur = [a[0]]
+        elif op == "lineTo": cur.append(a[0])
+        elif op == "qCurveTo":
+            pts = list(a); p0 = cur[-1]; off = pts[:-1]; end = pts[-1]
+            for i, c in enumerate(off):
+                e = end if i == len(off) - 1 else ((c[0] + off[i + 1][0]) / 2, (c[1] + off[i + 1][1]) / 2); cur += [((1 - t) ** 2 * p0[0] + 2 * t * (1 - t) * c[0] + t * t * e[0], (1 - t) ** 2 * p0[1] + 2 * t * (1 - t) * c[1] + t * t * e[1]) for t in np.linspace(.125, 1, 8)]; p0 = e
+        elif op == "curveTo": p0 = cur[-1]; c1, c2, e = a; cur += [tuple((1 - t) ** 3 * p0[k] + 3 * t * (1 - t) ** 2 * c1[k] + 3 * t * t * (1 - t) * c2[k] + t ** 3 * e[k] for k in (0, 1)) for t in np.linspace(.1, 1, 10)]
+        elif op in ("closePath", "endPath"): rings.append(cur)
+    area = lambda r: sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(r, r[1:] + r[:1])) / 2; rings = [r for r in rings if len(r) > 2]; big = max(rings, key=lambda r: abs(area(r))); s0 = area(big) > 0
+    shape = unary_union([clean(Polygon(r)) for r in rings if (area(r) > 0) == s0])
+    if not fill: shape = shape.difference(unary_union([clean(Polygon(r)) for r in rings if (area(r) > 0) != s0]))
+    k = max(shape.bounds[2] - shape.bounds[0], 1) * .006; shape = clean(shape).buffer(k, 4).buffer(-2 * k, 4).buffer(k, 4)  # 去掉尖刺和重合点，不然挤出时会拉出长条
+    x0, y0, x1, y1 = shape.bounds; return af.scale(af.translate(shape, -(x0 + x1) / 2, -(y0 + y1) / 2), 1 / (y1 - y0), 1 / (y1 - y0), origin=(0, 0))
+def digit(n): return af.scale(glyph(str(n), "Rye-Regular.ttf", True), .86, 1, origin=(0, 0)) if n == 1 else glyph(str(n))
+def rr(w, h, r): return sbox(-w / 2 + r, -h / 2 + r, w / 2 - r, h / 2 - r).buffer(r, 12)
+def crescent(x, y, r): return C(x, y, r).difference(C(x + r * .42, y + r * .16, r * .80))
+def motif(c, x, y, s):
+    """不靠颜色也认得出的记号：红火苗 蓝水滴 绿叶 黄太阳 紫月亮"""
+    if c == "R": return mv(sz(S([(0, -.5), (.34, -.34), (.36, -.02), (.16, .22), (.22, .62), (-.06, .40), (-.18, .10), (-.36, -.06), (-.30, -.38)]), s), x, y - .04 * s)
+    if c == "B": return mv(sz(S([(0, .62), (.20, .20), (.36, -.12), (.26, -.40), (0, -.50), (-.26, -.40), (-.36, -.12), (-.20, .20)]), s), x, y)
+    if c == "G": q = petal(0, -.5, pi / 2, 1.1, .74, .45); return mv(sz(q.difference(limb([(0, -.36, .025), (0, .40, .012)], 2)), s), x, y)
+    if c == "Y": return mv(sz(unary_union([C(0, 0, .30)] + [petal(0, 0, i * pi / 4, .58, .20, .7) for i in range(8)]), s), x, y)
+    return unary_union([crescent(x - .06 * s, y, .46 * s), star(x + .22 * s, y + .10 * s, .19 * s, 5)])
