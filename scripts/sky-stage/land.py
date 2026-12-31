@@ -65,7 +65,7 @@ A = {
  "PRG": dict(sky="#8ec4ec", low="#f1ead9", sun=(30, 52), hills=(4, .02), trees=("round", ["#5a8a3a", "#7c9a3e"], .45), water=("river", "#4b86a0"), city=(-24, 146, 50, 24, 2), extra="prague", fields=1, roofs=1),
  "ATL": dict(sky="#7fbbea", low="#eaf0ee", sun=(44, -36), hills=(3.4, .016), trees=("round", ["#3f7a34", "#4d8638", "#35692f"], 1.05), water=None, city=(26, 158, 44, 22, 15), extra="roads"),
  "GIG": dict(sky="#58b0e8", low="#f3ead6", sun=(40, 44), hills=(9, .022), trees=("round", ["#2f7a3a", "#3c8a3c"], .8), water=("bay", "#1e86a0"), city=(-34, 150, 44, 20, 8), extra="rio"),
- "KEF": dict(sky="#8f9fc4", low="#f4cfa6", sun=(9, -64), hills=(2, .03), trees=None, water=("coast", "#2d5872"), city=(-40, 150, 18, 10, 2), extra="iceland", grass="#6d7a4a", dark="#3b3a3c", warm=2),
+ "KEF": dict(sky="#8f9fc4", low="#f4cfa6", sun=(9, -64), hills=(2, .03), trees=None, water=("coast", "#2d5872"), city=(-40, 150, 18, 10, 2), extra="iceland", grass="#8c9a58", dark="#5a5d50", warm=2),
  "KUL": dict(sky="#7ebfe6", low="#f2ead2", sun=(52, 30), hills=(5, .018), trees=("palm", ["#2f7a35", "#3f8f3c"], 1.6), water=None, city=(30, 168, 40, 18, 12), extra="petronas", grass="#4f8a3a", dark="#356e30"),
  "TGU": dict(sky="#7db8e4", low="#efe6d0", sun=(36, -48), hills=(16, .026), trees=("round", ["#4a7a36", "#628a3a"], .7), water=None, city=(0, 150, 70, 34, 2.4), extra="valley", roofs=1, grass="#8b9a4c", dark="#5a7a38"),
  "PBH": dict(sky="#5fa6e2", low="#e9f0f6", sun=(42, 50), hills=(24, .022), trees=("pine", ["#2e5f3c", "#3a6d42"], .9), water=("river", "#4f9ab0"), city=(16, 128, 26, 30, 1.6), extra="bhutan", grass="#8ea64c", dark="#4b7038", snowline=20),
@@ -137,7 +137,7 @@ def build(code):
         q = rnd.uniform(.5, .85); rt = rnd.uniform(0, 3); B.box(x, y, z - .2, q, q * 1.3, .55, rnd.choice(["#efe8da", "#e3d6c0", "#d8dcda"]), rt); B.roof(x, y, z + .35, q, q * 1.3, .34, rnd.choice(["#a5492c", "#7a4636", "#5b6670"] if not a.get("roofs") else ["#b5502c", "#c5623a"]), rt)
     LAND.get(ex, lambda *_: None)(B, rnd, ground); B.done()
     if a["trees"]:
-        kind, cs, den = a["trees"]; ms = [tree(kind, c) for c in cs]; f = np.random.RandomState(seed); N = int(9000 * den); xs, ys = f.uniform(-1, 1, N) * 1, 12 + f.rand(N) ** .8 * 200; xs = xs * (18 + ys * .75); keep = fbm(xs * .06, ys * .06, seed + 50)
+        kind, cs, den = a["trees"]; ms = [tree(kind, c) for c in cs]; f = np.random.RandomState(seed); N = int(9000 * den); xs, ys = f.uniform(-1, 1, N) * 1, 12 + f.rand(N) ** .8 * 200; xs = xs * (18 + ys * .75); keep = fbm(xs * .06, ys * .06, seed + 50) * (ys < (192 if a["extra"] == "table" else 999))
         for x, y, k in zip(xs, ys, keep):
             if kind != "palm" and k < .5 - .12 * min(den, 1.2): continue
             z, wm = ground(x, y)
@@ -165,9 +165,16 @@ def clouds(rnd, soft, warm):
         y = rnd.uniform(150, 420); x = rnd.uniform(-1, 1) * y * .9; z = 24 + y * rnd.uniform(.06, .24) * (1 - soft * .3); q = rnd.uniform(3, 7) * (y / 190)
         for k in range(rnd.randint(5, 9)): o = bpy.data.objects.new("c", src.data); t = rnd.uniform(-1, 1); r = q * (1 - abs(t) * .55) * rnd.uniform(.55, .95); o.scale = (r * 1.15, r, r * .72); o.location = (x + t * q * 2.3, y + rnd.uniform(-1, 1) * q * .5, z + r * .3); bpy.context.scene.collection.objects.link(o)
 # ---------- 地标 ----------
+def peak(x, y, z, foot, rim, high, low, c): # 山坡往里凹的火山，雪顶下沿一道一道往下淌
+    fr = lambda h: rim + (foot - rim) * max(0, 1 - h / high) ** 2.1; turned(x, y, z, [(fr(high * i / 16), high * i / 16) for i in range(17)] + [(0, high - 1)], mat(c), 60); n = 60; v, f = [], []
+    for k in range(9):
+        for i in range(n): lo = low + high * (.08 * abs(math.sin(i * .52)) + .045 * math.sin(i * 1.7)); h = high - (high - lo) * k / 8; q = fr(h) + .011 * high; v.append((q * math.cos(2 * math.pi * i / n), q * math.sin(2 * math.pi * i / n), h))
+    for k in range(8):
+        for i in range(n): a, b = k * n + i, k * n + (i + 1) % n; f.append((a, a + n, b + n, b))
+    add("snow", v, f, mat("#ffffff")).location = (x, y, z + .4); rod(x, y, z + high, rim * 1.04, .4, mat("#ffffff"))
 def tokyo(B, r, g):
     m, w = mat("#e0482a"), mat("#f4f2ec"); x, y = 24, 150; [rod(x, y, .3 + h, a, d, (m if i % 2 == 0 else w), b, 4, (0, 0, .78)) for i, (h, d, a, b) in enumerate(((0, 4.5, 2.1, 1.1), (4.5, 3.5, 1.1, .75), (8, 3, .7, .45), (11, 3.5, .4, .2), (14.5, 3, .16, .05)))]; B.box(x, y, 7.4, 1.9, 1.9, .8, "#f4f2ec", .78)
-    turned(-70, 400, -2, [(120, 0), (78, 18), (44, 40), (20, 60), (13, 66), (0, 64)], mat("#7f9fc0")); turned(-70, 400, -1.5, [(48.5, 38), (30, 51), (20.6, 60.3), (13.4, 66.6), (0, 64.6)], mat("#ffffff"))
+    peak(-70, 400, -2, 125, 13, 64, 40, "#7f9fc0")
     for i in range(5): # 跨海的桥
         B.box(-46 + i * 9, 116, .2, .8, .8, 2.2, "#d9dedf")
     B.box(-28, 116, 2.2, 46, 1.1, .3, "#e6e9e8"); [B.box(x, 116, 0, .7, .9, 7.5, "#e6e9e8") for x in (-37, -19)]
@@ -179,12 +186,15 @@ def snow(B, r, g):
 def prague(B, r, g):
     x, y = -20, 134; z, _ = g(x, y); B.box(x, y, z, 12, 3, 2.2, "#efe1c2"); B.roof(x, y, z + 2.2, 12, 3, 1, "#b5502c"); [(B.box(x + dx, y, z + 2, 1.1, 1.1, h, "#5b5348"), B.roof(x + dx, y, z + 2 + h, 1.1, 1.1, 2.4, "#33403c")) for dx, h in ((-1.4, 4.4), (.6, 4.4), (4, 3))]; [B.box(-34 + i * 3.4, 72, -.6, 1, 1.4, 1.5, "#c9b48c") for i in range(11)]; B.box(-17, 72, .9, 38, 1.3, .4, "#d9c69e")
 def roads(B, r, g):
-    for i in range(70): B.box(-52 + i * 1.7, 60 + 6 * math.sin(i / 9), .35 + max(0, g(-52 + i * 1.7, 60 + 6 * math.sin(i / 9))[0]), 1.9, 1.1, .08, "#a9adac", .1)
+    v, f = [], [] # 一条弯弯的高速路，压在地面上
+    for i in range(121): x = -60 + i; y = 60 + 6 * math.sin(x / 15.3); t = math.atan(6 / 15.3 * math.cos(x / 15.3)); [v.append((x - math.sin(t) * w, y + math.cos(t) * w, .42 + max(0, *(g(x + dx, y + dy)[0] for dx in (-1, 0, 1) for dy in (-1, 0, 1))))) for w in (-.8, .8)]
+    for i in range(120): f.append((i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1))
+    add("road", v, f, mat("#a9adac"))
     x, y = 24, 158; B.box(x, y, 0, 3, 3, 17, "#8a5a48"); B.roof(x, y, 17, 3, 3, 4, "#c98a4a"); B.box(x, y, 20.6, .2, .2, 3, "#e0c088"); B.box(x + 8, y - 2, 0, 3.2, 3.2, 14, "#5c7f9c"); turned(x - 8, y, 0, [(1.7, 0), (1.7, 16), (0, 16.2)], mat("#7fa2bc", .25))
 def rio(B, r, g):
     turned(-26, 134, -1, [(7, 0), (6.6, 4), (5.4, 9), (3.4, 13), (1.4, 15), (0, 15.4)], mat("#6d6a58", bump=.8, scale=.6)); turned(-13, 130, -1, [(5, 0), (4.4, 3), (2.6, 5.6), (0, 6.4)], mat("#5a7a46", bump=.8, scale=.6)); x, y = 34, 172; turned(x, y, -1, [(17, 0), (12, 7), (6, 15), (2.4, 21), (0, 22)], mat("#4c7a3e", bump=.8, scale=.5)); B.box(x, y, 20.6, .9, .7, 1, "#e6e6e0"); B.box(x, y, 21.6, .55, .45, 2.3, "#f2f2ec"); B.box(x, y, 23, 3, .4, .42, "#f2f2ec"); B.box(x, y, 23.8, .36, .36, .5, "#f2f2ec")
 def iceland(B, r, g):
-    turned(46, 230, -2, [(60, 0), (36, 14), (18, 26), (9, 31), (7, 30)], mat("#565a68")); turned(46, 230, -1.6, [(24, 22.4), (18.4, 26.3), (9.4, 31.4), (7, 30.4)], mat("#f4f7fb")); [turned(16 + r.uniform(-3, 8), 74 + r.uniform(-10, 14), 0, [(r.uniform(.4, .9), .1), (.2, .8), (0, .9)], mat("#8fd0d8", emit=.1)) for _ in range(5)]
+    peak(46, 230, -2, 62, 8, 32, 17, "#5e6475"); [turned(16 + r.uniform(-3, 8), 74 + r.uniform(-10, 14), 0, [(r.uniform(.4, .9), .1), (.2, .8), (0, .9)], mat("#8fd0d8", emit=.1)) for _ in range(5)]
     x, y = -20, 126; B.box(x, y, 0, .6, .6, 2.6, "#f0d23c"); B.box(x, y, 2.6, .75, .75, .4, "#d0402c")
 def petronas(B, r, g):
     m = mat("#b9c9d2", .25, metal=.5)
