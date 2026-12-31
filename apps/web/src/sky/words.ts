@@ -11,7 +11,7 @@ export const LOSS: Record<Loss, [string, string]> = {
   fuel: ["燃油耗尽", "油箱见底，飞机掉了下去"], empty: ["没人操纵", "轴线或引擎还空着，这一轮就结束了"], speed: ["刹不住", "落地速度超过了刹车能承受的"], landing: ["降落失败", "落地时还有条件没做到"], quit: ["提前结束", "房主结束了这一局"],
 };
 export const WARN: Record<string, string> = { spin: "轴线会偏到 3 格，飞机马上失控", crash: "眼前还有飞机，往前飞会撞上", turn: "现在的倾斜不能这样转弯，往前飞会失败", overshoot: "会飞过机场", fuel: "燃油会用光", speed: "落地速度超过刹车，会冲出跑道", empty: "剩下的骰子不够放满轴线和引擎，这一轮会输" };
-export const CHECK: Record<string, string> = { clear: "航线上没有飞机", switches: "起落架和襟翼全开", level: "轴线放平", speed: "速度低于刹车", intern: "实习生训练完", ice: "冰面刹车全开" };
+export const CHECK: Record<string, string> = { clear: "航线上没有飞机", switches: "起落架和襟翼全开", level: "轴线放平", speed: "速度没超过刹车", intern: "实习生训练完", ice: "冰面刹车全开" };
 /** 放下去会怎么样。只说这一步能算准的 */
 export function foresee(s: State, me: Seat, at: string, v: number): string {
   const i = n(at); if (at.startsWith("alarm")) return `解除${ALARMS[i].name}警报，这颗骰子就用掉了`; if (silenced(s, at)) return "警报还响着，放这里没有效果"; const wind = windNow(s);
