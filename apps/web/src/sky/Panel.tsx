@@ -28,7 +28,7 @@ export function Panel({ s, k, lit, aim, choose, now, hot }: { s: State; k: numbe
       <svg viewBox="-58 -58 116 116">{[-3, -2, -1, 0, 1, 2, 3].map(a => <g key={a} transform={`rotate(${a * 17})`}>{Math.abs(a) === 3 ? <path d="M-3.4-53.4l6.8 6.8M3.4-53.4l-6.8 6.8" stroke="#ff5a4d" strokeWidth="2.6"/> : <path d={`M0-54v${a ? 7 : 10}`} stroke="#fff" strokeWidth={a ? 2 : 3}/>}</g>)}
         <g className="sky-needle" transform={`rotate(${s.axis * 17})`}><path d="M0-43l5.5 9h-11z" fill="#ffc83d" stroke="#1b2329" strokeWidth="1.2"/></g><path d="M-34 5h20l6 7M34 5H14l-6 7" stroke="#1b2329" strokeWidth="7" fill="none"/><path d="M-34 5h20l6 7M34 5H14l-6 7" stroke="#ffc83d" strokeWidth="4" fill="none"/><circle r="4" cy="5" fill="#ffc83d" stroke="#1b2329" strokeWidth="1.5"/></svg></div>
     <svg className="sky-ink" viewBox={`0 0 390 ${L.h}`} aria-hidden="true">
-      {Array.from({ length: 11 }, (_, i) => { const v = i + 2, zone = v <= B ? "stay" : v <= O ? "one" : "two", [x, y] = pt(i + .5, 87.5); return <g key={v} data-zone={zone} data-on={sum === v || undefined}><path d={wedge(i + .06, i + .94, G.in + 1.5, G.out - 1.5)}/><text x={x} y={y + 4.6}>{v}</text></g>; })}
+      {Array.from({ length: 11 }, (_, i) => { const v = i + 2, zone = last ? v <= stop ? "stop" : "two" : v <= B ? "stay" : v <= O ? "one" : "two", [x, y] = pt(i + .5, 87.5); return <g key={v} data-zone={zone} data-on={sum === v || undefined}><path d={wedge(i + .06, i + .94, G.in + 1.5, G.out - 1.5)}/><text x={x} y={y + 4.6}>{v}</text></g>; })}
       {last ? null : <><Mark at={B - 1} c="blue"/><Mark at={O - 1} c="orange"/></>}
       <text className="sky-cap" data-s="0" x="92" y="71">机长</text><text className="sky-cap" data-s="1" x="298" y="71">副机长</text>
     </svg>

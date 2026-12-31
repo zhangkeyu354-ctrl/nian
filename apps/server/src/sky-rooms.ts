@@ -3,7 +3,8 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { applyFilm, COLOURS, isScenario, nextRoute, perksFor, scenario, setup, waiting, type Ev, type Move, type Perk, type Seat, type State } from "../../../packages/sky-team/src/engine.ts";
-import { advise, decide, PERK_ORDER } from "../../../packages/sky-team/src/bot.ts";
+import { advise, PERK_ORDER } from "../../../packages/sky-team/src/bot.ts";
+import { think as ponder } from "../../../packages/sky-team/src/think.ts";
 import { beatMs } from "../../../packages/sky-team/src/show.ts";
 import { eventFor, framesFor, viewFor } from "../../../packages/sky-team/src/view.ts";
 import { EMOTES, RUSH, SAYS, SKY_DEFAULT, SKY_EVENTS, type Emote, type Pace, type Say, type SkyAction, type SkyProgress, type SkySettings, type SkySnapshot } from "../../../packages/sky-team/src/protocol.ts";
@@ -164,7 +165,7 @@ export class SkyRoom {
     if (this.file.rush && s.step !== "talk" && now >= this.file.rush) { this.play(s.turn, { type: "TIMEOUT" }); this.clock(); return true; } if (now < this.step.from) return false; const late = now >= this.step.until;
     for (const i of waiting(s)) {
       const p = this.at(i); if (!p) continue; const auto = this.auto(i); if (!auto && !late) continue; let at = this.think.get(p.id); if (at === undefined) { at = late ? now : now + ((s.step === "turn" ? think : 800) + randomInt(400)) * PACE; this.think.set(p.id, at); } if (now < at) continue; this.think.delete(p.id);
-      const m = decide(viewFor(s, i), i); if (!m) continue; if (s.step === "talk" && p.bot) { const l = advise(s).filter(k => !this.file.says.some(x => x.seat === i && x.k === k)); if (l.length) this.file.says = [...this.file.says, ...l.map(k => ({ seat: i, k }))]; }
+      const m = ponder(viewFor(s, i), i, 8); if (s.step === "talk" && p.bot) { const l = advise(s).filter(k => !this.file.says.some(x => x.seat === i && x.k === k)); if (l.length) this.file.says = [...this.file.says, ...l.map(k => ({ seat: i, k }))]; }
       this.play(i, m); this.clock(); return true;
     } return false;
   }

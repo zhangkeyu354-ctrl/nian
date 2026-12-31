@@ -147,8 +147,10 @@ def bits():
         reset(); solid([(-6, -7), (4, -7), (8, 0), (4, 7), (-6, 7)], 0, 5, mat(c, .4, coat=.4), (0, 0), 1.2); [box(-2 + i * 2.6, 0, 1, 8, .4, 4.6, 5.8, mat("#ffffff" if n != "fuel" else "#8a9596", .5)) for i in range(2)]; shoot("mark-" + n, 20, 18, 0, 0)
     for v in range(0, 7): reset(); badge(v); shoot(f"intern{v}", 40, 44, 0, 0)
     reset(); horizon(); shoot("horizon", 124, 124, 0, 0)
-def cup():
-    m = mat("#f7f5ef", .3, coat=.5); o = disc(0, 0, 11, 0, 9, m, 1.4); cut(o, [disc(0, 0, 9, 2.2, 40, m)]); disc(0, 0, 9.2, 0, 6.4, mat("#4a2412", .6)); disc(-2.4, -2.6, 2.6, 6.2, 6.6, mat("#a5673a", .4)); h = disc(12.6, 0, 5, 1.4, 6, m, 1.1, 40); cut(h, [disc(12.6, 0, 2.7, -20, 40, m, 0, 40)])
+def cup(): # 杯身照轮廓转一圈，不挖洞，免得杯底破面
+    m = mat("#f7f5ef", .3, coat=.5); prof = [(9.6, 0), (10.6, .6), (11, 2), (11, 8.2), (10.6, 9), (9.8, 9), (9.3, 8.2), (9.2, 3)]; n = 72
+    v = [(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), z) for r, z in prof for k in range(n)]; me = bpy.data.meshes.new("cup"); me.from_pydata(v, [], [(a * n + k, a * n + (k + 1) % n, (a + 1) * n + (k + 1) % n, (a + 1) * n + k) for a in range(len(prof) - 1) for k in range(n)]); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.materials.append(m); bpy.context.scene.collection.objects.link(bpy.data.objects.new("cup", me))
+    disc(0, 0, 9.25, 5, 6.6, mat("#5a2c14", .45, coat=.3)); disc(0, 0, 8.2, 6.5, 6.7, mat("#7a4120", .5)); disc(-2.6, 2.8, 2.4, 6.6, 6.8, mat("#c08a56", .5)); arc(12.4, 0, 2.7, 5, -115, 115, 1.4, 6, m, 1, 30)
 def globe():
     disc(0, 0, 19, 0, 4, mat("#e5ebeb", .35, .2, coat=.4), 1.2); disc(0, 0, 15.5, 3, 4.6, mat("#1b2b36", .4), .3)
     for k in range(3): # 三片弯箭头转成一圈
@@ -182,3 +184,4 @@ os.makedirs(OUT, exist_ok=True)
 for k, f in JOBS.items():
     if not ONLY or k in ONLY: reset(); f(); print("ok", k, flush=True)
 if not ONLY or "bits" in ONLY: bits()
+if ONLY and "cup" in ONLY: reset(); cup(); shoot("coffee", 34, 34, 0, 0)

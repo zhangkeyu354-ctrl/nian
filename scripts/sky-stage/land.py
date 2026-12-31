@@ -237,14 +237,27 @@ def jet(x, y, z, q, turn, gear=True):
     def slab(pts, t, m): # 一片翼：四个角（x, y, z），厚 t，方向 up
         n = len(pts); v = [(px, py, pz - t / 2) for px, py, pz in pts] + [(px, py, pz + t / 2) for px, py, pz in pts]; f = [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]; o = put(add("w", v, f, m, flat=True)); return o
     lathe([(-7.6, 0), (-7.5, .22), (-7.2, .48), (-6.7, .74), (-6, .94), (-5, 1.05), (4, 1.05), (5.4, .92), (6.8, .6), (8, .28), (8.4, .12), (8.45, 0)], w)
+    hull = [(-7.6, 0), (-7.5, .22), (-7.2, .48), (-6.7, .74), (-6, .94), (-5, 1.05), (4, 1.05), (5.4, .92), (6.8, .6), (8, .28), (8.4, .12)]
+    def wide(py): return next(r0 + (r1 - r0) * (py - y0) / (y1 - y0) for (y0, r0), (y1, r1) in zip(hull, hull[1:]) if y0 <= py <= y1)
+    def skin(side, y0, y1, a0, a1, m, k=1.01, ny=2, lean=0): # 贴着机身的一块漆：前后从 y0 到 y1；角度 0 在正侧面，往上为正；lean 让上沿往后斜
+        na = 8; v = []; f = []
+        for i in range(ny + 1):
+            for t in range(na + 1): u = t / na; yy = y0 + (y1 - y0) * i / ny + lean * u; a = a0 + (a1 - a0) * u; r = wide(yy) * k; v.append((side * r * math.cos(a), yy, r * math.sin(a)))
+        for i in range(ny):
+            for t in range(na): c = i * (na + 1) + t; q4 = (c, c + na + 1, c + na + 2, c + 1); f.append(q4 if side > 0 else q4[::-1])
+        return put(add("s", v, f, m))
     for s0 in (-1, 1):
         slab([(s0 * .8, -1.6, -.45), (s0 * 7.6, 2.6, .35), (s0 * 7.6, 3.5, .35), (s0 * .8, 1.6, -.45)][:: s0], .2, w); slab([(s0 * 7.6, 2.6, .35), (s0 * 8, 3.3, 1.3), (s0 * 8, 3.9, 1.3), (s0 * 7.6, 3.5, .35)][:: s0], .12, blue if s0 > 0 else org); slab([(s0 * .3, 6.2, .3), (s0 * 2.9, 7.7, .5), (s0 * 2.9, 8.3, .5), (s0 * .3, 7.8, .3)][:: s0], .13, w)
         lathe([(-1.7, .5), (-1.75, .56), (-1.4, .62), (-.4, .6), (.6, .42), (.7, 0)], eng if s0 > 0 else org, s0 * 2.7, -1.02, 28); lathe([(-1.5, 0), (-1.5, .5)], dark, s0 * 2.7, -1.02, 28); lathe([(-1.9, 0), (-1.55, .14), (-1.5, .16)], grey, s0 * 2.7, -1.02, 16); slab([(s0 * 2.62, -1, -.42), (s0 * 2.78, -1, -.42), (s0 * 2.78, .9, -.1), (s0 * 2.62, .9, -.1)][:: s0], .4, w)
-        for i in range(17): yy = -4.7 + i * .52; slab([(s0 * 1.035, yy, .26), (s0 * 1.065, yy, .26), (s0 * 1.065, yy + .2, .26), (s0 * 1.035, yy + .2, .26)][:: s0], .3, dark)
+        own = blue if s0 > 0 else org
+        for i in range(17): yy = -4.7 + i * .52; skin(s0, yy, yy + .23, .13, .45, dark)
+        for yy in (-5.75, 4.4): skin(s0, yy, yy + .5, -.4, .62, grey, 1.004); skin(s0, yy + .045, yy + .455, -.35, .57, w, 1.008) # 舱门
+        for t in range(3): skin(s0, 4.95 + t * .62, 5.25 + t * .62 + (.5 if t == 2 else 0), -1.5, 1.5, own, 1.03, 10, .9) # 机尾斜色带，接到尾翼
+        skin(s0, -6.2, 3.6, -.40, -.32, own, 1.006, 40)
+        skin(s0, -7.02, -6.62, .93, 1.5, dark, 1.012, 6, .16); skin(s0, -6.86, -6.34, .44, .86, dark, 1.012, 6, .16) # 驾驶舱风挡
         if gear: [lathe([(-.05 + dy, 0), (-.05 + dy, .36), (.2 + dy, .36), (.2 + dy, 0)], dark, s0 * 1.15, -1.75, 20) for dy in (1,)]; slab([(s0 * 1.1, 1, -1.35), (s0 * 1.2, 1, -1.35), (s0 * 1.2, 1.15, -1.35), (s0 * 1.1, 1.15, -1.35)][:: s0], 1, grey)
         v = [(s0 * .0, 5.2, .85), (0, 7.5, 3.6), (0, 8.5, 3.6), (0, 7.9, .5)]; o = put(add("t", [(vx + s0 * .11 * (1 if k in (0, 3) else .6), vy, vz) for k, (vx, vy, vz) in enumerate(v)], [(0, 1, 2, 3) if s0 > 0 else (3, 2, 1, 0)], blue if s0 > 0 else org, flat=True))
     put(add("t2", [(-.11, 5.2, .85), (.11, 5.2, .85), (.066, 7.5, 3.6), (-.066, 7.5, 3.6), (-.066, 8.5, 3.6), (.066, 8.5, 3.6), (.11, 7.9, .5), (-.11, 7.9, .5)], [(0, 1, 2, 3), (3, 2, 5, 4), (4, 5, 6, 7)], w, flat=True))
-    for sx in (-1, 1): put(add("cw", [(sx * .06, -6.83, .73), (sx * .5, -6.62, .62), (sx * .52, -6.28, .82), (sx * .06, -6.45, .95)], [(0, 1, 2, 3) if sx > 0 else (3, 2, 1, 0)], dark, flat=True)); put(add("cw2", [(sx * .55, -6.6, .59), (sx * .86, -6.25, .36), (sx * .84, -5.95, .62), (sx * .57, -6.24, .8)], [(0, 1, 2, 3) if sx > 0 else (3, 2, 1, 0)], dark, flat=True))
     if gear: slab([(-.05, -5.3, -1.3), (.05, -5.3, -1.3), (.05, -5.2, -1.3), (-.05, -5.2, -1.3)], .9, grey); [lathe([(-5.4, 0), (-5.4, .28), (-5.22, .28), (-5.22, 0)], dark, sx, -1.8, 18) for sx in (-.14, .14)]
     e.location = (x, y, z); e.scale = (q, q, q); e.rotation_euler = (0, 0, turn); return e
 def arrived(path, side=-1): # 落地以后，站在跑道边看自己的飞机

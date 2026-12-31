@@ -69,8 +69,8 @@ export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 /** 1人玩法：独立单人规则（可含专用自动对手），与普通多人规则的人机补位分开。
  * 新游戏若支持一人开局，请核验实际模式后登记；仅支持掉线托管不算人机补位。
  */
-export const NATIVE_SOLO_GAMES = ["sky", "ed", "clever", "fn", "sp", "mi", "ag", "gh", "nm", "ca", "hm"];
-export const BOT_SOLO_GAMES = ["ct", "mb", "mt", "mq", "mz", "rose", "dy", "hg", "tg", "bb", "pq", "tt", "wl", "gc", "fv", "lv", "ab", "aw", "rt", "lc", "az", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "itb", "fl", "hd", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const NATIVE_SOLO_GAMES = ["ed", "clever", "fn", "sp", "mi", "ag", "gh", "nm", "ca", "hm"];
+export const BOT_SOLO_GAMES = ["sky", "ct", "mb", "mt", "mq", "mz", "rose", "dy", "hg", "tg", "bb", "pq", "tt", "wl", "gc", "fv", "lv", "ab", "aw", "rt", "lc", "az", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "itb", "fl", "hd", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 export const SOLO_GAMES = [...NATIVE_SOLO_GAMES, ...BOT_SOLO_GAMES];
 export function soloKind(id: string): "native" | "bots" | null {
   return NATIVE_SOLO_GAMES.includes(id) ? "native" : BOT_SOLO_GAMES.includes(id) ? "bots" : null;
@@ -130,6 +130,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
+  { id: "sky", added: "2026-12-31", title: "天合小队", en: "Sky Team", min: 2, max: 2, tag: "双人合作 · 骰子", time: "15–20 分钟", blurb: "两个人开一架客机，一个机长，一个副机长。先商量怎么飞，掷完骰就不能再说话，轮流把骰子放上仪表盘：扳平机身、推油门、请走前面的飞机、放起落架。七轮以内要稳稳停在跑道上。59 条航线一条比一条难，飞成会自动存档，没人陪也能和电脑飞。", art: img("/assets/hall/sky-card.webp"), bg: "#1c252b", fill: true, online: "/?game=sky", join: (c) => "/?game=sky&room=" + c.toUpperCase() },
   { id: "ed", added: "2026-12-31", title: "永恒牌", en: "Eternal Decks", min: 1, max: 4, tag: "合作 · 手牌", time: "30–60 分钟", blurb: "大家是一队，轮流把手牌接进三行场地，放满一行就叫醒一个永恒族。它送来一整副牌，也带来一道诅咒，要做颗宝石才能解开。手牌不能说，只能用圆片提示队友。七章一章比一章难，打过的会自动存档，人不够能加电脑。", art: img("/assets/hall/ed-card.webp"), bg: "#14100f", fill: true, online: "/?game=ed", join: (c) => "/?game=ed&room=" + c.toUpperCase() },
   { id: "ct", added: "2026-12-31", title: "卡坦岛", en: "CATAN", min: 2, max: 6, tag: "经典 · 交易建设", time: "60–90 分钟", blurb: "在一座小岛上铺路、盖村庄、升城市。掷出几点，那块地就给旁边的人发资源；缺什么就和朋友谈条件换。先凑够分的人赢。航海家、城市与骑士、商人与蛮族、探险家与海盗都能玩，人不够可以加电脑。", art: img("/assets/hall/ct-card.webp"), bg: "#0f5a73", fill: true, online: "/?game=ct", join: (c) => "/?game=ct&room=" + c.toUpperCase() },
   { id: "mb", added: "2026-12-30", title: "夺心魔虫", en: "Mindbug", min: 2, max: 2, tag: "双人对战 · 卡牌", time: "10–20 分钟", blurb: "两个人派怪兽对打，先把对方三条命打光就赢。每人有两只夺心魔虫：对手打出一只厉害的，你可以当场抢过来。所以好牌什么时候出，得想一想。没有人陪，也能和电脑打。", art: img("/assets/hall/mb-card.webp"), bg: "#4a2a72", fill: true, online: "/?game=mb", join: (c) => "/?game=mb&room=" + c.toUpperCase() },

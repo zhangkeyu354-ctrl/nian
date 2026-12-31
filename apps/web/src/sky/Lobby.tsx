@@ -4,7 +4,7 @@ import { RUSH, type Pace, type SkyAction, type SkySettings, type SkySnapshot } f
 import { rejectFeedback } from "../feel/index.ts";
 import { getNickname, NICKNAME_MAX } from "../nickname.ts";
 import { SavedGames, SaveNote } from "../SavedGames.tsx";
-import { Img, land, short } from "./art.tsx";
+import { Img, land, short, warm } from "./art.tsx";
 import type { SkyNet } from "./net.ts";
 import { Icon, Seg, Sheet } from "./parts.tsx";
 import { cue } from "./sfx.ts";
@@ -22,6 +22,7 @@ function Routes({ snap, off, change, close }: { snap: SkySnapshot; off: boolean;
 const Switch = ({ on, off, set, name, text }: { on: boolean; off: boolean; set: () => void; name: string; text: string }) => <button type="button" role="switch" aria-checked={on} className="sky-switch" disabled={off} onClick={() => { cue("click"); set(); }}><span><b>{name}</b><small>{text}</small></span><i aria-hidden="true"/></button>;
 export function Lobby({ snap, me, host, party, net, go, busy, back, menu }: { snap: SkySnapshot; me: number; host: boolean; party: boolean; net: SkyNet; go: (a: SkyAction) => Promise<boolean>; busy: boolean; back: () => void; menu: () => void }) {
   const [name, setName] = useState(getNickname() || ""), [note, setNote] = useState(""), [who, setWho] = useState<string | null>(null), [pick, setPick] = useState(false), set = snap.settings, S = scenario(set.id), n = snap.players.length, off = !host || busy, away = snap.players.find(p => !p.online && !p.bot), man = snap.players.find(p => p.id === who), ok = perksFor(S), change = (settings: Partial<SkySettings>) => void go({ type: "SETTINGS", settings });
+  useEffect(() => warm(S.air), [S.air]);
   const why = n < 2 ? "还差一个人" : away ? `等${short(away.name)}回来` : set.perks.length < S.pick ? `还要选 ${S.pick - set.perks.length} 张能力` : "", rules = [...S.mods.map(m => MOD[m]), ...special(S)], mineOff = me < 0 || busy, flip = () => { const now = snap.players.find(p => p.seat === 1); if (now) { cue("creak"); change({ pilot: now.id }); } };
   const perk = (k: Perk) => { const on = set.perks.includes(k); if (!on && set.perks.length >= S.pick) { if (S.pick === 1) { cue("pick"); change({ perks: [k] }); } else rejectFeedback(`最多选 ${S.pick} 张，先取消一张`); return; } cue(on ? "tap" : "pick"); change({ perks: on ? set.perks.filter(x => x !== k) : [...set.perks, k] }); };
   return <div className="sky-lounge"><img className="sky-hero" src={land(S.air, 3)} alt={S.zh} key={S.air} draggable={false}/><header className="sky-bar"><button type="button" className="sky-round" aria-label="回大厅" hidden={party} onClick={back}><Icon k="back"/></button><h1>天合小队</h1><button type="button" className="sky-round" aria-label="菜单" onClick={menu}><Icon k="menu"/></button></header>
