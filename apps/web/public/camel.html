@@ -237,7 +237,7 @@ function gate() {
   else if (!room) {
     e.append(el('p', '', wantCode ? '朋友喊你来看赛骆驼' : '2 到 10 人，猜哪只骆驼先冲线')); const nick = el('input', 'nick'); nick.placeholder = '你的名字'; nick.maxLength = 12; nick.value = keep; e.append(nick);
     const go = c => { const name = nick.value.trim(); if (!name) { nick.focus(); return note2('先写下名字'); } localStorage['camel-name'] = name; cmd({ kind: 'enter', code: c, name }); };
-    if (wantCode) { btn('入座', () => go(wantCode), 1); const b = el('button', 'txt', '自己开一桌'); b.onclick = () => { wantCode = ''; history.replaceState(null, '', location.pathname); gate(); }; e.append(b); }
+    if (wantCode) { btn('入座', () => go(wantCode), 1); } else if (Q.has('room')) { e.append(el('p', '', '邀请链接里的房号无效，请返回大厅重新获取邀请。')); }
     else { btn('开一桌', () => go(''), 1); const d = row(), c = el('input', 'code'); c.placeholder = '六位房号'; c.inputMode = 'numeric'; c.maxLength = 6; d.append(c); btn('加入', () => /^\d{6}$/.test(c.value) ? go(c.value) : note2('房号是六位数字'), 0, d); }
   } else {
     const host = room.party || seat === 0, n = room.names.length, r = room.rules, no = whyNot(r, n); if (firstPick >= n) firstPick = 0; e.classList.add('in'); if (n > 5) e.classList.add('many');

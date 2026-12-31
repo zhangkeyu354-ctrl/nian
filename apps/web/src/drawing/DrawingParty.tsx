@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 import { bindTokenReclaim, TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { io } from "socket.io-client";
@@ -397,6 +398,7 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
               </p>
               <h1>{title}</h1>
               <p className="lb-lead">3–10 位朋友，各拿一部手机，就能开始。</p>
+              {!hasRoomInvitation() && <>
               <div className="lb-field">
                 <span>这次几个人</span>
                 <div className="lb-seg" role="group" aria-label="游戏人数">
@@ -427,6 +429,7 @@ export function DrawingParty({ mode, code: partyCode, token: partyToken }: { mod
               <div className="lb-or">
                 <span>或加入朋友的房间</span>
               </div>
+              </>}
               <form
                 className="lb-join"
                 onSubmit={(e) => {

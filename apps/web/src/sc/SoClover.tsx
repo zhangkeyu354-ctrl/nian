@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 import { useScrollTop } from "../scroll-top.ts";
 import { nameInitial } from "../nickname.ts";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -68,13 +69,13 @@ export function SoClover(credentials: { code?: string; token?: string } = {}) {
             </button>
           ) : (
             <>
-              <button
+              {!hasRoomInvitation() && <button
                 className="sc-primary"
                 disabled={room.pending}
                 onClick={() => room.create(name)}
               >
                 创建房间
-              </button>
+              </button>}
               <div className="sc-join">
                 <input
                   value={code}

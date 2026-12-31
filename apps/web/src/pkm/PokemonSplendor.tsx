@@ -1,3 +1,4 @@
+import { hasRoomInvitation, invitedRoomCode } from "../room-entry-intent.ts";
 import {FanWaiting,FanTable,FanEvolutions} from "./PkmFan.tsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import type { PkmBall, PkmCard, PkmClientAction, PkmEvolution, PkmGameView, PkmTokens } from "../../../../packages/splendor-pokemon/src/types.ts";
@@ -104,7 +105,7 @@ function useClock(room?: PkmRoomSnapshot | null) {
 
 function Entry({ net }: { net: PkmNet }) {
   const [nick, setNick] = useState(net.defaultName);
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(invitedRoomCode);
   return <section className="pkm-entry" data-testid="pkm-entry">
     <article className="pkm-paper pkm-hero">
       <span className="pkm-kicker">两至四人 · 收集策略 · 韩版本体</span>
@@ -112,9 +113,9 @@ function Entry({ net }: { net: PkmNet }) {
       <p>挑选供应区的球，收集能互相打折的宝可梦。把原来的伙伴进化，抢先触发十八分的最后一轮。</p>
     </article>
     <img className="pkm-cover" src="/assets/hall/pkm-wide.webp" alt="暖色调野外与收集牌的原创封面" width={1120} height={630}/>
-    <form className="pkm-paper pkm-stack" onSubmit={e => { e.preventDefault(); void net.create(nick); }}>
+    <form className="pkm-paper pkm-stack" onSubmit={e => { e.preventDefault(); if (!hasRoomInvitation()) void net.create(nick); }}>
       <label className="pkm-field">你的昵称<input autoComplete="nickname" value={nick} onChange={e => setNick(e.target.value)} placeholder={"最多 " + NICKNAME_MAX + " 个字"}/></label>
-      <button type="submit" className={primary} disabled={!net.online || net.busy}>{net.busy ? "等待服务器" : "开房间"}</button>
+      {!hasRoomInvitation() && <button type="submit" className={primary} disabled={!net.online || net.busy}>{net.busy ? "等待服务器" : "开房间"}</button>}
     </form>
     <form className="pkm-paper pkm-stack" onSubmit={e => { e.preventDefault(); void net.go(code, nick); }}>
       <label className="pkm-field">朋友的房号<input value={code} onChange={e => setCode(e.target.value)} autoCapitalize="characters" autoComplete="off" maxLength={4} placeholder="四位房号"/></label>

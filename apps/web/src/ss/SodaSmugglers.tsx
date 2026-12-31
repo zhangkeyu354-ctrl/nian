@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 /** 汽水走私犯的入口、候场和菜单。牌桌在 Table.tsx，联机在 ss-net.ts，画面说明见 docs/soda-smugglers/画面.md。 */
 import { useScrollTop } from "../scroll-top.ts";
 import { useEffect, useState } from "react";
@@ -48,7 +49,7 @@ function Entry({ net }: { net: Net }) {
   return <section className="ss-front"><Gang /><div className="ss-paper">
     <h1>汽水走私犯</h1><p>3–8 人。装好箱子，骗过警长，带汽水过关。</p>
     <NameField name={name} setName={setName} />
-    <button type="button" className="ss-primary" data-testid="ss-create" disabled={blocked} onClick={() => { cue("tap"); void net.create(name); }}>创建房间</button>
+    {!hasRoomInvitation() && <button type="button" className="ss-primary" data-testid="ss-create" disabled={blocked} onClick={() => { cue("tap"); void net.create(name); }}>创建房间</button>}
     <div className="ss-join"><input data-testid="ss-code" aria-label="房间号" value={room} maxLength={4} placeholder="输入房间号" onChange={(e) => setRoom(e.target.value.toUpperCase())} /><button type="button" className="ss-second" data-testid="ss-join" disabled={blocked || !room.trim()} onClick={() => void net.join(room, name)}>加入</button></div>
     {net.error && <p className="ss-err" role="alert">{net.error}</p>}
   </div></section>;

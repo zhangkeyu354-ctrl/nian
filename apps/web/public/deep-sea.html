@@ -798,6 +798,7 @@ if(party){
  })
 }else if(code&&savedKey())enter()
 else if(code)gate('深海任务','加入这张牌桌',[['入座',()=>enter()]])
+else if(Q.has('room'))gate('深海任务','邀请链接里的房号无效',[['返回大厅',()=>location.assign('/')]])
 else gate('深海任务','选择联机人数',[2,3,4,5].map(n=>[n+' 人',async()=>{
  if(dsHint&&!dsAccount)await refreshDsAccount();
  picked=n;const {at,done}=progress(n)

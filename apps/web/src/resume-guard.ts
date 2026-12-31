@@ -43,7 +43,7 @@ function remember() {
 export function resumeIfDropped(): boolean {
   const url = new URL(location.href);
   const p = url.searchParams;
-  const game = p.has("party") ? (p.get("party") ? null : "party") : p.get("game") && !p.get("room") ? p.get("game") : null;
+  const game = p.has("party") ? (p.get("party") ? null : "party") : p.get("game") && !p.has("room") ? p.get("game") : null;
   if (game) {
     const last = read();
     if (last && last.game === game && Date.now() - last.at < WINDOW_MS && last.href !== url.pathname + url.search) {

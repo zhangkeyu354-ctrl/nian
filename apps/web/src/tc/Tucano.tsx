@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 import { nameInitial } from "../nickname.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -187,9 +188,9 @@ function Lobby({ room }: { room: ReturnType<typeof useTCRoom> }) {
           </button>
         ) : (
           <>
-            <button className="tc-btn main" disabled={room.pending} onClick={() => room.create(name)} data-testid="tc-create">
+            {!hasRoomInvitation() && <button className="tc-btn main" disabled={room.pending} onClick={() => room.create(name)} data-testid="tc-create">
               创建房间
-            </button>
+            </button>}
             <div className="tc-join">
               <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="房间号" data-testid="tc-code" />
               <button className="tc-btn" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)} data-testid="tc-join">

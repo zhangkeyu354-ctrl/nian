@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 import { nameInitial } from "../nickname.ts";
 import React, { useEffect, useRef, useState } from "react";
 import "./flip7.css";
@@ -65,7 +66,7 @@ export function Flip7(credentials: { code?: string; token?: string } = {}) {
             <button className="fl-primary" data-testid="fl-claim" disabled={room.pending} onClick={() => room.claim(name)}>入座 {s.code}</button>
           ) : (
             <>
-              <button className="fl-primary" data-testid="fl-create" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>
+              {!hasRoomInvitation() && <button className="fl-primary" data-testid="fl-create" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>}
               <div className="fl-join">
                 <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="房间号" />
                 <button className="fl-secondary" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)}>加入</button>

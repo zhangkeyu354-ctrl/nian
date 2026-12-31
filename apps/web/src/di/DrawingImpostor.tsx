@@ -1,3 +1,4 @@
+import { hasRoomInvitation, invitedRoomCode } from "../room-entry-intent.ts";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DiDialog } from "./Dialog.tsx";
 import {
@@ -178,7 +179,7 @@ function ChatDrawer({ room, view, input, close, returnTo }: { room: Connection; 
 }
 
 function Entry({ room, rules }: { room: Connection; rules: () => void }) {
-  const [name, setName] = useState(getNickname() || getLocal("di-name") || ""), [code, setCode] = useState(""), [openRoom, setOpenRoom] = useState(false);
+  const [name, setName] = useState(getNickname() || getLocal("di-name") || ""), [code, setCode] = useState(invitedRoomCode), [openRoom, setOpenRoom] = useState(false);
   const validName = name.trim().length > 0 && Array.from(name.trim()).length <= 14;
   return <main className="di-home">
     <header className="di-home-nav"><a href="/"><Icon name="back"/>大厅</a><span className={"di-connection-chip" + (room.connected ? " online" : "")} data-testid="di-connection">{room.connected ? "已连接" : "正在连接"}</span><button onClick={rules}><Icon name="rules"/>怎么玩</button></header>
@@ -193,11 +194,11 @@ function Entry({ room, rules }: { room: Connection; rules: () => void }) {
     </section>
     <div className="di-home-control">
       <form className="di-join-panel" onSubmit={e => {
-        e.preventDefault(); if (!validName) return; setNickname(name.trim()); setLocal("di-name", name.trim()); void room.create(name.trim(), { publicRoom: openRoom });
+        e.preventDefault(); if (!validName || hasRoomInvitation()) return; setNickname(name.trim()); setLocal("di-name", name.trim()); void room.create(name.trim(), { publicRoom: openRoom });
       }}>
         <label htmlFor="di-nickname">你的昵称</label><input id="di-nickname" value={name} onChange={e => setName(e.target.value)} onInput={e => setName(e.currentTarget.value)} maxLength={14} placeholder="给自己起个名字" required/>
-        <label className="di-toggle"><input type="checkbox" checked={openRoom} onChange={e => setOpenRoom(e.target.checked)}/>公开招募房间</label>
-        <button className="di-primary" disabled={!room.connected || !validName || room.entering}><Icon name="pen"/>创建画室<Icon name="arrow"/></button>
+        {!hasRoomInvitation() && <><label className="di-toggle"><input type="checkbox" checked={openRoom} onChange={e => setOpenRoom(e.target.checked)}/>公开招募房间</label>
+        <button className="di-primary" disabled={!room.connected || !validName || room.entering}><Icon name="pen"/>创建画室<Icon name="arrow"/></button></>}
       </form>
       <form className="di-join-panel" onSubmit={e => { e.preventDefault(); if (validName) { setNickname(name.trim()); setLocal("di-name", name.trim()); } room.enter(code); }}>
         <label htmlFor="di-room-code">有朋友的房号？</label><input id="di-room-code" className="di-code-field" value={code} onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} placeholder="输入 6 位房号" autoCapitalize="characters" autoComplete="off" maxLength={6}/>

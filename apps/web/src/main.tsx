@@ -1,3 +1,4 @@
+import { invalidRoomInvitation } from "./room-entry-intent.ts";
 import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { UpdateBanner } from "./UpdateBanner.tsx";
@@ -237,6 +238,8 @@ function mountSite(){if (!resumeIfDropped()) { watchRoom(); createRoot(document.
     <Suspense fallback={null}>
     {q.has("party") ? (
       <PartyShell renderGame={renderPartyGame} />
+    ) : invalidRoomInvitation(location.search) ? (
+      <main className="lobby room-flow"><section className="setup"><h1>邀请链接无效</h1><p role="alert">房间号缺失或格式不正确，请向朋友索取新的邀请链接。</p><a href="/">返回游戏大厅</a></section></main>
     ) : q.get("view") === "un-art" ? (
       <UnoArtPreview />
     ) : q.get("view") === "mobile-preview" ? (

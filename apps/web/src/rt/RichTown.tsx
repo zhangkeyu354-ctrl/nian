@@ -1,3 +1,4 @@
+import { hasRoomInvitation, invitedRoomCode } from "../room-entry-intent.ts";
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {LOOKS,MAPS,ROLE,RULES,ROUNDS,SHORT,startingWorth,targetOf,teamCount,teamSeats} from "../../../../packages/rich-town/src/index.ts";
 import {MAX_RICH_ROUNDS,type RichAction,type RichFull,type RichSettings,type RichSnapshot} from "../../../../packages/shared/src/rich-town-protocol.ts";
@@ -126,7 +127,7 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
  const viewport=useRef<HTMLDivElement>(null);
  const frame=useRef<HTMLIFrameElement>(null),[board,setBoard]=useState<Board|null>(null),opened=useRef(0);
  const snap=useRef<RichSnapshot|null>(null);snap.current=s;const api=useRef(room);api.current=room;
- const [name,changeName]=useState(getNickname()||""),[code,setCode]=useState(""),[rules,setRules]=useState(false),[menu,setMenu]=useState(false),[picked,setPicked]=useState<string|null>(null);
+ const [name,changeName]=useState(getNickname()||""),[code,setCode]=useState(invitedRoomCode),[rules,setRules]=useState(false),[menu,setMenu]=useState(false),[picked,setPicked]=useState<string|null>(null);
  const me=s&&s.mySeat!==null?s.players[s.mySeat]:undefined,host=!!me&&me.id===s?.hostId,n=s?.players.length??0;
  const faces=useMemo(()=>board?.faces()??[],[board]);
  const named=()=>{setNickname(name);return name};
@@ -193,7 +194,7 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
       <p>买地、盖楼、收租、坑朋友，路上还有三十多款小游戏。2 到 8 人，人不够可以加电脑。</p>
       {!!room.notice&&<p className="rt-dim" role="status">{room.notice}</p>}
       <label>昵称<input value={name} maxLength={NICKNAME_MAX} autoComplete="nickname" placeholder="你叫什么" onChange={e=>changeName(e.target.value)}/></label>
-      <button type="button" className="rt-go" disabled={busy||!name.trim()} onClick={()=>void room.create(named())}>开一桌</button>
+      {!hasRoomInvitation() && <button type="button" className="rt-go" disabled={busy||!name.trim()} onClick={()=>void room.create(named())}>开一桌</button>}
       <div className="rt-join"><input value={code} maxLength={4} aria-label="已有房号" placeholder="房号" onChange={e=>setCode(e.target.value.toUpperCase())}/><button type="button" disabled={busy||!name.trim()||code.length!==4} onClick={()=>void room.join(code,named())}>进朋友的桌</button></div>
      </section>:
      <section className="rt-lobby" data-testid="rt-lobby">

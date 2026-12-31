@@ -1,3 +1,4 @@
+import { hasRoomInvitation, invitedRoomCode } from "../room-entry-intent.ts";
 import { useScrollTop } from "../scroll-top.ts";
 import React, { useEffect, useRef, useState } from "react";
 import { getNickname, NICKNAME_MAX, setNickname } from "../nickname.ts";
@@ -92,7 +93,7 @@ const storeForget = () => {
 };
 function Entry({ onEnter }: { onEnter: (code: string) => void }) {
   const [name, setName] = useState(getNickname);
-  const [room, setRoom] = useState(""),
+  const [room, setRoom] = useState(invitedRoomCode),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const attempt = useRef<{ name: string; id: string } | null>(null);
@@ -188,7 +189,7 @@ function Entry({ onEnter }: { onEnter: (code: string) => void }) {
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <button
+        {!hasRoomInvitation() && <button
           type="button"
           onClick={() => void start()}
           disabled={busy}
@@ -196,7 +197,7 @@ function Entry({ onEnter }: { onEnter: (code: string) => void }) {
           className="ek-action ek-primary"
         >
           创建普通房
-        </button>
+        </button>}
         <form
           onSubmit={(e) => {
             e.preventDefault();

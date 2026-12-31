@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 // 截码战 Decrypto。这里是入口和候场；牌桌在 Table.tsx，揭晓在 Reveal.tsx，终局在 Final.tsx。
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useState } from "react";
@@ -40,7 +41,7 @@ export function Decrypto(credentials: { code?: string; token?: string } = {}) {
             <button type="button" className="dc-primary" disabled={room.pending} onClick={() => room.claim(name)}>入座 {s.code}</button>
           ) : (
             <>
-              <button type="button" className="dc-primary" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>
+              {!hasRoomInvitation() && <button type="button" className="dc-primary" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>}
               <div className="dc-join">
                 <input value={code} maxLength={4} aria-label="房间号" onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="房间号" />
                 <button type="button" className="dc-second" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)}>{code.length === 4 ? "加入这个房间" : "填 4 位房间号"}</button>
