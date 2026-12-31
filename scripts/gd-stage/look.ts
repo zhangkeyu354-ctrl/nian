@@ -1,6 +1,8 @@
+// GD_REC=1 时每个场面录一段 mp4（只录一个尺寸）
 // 看某个局面：npx tsx scripts/gd-stage/look.ts 输出目录 场面,场面 844x390,390x844。先 build。GD_TILT=1 竖屏里横着玩
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { extname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { Server } from "socket.io";
@@ -47,7 +49,8 @@ await Promise.all(sizes.map(async ([width, height]) => {
     const s = setup(opts, rng(21)); sc.make?.(s); room.file.state = s; room.file.match = 1; room.tick = () => false; for (const x of room.file.players) if (x.id !== a.playerId) room.connections.set(x.id, 1); room.save(); void think; void waiting;
     await ctx.addInitScript(([k, t, tilt]) => { localStorage.setItem(k, t); localStorage.setItem("gd-tip", "1"); if (tilt) localStorage.setItem("gd-tilt", "1"); }, ["gd-seat-" + room.code, a.token, process.env.GD_TILT ?? ""]);
     await p.goto(base + "/?game=gd&room=" + room.code); await p.locator(".gd-table").waitFor(); if (!sc.act && name !== "deal") await p.waitForTimeout(300); else if (sc.act) await p.waitForTimeout(1100);
-    if (sc.act) { await sc.act(s, p); room.file.version++; store.onPartyHostChanged!(room); } const t0 = Date.now(); for (const [i, ms] of sc.shots!.entries()) { await p.waitForTimeout(Math.max(0, ms - (Date.now() - t0))); await shot(sc.shots!.length > 1 ? "-" + i : ""); } await ctx.close();
+    let frames: [string, number][] = []; const cdp = process.env.GD_REC ? await ctx.newCDPSession(p) : null; if (cdp) { const dir = mkdtempSync(join(tmpdir(), "gd-fr-")); cdp.on("Page.screencastFrame", f => { const file = join(dir, frames.length + ".jpg"); writeFileSync(file, Buffer.from(f.data, "base64")); frames.push([file, f.metadata.timestamp!]); void cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {}); }); await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, everyNthFrame: 1 }); await p.waitForTimeout(700); }
+    if (sc.act) { await sc.act(s, p); room.file.version++; store.onPartyHostChanged!(room); } if (cdp) { await p.waitForTimeout(sc.shots!.at(-1)! + 900); await cdp.send("Page.stopScreencast"); const list = join(out, name + ".txt"); writeFileSync(list, frames.map(([f, t], i) => `file '${f}'\nduration ${Math.max(.001, (frames[i + 1]?.[1] ?? t + .3) - t).toFixed(4)}`).join("\n")); spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", list, "-vf", `fps=30,scale=${width * 2}:${height * 2},format=yuv420p`, "-c:v", "libx264", "-crf", "20", join(out, name + ".mp4")]); await ctx.close(); continue; } const t0 = Date.now(); for (const [i, ms] of sc.shots!.entries()) { await p.waitForTimeout(Math.max(0, ms - (Date.now() - t0))); await shot(sc.shots!.length > 1 ? "-" + i : ""); } await ctx.close();
   }
 }));
 console.log(errors.size ? [...errors].join("\n") : "没有报错", out); await browser.close(); await io.close(); process.exit(0);
