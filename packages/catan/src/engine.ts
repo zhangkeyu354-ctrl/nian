@@ -273,8 +273,8 @@ export function waiting(s: State): number[] { return s.phase === "over" ? [] : s
 export function apply(s: State, p: number, m: Move, r: Rng) {
   if (s.phase === "over") no("这一局已经结束"); if (!Number.isInteger(p) || p < 0 || p >= s.n) no("请先坐下"); const me = s.players[p], t = T(s);
   if (m.type === "DISCARD") {
-    if (s.phase !== "discard" || !s.discard.includes(p)) no("现在不用弃牌"); if (!five(m.cs) || sum(m.cs) !== Math.floor(sum(me.res) / 2)) no("要正好弃一半"); if (!has(me.res, m.cs)) no("没有这么多");
-    add(me.res, m.cs, -1); add(s.bank, m.cs); me.lost += sum(m.cs); s.discard = s.discard.filter(x => x !== p); say(s, p, { k: "discard", cs: m.cs }); if (!s.discard.length) toRobber(s); s.asks++; return;
+    if (s.phase !== "discard" || !s.discard.includes(p)) no("现在不用弃牌"); if (!five(m.cs)) no("要正好弃一半"); /* 用金币的剧本，页面上选牌多一格金币；金币不是手牌，不参加弃牌 */ const cs = m.cs.slice(0, me.res.length) as Five; if (sum(cs) !== Math.floor(sum(me.res) / 2)) no("要正好弃一半"); if (!has(me.res, cs)) no("没有这么多");
+    add(me.res, cs, -1); add(s.bank, cs); me.lost += sum(cs); s.discard = s.discard.filter(x => x !== p); say(s, p, { k: "discard", cs }); if (!s.discard.length) toRobber(s); s.asks++; return;
   }
   if (m.type === "ANSWER") {
     const o = s.offer; if (!o || o.id !== m.id) return void no("这笔交易已经撤了"); if (p === o.by) no("等别人回话"); if (m.counter) { const c = m.counter; swapOk(c.give, c.want); if (!has(purse(s, p), c.want)) no("你没有这么多"); o.ans[p] = { give: [...c.give], want: [...c.want] }; } else { if (m.yes && !has(purse(s, p), o.want)) no("你没有这么多"); o.ans[p] = m.yes ? "yes" : "no"; } return;
