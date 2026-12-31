@@ -186,3 +186,4 @@
 @media (hover: hover) { .ed-hand > button:not([data-on]):hover { bottom: 8px; } .ed .ed-go:not(:disabled):hover, .ed .ed-alt:not(:disabled):hover { filter: brightness(1.08); } .ed-cell[data-next]:hover, .ed-mate:hover, .ed-gems button:hover { filter: brightness(1.2); } }
 @media (min-aspect-ratio: 1/1) { .ed { background-image: url("/assets/ed/bg-l.webp"); } }
 @media (prefers-reduced-motion: reduce) { .ed *, .ed *::before, .ed *::after { animation: none !important; transition: none !important; } }
+.ed .ed-front .saved-games-note { padding: 9px 14px 11px; }
