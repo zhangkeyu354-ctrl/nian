@@ -62,6 +62,32 @@ describe("剪线", () => {
 
 describe("探测器和装备", () => {
   const base = () => table(4, [["1 2 5"], ["1 1 5 r6.5"], ["1 2 5"], ["2 2 5"]]);
+  it("只剩黄线时不能启动探测，非法提交不耗装备且仍能正常剪黄线", () => {
+    const s = table(4, [["y1.1 1!"], ["y7.1 2"], ["3 4"]]);
+    const own = at(s, 0, 0), target = at(s, 1, 0), before = structuredClone(s);
+    expect(viewFor(s, 0).players[0].skill).toContain("不能报黄线");
+    expect(() => cut(s, 0, own, target, { with: "double", at: [target, at(s, 1, 1)] })).toThrow("探测器");
+    expect(s).toEqual(before);
+    cut(s, 0, own, target);
+    expect(cutOf(s, YEL)).toBe(2); expect(s.players[0].used).toBe(false);
+  });
+  it("剩两根可指的位置分布在不同线架时不能用双头；单目标全架探测器不受此限", () => {
+    const s = table(4, [["1"], ["1 4x"], ["1f 1"]]);
+    gear(s, "5"); expect(viewFor(s, 0).players[0].skill).toContain("同一架");
+    expect(usable(s, 0, "5")).toBeNull();
+    delete s.stands[1].wires[1].x; expect(viewFor(s, 0).players[0].skill).toBeNull();
+  });
+  it("重读已经提交双头的存档，保持已消耗并由队友处理，不重复扣除也不撤回", () => {
+    const s = base(); cut(s, 0, at(s, 0, 0), 0, { at: [at(s, 1, 0), at(s, 1, 1)], with: "double" });
+    const restored: State = JSON.parse(JSON.stringify(s)); expect(restored.players[0].used).toBe(true);
+    expect(viewFor(restored, 1).ask?.k).toBe("pickCut"); expect(viewFor(restored, 0).ask).toBeNull();
+    say(restored, { slot: at(restored, 1, 1) }); expect(restored.players[0].used).toBe(true);
+    expect(restored.stands[1].wires[1].cut).toBe(true); expect(restored.doer).toBe(1);
+  });
+  it("第58关保留每回合可用探测器的原规则", () => {
+    const s = table(58, [["2"], ["2 3"], ["4 5"]]); s.players[0].used = true;
+    expect(viewFor(s, 0).players[0].skill).toBeNull();
+  });
   it("双头探测器中两根，由队友决定剪哪根", () => { const s = base(); cut(s, 0, at(s, 0, 0), 0, { at: [at(s, 1, 0), at(s, 1, 1)], with: "double" }); expect(s.ask).toMatchObject({ k: "pickCut", seat: 1 }); say(s, { slot: at(s, 1, 1) }); expect(s.stands[1].wires[1].cut).toBe(true); expect(s.players[0].used).toBe(true); expect(s.doer).toBe(1); });
   it("探测器里有红线但不全是红线：不炸，提示放在不是红线的那根", () => { const s = base(); cut(s, 0, at(s, 0, 0), 0, { at: [at(s, 1, 2), at(s, 1, 3)], with: "double" }); expect(s.ask?.slots).toEqual([at(s, 1, 2)]); say(s, { slot: at(s, 1, 2) }); expect(s.dial).toBe(3); expect(s.step).not.toBe("over"); });
   it("探测器不能指两个线架，也不能指黄线数字", () => { const s = base(); expect(() => cut(s, 0, at(s, 0, 0), 0, { at: [at(s, 1, 0), at(s, 2, 0)], with: "double" })).toThrow("同一个线架"); });

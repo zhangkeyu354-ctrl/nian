@@ -4,7 +4,7 @@ import { celebrity, entrance, guest, objective, staff, type Die, type Fxe } from
 import type { GhSnapshot } from "../../../../packages/grand-hotel/src/protocol.ts";
 import { beat, beatMs } from "../../../../packages/grand-hotel/src/show.ts";
 import { haptic } from "../feel/index.ts";
-import { dieMarkup, faceAt, SEAT_COLOR } from "./art.tsx";
+import { dieMarkup, portraitTile, SEAT_COLOR } from "./art.tsx";
 import { dropped } from "./drag.ts";
 import { calm, landing } from "./num.tsx";
 import { CONFETTI, Particles } from "./particles.ts";
@@ -25,7 +25,14 @@ class Rig {
   find(p: number, sel: string) { for (const box of this.root.querySelectorAll(`[data-who="${p}"]`)) for (const n of box.querySelectorAll(sel)) if (at(n)) return n as HTMLElement; return null; }
   seat(p: number) { return this.root.querySelector<HTMLElement>(`[data-seat="${p}"]`); }
   sprite(k: string) { const n = this.root.querySelector(`[data-sprite="${k}"]`)?.firstElementChild?.cloneNode(true) as HTMLElement | undefined; const box = document.createElement("span"); if (n) { n.removeAttribute("width"); n.removeAttribute("height"); box.append(n); } return box; }
-  face(kind: "guest" | "staff", id: number) { const box = document.createElement("span"), i = document.createElement("i"); box.className = "gh-face framed"; box.dataset.kind = kind; Object.assign(i.style, faceAt(kind, id)); box.append(i); return box; }
+  face(kind: "guest" | "staff", id: number) {
+    const box = document.createElement("span"), ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg"), image = document.createElementNS(ns, "image"), tile = portraitTile(kind, id);
+    box.className = "gh-face framed"; box.dataset.kind = kind;
+    svg.setAttribute("viewBox", tile.viewBox); svg.setAttribute("preserveAspectRatio", "xMidYMin slice");
+    image.setAttribute("href", tile.href); image.setAttribute("width", String(tile.width)); image.setAttribute("height", String(tile.height)); image.setAttribute("preserveAspectRatio", "none");
+    svg.append(image); box.append(svg); return box;
+  }
   put(n: HTMLElement, r: Spot) { n.classList.add("gh-ghost"); Object.assign(n.style, { left: r.left - this.off.left + "px", top: r.top - this.off.top + "px", width: r.width + "px", height: r.height + "px" }); this.layer.append(n); return n; }
   /** 沿弧线飞过去，落地回弹。 */
   fly(n: HTMLElement, from: Spot, to: Spot, o: { delay?: number; ms?: number; arc?: number; spin?: number; keep?: boolean; fit?: number; land?: () => void } = {}) {

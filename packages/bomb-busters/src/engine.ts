@@ -173,7 +173,8 @@ export function usable(s: State, seat: number, id: GearId): string | null {
   if (id === "6" && s.dial >= (s.id === 68 ? s.start : s.cap)) return s.id === 68 ? "已经在起点，再退就炸了" : "引爆盘已经退到底了";
   if (id === "7" && !s.players.some(p => p.used)) return "还没人用过随身装备"; if ((id === "2" || id === "11-11") && !s.stands.some(x => x.seat !== seat && x.wires.some(w => !w.cut && free(w)))) return "没有能换的线";
   if (id === "2" && !leftAt(s, seat).some(free)) return "你没有能换的线"; if (id === "9-9" && !fastOf(s, seat).some(x => !x.why)) return "你手里没有能剪的一对";
-  if (id === "3" || id === "5" || id === "10") { if (!canDuo(s, seat)) return "现在没有能剪的"; if (id === "10" && pairVals(s, seat).length < 2) return "你手里要有两种能剪的线"; }
+  if (id === "3" || id === "5") return detectorWhy(s, seat, id === "5" ? 1 : 2);
+  if (id === "10") { if (!canDuo(s, seat)) return "现在没有能剪的"; if (id === "10" && pairVals(s, seat).length < 2) return "你手里要有两种能剪的线"; }
   if (id === "1" || id === "12") { if (!pairsFor(s, seat, id === "12").length) return id === "12" ? "你没有挨着的两根一样的线" : "你没有挨着的两根不一样的线"; }
   if (id === "4" && !postable(s, seat).length) return "没有能放提示的蓝线"; if (id === "2-2" && !loners(s, seat).length) return "你没有单独一根的数字";
   return null;
@@ -187,12 +188,20 @@ export function pairsFor(s: State, seat: number, eq: boolean): [number, number][
 export const postable = (s: State, seat: number) => s.players[seat].stands.flatMap(i => s.stands[i].wires.filter(w => w.c === "b" && free(w) && w.v !== s.danger && !w.tags.some(t => t.k !== "not") && (!w.cut || is(s, 24, 40)) && (!is(s, 24, 40) || countOn(s.stands[i], w.v) <= 3)).map(w => w.id));
 export const loners = (s: State, seat: number) => s.players[seat].stands.flatMap(i => s.stands[i].wires.filter(w => w.c === "b" && free(w) && countOn(s.stands[i], w.v) === 1 && !w.tags.some(t => t.k === "cnt")).map(w => w.id));
 const countOn = (x: Stand, v: number) => x.wires.filter(w => valOf(w) === v && !w.flip).length;
+/** 探测器只能报自己可剪、正面朝自己的 1–12；目标必须在队友同一架。
+ * 只看公开的可指位置，不以隐藏线的数字/颜色判断是否会命中。
+ */
+function detectorWhy(s: State, seat: number, minTargets: number): string | null {
+  if (!leftAt(s, seat).some(w => w.c === "b" && !w.flip && !isBad(s, w) && !blockOwn(s, seat, w))) return "探测器只能报自己可剪的 1～12，不能报黄线";
+  const rack = s.stands.some(x => x.seat !== seat && x.wires.filter(w => free(w) && !blockAt(s, seat, w.id)).length >= minTargets);
+  return rack ? null : minTargets === 1 ? "队友没有可探测的线" : "队友同一架上至少要有两根可探测的线";
+}
 /** 随身装备现在能不能用 */
 export function skillWhy(s: State, seat: number): string | null {
   const p = s.players[seat]; if (!p) return "旁观的人不能用"; if (s.id === 27) return "这关没有随身装备"; if (s.id === 28 && seat === s.captain) return "马大哈队长没带工具"; if (s.id === 34 && !s.cons.dead) return "找出短板之前不能用";
   if (s.id === 34 && s.weak === -2) return "身份已经作废"; if (p.used && s.id !== 58) return "用过了"; if (ruleOf(s, seat) === "G") return "约束：不能用装备"; if (s.ask || !["turn", "free", "snip"].includes(s.step)) return "等这一步做完";
   if (p.role === "radar") return null; if (p.role === "walkie") return !leftAt(s, seat).some(free) || !s.stands.some(x => x.seat !== seat && x.wires.some(w => !w.cut && free(w))) ? "没有能换的线" : null;
-  if (!myTurn(s, seat)) return "轮到你时才能用"; if (!canDuo(s, seat)) return "现在没有能剪的"; if (p.role === "xy" && pairVals(s, seat).length < 2) return "你手里要有两种能剪的线"; return null;
+  if (!myTurn(s, seat)) return "轮到你时才能用"; if (p.role === "double" || p.role === "triple") return detectorWhy(s, seat, 2); if (!canDuo(s, seat)) return "现在没有能剪的"; if (p.role === "xy" && pairVals(s, seat).length < 2) return "你手里要有两种能剪的线"; return null;
 }
 /** 限时关里谁都能动手，只是不能连着来 */
 export const eligible = (s: State, seat: number) => alive(s, seat) && (seat !== s.last || living(s).length < 3);

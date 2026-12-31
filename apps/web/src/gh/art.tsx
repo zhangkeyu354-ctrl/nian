@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { GUESTS, STAFF, type Fx } from "../../../../packages/grand-hotel/src/cards.ts";
 import { ITEM_NAME } from "../../../../packages/grand-hotel/src/engine.ts";
 import { fxChips, type Chip } from "../../../../packages/grand-hotel/src/text.ts";
@@ -51,14 +51,18 @@ export function Die({ v, c, size = 24 }: { v: number; c?: number | null; size?: 
 }
 
 const GUEST_AT = new Map(GUESTS.map((g, i) => [g.id, i])), STAFF_AT = new Map(STAFF.map((g, i) => [g.id, i]));
-/** 画像在大图里的位置。 */
-export function faceAt(kind: "guest" | "staff", id: number) {
-  const i = (kind === "guest" ? GUEST_AT : STAFF_AT).get(id) ?? 0, rows = Math.ceil((kind === "guest" ? GUESTS.length : STAFF.length) / 10);
-  return { backgroundPosition: `${(i % 10) / 9 * 100}% ${Math.floor(i / 10) / (rows - 1) * 100}%`, backgroundSize: `1000% ${rows * 100}%` } satisfies CSSProperties;
+/** 给同一张人物图集开一个窗口。SVG 按原比例水平居中、靠顶部裁切，不依赖容器单位。 */
+export function portraitTile(kind: "guest" | "staff", id: number) {
+  const guest = kind === "guest", i = (guest ? GUEST_AT : STAFF_AT).get(id) ?? 0;
+  const w = guest ? 144 : 108, h = guest ? 177 : 162, rows = Math.ceil((guest ? GUESTS.length : STAFF.length) / 10);
+  return { viewBox: `${i % 10 * w} ${Math.floor(i / 10) * h} ${w} ${h}`, href: `/assets/gh/${guest ? "guests" : "staff"}.webp`, width: w * 10, height: h * rows };
 }
 /** 人物画像，合在两张大图里，只下载一次。 */
 export function Face({ kind, id, className = "" }: { kind: "guest" | "staff"; id: number; className?: string }) {
-  return <span className={`gh-face ${className}`} data-kind={kind} aria-hidden="true"><i style={faceAt(kind, id)}/></span>;
+  const { viewBox, ...image } = portraitTile(kind, id);
+  return <span className={`gh-face ${className}`} data-kind={kind} aria-hidden="true">
+    <svg viewBox={viewBox} preserveAspectRatio="xMidYMin slice"><image {...image} preserveAspectRatio="none"/></svg>
+  </span>;
 }
 export const SEAT_COLOR = ["#7b4a86", "#1d807c", "#c9692a", "#46515f"];
 export const orderText = (order: string) => { const n: Record<string, number> = {}; for (const c of order) n[c] = (n[c] ?? 0) + 1; return Object.entries(n).map(([k, x]) => `${ITEM_NAME[k as K]}${x > 1 ? "×" + x : ""}`).join("、"); };
