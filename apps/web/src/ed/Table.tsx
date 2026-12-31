@@ -11,7 +11,7 @@ import { Fuse, Icon, Seg, Sheet, useSeconds } from "./parts.tsx";
 import { useFilm, useGlide } from "./replay.ts";
 import { cue } from "./sfx.ts";
 import { Show } from "./Show.tsx";
-import { canGrow, Discs, PaperSheet, TaleFinal, useName } from "./Tale.tsx";
+import { canGrow, Discs, PaperSheet, TaleFinal, discWord } from "./Tale.tsx";
 import { say, type Name } from "./words.ts";
 
 type Pick = { cards: number[]; to: string | null; flip: boolean; face: boolean; recipe: Recipe | null; target: Eid | null; extra: string[] };
@@ -103,7 +103,7 @@ export function Table({ snap, me: mine, go, busy: net, host, party, back, menu, 
   /** 确认键：写清按下去会发生什么 */
   const act: { t: string; m: Move | null; why?: string } | null = (() => {
     if (mode === "disc") {
-      const m = { type: "DISC", use: how } as const, to = p.to?.[0] === "d" ? +p.to[1] : -1, ids = p.cards, what = useName(v, me, how);
+      const m = { type: "DISC", use: how } as const, to = p.to?.[0] === "d" ? +p.to[1] : -1, ids = p.cards, what = discWord(v, me, how);
       switch (how) {
         case "draw": { const from = ways[+(p.extra[0] ?? 0)] ?? ways[0]; return { t: `抽 ${from?.length ?? 0} 张`, m: from ? { ...m, from } : null, why: ways.length > 1 ? "选从哪里抽" : what }; }
         case "four": return { t: "这一章都补到 4 张", m, why: "两枚圆片都会用掉" }; case "river": { const c = v.river.find(c => p.extra.includes("c" + c.id)); return { t: c ? `拿走${cardName(c)}` : "点河里的一张牌", m: c ? { ...m, cards: [c.id] } : null, why: what }; }
