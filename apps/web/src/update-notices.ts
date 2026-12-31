@@ -1,6 +1,9 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean; source?: { label: string; url: string } }> = [
+  { id: "2026-12-31-room-admission", date: "2026-12-31", game: "全站", title: "开房容量优化", text: "取消正常情况下每款游戏固定房间数量上限，改为根据服务器可用资源保护新房创建。旧房不会因为新开房被提前清理，加入好友及断线重连保持原样；开房过于频繁或实际资源不足时仍有保护。" },
+  { id: "2026-12-31-mt-resume-beat", date: "2026-12-31", game: "吸爆松饼", title: "吸爆松饼：全桌重连时保留出牌演出", text: "全桌都断线后，第一位玩家重新连接时，不会立即跳过尚未播放完的出牌演出；看清后再继续结算。正常出牌、反击和断线代打规则不变。" },
+  { id: "2026-12-31-invite-entry", date: "2026-12-31", game: "全站", title: "好友邀请：不再误开新房", text: "从好友分享的房间链接进入时，优先加入原来的房间，不再显示创建新房的按钮。邀请失效时可以重新核对房号或返回大厅；正常从大厅开房不受影响。感谢玩家反馈！" },
   { id: "2026-12-31-ct-ios-hand", date: "2026-12-31", game: "卡坦岛", title: "卡坦岛：手机资源牌显示修复", text: "· 修复部分 iPhone 竖屏底部资源牌和发展牌被压扁成数字、图片及名称看不清的问题。\n· 加强资源名称和数量的显示对比度，空牌也能清楚辨认，游戏玩法和操作逻辑不变。感谢玩家反馈！" },
   { id: "2026-12-31-sky", date: "2026-12-31", game: "天合小队", title: "新游戏：天合小队", text: "· 正好 2 人，一个机长一个副机长，一起把客机降落到机场，一局 15 到 20 分钟\n· 掷骰前随便商量，掷完就不能再说，轮流把骰子放上仪表盘\n· 25 座机场、59 条航线，从蒙特利尔慢慢飞到最难的精英航线\n· 难题一样样加进来：燃油、风、冰面、实习生、限时、警报\n· 飞成的航线自动存档。没人陪，也能和电脑一起飞" },
   { id: "2026-12-31-sky-dev", dev: true, date: "2026-12-31", game: "天合小队", title: "天合小队首版（Claude）", text: "代号 sky。规则 packages/sky-team：scenarios.ts 是 59 条航线，engine.ts 结算，bot.ts 和 think.ts 是电脑同伴，会猜对方骰子把这一轮推演完，sense.json 是估计胜算的权重。房间 sky-rooms.ts，派对 party-adapters/sky.ts，存档接 attachSaves。画面在 apps/web/src/sky：Table 是交互，Panel 是仪表盘，Sky 是窗外和航线，replay.ts 逐件演，layout.json 是面板坐标，网页和 scripts/sky-stage/panel.py 共用。风景由 land.py 渲染；封面和进门竖图由 Codex 生图，按 4:3、16:9 裁切。改标题文字要跑 font.py。看局面用 look.ts，录屏用 record.ts。裁定见 docs/sky-team/规则.md。" },

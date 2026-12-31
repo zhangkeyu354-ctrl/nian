@@ -1,3 +1,4 @@
+import { hasRoomInvitation, invitedRoomCode } from "../room-entry-intent.ts";
 /** 传情画意的入口和候场。对局在 Table.tsx；画面和演出的说明见 docs/drawing-party/传情画意_画面.md。 */
 import { useEffect, useState } from "react";
 import { useRoomErrorToast } from "../feel/index.ts";
@@ -25,18 +26,18 @@ export function Tale(credentials: { code?: string; token?: string } = {}) {
   useRoomErrorToast(room.error);
   useSeenSync("tp", { code: s?.code, seated: !!s?.me, inGame: !!v }, (v?.wordOffers ?? []).map((w) => w.id), (ids) => room.act({ type: "SEEN", ids }));
   useEffect(() => { document.title = "传情画意"; }, []);
-  const [name, setName] = useState(getNickname), [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? ""), [count, setCount] = useState(4);
+  const [name, setName] = useState(getNickname), [code, setCode] = useState(() => invitedRoomCode()), [count, setCount] = useState(4);
   const body = !s?.me ? (
     <main className="tp-world tp-entry" data-mood="lamp">
       <Scene mood="lamp" />
       <header className="tp-top"><a className="tp-chip" href="/">‹ 大厅</a></header>
       <Logo />
       <div className="tp-entry-side">
-        <form className="tp-panel tp-form" onSubmit={(e) => { e.preventDefault(); cue("submit"); void (s ? room.claim(name) : code ? room.join(code.trim(), name) : room.create(name, count)); }}>
+        <form className="tp-panel tp-form" onSubmit={(e) => { e.preventDefault(); if (hasRoomInvitation() && !code.trim() && !s) return; cue("submit"); void (s ? room.claim(name) : code ? room.join(code.trim(), name) : room.create(name, count)); }}>
           <label>你的昵称<input value={name} maxLength={12} required aria-label="你的昵称" placeholder="朋友怎么称呼你" onChange={(e) => { setName(e.target.value); setNickname(e.target.value); }} /></label>
-          {!s && <label>房间号<input value={code} maxLength={6} aria-label="房间号" placeholder="加入朋友时填，留空就新开一间" autoCapitalize="characters" onChange={(e) => setCode(e.target.value.toUpperCase())} /></label>}
-          {!s && !code && <div className="tp-row"><span>几个人玩</span><Stepper n={count} min={3} set={setCount} /></div>}
-          <button className="tp-go" disabled={room.pending || !room.online || !name.trim()}>{!room.online ? "连接中" : s ? "加入这桌" : code ? "加入房间" : "创建房间"}</button>
+          {!s && <label>房间号<input value={code} readOnly={hasRoomInvitation()} maxLength={6} aria-label="房间号" placeholder={hasRoomInvitation() ? "邀请房号" : "加入朋友时填，留空就新开一间"} autoCapitalize="characters" onChange={(e) => setCode(e.target.value.toUpperCase())} /></label>}
+          {!s && !code && !hasRoomInvitation() && <div className="tp-row"><span>几个人玩</span><Stepper n={count} min={3} set={setCount} /></div>}
+          <button className="tp-go" disabled={room.pending || !room.online || !name.trim()}>{!room.online ? "连接中" : s ? "加入这桌" : code || hasRoomInvitation() ? "加入房间" : "创建房间"}</button>
         </form>
         <details className="tp-panel"><summary>怎么玩</summary><Rules /></details>
       </div>

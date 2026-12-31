@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
@@ -50,9 +51,9 @@ function Lobby({ room }: { room: ReturnType<typeof useSPRoom> }) {
           </button>
         ) : (
           <>
-            <button className="sp-btn main" disabled={room.pending} onClick={() => room.create(name)} data-testid="sp-create">
+            {!hasRoomInvitation() && <button className="sp-btn main" disabled={room.pending} onClick={() => room.create(name)} data-testid="sp-create">
               创建房间
-            </button>
+            </button>}
             <div className="sp-join">
               <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="房间号" data-testid="sp-code" />
               <button className="sp-btn" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)} data-testid="sp-join">

@@ -1,3 +1,4 @@
+import { hasRoomInvitation, invitedRoomCode } from "../room-entry-intent.ts";
 import { nameInitial, getNickname, setNickname } from "../nickname.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -114,7 +115,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
   const [name, setName] = useState(getNickname),
     [afkTarget, setAfkTarget] = useState<number | null>(null),
     [room, setRoom] = useState(
-      new URLSearchParams(location.search).get("room") ?? "",
+      invitedRoomCode,
     ),
     [selected, setSelected] = useState<string[]>([]),
     [sort, setSort] = useState<SortMode | "free">("color"),
@@ -1084,6 +1085,7 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                     <input
                       aria-label="房间号"
                       value={room}
+                      readOnly={hasRoomInvitation()}
                       maxLength={4}
                       onChange={(e) => setRoom(e.target.value.toUpperCase())}
                       placeholder="输入 4 位房间号"
@@ -1094,12 +1096,12 @@ export function Rummikub(credentials: { code?: string; token?: string } = {}) {
                     data-testid="rk-create"
                     disabled={net.pending || !net.online || !name.trim()}
                     onClick={() =>
-                      room ? void net.join(room, name) : void net.create(name)
+                      room ? void net.join(room, name) : !hasRoomInvitation() && void net.create(name)
                     }
                   >
-                    {net.pending ? "正在入座…" : room ? "加入房间" : "创建房间"}
+                    {net.pending ? "正在入座…" : room || hasRoomInvitation() ? "加入房间" : "创建房间"}
                   </button>
-                  {room && (
+                  {room && !hasRoomInvitation() && (
                     <button
                       onClick={() => {
                         setRoom("");

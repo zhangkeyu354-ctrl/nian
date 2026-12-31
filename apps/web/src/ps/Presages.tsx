@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 import { nameInitial } from "../nickname.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -142,9 +143,9 @@ function Lobby({ room }: { room: ReturnType<typeof usePSRoom> }) {
           </button>
         ) : (
           <>
-            <button className="ps-btn main" disabled={room.pending} onClick={() => room.create(name)} data-testid="ps-create">
+            {!hasRoomInvitation() && <button className="ps-btn main" disabled={room.pending} onClick={() => room.create(name)} data-testid="ps-create">
               创建房间
-            </button>
+            </button>}
             <div className="ps-join">
               <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="房间号" data-testid="ps-code" />
               <button className="ps-btn" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)} data-testid="ps-join">

@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 /** 双胞胎的入口和候场。对局在 Table.tsx，做法见 docs/twins/画面.md。 */
 import { useState } from "react";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
@@ -40,7 +41,7 @@ export function Twins(credentials: { code?: string; token?: string } = {}) {
             <button className="tw-primary" disabled={room.pending} onClick={() => room.claim(name)}>坐进房间 {s.code}</button>
           ) : (
             <>
-              <button className="tw-primary" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>
+              {!hasRoomInvitation() && <button className="tw-primary" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>}
               <div className="tw-join">
                 <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="房间号" />
                 <button className="tw-secondary" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)}>{code.length === 4 ? "加入这个房间" : "输入 4 位房间号"}</button>

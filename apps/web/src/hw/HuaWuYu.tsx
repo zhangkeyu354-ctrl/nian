@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 // 画物语：说书人猜图派对游戏的入口和候场。牌桌在 Table.tsx，结算在 Final.tsx；规则与布局见 docs/hua-wu-yu/。
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useState } from "react";
@@ -64,7 +65,7 @@ export function HuaWuYu(credentials: { code?: string; token?: string } = {}) {
             <button className="hw-primary" disabled={room.pending} onClick={() => room.claim(name)}>坐进房间 {s.code}</button>
           ) : (
             <>
-              <button className="hw-primary" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>
+              {!hasRoomInvitation() && <button className="hw-primary" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>}
               <div className="hw-join">
                 <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="房间号" />
                 <button className="hw-secondary" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)}>{code.length === 4 ? "加入这个房间" : "填 4 位房间号"}</button>

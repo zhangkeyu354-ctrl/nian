@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KickButton } from "../KickButton.tsx";
@@ -286,9 +287,9 @@ function Lobby({ room }: { room: ReturnType<typeof useDURoom> }) {
           </button>
         ) : (
           <>
-            <button className="du-btn main" disabled={room.pending} onClick={() => room.create(name)} data-testid="du-create">
+            {!hasRoomInvitation() && <button className="du-btn main" disabled={room.pending} onClick={() => room.create(name)} data-testid="du-create">
               创建房间
-            </button>
+            </button>}
             <div className="du-join">
               <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="房间号" data-testid="du-code" />
               <button className="du-btn" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)} data-testid="du-join">

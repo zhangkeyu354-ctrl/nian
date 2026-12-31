@@ -1,3 +1,4 @@
+import { hasRoomInvitation, invitedRoomCode } from "../room-entry-intent.ts";
 import React,{useEffect,useRef,useState} from "react";
 import {useScoutRoom} from "./net.ts";
 import {TokenRoomLifecycle} from "../TokenRoomLifecycle.tsx";
@@ -78,7 +79,7 @@ function ScoutInvite({code,party}:{code:string;party:boolean}) {
 }
 export function ScoutCircus(credentials:{code?:string;token?:string}={}){
  const room=useScoutRoom(credentials),s=room.snapshot;
- const [name,changeName]=useState(getNickname()||""),[invite,setInvite]=useState("");
+ const [name,changeName]=useState(getNickname()||""),[invite,setInvite]=useState(invitedRoomCode);
  const roomPanel=useRef<HTMLDialogElement>(null);
  const [roomMember,setRoomMember]=useState<string|null>(null);
  const [rules,setRules]=useState(false),[sound,setSound]=useState(()=>{try{const own=localStorage.getItem("scout-sound");return own?own!=="off":localStorage.getItem("dp-sound")!=="0"}catch{return true}});
@@ -113,7 +114,7 @@ export function ScoutCircus(credentials:{code?:string;token?:string}={}){
    <section className="mc-doors"><h1>今晚谁登台？</h1><p>出一手漂亮的牌，或去对手那边挖走你缺的团员。</p>
    {!!room.notice&&<p className="mc-notice" role="status" data-testid="scout-notice">{room.notice}</p>}
    <label>你的昵称<input value={name} maxLength={NICKNAME_MAX} onChange={e=>changeName(e.target.value)} autoComplete="nickname" placeholder="在海报上签个名"/></label>
-   <button className="mc-primary" disabled={!room.online||room.pending||!name.trim()} onClick={()=>void room.create(chosen())}>创建马戏房 <Icon kind="arrow"/></button>
+   {!hasRoomInvitation() && <button className="mc-primary" disabled={!room.online||room.pending||!name.trim()} onClick={()=>void room.create(chosen())}>创建马戏房 <Icon kind="arrow"/></button>}
    <label>已有房号<input value={invite} maxLength={4} onChange={e=>setInvite(e.target.value.toUpperCase())} placeholder="4 位房号"/></label>
    <button className="mc-dark-btn" disabled={!room.online||room.pending||!name.trim()||invite.length!==4} onClick={()=>void room.join(invite,chosen())}>按房号入场</button>
    </section>

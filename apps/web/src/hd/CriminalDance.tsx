@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 import { nameInitial } from "../nickname.ts";
 import { SeatReclaimDialog } from "../SeatReclaimDialog.tsx";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -78,7 +79,7 @@ export function CriminalDance(credentials: { code?: string; token?: string } = {
             <button className="hd-primary" data-testid="hd-claim" disabled={room.pending} onClick={() => room.claim(name)}>入座 {s.code}</button>
           ) : (
             <>
-              <button className="hd-primary" data-testid="hd-create" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>
+              {!hasRoomInvitation() && <button className="hd-primary" data-testid="hd-create" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>}
               <div className="hd-join">
                 <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="房间号" />
                 <button className="hd-secondary" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)}>加入</button>

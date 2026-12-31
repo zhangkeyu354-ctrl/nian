@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useArthurRoom } from "./net.ts";
@@ -200,13 +201,13 @@ export default function ArthurGame({
               </button>
             ) : (
               <>
-                <button
+                {!hasRoomInvitation() && <button
                   className="art-cta"
                   disabled={r.pending || !r.online || !name.trim()}
                   onClick={() => r.create(name)}
                 >
                   创建房间
-                </button>
+                </button>}
                 <div className="art-entry-join">
                   <label>
                     已有房号

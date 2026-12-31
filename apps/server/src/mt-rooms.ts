@@ -137,7 +137,13 @@ export class MtRoom {
   tick() {
     const s = this.file.state, now = this.now(); this.trackAway(); this.clock(); if (!s || s.win !== null) return false;
     if (!this.humansHere()) { this.empty = true; return false; }
-    if (this.empty) { this.empty = false; this.step.until = afterEmpty(this.step.until, now); }
+    if (this.empty) {
+      this.empty = false;
+      this.step.until = afterEmpty(this.step.until, now);
+      // 无人能反击时 until 为 Infinity，恢复普通倒计时不会延后这张牌的演出。
+      // 至少让第一个回来的玩家看完这一拍，再自动结算；不改变正常回合操作。
+      if (s.ask?.k === "window" && !s.ask.wait.length) this.step.from = Math.max(this.step.from, now + MT_BEAT_MS * PACE);
+    }
     if (now < this.step.from) return false;
     if (s.ask?.k === "window" && !s.ask.wait.length) { const c = this.caller(s); if (c >= 0) this.play(c, { type: "CALL" }); else this.transact(() => { beat(this.file.state!, randomInt, this.names()); this.after(); }); return true; }
     const late = now >= this.step.until, list = waitingFor(s);

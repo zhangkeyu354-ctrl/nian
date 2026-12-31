@@ -9,6 +9,8 @@
  * 30 分钟内重新打开「同一款游戏、但没带房间号」的页面，就直接回到记下的地址（原凭证还在本机，回原座位）。
  * 玩家自己点链接离开房间（返回大厅、换游戏）时清掉记录，不会被拉回去。
  */
+import { invalidRoomInvitation } from "./room-entry-intent.ts";
+
 const KEY = "resume:last";
 const WINDOW_MS = 30 * 60 * 1000;
 
@@ -25,6 +27,7 @@ const forget = () => { try { localStorage.removeItem(KEY); } catch { /* 无痕�
 /** 当前页面属于哪个房间：返回 game 标识，不在房间里返回 null */
 function roomOf(url: URL): string | null {
   const p = url.searchParams;
+  if (invalidRoomInvitation(url.search)) return null;
   if (p.has("party")) return p.get("party") ? "party" : null;
   if (p.get("room")) return p.get("game") ?? "dbd";
   return null;
@@ -43,10 +46,18 @@ function remember() {
 export function resumeIfDropped(): boolean {
   const url = new URL(location.href);
   const p = url.searchParams;
-  const game = p.has("party") ? (p.get("party") ? null : "party") : p.get("game") && !p.get("room") ? p.get("game") : null;
+  const game = p.has("party") ? (p.get("party") ? null : "party") : p.get("game") && !p.has("room") ? p.get("game") : null;
   if (game) {
     const last = read();
     if (last && last.game === game && Date.now() - last.at < WINDOW_MS && last.href !== url.pathname + url.search) {
+      // A malformed invitation must neither replace a good record nor
+      // trap this device in a redirect to an invalid entry page.
+      let previous: URL;
+      try { previous = new URL(last.href, url.origin); } catch { forget(); return false; }
+      if (previous.origin !== url.origin || roomOf(previous) !== game) {
+        forget();
+        return false;
+      }
       location.replace(last.href);
       return true;
     }

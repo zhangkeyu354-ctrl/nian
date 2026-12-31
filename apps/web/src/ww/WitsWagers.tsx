@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 import { nameInitial } from "../nickname.ts";
 import { useScrollTop } from "../scroll-top.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
@@ -78,7 +79,7 @@ export function WitsWagers(credentials: { code?: string; token?: string } = {}) 
             <button className="ww-primary" disabled={room.pending} onClick={() => room.claim(name)}>入座 {s.code}</button>
           ) : (
             <>
-              <button className="ww-primary" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>
+              {!hasRoomInvitation() && <button className="ww-primary" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>}
               <div className="ww-join">
                 <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="房间号" />
                 <button disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)}>加入</button>

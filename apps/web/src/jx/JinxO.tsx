@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 // JinxO：想到一块去的文字派对。这里是入口和候场；牌桌在 Table.tsx，成绩在 Result.tsx。
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import { useState } from "react";
@@ -41,7 +42,7 @@ export function JinxO(credentials: { code?: string; token?: string } = {}) {
             <button type="button" className="jx-main-btn" disabled={room.pending} onClick={() => room.claim(name)}>坐进房间 {s.code}</button>
           ) : (
             <>
-              <button type="button" className="jx-main-btn" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>
+              {!hasRoomInvitation() && <button type="button" className="jx-main-btn" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>}
               <div className="jx-join">
                 <input value={code} maxLength={4} aria-label="房间号" onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="房间号" />
                 <button type="button" className="jx-second" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)}>{code.length === 4 ? "加入这个房间" : "填 4 位房间号"}</button>
