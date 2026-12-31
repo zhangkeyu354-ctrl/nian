@@ -133,3 +133,7 @@
 @media (min-width: 760px) { .sky-final-pic { height: 100%; } .sky-final-pic img { object-position: 50% 60%; } }
 @media (max-width: 379px) { .sky-table .sky-bar h1 small { display: none; } .sky-table .sky-bar h1 b { font-size: 19px; } .sky-perks { grid-template-columns: 1fr; } .sky-pilot { min-width: 92px; } .sky-ticket strong { font-size: 29px; } .sky-stub { width: 84px; } }
 @media (prefers-reduced-motion: reduce) { .sky *, .sky *::before { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+/* 飞行演出 */
+.sky-flyer, .sky-ring { position: absolute; z-index: 20; pointer-events: none; max-width: none; } .sky-ring { border: 3px solid; border-radius: 12px; }
+.sky .sky-jet.sky-bye { animation: sky-bye 1.4s cubic-bezier(.5, 0, .8, .6) both; } @keyframes sky-bye { 30% { transform: translate(6%, -6%) rotate(-10deg); } to { transform: translate(260%, -190%) rotate(-24deg) scale(1.5); opacity: 0; } }

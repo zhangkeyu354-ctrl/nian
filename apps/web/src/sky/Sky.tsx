@@ -8,8 +8,12 @@ export function Window({ s, e, over, children }: { s: State; e: Ev | null; over?
   useEffect(() => { if (prev.current === want) return; const old = prev.current; prev.current = want; setShown({ now: want, old }); const t = setTimeout(() => setShown(x => ({ ...x, old: -1 })), 1300); return () => clearTimeout(t); }, [want]);
   useEffect(() => { for (let i = want; i < 7; i++) { const m = new Image(); m.src = land(air, i); } const m = new Image(); m.src = land(air, 7); }, [air]);
   const near = s.planes[s.pos] ?? 0, next = s.planes[s.pos + 1] ?? 0;
+  // 用无线电请走的那架侧身爬升飞开
+  const was = useRef({ pos: s.pos, near, next }), [bye, setBye] = useState<{ k: string; n: number } | null>(null);
+  useEffect(() => { const o = was.current; was.current = { pos: s.pos, near, next }; if (o.pos !== s.pos || P) return; if (near < o.near) setBye({ k: "n" + Math.min(2, near), n: s.seq + near }); else if (next < o.next) setBye({ k: "f" + Math.min(2, next), n: s.seq + next }); }, [s.pos, near, next]);
+  useEffect(() => { if (!bye) return; const t = setTimeout(() => setBye(null), 1500); return () => clearTimeout(t); }, [bye]);
   return <div className="sky-out" data-e={e?.t}><div className="sky-tilt" style={{ transform: `rotate(${-s.axis * 5}deg)` }}><div className="sky-drift">{shown.old >= 0 && <img key={"o" + shown.old} src={land(air, shown.old)} alt="" data-old draggable={false}/>}<img key={shown.now} src={land(air, shown.now)} alt={`窗外是${sc(s).zh}`} data-new={shown.old >= 0 || undefined} draggable={false}/></div>
-    {!P && !over && <div className="sky-others" aria-hidden="true">{Array.from({ length: Math.min(3, near) }, (_, i) => <Img key={"n" + i} s="jet" className={"sky-jet sky-jet-n" + i}/>)}{Array.from({ length: Math.min(3, next) }, (_, i) => <Img key={"f" + i} s="jet" className={"sky-jet sky-jet-f" + i}/>)}</div>}</div>
+    {!P && !over && <div className="sky-others" aria-hidden="true">{Array.from({ length: Math.min(3, near) }, (_, i) => <Img key={"n" + i} s="jet" className={"sky-jet sky-jet-n" + i}/>)}{Array.from({ length: Math.min(3, next) }, (_, i) => <Img key={"f" + i} s="jet" className={"sky-jet sky-jet-f" + i}/>)}{bye && <Img key={"b" + bye.k + bye.n} s="jet" className={"sky-jet sky-bye sky-jet-" + bye.k}/>}</div>}</div>
     {fog(s) && !over && <div className="sky-fog"/>}{children}</div>;
 }
 /** 航线：最左边是现在的位置，最右边是机场 */
