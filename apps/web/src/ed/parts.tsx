@@ -1,10 +1,12 @@
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 const ICON = { back: "M15 5l-7 7 7 7", log: "M5 4h11l3 3v13H5zM9 11h6M9 15h6", menu: "M4 7h16M4 12h16M4 17h16", close: "M6 6l12 12M18 6L6 18", say: "M4 5h16v11H11l-5 4v-4H4z", minus: "M6 12h12", plus: "M12 6v12M6 12h12", eye: "M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z", swap: "M7 7h11l-3-3M17 17H6l3 3", sound: "M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6", quiet: "M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4", book: "M5 5h6l1 1 1-1h6v13h-6l-1 1-1-1H5zM12 6v12", check: "M5 12.5l4.5 4.5L19 7.5" };
 export const Icon = ({ k }: { k: keyof typeof ICON }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[k]}/></svg>;
 export function Sheet({ title, close, children, wide }: { title: string; close?: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { const old = document.activeElement as HTMLElement | null; ref.current?.focus({ preventScroll: true }); const key = (e: KeyboardEvent) => { if (e.key === "Escape") close?.(); }; addEventListener("keydown", key); return () => { removeEventListener("keydown", key); old?.focus?.({ preventScroll: true }); }; }, []);
-  return <div className="ed-mask" onClick={e => { if (e.target === e.currentTarget) close?.(); }}><div className="ed-sheet" data-wide={wide || undefined} role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}><header><h2>{title}</h2>{close && <button type="button" className="ed-round" aria-label="关闭" onClick={close}><Icon k="close"/></button>}</header><div className="ed-body">{children}</div></div></div>;
+  // 挂在最外层：候场页自己会滚，挂在里面会跟着滚走
+  return createPortal(<div className="ed-mask" onClick={e => { if (e.target === e.currentTarget) close?.(); }}><div className="ed-sheet" data-wide={wide || undefined} role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}><header><h2>{title}</h2>{close && <button type="button" className="ed-round" aria-label="关闭" onClick={close}><Icon k="close"/></button>}</header><div className="ed-body">{children}</div></div></div>, document.querySelector(".ed") ?? document.body);
 }
 /** 服务器给的秒数，自己往下数 */
 export function useSeconds(from: number | undefined, key: string) {

@@ -124,9 +124,11 @@ def star3(x, y, r, c1=CREAM, c2="#8a7a58"):
     for i in range(5): a = pi / 2 + i * 2 * pi / 5; o, m, n = (x + r * math.cos(a), y + r * math.sin(a)), (x + r * .42 * math.cos(a + pi / 5), y + r * .42 * math.sin(a + pi / 5)), (x + r * .42 * math.cos(a - pi / 5), y + r * .42 * math.sin(a - pi / 5)); g(P([(x, y), o, m]), c1, line=0); g(P([(x, y), o, n]), c2, line=0)
 def waves(x, y, s, col, n=3): [g(limb([(x - .5 * s, y + (i - (n - 1) / 2) * -.34 * s - .06 * s, .02 * s), (x - .25 * s, y + (i - (n - 1) / 2) * -.34 * s + .10 * s, .065 * s), (x, y + (i - (n - 1) / 2) * -.34 * s, .075 * s), (x + .25 * s, y + (i - (n - 1) / 2) * -.34 * s - .10 * s, .065 * s), (x + .5 * s, y + (i - (n - 1) / 2) * -.34 * s + .06 * s, .02 * s)], 8), col, line=0) for i in range(n)]
 def pattern(c, x, y, r, flip=False):
-    """四色的纹样：火、水、风、光。圆片、牌背用"""
-    import motifs; R_ = C(x, y, r); g(R_, BLACK, line=0); k = len(cut.PIECES); BG[0] = INKC[c]; getattr(motifs, "pat_" + c)(); K_ = 1.28 if c in "RB" else 1.22
-    cut.PIECES[k:] = [(clean(mv(rot(sz(p, r * K_, r * .98), 180 if flip else 0), x, y)).intersection(R_.buffer(-r * .03)), *z) for p, *z in cut.PIECES[k:]]
+    """四色的纹样：火、水、风、光，按原版圆片描的边（discs.json）。圆片、牌背用"""
+    global DISCS
+    if not DISCS: import json; DISCS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "discs.json")))
+    g(C(x, y, r), BLACK, line=0); [g(mv(rot(sz(clean(Polygon(o, h)), r), 180 if flip else 0), x, y), INKC[c], line=0) for o, h in DISCS[c]]
+DISCS = {}
 def rc(q, a=.72): return S(q, 7) if a else P(q)
 ICO = {}
 def icon(k):
@@ -360,6 +362,10 @@ def cover_card():
 def cover_wide():
     [one(k, x, y, s) for k, x, y, s in (("C1", -.84, .34, .145), ("B1", -.56, .37, .125), ("A3", .84, .35, .14), ("C3", .56, .37, .13), ("D1", -.60, .03, .13), ("D4", .61, .02, .125), ("E1", -.86, -.02, .125), ("B2", .86, .0, .13), ("E2", -.84, -.38, .15), ("A1", -.52, -.37, .135), ("C2", -.22, -.38, .125), ("B3", .06, -.36, .16), ("B4", .33, -.38, .13), ("A2", .60, -.37, .13), ("E3", .86, -.38, .14), ("D2", -.27, .39, .115), ("D3", .0, .40, .12), ("E4", .28, .395, .115))]
     bits([("o", -.70, .19, .015, 0), ("f", -.42, .20, .022, 0), ("c", .43, .22, .022, 1), ("o", .72, .18, .015, 0), ("o", -.72, -.20, .014, 0), ("c", -.38, -.24, .022, 2), ("f", .46, -.21, .022, 0), ("*", .20, -.24, .02, 0), ("*", -.09, -.25, .02, 0), ("*", -.14, .27, .018, 0), ("*", .15, .27, .018, 0), ("o", .74, -.21, .014, 0)]); hanzi("永恒牌", 0, .06, .27, .30, fat=.035); words("ETERNAL DECKS", 0, -.145, .09, fat=.025)
+def poster():
+    """入口页竖着的那张：上下两排永恒族围着书名"""
+    [one(k, x, y, s) for k, x, y, s in (("C1", -.64, .92, .30), ("A1", 0, .90, .31), ("A3", .65, .92, .30), ("D1", -.72, .42, .215), ("C3", .0, .43, .215), ("D4", .72, .42, .215), ("E1", -.68, -.56, .235), ("B3", 0, -.57, .24), ("A2", .67, -.56, .24), ("C2", -.66, -1.04, .225), ("B2", .0, -1.04, .225), ("B4", .66, -1.05, .24))]
+    bits([("o", -.33, 1.10, .03, 0), ("f", .33, .72, .045, 0), ("c", -.34, .62, .04, 1), ("*", .33, 1.14, .035, 0), ("*", -.36, .40, .03, 0), ("o", .36, .22, .025, 0), ("f", -.35, -.70, .045, 0), ("o", .35, -.26, .025, 0), ("*", .34, -.74, .03, 0), ("c", .34, -1.18, .04, 2), ("*", -.35, -.28, .03, 0), ("o", -.33, -1.16, .025, 0)]); hanzi("永恒牌", 0, .02, .36, .44, fat=.05); words("ETERNAL DECKS", 0, -.245, .125, fat=.03)
 def ground(H):
     """台面：黑底，米色细线描的山水，很淡"""
     def go():
@@ -373,10 +379,33 @@ def edge():
     """蛇纹镶边，横着能一直接下去"""
     N = 16; xs_ = np.linspace(-1, 1, N * 6 + 1); f = lambda x: .055 * math.sin(x * pi * 4); g(P([(x, f(x) + .062) for x in xs_] + [(x, f(x) - .062) for x in xs_[::-1]]), CREAM, line=0)
     for i in range(N * 2): a = -1 + i / N; m, b = a + .5 / N, a + 1 / N; g(P([(m, f(m) + .040), (b, f(b)), (m, f(m) - .040), (a, f(a))]), BLACK, line=0); g(P([(m, f(m) + .017), (m + .13 / N * 1.6, f(m)), (m, f(m) - .017), (m - .13 / N * 1.6, f(m))]), CREAM, line=0)
+SLOTC = "#8f7c5c"
+def slot():
+    """空格子：原版版图上那种双线框，中间一条菱形纹"""
+    fr = lambda w, h, t, c=SLOTC: g(rr(w, h, .06).difference(rr(w - t * 2, h - t * 2, .03)), c, line=0); g(rr(2, 3, .1), "#1d1715", line=0); fr(1.86, 2.86, .035); fr(1.62, 2.62, .022, "#5f523f")
+    for i in range(-2, 3):
+        for q in (-1, 0, 1): x, y = q * .44, i * .34; g(P([(x - .22, y), (x, y + .17), (x + .22, y), (x, y - .17)]).difference(P([(x - .165, y), (x, y + .127), (x + .165, y), (x, y - .127)])), SLOTC if not q else "#5f523f", line=0)
+def hole(star=False):
+    """复苏区的空位：一圈衔尾蛇"""
+    [seg([(q * 1.0 - q * r * math.cos(a), s_ * 1.2 - s_ * r * math.sin(a)) for a in np.linspace(0, pi / 2, 14)], .012, "#5f523f", 3) for q in (-1, 1) for s_ in (-1, 1) for r in (.34, .44, .54)]; snake(0, 0, .60, .085, "#a08a64", 40)
+def starring(): snake(0, 0, .76, .115, CREAM, 36); star3(0, -.02, .46)
+def peaks():
+    """场地底下的群山，一层层等高线"""
+    rnd = random.Random(12)
+    for cx, h, w in ((-.62, .40, .52), (.02, .46, .60), (.66, .38, .50)):
+        for i in range(15):
+            k = 1 - i / 15; y = -.5 + h * 2 * k; seg([(cx + t * w * (1 - k * .86) * 1.1 , y - abs(t) * .10 * (1 + k) + .018 * math.sin(t * 9 + i * .9)) for t in np.linspace(-1, 1, 22)], .0030, "#4a3f33", 3)
+def snakeframe():
+    """版图外框：一条蛇绕着走，四角四色。九宫格用，边宽占一成"""
+    r, e = .10, .80; W_ = lambda t: .024 * math.sin(t * pi * 6); top = [(x, .905 + W_(x / e)) for x in np.linspace(-e, e, 181)]
+    for k in range(4):
+        R_ = lambda p: rot(p, -90 * k); n = len(top); up = lambda i, d: (top[i][0], top[i][1] + d); g(R_(P([up(i, .044) for i in range(n)] + [up(i, -.044) for i in range(n - 1, -1, -1)])), CREAM, line=0)
+        for i in range(0, n - 6, 6): m = i + 3; g(R_(P([up(i, 0), up(m, .034), up(i + 6, 0), up(m, -.034)])), BLACK, line=0); g(R_(P([up(i + 2, 0), up(m, .014), up(i + 4, 0), up(m, -.014)])), CREAM, line=0)
+    for (x, y), c in zip(((-1, 1), (1, 1), (1, -1), (-1, -1)), "GYRB"): g(C(x * .90, y * .90, .098), CREAM, line=0); g(C(x * .90, y * .90, .078), INKC[c], line=0); g(C(x * .90, y * .90, .030), BLACK, line=0)
 def riverbg():
     g(sbox(-3, -1, 3, 1), "#14100f", line=0)
     for j in range(8):
-        for i in range(15): x, y = -2.9 + i * .42 + (j % 2) * .21, .80 - j * .22; [seg([(x + r * math.cos(a), y - .14 + r * math.sin(a)) for a in np.linspace(.5, pi - .5, 7)], .008, "#4a4038", 2) for r in (.21, .15, .09)]
+        for i in range(15): x, y = -2.9 + i * .42 + (j % 2) * .21, .80 - j * .22; [seg([(x + r * math.cos(a), y - .14 + r * math.sin(a)) for a in np.linspace(.5, pi - .5, 7)], .008, "#6a5b48", 2) for r in (.21, .15, .09)]
 def sheet(out):
     """全部出图。牌 240×360，场上小牌 120×180，场地 260×300，小件 144，立绘 480×560 两种"""
     import folk; from PIL import Image
@@ -395,8 +424,13 @@ def sheet(out):
     [shot(f"t/r-{r}", lambda: recipe(r), 168, 72, 1.6) for r in ("any2", "any3", "same3", "diff3", "one", "pair", "trio", "r159", "four", "town2")]
     for k, f in folk.CAST.items(): shot(f"e/{k}", f, 480, 576, 2.12); shot(f"e/{k}-s", f, 132, 158, 2.12, 4); shot(f"e/{k}-z", f, 132, 158, 2.12, 4, flat=("#14100f", LAV), line=.014); k[0] in "ABCDE" and shot(f"t/i-{k}", lambda: putico(k, 1.2, 0, 0, CREAM), 96, 96)
     shot("title", title, 960, 960, 2.6); shot("snake", lambda: snake(0, 0, .85, .085), 480, 480, 2.1); shot("edge", edge, 640, 78, 2.0, 2)
+    shot("frame", snakeframe, 400, 400); shot("peaks", peaks, 760, 400); shot("t/slot", slot, 120, 180); shot("t/hole", hole, 120, 144); shot("t/ring", starring, 144, 144); part or paper(out)
     shot("bg-p", ground(844 / 390), 780, 1688, 2.0, 1, 80, "#14100f"); shot("bg-l", ground(900 / 1440), 1920, 1200, 2.0, 1, 80, "#14100f"); shot("river", riverbg, 1000, 180, 5.6, 1, 80, "#14100f"); os.remove(os.path.join(out, f"_{part}.png")); part and os._exit(0); bad = [os.wait()[1] for _ in range(3)]; print("好了" if not any(bad) else "有一路没出完")
+def paper(out):
+    """规则书那种米黄纸：细颗粒加一点纤维，能平铺"""
+    from PIL import Image; r = np.random.default_rng(5); N = 512; F = np.fft.fft2(r.normal(size=(N, N))); k = np.hypot(np.fft.fftfreq(N)[:, None], np.fft.fftfreq(N)[None]); f = lambda a, b: (lambda z: z / z.std())(np.fft.ifft2(F * np.exp(-(k / a) ** 2) * (k > b)).real); n = f(.012, .002) * 1.5 + f(.30, .05) * 1.7
+    Image.fromarray(np.clip(np.array([236, 215, 164]) + n[..., None] * np.array([1, 1.05, 1.3]), 0, 255).astype("uint8")).save(os.path.join(out, "paper.webp"), quality=82, method=6)
 def covers(out):
-    for n, f, w, h in (("ed-card", cover_card, 720, 540), ("ed-wide", cover_wide, 1120, 630)):
+    for n, f, w, h in (("poster", poster, 760, 988), ("ed-card", cover_card, 720, 540), ("ed-wide", cover_wide, 1120, 630)):
         from PIL import Image; cut.PIECES.clear(); random.seed(7); f(); p = os.path.join(out, n + ".png"); ink.ink(p, W=w * 2, H=h * 2, span=2.0, line=.0022, bg="#14100f"); Image.open(p).convert("RGB").resize((w, h), Image.LANCZOS).save(p[:-3] + "webp", quality=88, method=6); os.remove(p)
 if __name__ == "__main__": covers(sys.argv[2]) if sys.argv[1] == "cover" else sheet(sys.argv[1])
