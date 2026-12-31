@@ -173,6 +173,25 @@
 .mi-becomes, .mi-app .mi-twin { position: absolute; right: -8px; top: -9px; min-width: 28px; height: 28px; border-radius: 50%; background: var(--paper); color: var(--ink); display: grid; place-items: center; font-size: 13px; font-weight: 800; }
 .mi-app .mi-twin { right: auto; left: -20px; top: auto; bottom: 0; min-width: 26px; padding: 0; height: 22px; border-radius: 4px; background: var(--mango); }
 
+/* 老 WebView 不懂 cqw/cqh。骰盘只有绝对定位的子元素，没有独立高度就会折叠；
+   这里用牌桌自己的网格宽度分配骰子，不依赖整屏宽度（派对房可能更窄）。 */
+@supports not (width: 1cqw) {
+  .mi-tray { height: 100px; }
+  .mi-jar { height: 68px; margin-bottom: 12px; }
+  .mi-dice, .mi-dice[data-many] {
+    display: grid; grid-template-columns: repeat(var(--c1), minmax(0, 60px));
+    justify-content: center; align-content: center; gap: 6px; padding: 0 12px;
+  }
+  .mi-dice[data-many] { grid-template-columns: repeat(var(--c2), minmax(0, 37px)); }
+  .mi-die { width: 100%; height: auto; min-width: 0; aspect-ratio: 1 / 1; }
+  .mi-guest .mi-ham, .mi-stall:not([data-n="2"]) .mi-guest .mi-ham { width: auto; max-width: 96%; max-height: calc(100% - 42px); }
+  /* 矮屏没有 @container 的紧凑排版；允许滚到操作区，柜台不覆盖记分纸。 */
+  @media (max-height: 740px) {
+    .mi-play { display: block; overflow-y: auto; }
+    .mi-stall { grid-template-rows: auto 100px auto; }
+  }
+}
+
 /* ── 记分纸：整张米白，不套卡片 ── */
 .mi-side { position: relative; z-index: 1; display: flex; flex-direction: column; background: var(--paper); padding: 13px 10px 0; min-width: 0; }
 .mi-meter { display: flex; align-items: center; gap: 12px; height: 28px; margin-bottom: 5px; }
