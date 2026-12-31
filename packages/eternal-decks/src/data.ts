@@ -39,9 +39,9 @@ export const INFO: Record<Eid, Info> = {
   E2: { name: "独眼巨人", en: "CYCLOPS", curse: "复苏时：从上面一行的右端开始，弃掉场上两张牌" },
   E3: { name: "河童", en: "KAPPA", curse: "复苏时：弃掉一张河边的奖励牌" },
   E4: { name: "魔像", en: "GOLEM", curse: "复苏时：抢走最左边那颗已经送出的宝石" },
-  F1: { name: "魔像 α", en: "GOLEM α", curse: "复苏时：送出它身上的宝石" },
-  F2: { name: "魔像 β", en: "GOLEM β", curse: "复苏时：送出它身上的宝石" },
-  F3: { name: "魔像 γ", en: "GOLEM γ", curse: "复苏时：送出它身上的宝石" },
+  F1: { name: "魔像 α", en: "GOLEM α", curse: "复苏时：把它身上的宝石送给一个醒着、还没有宝石的族，解除诅咒" },
+  F2: { name: "魔像 β", en: "GOLEM β", curse: "复苏时：把它身上的宝石送给一个醒着、还没有宝石的族，解除诅咒" },
+  F3: { name: "魔像 γ", en: "GOLEM γ", curse: "复苏时：把它身上的宝石送给一个醒着、还没有宝石的族，解除诅咒" },
 };
 export const ABILITY: Record<Aid, { name: string; text: string }> = {
   ...Object.fromEntries(ETERNALS.map(e => [e, { name: INFO[e].name, text: INFO[e].ability ?? "" }])) as Record<Eid, { name: string; text: string }>,

@@ -1,7 +1,7 @@
-import { allPlays, apply, boardsLeft, campRows, canAct, combos, curses, fieldOf, fieldWhy, firstOk, giveWhy, has, isWild, naked, openRecipes, ownCard, plays, puzzle, recipeFits, shuffle, silently, slots, targets, twice, waiting, type Card, type Eid, type Move, type Recipe, type Rng, type Stage, type State } from "./engine.ts";
+import { allPlays, apply, boardsLeft, campRows, canAct, combos, curses, fieldOf, fieldWhy, firstOk, giveWhy, has, isWild, naked, openRecipes, ownCard, canMake, catTakes, discUses, drawCount, freePlays, gemReady, keepWhy, maxCraft, plays, puzzle, riverMatch, shuffle, silently, slots, targets, twice, waiting, RIVERS, type RiverRecipe, type Card, type Eid, type Move, type Recipe, type Rng, type Stage, type State } from "./engine.ts";
 
 /** 电脑玩家：只看自己的手牌和桌上公开的东西，把每种走法试一步，挑局面最好的。权重是让它自己打几万局调出来的。 */
-export const BASE = { star: 55.8, key: 143.1, awake: 43.9, heart: 5.34, curseA: 4.47, curseB: 50.6, curseC: 21.3, curseD: 8.45, line: 1.33, river2: 0.31, river1: 3.28, bonus: 35.9, dry: 17.8, dryNear: 46.8, abil: 12.4, done2: 49.0, done1: 7.51, skull: 8.04, ready: 10.6, short: 27.5, tight: 5.62, open: 7.57, closed: 18.2, poor: 115.7, poorScale: 1.83, cards: 1.04, last: 73.3, rare: 30.6, power: 6.1, starCard: 7.28, fit: 3.8, fit2: 0.68, same: 5.71, varied: 0.31, mark: 3.01, help: 4.51, give: 23.4, puzzle: 25.6, damage: 15.7, task: 52.7, own: 25.2, board: 33.3, brew: 9.33 };
+export const BASE = { star: 55.8, key: 143.1, awake: 43.9, heart: 5.34, curseA: 4.47, curseB: 50.6, curseC: 21.3, curseD: 8.45, line: 1.33, river2: 0.31, river1: 3.28, bonus: 35.9, dry: 17.8, dryNear: 46.8, abil: 12.4, done2: 49.0, done1: 7.51, skull: 8.04, ready: 10.6, short: 27.5, tight: 5.62, open: 7.57, closed: 18.2, poor: 115.7, poorScale: 1.83, cards: 1.04, last: 73.3, rare: 30.6, power: 6.1, starCard: 7.28, fit: 3.8, fit2: 0.68, same: 5.71, varied: 0.31, mark: 3.01, help: 4.51, give: 23.4, puzzle: 25.6, damage: 15.7, task: 52.7, own: 25.2, board: 33.3, brew: 9.33, plan: 0 };
 /** 每一章的打法不一样，单独调过的权重 */
 export const BY: Partial<Record<Stage, Partial<typeof BASE>>> = {
   A: { star: 107, key: 178, awake: 45.8, heart: 3.32, curseA: 5.14, curseB: 31.7, curseD: 10.5, line: 1.76, river1: 3.29, bonus: 31.9, dryNear: 39.3, done2: 63.7, done1: 8.18, skull: 14.1, ready: 20.9, short: 29.9, tight: 7.48, open: 8.59, closed: 13.2, poorScale: 2.3, cards: 0.67, power: 12.8, starCard: 16, fit: 3.03, fit2: 0.615, mark: 3.99, help: 10.8, give: 65.8, puzzle: 29.5, damage: 20.6, task: 111, own: 32.6, board: 96 },
@@ -9,7 +9,7 @@ export const BY: Partial<Record<Stage, Partial<typeof BASE>>> = {
   C: { star: 119, key: 174, awake: 18.5, heart: 3.15, curseA: 5.52, curseB: 82.6, curseC: 16.6, curseD: 3.09, line: 1.79, river2: 0.367, river1: 2.73, bonus: 43.9, dryNear: 118, abil: 15.6, done2: 34.9, done1: 5.22, skull: 1.4, ready: 10.8, short: 6.51, tight: 12.2, open: 8.39, poor: 267, poorScale: 1.4, cards: 1.19, last: 224, rare: 17.3, power: 10.5, starCard: 5.47, fit: 1.48, fit2: 0.327, same: 2.2, mark: 2.12, help: 7.16, give: 17.2, puzzle: 63.9, damage: 16.7, task: 21.3, own: 6.94, board: 11.1, brew: 16.3 },
   D: { key: 316, heart: 5.36, curseA: 4.44, curseB: 43.6, curseC: 27.4, curseD: 7.88, line: 1.22, river2: 0.402, river1: 3.4, bonus: 45.4, dry: 15.7, abil: 10.3, skull: 6.57, tight: 6.74, open: 3.28, closed: 20.8, cards: 0.926, last: 96.9, power: 6.13, fit: 7.99, fit2: 0.801, varied: 0.189, mark: 1.95, give: 38.9, puzzle: 33.7, damage: 16.7, task: 67.8, own: 23.3, brew: 4.94 },
   E: { star: 56.5, key: 183, awake: 38.8, heart: 6.15, curseA: 5.27, curseB: 25.5, curseC: 20.2, river2: 0.354, dryNear: 63.1, done2: 72.1, done1: 6.69, ready: 7.64, tight: 10, open: 5.03, closed: 15.4, poor: 120, poorScale: 1.76, last: 74.6, rare: 22.8, fit: 2.85, fit2: 0.895, same: 5.16, help: 5.3, give: 19.5, puzzle: 30.8, damage: 11.4, task: 30.9, own: 21.5, board: 33.2, brew: 5.43 },
-  F: { star: 107, key: 178, awake: 45.8, heart: 3.32, curseA: 5.14, curseB: 31.7, curseD: 10.5, line: 1.76, river1: 3.29, bonus: 31.9, dryNear: 39.3, done2: 63.7, done1: 8.18, skull: 14.1, ready: 20.9, short: 29.9, tight: 7.48, open: 8.59, closed: 13.2, poorScale: 2.3, cards: 0.67, power: 12.8, starCard: 16, fit: 3.03, fit2: 0.615, mark: 3.99, help: 10.8, give: 65.8, puzzle: 29.5, damage: 20.6, task: 111, own: 32.6, board: 96 },
+  F: { star: 194, key: 60.4, awake: 97.7, heart: 2.85, curseA: 80.3, curseB: 30.5, curseC: 35.7, curseD: 14.6, line: 1.66, river2: 0.556, river1: 3.67, bonus: 82, dry: 8.45, dryNear: 72.7, abil: 19.2, done2: 9.01, done1: 19.5, skull: 28.1, ready: 33.6, short: 30.7, tight: 18.3, open: 8.13, closed: 6.88, poor: 211, poorScale: 1.88, cards: 1.63, last: 66.1, rare: 34.8, power: 16.3, starCard: 9.54, fit: 2.17, fit2: 0.271, same: 2.73, varied: 0.671, mark: 1.41, help: 6.6, give: 35.6, puzzle: 138, damage: 151, task: 236, own: 63.3, board: 73.5, brew: 14.9, plan: 0.155 },
   P: { star: 114, key: 102, awake: 74.2, heart: 3.81, curseA: 4.86, curseB: 33.7, curseC: 9.39, curseD: 13.7, line: 0.769, river2: 0.76, river1: 2.3, bonus: 32.4, dry: 36.4, dryNear: 44.5, abil: 52.7, done2: 41.2, done1: 6.89, skull: 13.3, ready: 12.2, short: 18.1, open: 3.16, closed: 17.4, poor: 364, poorScale: 1.55, cards: 2.32, last: 111, rare: 4.39, power: 6.18, starCard: 21.9, fit: 5.26, fit2: 0.243, same: 2.97, varied: 0.768, mark: 3.64, help: 4.73, give: 24.4, puzzle: 25, task: 60, own: 15.6, board: 26.4, brew: 12.4 },
 };
 export const W = { ...BASE }; let using: Stage | null = null;
@@ -54,6 +54,12 @@ export function value(s: State, me: number): number {
   for (const q of s.seats) if (q !== p) for (const m of q.marks) if (m && m[0] === "f") { const r = Number(m[1]), i = Number(m[3]), at = s.rows[r].cells.length; if (i === at && !s.rows[r].closed) v += W.help; }
   if (st === "C") v += puzzleValue(s); if (st === "D") { v += (20 - s.hp) * W.damage; for (const r of s.rows) for (const c of r.cells) if (naked(c)) v -= c.card!.k === "w" ? 1 : 3; }
   if (st === "E") { v += Object.values(s.keyc).reduce((a, b) => a + b!, 0) * W.task; if (s.stars.length >= (s.cfg.level === "plus" ? 2 : 1) && s.stars.length < 4 && ownCard(s, me)) v += W.own; if (p.tasks.some(t => t.k === "rare" && !t.done) && p.hand.some(c => c.k === "r")) v += 10; }
+  if (s.tale) v += s.used.length * 40 + s.awake.filter(a => a.jewel).length * 14 + s.tale.golems.reduce((a, g) => a + g.kept.length, 0) * 26 + s.seats.reduce((a, q) => a + q.discs, 0) * 12;
+  if (st === "F" && W.plan) {
+    const done = ["any3", "trio", "r159"].filter(r => s.used.includes(r as Recipe)).length, discs = Object.keys(s.discsOn).length; let top = 0, all = 0;
+    for (const k of Object.keys(RIVERS) as RiverRecipe[]) { if (s.used.includes(k)) continue; const m = riverMatch(s.river, k), need = RIVERS[k].need.length; if (!m || need - m > 5 - s.river.length) continue; const g = RIVERS[k].gain, x = (g === "key" ? W.key : g === "star" ? W.star : g === "disc" ? W.board * 1.4 : W.awake) * (m / need) ** 2; top = Math.max(top, x); all += x; }
+    v += W.plan * (top * .75 + all * .1 + W.key * .6 * ((done / 3) ** 2 + (discs / 4) ** 2 + (Math.min(4, s.stars.length) / 4) ** 2));
+  }
   if (st === "F") v += Object.keys(s.discsOn).length * W.board + s.used.length * W.brew + (p.hand.some(c => c.k === "s") && s.keyRare === null ? -4 : 0);
   return v;
 }
@@ -62,6 +68,7 @@ const naked4 = (s: State, r: number) => s.rows[r].cells.length < slots(s, r) || 
 export function options(s: State, seat: number): Move[] {
   if (s.step === "ask") return answers(s, seat); if (s.step === "first") return [{ type: "FIRST" }]; const p = s.seats[seat];
   if (s.step === "second") { const l: Move[] = allPlays(s, seat); if (twice(s, seat) !== "must") l.push({ type: "STOP" }); return l.length ? l : [{ type: "STOP" }]; }
+  if (s.step === "after") return [{ type: "STOP" }, ...discMoves(s, seat)];
   const out: Move[] = twice(s, seat) === "must" ? firstOk(s, seat) : allPlays(s, seat), all = targets(s);
   for (const c of p.hand) {
     if (c.k === "a") {
@@ -74,8 +81,17 @@ export function options(s: State, seat: number): Move[] {
     }
     if (!giveWhy(s, seat, c) && (c.k !== "a" || out.length < 2)) s.seats.forEach((_, i) => { if (i !== seat) out.push({ type: "GIVE", card: c.id, to: i }); });
   }
-  const rec = openRecipes(s); if (rec.length) for (const l of combos(p.hand.filter(c => c.k !== "s" && c.k !== "w"), 3)) for (const r of rec) if (recipeFits(r, l, p.perk)) for (const t of targets(s, r)) out.push({ type: "JEWEL", cards: l.map(c => c.id), recipe: r, target: t });
+  if (s.tale) { for (const c of p.hand) if (!keepWhy(s.tale, seat, c)) out.push({ type: "STORE", card: c.id }); for (const from of gemReady(s, seat)) for (const target of all) out.push({ type: "GEM", from, target }); if (!out.length || p.hand.length < 2 || !p.hand.some(c => plays(s, seat, c).length)) out.push(...discMoves(s, seat)); }
+  const rec = openRecipes(s); if (rec.length) for (const l of combos(p.hand.filter(c => c.k !== "s" && c.k !== "w"), maxCraft(s, seat))) for (const r of rec) if (canMake(s, seat, r, l)) for (const t of catTakes(s) ? ["A1" as Eid] : targets(s, r)) out.push({ type: "JEWEL", cards: l.map(c => c.id), recipe: r, target: t });
   return out;
+}
+/** 故事模式里几种简单的圆片用法，模拟和验收用 */
+function discMoves(s: State, seat: number): Move[] {
+  const out: Move[] = [], p = s.seats[seat]; for (const u of discUses(s, seat)) {
+    if (u === "draw") { const own = Math.min(seat === 2 ? 0 : p.deck.length, drawCount(s, seat)); out.push({ type: "DISC", use: u, from: Array.from({ length: drawCount(s, seat) }, (_, i) => i < own ? "own" : "rand") }); }
+    if (u === "free") for (const c of p.hand) for (const x of freePlays(s, seat, c)) out.push({ type: "DISC", use: u, cards: [c.id], ...x });
+    if (u === "give") for (const c of p.hand) s.seats.forEach((_, to) => { if (to !== seat) out.push({ type: "DISC", use: u, cards: [c.id], to }); });
+  } return out;
 }
 function answers(s: State, seat: number): Move[] {
   const a = s.ask!; switch (a.k) {
@@ -87,7 +103,7 @@ function answers(s: State, seat: number): Move[] {
 }
 /** 牌本身不会变，只复制装牌的格子，比整个深拷贝快得多 */
 export function copy(s: State): State {
-  return { ...s, seats: s.seats.map(p => ({ ...p, hand: p.hand.slice(), deck: p.deck.slice(), tasks: p.tasks.map(t => ({ ...t })), marks: p.marks.slice() })), rows: s.rows.map(r => ({ ...r, cells: r.cells.map(c => ({ ...c, under: c.under.slice() })), sleep: r.sleep.slice(), fields: r.fields.slice() })), decks: { ...s.decks }, awake: s.awake.map(a => ({ ...a })), town: s.town && { ...s.town }, river: s.river.slice(), bonus: s.bonus.slice(), discard: s.discard.slice(), used: s.used.slice(), stars: s.stars.slice(), left: s.left.slice(), keys: s.keys.slice(), stock: s.stock.slice(), gk: s.gk && s.gk.slice(), keyc: { ...s.keyc }, tasks: s.tasks.slice(), random: s.random.slice(), discsOn: { ...s.discsOn }, boards: s.boards.slice(), bonuses: s.bonuses.slice(), todo: s.todo.slice(), touched: s.touched.slice(), shown: s.shown.slice(), stats: { ...s.stats } };
+  return { ...s, ...(s.tale ? { tale: structuredClone(s.tale), gems: s.gems!.slice() } : {}), seats: s.seats.map(p => ({ ...p, hand: p.hand.slice(), deck: p.deck.slice(), tasks: p.tasks.map(t => ({ ...t })), marks: p.marks.slice() })), rows: s.rows.map(r => ({ ...r, cells: r.cells.map(c => ({ ...c, under: c.under.slice() })), sleep: r.sleep.slice(), fields: r.fields.slice() })), decks: { ...s.decks }, awake: s.awake.map(a => ({ ...a })), town: s.town && { ...s.town }, river: s.river.slice(), bonus: s.bonus.slice(), discard: s.discard.slice(), used: s.used.slice(), stars: s.stars.slice(), left: s.left.slice(), keys: s.keys.slice(), stock: s.stock.slice(), gk: s.gk && s.gk.slice(), keyc: { ...s.keyc }, tasks: s.tasks.slice(), random: s.random.slice(), discsOn: { ...s.discsOn }, boards: s.boards.slice(), bonuses: s.bonuses.slice(), todo: s.todo.slice(), touched: s.touched.slice(), shown: s.shown.slice(), stats: { ...s.stats } };
 }
 /** 牌库和别人的手牌电脑看不见：复制一份，把看不见的都换成记号 */
 function blind(s: State, seat: number): State {
@@ -129,14 +145,14 @@ export function guess(s: State, seat: number, r: Rng): State {
   for (const g of pool.values()) shuffle(g, r); for (const { l, i } of spots) l[i] = pool.get(l[i].o)!.pop()!; return t;
 }
 /** 往后想几步：把看不见的牌猜几种，每种猜测里让大家照平常的打法走几回合，看哪种开头结果最好。
- *  用生成器写，每猜完一次停一下，服务器可以先去忙别的。 */
-export function* think(s: State, seat: number, r: Rng, wide = 4, times = 5, deep = 6): Generator<void, Move | null> {
+ *  用生成器写，每猜完一次停一下，服务器可以先去忙别的。传 true 进来就是别想了，猜完这一轮就定。 */
+export function* think(s: State, seat: number, r: Rng, wide = 6, times = 8, deep = 8): Generator<void, Move | null, boolean | undefined> {
   const l = rank(s, seat); if (l.length <= 1) return l[0]?.move ?? null; const top = l.slice(0, wide).filter(x => l[0].score - x.score < 60); if (top.length === 1) return top[0].move;
-  const sum = top.map(x => x.score * .5);
-  for (let k = 0; k < times; k++) {
+  const sum = top.map(x => x.score * .5); let late = false;
+  for (let k = 0; k < times && !late; k++) {
     const g = guess(s, seat, r);
     for (let i = 0; i < top.length; i++) {
-      sum[i] += silently(() => { const t = copy(g); try { apply(t, seat, top[i].move, r); for (let d = t.turn + deep, n = 0; n < 40 && !t.result && t.turn < d; n++) { const w = waiting(t)[0], b = rank(t, w, true)[0]; if (!b) break; apply(t, w, b.move, r); } } catch { return -500; } return t.result ? t.result.win ? 900 : -500 + t.turn * 4 : value(t, seat); }) / 2; yield;
+      sum[i] += silently(() => { const t = copy(g); try { apply(t, seat, top[i].move, r); for (let d = t.turn + deep, n = 0; n < 40 && !t.result && t.turn < d; n++) { const w = waiting(t)[0], b = rank(t, w, true)[0]; if (!b) break; apply(t, w, b.move, r); } } catch { return -500; } return t.result ? t.result.win ? 900 : -500 + t.turn * 4 : value(t, seat); }) / 2; if (yield) late = true;
     }
   }
   return top[sum.indexOf(Math.max(...sum))].move;
