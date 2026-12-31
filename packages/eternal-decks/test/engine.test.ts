@@ -89,3 +89,28 @@ describe("永恒牌：整局", () => {
     const f = framesFor([{ e: { n: 1, t: "x" }, s }], null, 1); expect(f[0].d.hearts).toBe(3); expect(Object.keys(INFO).every(e => familyOf(e as Eid) === e[0])).toBe(true);
   });
 });
+describe("永恒牌：龙那章从头到尾能走通", () => {
+  const start = (n: number, more: Partial<Cfg> = {}) => make("F", "expert", n, more), send = (s: State, m: Parameters<typeof apply>[2], seat = s.seat) => apply(s, seat, m, rng(3));
+  it("开局：每人 8 张自己颜色的牌，手里 3 张；一个人玩时灯神 4 张", () => {
+    for (const n of [2, 3, 4]) { const s = start(n); expect(s.seats.map(p => [p.hand.length, p.deck.length])).toEqual(Array(n).fill([3, 5])); expect(s.random).toHaveLength(40); expect(s.stock).toHaveLength(8); expect(s.bonus).toHaveLength(3); expect(s.rows.map(r => r.fields.length)).toEqual([1, 4, 8]); }
+    expect(start(3, { colors: ["R", "B", "G", "Y"], solo: { main: 0 } }).seats.map(p => [p.hand.length, p.deck.length])).toEqual([[3, 5], [3, 5], [4, 4]]);
+  });
+  it("补牌只从自己的牌库补；轮到时没牌就输，但这回合叫醒了族会马上拿新牌库补满", () => {
+    const s = start(3); s.seat = 0; hand(s, 0, "R5"); s.seats[0].deck = []; hand(s, 1, "B2 G4"); send(s, { type: "PLAY", card: s.seats[0].hand[0].id, to: "river" }); expect(s.seats[0].hand).toHaveLength(0); expect(s.result).toBeNull();
+    const t = start(3); t.seat = 0; row(t, 1, "CAMP", "R1 B3 G5"); const [c] = hand(t, 0, "Y7"); t.seats[0].deck = []; send(t, { type: "PLAY", card: c.id, to: 1 }); expect(t.ask!.k).toBe("revive"); send(t, { type: "ANSWER", e: t.rows[1].sleep[0] }, 0); expect(t.seats[0].hand).toHaveLength(3); expect(t.seats[0].deck).toHaveLength(5);
+    const u = start(3); u.seat = 0; hand(u, 0, "R5 R7"); u.seats[1].hand = []; u.seats[1].deck = []; send(u, { type: "PLAY", card: u.seats[0].hand[0].id, to: "river" }); expect(u.step).toBe("second"); send(u, { type: "STOP" }); expect(u.result).toMatchObject({ win: false, why: "轮到的人手里没有牌了" });
+    const w = start(3); w.seat = 0; hand(w, 0, "R5 R7"); w.seats[1].hand = []; w.seats[1].deck = []; send(w, { type: "GIVE", card: w.seats[0].hand[0].id, to: 1 }); expect(w.result).toBeNull(); expect(w.seat).toBe(1);
+  });
+  it("四把钥匙一把一把拿到：手牌宝石、五张 5 和 7、四枚圆片、龙的那颗星星，最后过关", () => {
+    const s = start(4), pick = (b: string) => { expect(s.ask!.k).toBe("bonus"); send(s, { type: "ANSWER", b } as never, s.ask!.seat); }; for (const p of s.seats) p.deck = Array.from({ length: 8 }, () => card("r"));
+    s.used = ["any3", "trio"]; curse(s, "A1"); const a = hand(s, s.seat, "R1 B5 G9"); send(s, { type: "JEWEL", cards: a.map(c => c.id), recipe: "r159", target: "A1" }); expect(s.keys).toHaveLength(1); expect(s.stars).toHaveLength(0); pick("heart");
+    s.river = ["R5", "B7", "G5", "Y7"].map(card); const b = hand(s, s.seat, "P5 R1"); send(s, { type: "PLAY", card: b[0].id, to: "river" }); expect(s.ask).toMatchObject({ k: "river", opts: ["key"] }); send(s, { type: "ANSWER", recipe: "key" }, s.ask!.seat); expect(s.keys).toHaveLength(2); pick("river");
+    for (const c of COLORS) if (c !== s.seats[s.seat].col) s.discsOn[c] = "seat"; row(s, 1, "CAMP", "R1 B3 G5"); const d = hand(s, s.seat, "Y7 R1"); send(s, { type: "PLAY", card: d[0].id, to: 1 }); send(s, { type: "ANSWER", e: s.rows[1].sleep[0], own: true }, s.ask!.seat); expect(s.keys).toHaveLength(3); pick("rare"); expect(s.river[0].k).toBe("r"); expect(s.result).toBeNull();
+    s.stars = ["river", "j1", "j2"].map(src => ({ src, seat: 0 })) as State["stars"]; s.left = ["dragon", "nine"]; s.rows[2].sleep = []; row(s, 2, "CAMP", "R1 B3 G5 Y7 R2 B4", 4); const g = hand(s, s.seat, "Y9 R1"); send(s, { type: "PLAY", card: g[0].id, to: 2 }); expect(s.result?.win).toBe(true); expect(s.keys).toHaveLength(4);
+  });
+  it("龙醒来以后，河边没有奖励牌也不会输", () => { const s = start(3); s.dragon = true; s.bonus = []; s.used = ["key", "star", "disc", "v1", "v2", "v3", "v4"]; s.river = ["R5", "B7", "G5", "Y7"].map(card); const h = hand(s, s.seat, "R1 B2 G4"); send(s, { type: "PLAY", card: h[0].id, to: "river" }); if (s.step === "second") send(s, { type: "STOP" }); expect(s.result).toBeNull(); expect(s.river).toHaveLength(0); });
+  it("女巫能做手牌的两种，也能做河里的四种，不能做 1/5/9", () => {
+    for (const k of ["any3", "trio", "v1", "v2", "v3", "v4"] as const) { const s = start(3); s.seat = 0; curse(s, "A1"); const [w] = hand(s, 0, "a:B3 R5 G2"); send(s, { type: "ABILITY", card: w.id, recipe: k, target: "A1" }); expect(s.awake[0].jewel, k).toBe(k); expect(s.used).toContain(k); }
+    for (const k of ["r159", "key", "star", "disc"] as const) { const s = start(3); s.seat = 0; curse(s, "A1"); const [w] = hand(s, 0, "a:B3 R5 G2"); expect(() => send(s, { type: "ABILITY", card: w.id, recipe: k as never, target: "A1" }), k).toThrow(); }
+  });
+});
