@@ -288,6 +288,8 @@ def field(f, full=True):
     cut.PIECES[k:] = [(clean(p).intersection(B), *z) for p, *z in cut.PIECES[k:]]
     if full: fieldrule(f, .06); hint and rares(9 if f == "MOUNTAIN" else 1, -.42, -.72); small(FNAME.get(f, f), .17, 0, -1.16); f in ("CASTLE", "LOST", "FOG", "FESTIVAL") and small("GHOST TOWN", .10, 0, 1.24)
     else: k = len(cut.PIECES); fieldrule(f); lift = {"GRASSLAND": -.02, "FOREST": .02, "RIVERSIDE": .02, "VALLEY": .02, "DESERT": -.12, "LABYRINTH": -.12, "FOG": .16, "LOST": .10, "CASTLE": -.14, "MOUNTAIN": -.26, "CAVE": -.26, "CAMP": .04, "FESTIVAL": -.08, "LAKE": -.22, "SWAMP": -.22}[f]; sc = {"CASTLE": .92, "LAKE": .92, "SWAMP": .92, "FESTIVAL": .92, "DESERT": .92, "LABYRINTH": .98}.get(f, 1.06); keep = -.62 if f in ("CASTLE", "LAKE", "SWAMP") else -9; cut.PIECES[k:] = [(q, *z) for q, z in ((clean(mv(sz(p, sc), 0, lift)).intersection(B), z) for p, *z in cut.PIECES[k:] if p.centroid.y > keep) if not q.is_empty]
+    if not full:  # 小图下面三分之一要盖地名，规则图案整个挪进上面三分之二
+        L = cut.PIECES[k:]; bs = [p.bounds for p, *_ in L]; x0, y0, x1, y1 = min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs); q = min(1.12, 1.40 / (y1 - y0), 1.82 / (x1 - x0)); cut.PIECES[k:] = [(mv(sz(p, q), -q * (x0 + x1) / 2, .36 - q * (y0 + y1) / 2), *z) for p, *z in L]
     g(rr(2, H, .10).difference(rr(1.965, H - .035, .09)), "#5a4c46", line=0)
 def camp(): B = rr(2, 3, .13); g(B, SKY, line=0); k = len(cut.PIECES); scene("CAMP"); cut.PIECES[k:] = [(clean(p).intersection(B), *z) for p, *z in cut.PIECES[k:]]; tent(.05, 1.15); deco("#a8926a")
 # ---- 小件 ----

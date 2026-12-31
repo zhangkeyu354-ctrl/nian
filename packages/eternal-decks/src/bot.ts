@@ -1,7 +1,21 @@
-import { allPlays, apply, boardsLeft, campRows, canAct, combos, curses, fieldOf, fieldWhy, firstOk, giveWhy, has, isWild, naked, openRecipes, ownCard, plays, puzzle, recipeFits, shuffle, silently, slots, targets, twice, waiting, type Card, type Eid, type Move, type Recipe, type Rng, type State } from "./engine.ts";
+import { allPlays, apply, boardsLeft, campRows, canAct, combos, curses, fieldOf, fieldWhy, firstOk, giveWhy, has, isWild, naked, openRecipes, ownCard, plays, puzzle, recipeFits, shuffle, silently, slots, targets, twice, waiting, type Card, type Eid, type Move, type Recipe, type Rng, type Stage, type State } from "./engine.ts";
 
 /** 电脑玩家：只看自己的手牌和桌上公开的东西，把每种走法试一步，挑局面最好的。权重是让它自己打几万局调出来的。 */
-export const W = { star: 55.8, key: 143.1, awake: 43.9, heart: 5.34, curseA: 4.47, curseB: 50.6, curseC: 21.3, curseD: 8.45, line: 1.33, river2: 0.31, river1: 3.28, bonus: 35.9, dry: 17.8, dryNear: 46.8, abil: 12.4, done2: 49.0, done1: 7.51, skull: 8.04, ready: 10.6, short: 27.5, tight: 5.62, open: 7.57, closed: 18.2, poor: 115.7, poorScale: 1.83, cards: 1.04, last: 73.3, rare: 30.6, power: 6.1, starCard: 7.28, fit: 3.8, fit2: 0.68, same: 5.71, varied: 0.31, mark: 3.01, help: 4.51, give: 23.4, puzzle: 25.6, damage: 15.7, task: 52.7, own: 25.2, board: 33.3, brew: 9.33 };
+export const BASE = { star: 55.8, key: 143.1, awake: 43.9, heart: 5.34, curseA: 4.47, curseB: 50.6, curseC: 21.3, curseD: 8.45, line: 1.33, river2: 0.31, river1: 3.28, bonus: 35.9, dry: 17.8, dryNear: 46.8, abil: 12.4, done2: 49.0, done1: 7.51, skull: 8.04, ready: 10.6, short: 27.5, tight: 5.62, open: 7.57, closed: 18.2, poor: 115.7, poorScale: 1.83, cards: 1.04, last: 73.3, rare: 30.6, power: 6.1, starCard: 7.28, fit: 3.8, fit2: 0.68, same: 5.71, varied: 0.31, mark: 3.01, help: 4.51, give: 23.4, puzzle: 25.6, damage: 15.7, task: 52.7, own: 25.2, board: 33.3, brew: 9.33 };
+/** 每一章的打法不一样，单独调过的权重 */
+export const BY: Partial<Record<Stage, Partial<typeof BASE>>> = {
+  A: { star: 107, key: 178, awake: 45.8, heart: 3.32, curseA: 5.14, curseB: 31.7, curseD: 10.5, line: 1.76, river1: 3.29, bonus: 31.9, dryNear: 39.3, done2: 63.7, done1: 8.18, skull: 14.1, ready: 20.9, short: 29.9, tight: 7.48, open: 8.59, closed: 13.2, poorScale: 2.3, cards: 0.67, power: 12.8, starCard: 16, fit: 3.03, fit2: 0.615, mark: 3.99, help: 10.8, give: 65.8, puzzle: 29.5, damage: 20.6, task: 111, own: 32.6, board: 96 },
+  B: { star: 90.1, key: 91.5, awake: 56.7, heart: 1.66, curseA: 6.55, curseB: 49.7, curseC: 56.2, curseD: 4.33, line: 1.22, river2: 0.337, bonus: 24.6, dry: 20, dryNear: 40.2, abil: 18.2, done2: 98.3, done1: 3, skull: 10.7, ready: 23.3, short: 42.7, tight: 5.81, open: 1.59, closed: 21.9, poor: 175, poorScale: 2.12, cards: 1.14, last: 130, power: 4.82, fit: 2.47, fit2: 0.72, varied: 0.494, mark: 10.2, help: 5.36, give: 38.8, puzzle: 35.5, task: 39.8, own: 25.3, brew: 17.3 },
+  C: { star: 119, key: 174, awake: 18.5, heart: 3.15, curseA: 5.52, curseB: 82.6, curseC: 16.6, curseD: 3.09, line: 1.79, river2: 0.367, river1: 2.73, bonus: 43.9, dryNear: 118, abil: 15.6, done2: 34.9, done1: 5.22, skull: 1.4, ready: 10.8, short: 6.51, tight: 12.2, open: 8.39, poor: 267, poorScale: 1.4, cards: 1.19, last: 224, rare: 17.3, power: 10.5, starCard: 5.47, fit: 1.48, fit2: 0.327, same: 2.2, mark: 2.12, help: 7.16, give: 17.2, puzzle: 63.9, damage: 16.7, task: 21.3, own: 6.94, board: 11.1, brew: 16.3 },
+  D: { key: 316, heart: 5.36, curseA: 4.44, curseB: 43.6, curseC: 27.4, curseD: 7.88, line: 1.22, river2: 0.402, river1: 3.4, bonus: 45.4, dry: 15.7, abil: 10.3, skull: 6.57, tight: 6.74, open: 3.28, closed: 20.8, cards: 0.926, last: 96.9, power: 6.13, fit: 7.99, fit2: 0.801, varied: 0.189, mark: 1.95, give: 38.9, puzzle: 33.7, damage: 16.7, task: 67.8, own: 23.3, brew: 4.94 },
+  E: { star: 56.5, key: 183, awake: 38.8, heart: 6.15, curseA: 5.27, curseB: 25.5, curseC: 20.2, river2: 0.354, dryNear: 63.1, done2: 72.1, done1: 6.69, ready: 7.64, tight: 10, open: 5.03, closed: 15.4, poor: 120, poorScale: 1.76, last: 74.6, rare: 22.8, fit: 2.85, fit2: 0.895, same: 5.16, help: 5.3, give: 19.5, puzzle: 30.8, damage: 11.4, task: 30.9, own: 21.5, board: 33.2, brew: 5.43 },
+  F: { star: 107, key: 178, awake: 45.8, heart: 3.32, curseA: 5.14, curseB: 31.7, curseD: 10.5, line: 1.76, river1: 3.29, bonus: 31.9, dryNear: 39.3, done2: 63.7, done1: 8.18, skull: 14.1, ready: 20.9, short: 29.9, tight: 7.48, open: 8.59, closed: 13.2, poorScale: 2.3, cards: 0.67, power: 12.8, starCard: 16, fit: 3.03, fit2: 0.615, mark: 3.99, help: 10.8, give: 65.8, puzzle: 29.5, damage: 20.6, task: 111, own: 32.6, board: 96 },
+  P: { star: 114, key: 102, awake: 74.2, heart: 3.81, curseA: 4.86, curseB: 33.7, curseC: 9.39, curseD: 13.7, line: 0.769, river2: 0.76, river1: 2.3, bonus: 32.4, dry: 36.4, dryNear: 44.5, abil: 52.7, done2: 41.2, done1: 6.89, skull: 13.3, ready: 12.2, short: 18.1, open: 3.16, closed: 17.4, poor: 364, poorScale: 1.55, cards: 2.32, last: 111, rare: 4.39, power: 6.18, starCard: 21.9, fit: 5.26, fit2: 0.243, same: 2.97, varied: 0.768, mark: 3.64, help: 4.73, give: 24.4, puzzle: 25, task: 60, own: 15.6, board: 26.4, brew: 12.4 },
+};
+export const W = { ...BASE }; let using: Stage | null = null;
+const tune = (st: Stage) => { if (st !== using) { Object.assign(W, BASE, BY[st]); using = st; } };
+/** 调权重的脚本改完 BY 以后叫一下 */
+export const retune = () => { using = null; };
 /** 这一行后面还好不好放 */
 function flow(s: State, r: number): number {
   const row = s.rows[r]; if (row.closed) return W.closed; const len = slots(s, r), need = len - row.cells.length, f = row.camp >= 0 ? "CAMP" : fieldOf(row), done = row.cells.length / len, open = row.cells.filter(naked).length;
@@ -25,6 +39,7 @@ function puzzleValue(s: State): number {
   const a = one(0), b = one(1); return s.cfg.level === "plus" ? (a + b) * W.puzzle * .65 : Math.max(a, b) * W.puzzle + Math.min(a, b) * 6;
 }
 export function value(s: State, me: number): number {
+  tune(s.cfg.stage);
   if (s.result) return s.result.win ? 1e6 : -1e6;
   const st = s.cfg.stage, count = s.seats.length; let v = s.stars.length * (st === "A" ? W.star : st === "E" && s.cfg.level === "plus" ? 10 : W.star * .55) + s.keys.length * W.key + s.hearts * W.heart;
   v += (s.awake.length + (s.town ? 1 : 0)) * W.awake; for (const a of s.awake) if (!a.jewel) v -= weigh(a.e) * (a.own ? .4 : 1); if (s.town && !s.town.jewel) v -= weigh(s.town.e);
@@ -83,7 +98,9 @@ const zero: Rng = () => 0;
 export interface Scored { move: Move; score: number }
 /** 每种走法试一步打个分，从好到坏排 */
 export function rank(s: State, seat: number, known = false): Scored[] {
-  const l = options(s, seat); if (l.length <= 1) return l.map(move => ({ move, score: 0 }));
+  tune(s.cfg.stage); let l = options(s, seat); if (l.length <= 1) return l.map(move => ({ move, score: 0 }));
+  // 送牌不花爱心时，绕着桌子送了两圈还没人放牌，就不能再送了
+  if ((s.gifts ?? 0) >= s.seats.length * 2 && l.some(m => m.type !== "GIVE")) l = l.filter(m => m.type !== "GIVE");
   return silently(() => {
     const base = known ? s : blind(s, seat), out: Scored[] = [], others = new Set(s.seats.flatMap((p, i) => i === seat ? [] : p.marks.filter(Boolean) as string[]));
     for (const m of l) {
@@ -95,7 +112,7 @@ export function rank(s: State, seat: number, known = false): Scored[] {
         // 别人的牌看不见，轮到别人“走不了”不算数
         if (t.result && !t.result.win && t.result.why.startsWith("轮到")) { const q = s.seats[(seat + 1) % s.seats.length]; t.result = null; score = value(t, seat) - (known ? 300 : q.hand.length ? 25 : 60); } else score = value(t, seat);
       } catch { continue; }
-      if (m.type === "GIVE") { score -= W.give; const q = s.seats[m.to]; if (q.hand.length < 2) score += 14; if (!q.hand.length) score += 60; }
+      if (m.type === "GIVE") { score -= W.give + (s.gifts ?? 0) ** 2 * 6; const q = s.seats[m.to]; if (q.hand.length < 2) score += 14; if (!q.hand.length) score += 60; }
       if (m.type === "ABILITY") { const c = s.seats[seat].hand.find(x => x.id === m.card)!; if (c.a === "B1") score -= 4; if (c.a === "C4") score += 8; if (c.a === "B2" && s.hearts === 3) score -= 10; if (c.a === "KS") score -= 6; }
       if (m.type === "PLAY" && typeof m.to === "number" && others.size) { const row = s.rows[m.to], i = row.cells.findIndex(naked), at = `f${m.to}-${i >= 0 ? i : row.cells.length}`; if (others.has(at)) score -= W.mark; }
       out.push({ move: m, score });

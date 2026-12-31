@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
 import { FEATS, INFO, LEVELS, STAGES } from "../../../../packages/eternal-decks/src/engine.ts";
 import type { EdAction, EdSnapshot } from "../../../../packages/eternal-decks/src/protocol.ts";
@@ -16,8 +17,8 @@ export function Final({ snap, host, party, go, busy, name, openLog, menu }: { sn
       <h2>{win ? "过关了" : "这次没过"}</h2><p className="ed-why">{v.result!.why}</p>
       {v.cfg.stage !== "P" && <p className="ed-goal" data-big>{Array.from({ length: n }, (_, i) => star ? <Img key={i} s={i < got ? "t/star-on" : "t/star"} className={i < got ? "" : "ed-off"}/> : <Img key={i} s={v.keys[i] ? "t/key-" + v.keys[i].c : "t/key-x"} className={v.keys[i] ? "" : "ed-off"}/>)}</p>}
       {(star ? v.stars : v.keys).length > 0 && <p className="ed-by">{v.seats.map((_, i) => ({ i, c: (star ? v.stars : v.keys).filter(x => x.seat === i).length })).filter(x => x.c).map(x => `${name(x.i)}拿了 ${x.c} ${star ? "颗" : "把"}`).join("，")}</p>}</div>
-      <h3>醒来的族，{folk.length} 个</h3><ul className="ed-lineup">{folk.map(a => <li key={a.e} data-gem={!!a.jewel || undefined}><Img s={`e/${a.e}-s`}/>{a.jewel && <Img s="t/gem" className="ed-gem"/>}<small>{INFO[a.e].name}</small></li>)}</ul>
+      <h3>醒来的族，{folk.length} 个</h3><ul className="ed-lineup" style={{ "--k": folk.length > 6 ? Math.ceil(folk.length / 2) : 6 } as CSSProperties}>{folk.map(a => <li key={a.e} data-gem={!!a.jewel || undefined}><Img s={`e/${a.e}-s`}/>{a.jewel && <Img s="t/gem" className="ed-gem"/>}<small>{INFO[a.e].name}</small></li>)}</ul>
       {best.length > 0 && <><h3>这一局还做到了</h3><ul className="ed-feats">{best.map(k => <li key={k}><b>{FEATS[k].name}</b><small>{FEATS[k].text}</small></li>)}</ul></>}
-      <p className="ed-by">{win ? `第 ${snap.tries} 次过关` : `打了 ${snap.tries} 次`}，一共走了 {v.acts} 步{snap.saveCode && "。已自动存档，下次开房间能接着打"}</p></div>
+      <p className="ed-by">{win ? snap.tries > 1 ? `打到第 ${snap.tries} 次过的` : "一次就过了" : `打了 ${snap.tries} 次`}，一共走了 {v.acts} 步{snap.saveCode && "。已自动存档，下次开房间能接着打"}</p></div>
     <footer>{party ? <p>{win ? "回房间点「再来一局」，接着打下一章" : "回房间点「再来一局」，重来这一章"}</p> : host ? <>{win ? <button type="button" className="ed-go" data-testid="ed-next" disabled={busy || sent} onClick={() => void press("NEXT")}>打下一章</button> : <button type="button" className="ed-go" data-testid="ed-again" disabled={busy || sent} onClick={() => void press("START")}>再试一次</button>}<button type="button" className="ed-alt" data-testid="ed-lobby" disabled={busy || sent} onClick={() => void press("RESTART")}>回去选关</button></> : <p>{win ? "等房主开下一章" : "等房主重来一次"}</p>}</footer></section>;
 }

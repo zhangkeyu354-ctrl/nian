@@ -13,8 +13,8 @@ function options(a: Q, v: View, name: Name, own: boolean): Pick[] {
   switch (a.k) {
     case "revive": { const l = v.rows[a.row].sleep, more = boardsLeft(v, a.seat); return l.map(e => ({ k: e, pic: em(e), t: INFO[e].name, s: INFO[e].curse, m: { ...A, e, ...(more && own ? { own: true } : {}) } })); }
     case "camp": return campRows(v).map(row => ({ k: "" + row, pic: <Img s={"m/f-" + v.rows[row].fields[0]}/>, t: ["上面", "中间", "下面"][row] + "一行", s: `${FIELDS[v.rows[row].fields[0]].name}。放好以后右边只看通用规则`, m: { ...A, row } }));
-    case "star": return uniq(v.stock).map(c => ({ k: "" + c.id, pic: pic(c), t: cardName(c), m: { ...A, card: c.id } }));
-    case "take": case "kappa": return uniq(v.bonus).map(c => ({ k: "" + c.id, pic: pic(c), t: cardName(c), m: { ...A, card: c.id } }));
+    case "star": return uniq(v.stock).map(c => ({ k: "" + c.id, pic: pic(c), t: cardName(c).replace(/^能力牌「(.*)」$/, "$1"), m: { ...A, card: c.id } }));
+    case "take": case "kappa": return uniq(v.bonus).map(c => ({ k: "" + c.id, pic: pic(c), t: cardName(c).replace(/^能力牌「(.*)」$/, "$1"), m: { ...A, card: c.id } }));
     case "mummy": return v.seats.flatMap((p, i) => p.deck.length ? [{ k: "" + i, pic: pic(p.deck[0]), t: name(i), s: `牌库 ${p.deck.length} 张`, m: { ...A, from: i } }] : []);
     case "river": return [...a.opts.map(r => ({ k: r, pic: <Img s={RIVERS[r].gain === "key" ? "t/key-Y" : RIVERS[r].gain === "star" ? "t/star" : RIVERS[r].gain === "disc" ? "t/disc-R" : "t/gem"}/>, t: RIVERS[r].gain === "key" ? "一把钥匙" : RIVERS[r].gain === "star" ? "一颗星星" : RIVERS[r].gain === "disc" ? "一块个人复苏区" : "一颗宝石", s: RIVERS[r].name, m: { ...A, recipe: r } })), { k: "no", t: "都不换", s: "直接冲走", m: { ...A, recipe: null } }];
     case "jewel": return targets(v).map(e => ({ k: e, pic: em(e), t: INFO[e].name, s: "解除：" + INFO[e].curse, m: { ...A, e } }));

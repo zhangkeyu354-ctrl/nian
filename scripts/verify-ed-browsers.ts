@@ -34,7 +34,7 @@ const check = async (p: Page, where: string) => { for (const x of await p.evalua
     if (e.tagName !== "BUTTON" && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== "inline" && !e.matches(".ed-name b, .ed-sleep b, .ed-pile b, .ed-bank b")) bad.push(`字伸出 ${name} ${e.scrollWidth - e.clientWidth}`);
     if (e.childElementCount === 0 && e.textContent && parseFloat(getComputedStyle(e).fontSize) < 11.9) bad.push(`字太小 ${name}`);
   }
-  for (const e of scope.querySelectorAll<HTMLElement>(".ed-body, .ed-front, .ed-final-in")) { const r = e.getBoundingClientRect(); if (r.height && !moving(e) && r.bottom > H + 1) bad.push(`滚动区出屏 ${e.className} ${Math.round(r.bottom - H)}`); }
+  for (const e of scope.querySelectorAll<HTMLElement>(".ed-body, .ed-front, .ed-final-in, .ed-ask, .ed-act")) { const r = e.getBoundingClientRect(); if (r.height && !moving(e) && r.bottom > H + 1) bad.push(`滚动区出屏 ${e.className} ${Math.round(r.bottom - H)}`); }
   const t = root.querySelector(".ed-table"); if (t && !top && W < H) { const k = [...t.children].filter(e => e.getBoundingClientRect().height && !e.matches(".ed-show, .ed-fx")); for (let i = 1; i < k.length; i++) { const a = k[i - 1].getBoundingClientRect(), b = k[i].getBoundingClientRect(); if (b.top < a.bottom - 1) bad.push(`${k[i - 1].className} 压到 ${k[i].className} ${Math.round(a.bottom - b.top)}`); } }
   return bad; })) { const k = `${where}：${x}`; if (!layout.has(k)) { layout.add(k); if (layout.size < 25) await shot(p, `问题-${layout.size}`); } } };
 const state = (code: string): State | null => { try { return JSON.parse(readFileSync(join(data, "ed", code + ".json"), "utf8")).state; } catch { return null; } };

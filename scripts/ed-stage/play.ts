@@ -3,7 +3,7 @@ import type { Page } from "playwright";
 import type { Move } from "../../packages/eternal-decks/src/engine.ts";
 /** pause：每点一下停多久（毫秒），录屏时慢一点 */
 export async function doMove(p: Page, m: Move, pause = 60): Promise<void> {
-  const at = (q: string) => p.locator(q).first(), hit = async (q: string) => { await at(q).click({ timeout: 2500 }); await p.waitForTimeout(pause); }, id = (t: string) => `[data-testid="${t}"]`, hand = (c: number) => hit(`[data-testid="ed-card"][data-c="${c}"]:not([data-on])`), on = async (q: string) => await p.locator(`${q}[data-on]`).count() > 0, go = () => hit(id("ed-go"));
+  const at = (q: string) => p.locator(q).first(), hit = async (q: string) => { await at(q).click({ timeout: 2500 }); await p.waitForTimeout(pause); }, id = (t: string) => `[data-testid="${t}"]`, hand = async (c: number) => { await at(`[data-testid="ed-card"][data-c="${c}"]:not([data-on])`).click({ timeout: 2500, position: { x: 15, y: 30 } }); /* 牌多时叠着，点露出来的左边 */ await p.waitForTimeout(pause); }, on = async (q: string) => await p.locator(`${q}[data-on]`).count() > 0, go = () => hit(id("ed-go"));
   switch (m.type) {
     case "FIRST": return hit(id("ed-first"));
     case "STOP": return go();

@@ -22,6 +22,7 @@ export interface State {
   /** 紫星牌、白骷髅、守门人牌：得星星时拿 */ stock: Card[]; piles: number[][]; level: number; hp: number; gk: Card[] | null; keyc: Partial<Record<Seatcol, number>>; tasks: Task[]; random: Card[];
   /** 龙那关 */ keyRare: number | null; discsOn: Partial<Record<Seatcol, "seat" | "gk">>; boards: number[]; bonuses: string[]; dragon: boolean;
   step: "first" | "turn" | "second" | "ask" | "over"; seat: number; start: number; ask: Ask | null; todo: Todo[]; acts: number; turn: number; /** 这回合动过的行 */ touched: number[]; /** 亮着的手牌 */ shown: number[]; taskOpen: boolean; markOn: boolean; window: number; result: Result | null; seq: number; uid: number;
+  /** 练习里送牌不花爱心：连着送了几次，电脑靠它避免来回送个没完 */ gifts?: number;
   stats: { rareTop: boolean; wild: boolean; max: number; over: number; plays: number; jewels: number; cover: number; hands: number };
 }
 export type To = number | "river";
@@ -528,6 +529,7 @@ const SPOT = /^(f[0-2]-[0-7]|v|x|j:[a-z0-9]{2,5}|e:[A-F][1-4]|d[0-3])$/;
 export function apply(s: State, seat: number, m: Move, r: Rng) {
   if (s.result) bad("这一局已经结束了"); if (!m || typeof m !== "object") bad("请求格式错误");
   if (m.type === "GIVEUP") { lose(s, "大家决定到这里为止"); return; }
+  if (["PLAY", "JEWEL", "ABILITY"].includes(m.type)) s.gifts = 0;
   if (m.type === "MARK") {
     const p = s.seats[seat] ?? bad("请先坐下"); if (s.cfg.solo) bad("单人玩不用圆片沟通"); if (!s.markOn) bad("拿到第一颗星星才能用圆片"); const plus = s.cfg.stage === "E" && s.cfg.level === "plus", max = plus ? 1 : 2 - (s.cfg.stage === "F" && s.discsOn[p.col] === "seat" ? 1 : 0);
     if (!Number.isInteger(m.i) || m.i < 0 || m.i >= max) bad("没有这枚圆片"); if (m.at !== null && (typeof m.at !== "string" || !SPOT.test(m.at) || plus && !/^[fv]/.test(m.at))) bad("圆片不能放在这里"); p.marks[m.i] = m.at; s.seq++; return;
@@ -551,7 +553,7 @@ export function apply(s: State, seat: number, m: Move, r: Rng) {
       const p = s.seats[seat], ids = [...new Set(m.cards)], cards = ids.map(id => cardOf(s, seat, id)); if (!Object.hasOwn(RECIPES, m.recipe) || !openRecipes(s).includes(m.recipe)) bad("这颗宝石现在做不了"); if (!recipeFits(m.recipe, cards, p.perk)) bad(`这几张牌不够做「${RECIPES[m.recipe].name}」`); if (!targets(s, m.recipe).includes(m.target)) bad("选一个还没有宝石的族");
       for (const id of ids) s.river.push(drop(s, seat, id)); emit(s, { t: "craft", seat, cards, s: m.recipe }); if (m.recipe !== "four" && m.recipe !== "town2") s.used.push(m.recipe); giveJewel(s, seat, m.target, m.recipe); if (["same3", "diff3", "trio"].includes(m.recipe)) did(s, seat, "jewel"); if (m.recipe === "r159" && s.cfg.stage !== "F") gainStar(s, seat, "r159"); handDone(s, seat); break;
     }
-    case "GIVE": { const c = cardOf(s, seat, m.card), why = giveWhy(s, seat, c); if (why) bad(why); if (!s.seats[m.to] || m.to === seat) bad("选一个队友"); if (!freeGive(s, seat, c)) s.hearts--; drop(s, seat, c.id); gain(s, m.to, c); emit(s, { t: "give", seat, seat2: m.to, to: [seat, m.to], card: c }); break; }
+    case "GIVE": { const c = cardOf(s, seat, m.card), why = giveWhy(s, seat, c); if (why) bad(why); if (!s.seats[m.to] || m.to === seat) bad("选一个队友"); if (!freeGive(s, seat, c)) s.hearts--; s.gifts = (s.gifts ?? 0) + 1; drop(s, seat, c.id); gain(s, m.to, c); emit(s, { t: "give", seat, seat2: m.to, to: [seat, m.to], card: c }); break; }
     default: bad("请求格式错误");
   }
   if (s.result) return; const asks = s.todo.splice(0); finish(s); s.todo.unshift(...asks); run(s, r);
