@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import "./ed.css";
+import "./ed-legacy.css";
+import { useEdLegacyLayout } from "./legacy-layout.ts";
 import type { EdAction } from "../../../../packages/eternal-decks/src/protocol.ts";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
 import { getNickname, NICKNAME_MAX, setNickname } from "../nickname.ts";
@@ -14,6 +16,7 @@ import { Table } from "./Table.tsx";
 import { say } from "./words.ts";
 
 function Shell({ code, party, children, stage, root }: { code?: string; party?: boolean; children: ReactNode; stage: string; root: RefObject<HTMLElement | null> }) {
+  useEdLegacyLayout(root);
   // 微信内置浏览器的 100dvh 会比看得见的高，用实际高度；派对房由外壳给 --app-h
   useEffect(() => { if (party) return; const set = () => { const h = Math.round(window.innerHeight); if (h) root.current?.style.setProperty("--app-h", h + "px"); }; set(); const late = setTimeout(set, 400); addEventListener("resize", set); window.visualViewport?.addEventListener("resize", set); return () => { clearTimeout(late); removeEventListener("resize", set); window.visualViewport?.removeEventListener("resize", set); }; }, [party]);
   return <main className="ed" onPointerDownCapture={primeAudio} ref={root} data-party={party || undefined} data-ed-stage={stage} data-testid="ed-room" data-code={code}>{children}</main>;

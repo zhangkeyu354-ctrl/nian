@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean; source?: { label: string; url: string } }> = [
+  { id: "2026-12-31-ed-old-browser", date: "2026-12-31", game: "永恒牌", title: "永恒牌：旧版手机浏览器显示修复", text: "· 修复旧浏览器中牌桌被拉成单列、手牌和按钮无法正常看到的问题。横竖屏及派对房按实际游戏区尺寸排版，玩法和新版浏览器画面不变。" },
   { id: "2026-12-31-ed", date: "2026-12-31", game: "永恒牌", title: "新游戏：永恒牌", text: "· 1–4 人合作闯关，一局 30 到 60 分钟，人不够能加电脑\n· 把手牌接进三行场地，放满一行就叫醒一个永恒族，拿走它的一整副牌\n· 每个族都带着诅咒，做颗宝石送给它才能解开。手牌不能说，用圆片提示队友\n· 七章、五种难度，过关自动存档，下次接着打\n· 一个人能玩故事模式：带三个魔像连打五章，找回走丢的猫，满分 100" },
   { id: "2026-12-31-ed-dev", dev: true, date: "2026-12-31", game: "永恒牌", title: "永恒牌首版（Claude）", text: "代号 ed。规则 packages/eternal-decks：data.ts 是牌表、场地、谜题、任务，engine.ts 结算，要人选的都走 ask，bot.ts 只看自己看得到的。房间 ed-rooms.ts，派对 party-adapters/ed.ts，存档接 attachSaves。画面在 apps/web/src/ed：Table 是交互，Board 是版图，replay.ts 逐件演。全部图由 scripts/ed-stage/deck.py 画出来，圆片花纹在 discs.json。改界面文字后要跑 scripts/ed-stage/title.py 重做标题字体。看某个局面用 look.ts，录屏用 record.ts，整局检查 npm run verify:ed-browsers。大厅标题字体改到 title-v29。裁定见 docs/eternal-decks/规则.md。故事模式在 story.ts 和 Tale.tsx，用 look.ts 看时关前加 T。资料包和规则书的出入见 核对表.md。" },
   { id: "2026-12-31-ct", date: "2026-12-31", game: "卡坦岛", title: "新游戏：卡坦岛", text: "· 2–6 人，一局 60–90 分钟，人不够可以加电脑\n· 铺路、盖村庄、升城市，掷出几点那块地就发资源，缺什么就找朋友换\n· 整座岛都是立体的，盖房子、升城市、赶强盗都有镜头，不想看点一下就跳过\n· 第一次玩可以选「新手固定图」，村庄和路已经摆好\n· 四盒扩展也一起上了：航海家、城市与骑士、商人与蛮族、探险家与海盗，一共 19 个剧本，开局前点「换」就能选；城市与骑士在「扩展」里打开" },
