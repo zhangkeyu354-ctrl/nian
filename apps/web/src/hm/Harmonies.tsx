@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 import { nameInitial } from "../nickname.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useState } from "react";
@@ -73,7 +74,7 @@ function Lobby({ room }: { room: Room }) {
     <div className="hm-lobby"><Hero />
       <label className="hm-field">昵称<input value={name} maxLength={12} onChange={e => save(e.target.value)} placeholder="你的名字" data-testid="hm-name" /></label>
       {s ? <button className="hm-btn main" disabled={room.pending} onClick={() => room.claim(name)}>加入房间 {s.code}</button> : (<>
-        <button className="hm-btn main" disabled={room.pending} onClick={() => room.create(name)} data-testid="hm-create">创建房间</button>
+        {!hasRoomInvitation() && <button className="hm-btn main" disabled={room.pending} onClick={() => room.create(name)} data-testid="hm-create">创建房间</button>}
         <div className="hm-join"><input value={code} maxLength={4} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="房间号" />
           <button className="hm-btn" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)}>加入</button></div></>)}
       <button className="hm-link" onClick={() => setRules(true)}>规则说明</button>

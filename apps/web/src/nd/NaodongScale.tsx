@@ -1,3 +1,4 @@
+import { hasRoomInvitation, invitedRoomCode } from "../room-entry-intent.ts";
 /** 脑洞量表的入口和候场。牌桌在 Table.tsx，结算在 Final.tsx；画面和演出的说明见 docs/naodong-scale/画面.md。 */
 import { useEffect, useState } from "react";
 import type { NDAction, NDSnapshot } from "../../../../packages/shared/src/nd-protocol.ts";
@@ -27,16 +28,16 @@ export function NaodongScale(credentials: { code?: string; token?: string } = {}
   useRoomErrorToast(room.error);
   useSeenSync("nd", { code: s?.code, seated: me !== null, inGame: !!v && v.phase !== "FINISHED" }, [...(v?.choices.map((q) => q.id) ?? []), v?.topic?.id], (ids) => room.act({ type: "SEEN", ids }));
   useEffect(() => { document.title = "脑洞量表"; }, []);
-  const [name, setName] = useState(getNickname), [code, setCode] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "");
+  const [name, setName] = useState(getNickname), [code, setCode] = useState(() => invitedRoomCode());
   const body = !s || me === null ? (
     <main className="nd-world nd-entry" data-mood="day">
       <Scene />
       <header className="nd-top nd-room-actions"><a className="nd-chip" href="/">‹ 大厅</a></header>
       <Logo />
-      <form className="nd-panel nd-form" onSubmit={(e) => { e.preventDefault(); void (s ? room.claim(name) : code ? room.join(code, name) : room.create(name)); }}>
+      <form className="nd-panel nd-form" onSubmit={(e) => { e.preventDefault(); if (hasRoomInvitation() && !code.trim() && !s) return; void (s ? room.claim(name) : code ? room.join(code, name) : room.create(name)); }}>
         <label>你的昵称<input value={name} maxLength={10} required placeholder="朋友怎么称呼你" onChange={(e) => { setName(e.target.value); setNickname(e.target.value); }} /></label>
-        {!s && <label>房间号<input value={code} maxLength={4} placeholder="加入朋友时填，留空就新开一间" onChange={(e) => setCode(e.target.value.toUpperCase())} /></label>}
-        <button className="nd-primary" disabled={room.pending || !room.online}>{room.pending || !room.online ? "连接中" : s ? "加入这桌" : code ? "加入房间" : "创建房间"}</button>
+        {!s && <label>房间号<input value={code} readOnly={hasRoomInvitation()} maxLength={4} placeholder={hasRoomInvitation() ? "邀请房号" : "加入朋友时填，留空就新开一间"} onChange={(e) => setCode(e.target.value.toUpperCase())} /></label>}
+        <button className="nd-primary" disabled={room.pending || !room.online}>{room.pending || !room.online ? "连接中" : s ? "加入这桌" : code || hasRoomInvitation() ? "加入房间" : "创建房间"}</button>
       </form>
       <details className="nd-panel"><summary>怎么玩</summary><Rules /></details>
     </main>

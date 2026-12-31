@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 /** 犯罪现场的入口和候场。牌桌在 Table.tsx，联机在 cs-net.ts。 */
 import { useState } from "react";
 import { getNickname, setNickname } from "../nickname.ts";
@@ -32,7 +33,7 @@ function Entry({ room }: { room: Room }) {
       <div className="cs-logo"><div className="cs-logo-cards" aria-hidden="true"><Card name="雨伞" kind="clue" /><Card name="匕首" kind="means" /><Card name="钥匙" kind="clue" /></div><h1>犯罪现场</h1><p>4–12 人 · 有人说谎，有人知道真相却不能开口</p></div>
       <section className="cs-paper">
         <label>你的昵称<input maxLength={12} value={name} onChange={(e) => { setName(e.target.value); setNickname(e.target.value); }} placeholder="输入昵称" /></label>
-        <button type="button" className="cs-primary" disabled={room.busy} onClick={() => { cue("badge"); void room.create(name); }}>创建房间</button>
+        {!hasRoomInvitation() && <button type="button" className="cs-primary" disabled={room.busy} onClick={() => { cue("badge"); void room.create(name); }}>创建房间</button>}
         <div className="cs-join"><input aria-label="房间号" value={room.code} onChange={(e) => room.setCode(e.target.value.toUpperCase())} placeholder="输入房间号" /><button type="button" className="cs-btn" disabled={room.busy || !room.code.trim()} onClick={() => void room.join(name)}>加入</button></div>
         {room.error && <p className="cs-error" role="alert">{room.error}</p>}
       </section>

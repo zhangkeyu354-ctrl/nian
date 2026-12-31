@@ -12,6 +12,7 @@ import { ROOT, startClock } from "./clock.ts";
 import { OFFLINE_GAMES } from "./games.ts";
 import { OfflineHall } from "./OfflineHall.tsx";
 import { rememberTable, trimRooms } from "./saves.ts";
+import { invalidRoomInvitation } from "../room-entry-intent.ts";
 import { localServer } from "./shim/socket.ts";
 
 // 有些游戏把座位凭证放在 sessionStorage，手机一关网页就没了。离线版统一放进 localStorage，重开还是原来的座位
@@ -21,8 +22,10 @@ installSiteSound();
 if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/offline/sw.js", { scope: "/offline/", updateViaCache: "none" }).catch(() => {});
 
 const id = new URLSearchParams(location.search).get("game"), game = OFFLINE_GAMES.find(g => g.id === id);
-let Page: ComponentType = OfflineHall;
-if (game) {
+const badSavedRoom = !!game && invalidRoomInvitation(location.search);
+const InvalidSavedRoom = () => <main className="lobby room-flow"><section className="setup"><h1>存档链接无效</h1><p role="alert">房间号缺失或格式不正确，请回离线大厅选择存档。</p><a href="/offline/">返回离线大厅</a></section></main>;
+let Page: ComponentType = badSavedRoom ? InvalidSavedRoom : OfflineHall;
+if (game && !badSavedRoom) {
   trimRooms(game.id);
   startClock();
   const [attach, page] = await Promise.all([game.room(), game.page()]);

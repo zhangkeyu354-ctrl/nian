@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 import { useEffect, useState, useRef, type CSSProperties } from "react";
 import { io, type Socket } from "socket.io-client";
 import { openSound, readVolume, type Effect, type Volume } from "./sound.js";
@@ -715,9 +716,9 @@ export default function Rose({
                     onChange={(e) => setName(e.target.value)}
                   />
                 </label>
-                <button className="primary" disabled={!online} onClick={() => send("create")}>
+                {!hasRoomInvitation() && <button className="primary" disabled={!online} onClick={() => send("create")}>
                   开一桌 · 5–10 人
-                </button>
+                </button>}
                 <div className="rline">
                   <input
                     value={code}

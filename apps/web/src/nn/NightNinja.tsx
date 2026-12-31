@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 import { tokenRoomView } from "../TokenRoomLifecycle.tsx";
 import React, { useEffect, useState } from "react";
 import "../fonts/zcool-xiaowei.css";
@@ -73,7 +74,7 @@ export function NightNinja(credentials: { code?: string; token?: string } = {}) 
             <button className="nn-primary" data-testid="nn-claim" disabled={room.pending} onClick={() => room.claim(name)}>入座 {s.code}</button>
           ) : (
             <>
-              <button className="nn-primary" data-testid="nn-create" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>
+              {!hasRoomInvitation() && <button className="nn-primary" data-testid="nn-create" disabled={room.pending} onClick={() => room.create(name)}>创建房间</button>}
               <div className="nn-join">
                 <input value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="房间号" />
                 <button className="nn-secondary" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)}>加入</button>

@@ -1,3 +1,4 @@
+import { hasRoomInvitation } from "../room-entry-intent.ts";
 /** 花砖物语：入口、候场、牌桌外壳和结算。五款牌桌各自按需加载。 */
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { editionOf, type AzEdition, type AzEvent, type AzMove } from "../../../../packages/shared/src/az/index.ts";
@@ -38,7 +39,7 @@ function Lobby({ room }: { room: Room }) {
   if (!s || !s.mySeat) return <div className="az-lobby home"><Hero /><section className="az-panel">
     <label className="az-field-l">昵称<input value={name} maxLength={12} onChange={e => save(e.target.value)} placeholder="你的名字" data-testid="az-name" /></label>
     {s ? <button type="button" className="az-btn main big" disabled={room.pending} onClick={() => room.claim(name)}>加入房间 {s.code}</button> : <>
-      <button type="button" className="az-btn main big" disabled={room.pending} onClick={() => room.create(name)} data-testid="az-create">创建房间</button>
+      {!hasRoomInvitation() && <button type="button" className="az-btn main big" disabled={room.pending} onClick={() => room.create(name)} data-testid="az-create">创建房间</button>}
       <div className="az-join"><input value={code} maxLength={4} aria-label="房间号" onChange={e => setCode(e.target.value.toUpperCase())} placeholder="房间号" /><button type="button" className="az-btn" disabled={room.pending || code.length !== 4} onClick={() => room.join(code, name)}>加入</button></div></>}
     {room.error && <p className="az-err" role="alert">{room.error}</p>}</section>
     <div className="az-links"><button type="button" onClick={() => setRules(true)}>玩法规则</button><a href="/">返回游戏大厅</a></div>{sheet}</div>;

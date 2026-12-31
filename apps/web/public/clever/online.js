@@ -7,7 +7,7 @@ export async function connectRoom(titles, apply, report) {
   let id = Number(params.get("id") || 0);
   if (!Number.isInteger(id) || !titles[id]) id = 0;
   const party = params.has("party");
-  const creating = params.has("create") && !code;
+  const creating = params.has("create") && !params.has("room");
   const storage = "clever.seat.";
   let account = null, accountHint = null;
   let name = "",
