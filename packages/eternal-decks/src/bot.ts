@@ -1,4 +1,4 @@
-import { allPlays, apply, boardsLeft, campRows, canAct, combos, curses, fieldOf, fieldWhy, firstOk, giveWhy, has, isWild, naked, openRecipes, ownCard, plays, puzzle, recipeFits, shuffle, silently, slots, targets, twice, waiting, type Card, type Eid, type Move, type Recipe, type Rng, type Stage, type State } from "./engine.ts";
+import { allPlays, apply, boardsLeft, campRows, canAct, combos, curses, fieldOf, fieldWhy, firstOk, giveWhy, has, isWild, naked, openRecipes, ownCard, canMake, catTakes, discUses, drawCount, freePlays, gemReady, keepWhy, maxCraft, plays, puzzle, shuffle, silently, slots, targets, twice, waiting, type Card, type Eid, type Move, type Recipe, type Rng, type Stage, type State } from "./engine.ts";
 
 /** 电脑玩家：只看自己的手牌和桌上公开的东西，把每种走法试一步，挑局面最好的。权重是让它自己打几万局调出来的。 */
 export const BASE = { star: 55.8, key: 143.1, awake: 43.9, heart: 5.34, curseA: 4.47, curseB: 50.6, curseC: 21.3, curseD: 8.45, line: 1.33, river2: 0.31, river1: 3.28, bonus: 35.9, dry: 17.8, dryNear: 46.8, abil: 12.4, done2: 49.0, done1: 7.51, skull: 8.04, ready: 10.6, short: 27.5, tight: 5.62, open: 7.57, closed: 18.2, poor: 115.7, poorScale: 1.83, cards: 1.04, last: 73.3, rare: 30.6, power: 6.1, starCard: 7.28, fit: 3.8, fit2: 0.68, same: 5.71, varied: 0.31, mark: 3.01, help: 4.51, give: 23.4, puzzle: 25.6, damage: 15.7, task: 52.7, own: 25.2, board: 33.3, brew: 9.33 };
@@ -54,6 +54,7 @@ export function value(s: State, me: number): number {
   for (const q of s.seats) if (q !== p) for (const m of q.marks) if (m && m[0] === "f") { const r = Number(m[1]), i = Number(m[3]), at = s.rows[r].cells.length; if (i === at && !s.rows[r].closed) v += W.help; }
   if (st === "C") v += puzzleValue(s); if (st === "D") { v += (20 - s.hp) * W.damage; for (const r of s.rows) for (const c of r.cells) if (naked(c)) v -= c.card!.k === "w" ? 1 : 3; }
   if (st === "E") { v += Object.values(s.keyc).reduce((a, b) => a + b!, 0) * W.task; if (s.stars.length >= (s.cfg.level === "plus" ? 2 : 1) && s.stars.length < 4 && ownCard(s, me)) v += W.own; if (p.tasks.some(t => t.k === "rare" && !t.done) && p.hand.some(c => c.k === "r")) v += 10; }
+  if (s.tale) v += s.used.length * 40 + s.awake.filter(a => a.jewel).length * 14 + s.tale.golems.reduce((a, g) => a + g.kept.length, 0) * 26 + s.seats.reduce((a, q) => a + q.discs, 0) * 12;
   if (st === "F") v += Object.keys(s.discsOn).length * W.board + s.used.length * W.brew + (p.hand.some(c => c.k === "s") && s.keyRare === null ? -4 : 0);
   return v;
 }
@@ -62,6 +63,7 @@ const naked4 = (s: State, r: number) => s.rows[r].cells.length < slots(s, r) || 
 export function options(s: State, seat: number): Move[] {
   if (s.step === "ask") return answers(s, seat); if (s.step === "first") return [{ type: "FIRST" }]; const p = s.seats[seat];
   if (s.step === "second") { const l: Move[] = allPlays(s, seat); if (twice(s, seat) !== "must") l.push({ type: "STOP" }); return l.length ? l : [{ type: "STOP" }]; }
+  if (s.step === "after") return [{ type: "STOP" }, ...discMoves(s, seat)];
   const out: Move[] = twice(s, seat) === "must" ? firstOk(s, seat) : allPlays(s, seat), all = targets(s);
   for (const c of p.hand) {
     if (c.k === "a") {
@@ -74,8 +76,17 @@ export function options(s: State, seat: number): Move[] {
     }
     if (!giveWhy(s, seat, c) && (c.k !== "a" || out.length < 2)) s.seats.forEach((_, i) => { if (i !== seat) out.push({ type: "GIVE", card: c.id, to: i }); });
   }
-  const rec = openRecipes(s); if (rec.length) for (const l of combos(p.hand.filter(c => c.k !== "s" && c.k !== "w"), 3)) for (const r of rec) if (recipeFits(r, l, p.perk)) for (const t of targets(s, r)) out.push({ type: "JEWEL", cards: l.map(c => c.id), recipe: r, target: t });
+  if (s.tale) { for (const c of p.hand) if (!keepWhy(s.tale, seat, c)) out.push({ type: "STORE", card: c.id }); for (const from of gemReady(s, seat)) for (const target of all) out.push({ type: "GEM", from, target }); if (!out.length || p.hand.length < 2 || !p.hand.some(c => plays(s, seat, c).length)) out.push(...discMoves(s, seat)); }
+  const rec = openRecipes(s); if (rec.length) for (const l of combos(p.hand.filter(c => c.k !== "s" && c.k !== "w"), maxCraft(s, seat))) for (const r of rec) if (canMake(s, seat, r, l)) for (const t of catTakes(s) ? ["A1" as Eid] : targets(s, r)) out.push({ type: "JEWEL", cards: l.map(c => c.id), recipe: r, target: t });
   return out;
+}
+/** 故事模式里几种简单的圆片用法，模拟和验收用 */
+function discMoves(s: State, seat: number): Move[] {
+  const out: Move[] = [], p = s.seats[seat]; for (const u of discUses(s, seat)) {
+    if (u === "draw") { const own = Math.min(seat === 2 ? 0 : p.deck.length, drawCount(s, seat)); out.push({ type: "DISC", use: u, from: Array.from({ length: drawCount(s, seat) }, (_, i) => i < own ? "own" : "rand") }); }
+    if (u === "free") for (const c of p.hand) for (const x of freePlays(s, seat, c)) out.push({ type: "DISC", use: u, cards: [c.id], ...x });
+    if (u === "give") for (const c of p.hand) s.seats.forEach((_, to) => { if (to !== seat) out.push({ type: "DISC", use: u, cards: [c.id], to }); });
+  } return out;
 }
 function answers(s: State, seat: number): Move[] {
   const a = s.ask!; switch (a.k) {
@@ -87,7 +98,7 @@ function answers(s: State, seat: number): Move[] {
 }
 /** 牌本身不会变，只复制装牌的格子，比整个深拷贝快得多 */
 export function copy(s: State): State {
-  return { ...s, seats: s.seats.map(p => ({ ...p, hand: p.hand.slice(), deck: p.deck.slice(), tasks: p.tasks.map(t => ({ ...t })), marks: p.marks.slice() })), rows: s.rows.map(r => ({ ...r, cells: r.cells.map(c => ({ ...c, under: c.under.slice() })), sleep: r.sleep.slice(), fields: r.fields.slice() })), decks: { ...s.decks }, awake: s.awake.map(a => ({ ...a })), town: s.town && { ...s.town }, river: s.river.slice(), bonus: s.bonus.slice(), discard: s.discard.slice(), used: s.used.slice(), stars: s.stars.slice(), left: s.left.slice(), keys: s.keys.slice(), stock: s.stock.slice(), gk: s.gk && s.gk.slice(), keyc: { ...s.keyc }, tasks: s.tasks.slice(), random: s.random.slice(), discsOn: { ...s.discsOn }, boards: s.boards.slice(), bonuses: s.bonuses.slice(), todo: s.todo.slice(), touched: s.touched.slice(), shown: s.shown.slice(), stats: { ...s.stats } };
+  return { ...s, ...(s.tale ? { tale: structuredClone(s.tale), gems: s.gems!.slice() } : {}), seats: s.seats.map(p => ({ ...p, hand: p.hand.slice(), deck: p.deck.slice(), tasks: p.tasks.map(t => ({ ...t })), marks: p.marks.slice() })), rows: s.rows.map(r => ({ ...r, cells: r.cells.map(c => ({ ...c, under: c.under.slice() })), sleep: r.sleep.slice(), fields: r.fields.slice() })), decks: { ...s.decks }, awake: s.awake.map(a => ({ ...a })), town: s.town && { ...s.town }, river: s.river.slice(), bonus: s.bonus.slice(), discard: s.discard.slice(), used: s.used.slice(), stars: s.stars.slice(), left: s.left.slice(), keys: s.keys.slice(), stock: s.stock.slice(), gk: s.gk && s.gk.slice(), keyc: { ...s.keyc }, tasks: s.tasks.slice(), random: s.random.slice(), discsOn: { ...s.discsOn }, boards: s.boards.slice(), bonuses: s.bonuses.slice(), todo: s.todo.slice(), touched: s.touched.slice(), shown: s.shown.slice(), stats: { ...s.stats } };
 }
 /** 牌库和别人的手牌电脑看不见：复制一份，把看不见的都换成记号 */
 function blind(s: State, seat: number): State {

@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
-import { apply, applyFilm, feats, fits, LEVELS, PERKS, SEATS, setup, STAGES, waiting, type Ev, type Level, type Move, type Seatcol, type Stage, type StarSrc, type State } from "../../../packages/eternal-decks/src/engine.ts";
+import { apply, applyFilm, cleanTale, feats, GOLEMS as STORY, improve, newTale, tally, TALE, TALE_LEVELS, fits, LEVELS, PERKS, SEATS, setup, STAGES, waiting, type Ev, type Level, type Move, type Seatcol, type Stage, type StarSrc, type State, type Tale } from "../../../packages/eternal-decks/src/engine.ts";
 import { hint, rank, think } from "../../../packages/eternal-decks/src/bot.ts";
 import { beatMs } from "../../../packages/eternal-decks/src/show.ts";
 import { eventFor, framesFor, viewFor } from "../../../packages/eternal-decks/src/view.ts";
@@ -27,7 +27,7 @@ const RATE: Record<Pace, number> = { none: Infinity, slow: 1.8, normal: 1, fast:
 const GOLEMS: Record<Seatcol, string> = { R: "红魔像", B: "蓝魔像", G: "绿魔像", Y: "黄魔像" }, HEROES: Record<Seatcol, string> = { R: "天马", B: "巴龙", G: "灯神", Y: "九尾狐" };
 
 type Seat = { id: string; name: string; token: string; bot?: true };
-type EdFile = { schema: 1; code: string; createdAt: number; updatedAt: number; version: number; hostId: string | null; players: Seat[]; state: State | null; settings: EdSettings; match: number; /** 这桌过了的关，写成 A:beginner */ cleared: string[]; tries: Record<string, number>; /** 每一关做到过的挑战 */ best: Record<string, string[]>; log: Ev[]; /** 存档码，和存到第几局 */ saveCode?: string | null; saved?: number };
+type EdFile = { schema: 1; code: string; createdAt: number; updatedAt: number; version: number; hostId: string | null; players: Seat[]; state: State | null; settings: EdSettings; match: number; /** 这桌过了的关，写成 A:beginner */ cleared: string[]; tries: Record<string, number>; /** 每一关做到过的挑战 */ best: Record<string, string[]>; /** 单人故事模式的记录 */ tale?: Tale | null; log: Ev[]; /** 存档码，和存到第几局 */ saveCode?: string | null; saved?: number };
 const levelKey = (x: { stage: Stage; level: Level }) => `${x.stage}:${x.level}`;
 const okLevel = (stage: unknown, level: unknown): boolean => typeof stage === "string" && Object.hasOwn(STAGES, stage) && STAGES[stage as Stage].levels.includes(level as Level);
 const okKey = (k: string) => okLevel(...(k.split(":") as [string, string]));
@@ -36,12 +36,14 @@ export function nextLevel(x: { stage: Stage; level: Level }): { stage: Stage; le
   const order: Stage[] = ["P", "A", "B", "C", "D", "E", "F"], to = order[order.indexOf(x.stage) + 1];
   if (x.stage === "F") return { stage: "A", level: "standard" }; if (to === "F") return { stage: "F", level: "expert" }; return { stage: to, level: STAGES[to].levels.includes(x.level) ? x.level : "beginner" };
 }
+/** 桌上只有一个人、选了故事模式 */
+const onTale = (f: EdFile) => f.state ? !!f.state.tale : f.settings.tale && f.players.length === 1;
 /** 房号会重复用，要带上创建时间才分得清 */
 const roomKey = (f: { code: string; createdAt: number }) => `ed:${f.code}:${f.createdAt}`;
 const cleanProgress = (raw: unknown): EdProgress | null => {
   const p = raw as Partial<EdProgress> | null; if (!p || typeof p !== "object" || !okLevel(p.stage, p.level) || !Array.isArray(p.cleared)) return null;
   const pickMap = <T>(m: unknown, ok: (v: unknown) => v is T) => m && typeof m === "object" ? Object.fromEntries(Object.entries(m).filter((e): e is [string, T] => okKey(e[0]) && ok(e[1]))) : {};
-  return { stage: p.stage!, level: p.level!, cleared: [...new Set(p.cleared.filter(k => typeof k === "string" && okKey(k)))], tries: pickMap(p.tries, (v): v is number => Number.isInteger(v) && (v as number) > 0), best: pickMap(p.best, (v): v is string[] => Array.isArray(v) && v.every(x => typeof x === "string" && x.length < 12)) };
+  return { stage: p.stage!, level: p.level!, cleared: [...new Set(p.cleared.filter(k => typeof k === "string" && okKey(k)))], tries: pickMap(p.tries, (v): v is number => Number.isInteger(v) && (v as number) > 0), best: pickMap(p.best, (v): v is string[] => Array.isArray(v) && v.every(x => typeof x === "string" && x.length < 12)), tale: cleanTale(p.tale), story: p.story === true };
 };
 type Options = { clock?: () => number; maxRooms?: number; idleMs?: number };
 
@@ -109,16 +111,17 @@ export class EdRoom {
     const from = structuredClone(s), was = s.step; let list: { e: Ev; s: State }[] = [];
     this.transact(() => {
       list = applyFilm(this.file.state!, seat, move, randomInt); const g = this.file, t = g.state!; g.log = [...g.log, ...list.map(x => x.e).filter(e => !["draw", "turn", "clear"].includes(e.t))].slice(-90);
-      if (t.step === "over" && was !== "over" && t.result?.win) { const k = levelKey(t.cfg); if (!g.cleared.includes(k)) g.cleared.push(k); g.best[k] = [...new Set([...(g.best[k] ?? []), ...feats(t)])]; }
+      if (t.step === "over" && was !== "over" && t.result?.win && !t.tale) { const k = levelKey(t.cfg); if (!g.cleared.includes(k)) g.cleared.push(k); g.best[k] = [...new Set([...(g.best[k] ?? []), ...feats(t)])]; }
     });
+    { const g = this.file; if (g.state?.tale) { g.tale = structuredClone(g.state.tale); if (g.state.result && ["LIGHT", "OPEN", "OUT"].includes(move.type)) g.saved = -1; } }
     if (list.length) this.film = { seq: list[0].e.n, from, list };
   }
   /** 闯关进度：接下来打哪关、过了哪些、每关试了几次 */
-  progress(): EdProgress { const f = this.file, s = f.state, at = s ? { stage: s.cfg.stage, level: s.cfg.level } : f.settings, to = s?.result?.win ? nextLevel(at) : at; return { stage: to.stage, level: to.level, cleared: [...f.cleared], tries: { ...f.tries }, best: { ...f.best } }; }
+  progress(): EdProgress { const f = this.file, s = f.state, at = s ? { stage: s.cfg.stage, level: s.cfg.level } : f.settings, to = s?.result?.win && !s.tale ? nextLevel(at) : s?.tale ? f.settings : at; return { stage: to.stage, level: to.level, cleared: [...f.cleared], tries: { ...f.tries }, best: { ...f.best }, tale: f.tale ?? null, story: onTale(f) }; }
   /** 把一份进度装进还没开局的房间 */
   loadProgress(raw: unknown, saveCode: string | null = null) {
     if (this.phase !== "lobby") fail("开局以后不能读档"); const p = cleanProgress(raw) ?? fail("这份存档读不出来");
-    this.transact(() => { const f = this.file; f.settings = { ...f.settings, stage: p.stage, level: p.level }; f.cleared = p.cleared; f.tries = p.tries; f.best = p.best; f.saveCode = saveCode; });
+    this.transact(() => { const f = this.file; f.settings = { ...f.settings, stage: p.stage, level: p.level }; f.cleared = p.cleared; f.tries = p.tries; f.best = p.best; f.saveCode = saveCode; f.tale = p.tale ?? null; f.settings.tale = !!p.story && !!p.tale; if (p.tale) f.settings.taleLevel = p.tale.level; });
   }
   /** 打完一局还没存过就存一次 */
   keep(write: (p: EdProgress) => string | null) {
@@ -139,10 +142,14 @@ export class EdRoom {
       case "NEXT": {
         const next = action.type === "NEXT", over = this.phase === "over"; if (party && over) fail("请回到房间开始下一局"); if (!isHost || !(next ? over : lobby || over)) fail("仅房主可以开局");
         if (f.players.some(p => !this.live(p))) fail("请等所有玩家进入房间再开局");
-        if (next && f.state!.result?.win) f.settings = { ...f.settings, ...nextLevel(f.state!.cfg) };
-        { const x = f.settings; if (!fits(x.stage, x.level)) fail("这一关没有这个难度"); if (f.players.length < 1) fail("先坐下再开局"); }
+        if (next && f.state!.result?.win && !f.state!.tale) f.settings = { ...f.settings, ...nextLevel(f.state!.cfg) };
+        { const x = f.settings; if (!onTale(f) && !fits(x.stage, x.level)) fail("这一关没有这个难度"); if (f.players.length < 1) fail("先坐下再开局"); }
         this.transact(() => {
-          const f = this.file, x = f.settings, solo = f.players.length === 1, mine = this.colors(), colors = [...mine, ...SEATS.filter(c => !mine.includes(c))], n = solo ? 3 : f.players.length, k = levelKey(x), main = Math.min(2, Math.max(0, x.main));
+          const f = this.file; if (onTale(f)) {
+            if (!f.tale || f.tale.at >= TALE.length) f.tale = newTale(f.settings.taleLevel); const t = f.tale;
+            f.state = setup({ stage: TALE[t.at], level: t.level, n: 3, colors: [...STORY.map(g => g.col), "B"], solo: { main: 0 }, tale: true }, randomInt, t); f.match++; f.log = []; return;
+          }
+          const x = f.settings, solo = f.players.length === 1, mine = this.colors(), colors = [...mine, ...SEATS.filter(c => !mine.includes(c))], n = solo ? 3 : f.players.length, k = levelKey(x), main = Math.min(2, Math.max(0, x.main));
           f.state = setup({ stage: x.stage, level: x.level, n, colors, ...(solo ? { solo: { main } } : { perks: f.players.map(p => x.perks[p.id] ?? null) }), ...(x.first && x.stage === "A" && x.level === "beginner" ? { first: true } : {}), ...(x.stage === "A" ? { goal: x.level === "plus" ? 4 : x.goal, ...(x.less.length ? { less: x.less } : {}) } : {}) }, randomInt);
           f.match++; f.tries[k] = (f.tries[k] ?? 0) + 1; f.log = [];
         }); this.film = null; this.brain = null;
@@ -152,6 +159,10 @@ export class EdRoom {
         if (party) fail("请回到房间开始下一局");
         if (!isHost || this.phase !== "over") fail("仅房主可以重开");
         this.transact(() => { this.file.state = null; }); this.film = null; return;
+      case "TALE_NEW": if (!isHost || !lobby) fail("仅房主可以在开局前重来"); this.transact(() => { this.file.tale = null; }); return;
+      case "LIGHT": case "OPEN": case "OUT":
+        if (seat < 0) fail("请先坐下"); if (!lobby) { this.play(seat, action); return; }
+        this.transact(() => improve(this.file.tale ?? fail("故事还没开始"), action)); return;
       case "ADD_BOT":
         if (!isHost || !lobby) fail("只有房主可以在开局前加电脑");
         if (this.playerCount >= MAX) fail("房间座位已满");
@@ -176,6 +187,7 @@ export class EdRoom {
         if (raw.first !== undefined) next.first = raw.first === true; if (raw.goal !== undefined) { if (![4, 5, 6].includes(raw.goal)) fail("目标是 4 到 6 颗星"); next.goal = raw.goal; }
         if (raw.less !== undefined) { const ok: StarSrc[] = ["j1", "j2", "nine", "r159", "lap4", "abil"]; if (!Array.isArray(raw.less) || !raw.less.every(x => ok.includes(x))) fail("没有这颗星星"); next.less = [...new Set(raw.less)]; }
         if (next.goal + next.less.length > 6) fail("剩下的星星不够过关了"); if (raw.main !== undefined) { if (![0, 1, 2].includes(raw.main)) fail("主魔像只能选一个"); next.main = raw.main; }
+        if (raw.tale !== undefined) next.tale = raw.tale === true; if (raw.taleLevel !== undefined) { if (!TALE_LEVELS.includes(raw.taleLevel)) fail("没有这个难度"); if (f.tale && f.tale.at < TALE.length && f.tale.level !== raw.taleLevel) fail("故事打到一半，不能换难度"); next.taleLevel = raw.taleLevel; }
         this.transact(() => { f.settings = next; }); return;
       }
       case "SEAT": {
@@ -211,7 +223,7 @@ export class EdRoom {
     if (this.shown.match !== this.file.match) this.shown = { match: this.file.match, seq: s.seq > 60 ? s.seq : 0, until: now };
     if (s.seq > this.shown.seq) { this.shown.until = Math.max(this.shown.until, now) + beatMs(this.film?.list.map(x => x.e).filter(e => e.n > this.shown.seq) ?? []) * PACE; this.shown.seq = s.seq; }
     const key = [this.file.match, s.turn, s.step, s.ask ? s.ask.k + s.seats[s.ask.seat].hand.length + s.awake.length : ""].join(":");
-    if (this.step.key !== key) { const total = ED_LIMIT[s.step === "second" ? "turn" : s.step] * 1000 * RATE[this.file.settings.pace] * DRAG, from = this.shown.until, end = Number.isFinite(total) && !s.cfg.solo; this.step = { key, from, until: end ? from + total : Infinity, total: end ? total : 0 }; this.think.clear(); }
+    if (this.step.key !== key) { const total = ED_LIMIT[s.step === "second" || s.step === "after" ? "turn" : s.step] * 1000 * RATE[this.file.settings.pace] * DRAG, from = this.shown.until, end = Number.isFinite(total) && !s.cfg.solo; this.step = { key, from, until: end ? from + total : Infinity, total: end ? total : 0 }; this.think.clear(); }
   }
   /** 想一小会儿。想完了返回要走的那步，没想完返回 undefined */
   private ponder(seat: number, ms: number): Move | null | undefined {
@@ -248,8 +260,8 @@ export class EdRoom {
     const film = this.film && s && this.film.list.length && this.film.seq > seq ? framesFor(this.film.list, this.film.from, i) : null;
     return {
       code: f.code, version: f.version, mySeat: p?.id ?? null, match: f.match, settings: f.settings,
-      players: solo ? s!.seats.map((q, k) => ({ ...base[0], id: k ? `golem-${k}` : base[0].id, name: (s!.cfg.stage === "F" ? HEROES : GOLEMS)[q.col], color: q.col, host: k === 0 && base[0].host })) : base,
-      cleared: f.cleared, saveCode: f.saveCode ?? null, tries: f.tries[levelKey(f.settings)] ?? 0, feats: s ? feats(s) : [], result: s?.result ?? null,
+      players: solo ? s!.seats.map((q, k) => ({ ...base[0], id: k ? `golem-${k}` : base[0].id, name: s!.tale ? STORY[k].name : (s!.cfg.stage === "F" ? HEROES : GOLEMS)[q.col], color: q.col, host: k === 0 && base[0].host })) : base,
+      cleared: f.cleared, tale: f.tale ?? null, saveCode: f.saveCode ?? null, tries: f.tries[levelKey(f.settings)] ?? 0, feats: s && !s.tale ? feats(s) : [], result: s?.result ?? null,
       view: s ? viewFor(s, i) : null, film, log: f.log.map(e => eventFor(e, i, solo && i >= 0)), wait: this.wait(),
     };
   }
@@ -306,7 +318,7 @@ export class EdRooms {
     const room = this.get(code), old = this.get(from); if (!room || !old || old === room || old.file.state?.step !== "over") return;
     room.transact(() => {
       const f = room.file, o = old.file, p = old.progress(), same = <T>(m: Record<string, T>) => Object.fromEntries(o.players.flatMap(q => { const now = f.players.find(x => x.name === q.name); return now && m[q.id] ? [[now.id, m[q.id]]] : []; }));
-      f.settings = { ...o.settings, stage: p.stage, level: p.level, perks: same(o.settings.perks), colors: same(o.settings.colors) }; f.cleared = p.cleared; f.tries = p.tries; f.best = p.best; f.saveCode = o.saveCode ?? null;
+      f.settings = { ...o.settings, stage: p.stage, level: p.level, perks: same(o.settings.perks), colors: same(o.settings.colors) }; f.cleared = p.cleared; f.tries = p.tries; f.best = p.best; f.saveCode = o.saveCode ?? null; f.tale = p.tale ?? null;
     });
     // 接着写同一份存档
     const kept = this.saves?.bound(roomKey(old.file)); if (kept) this.saves!.bind(kept.id, roomKey(room.file));
@@ -332,7 +344,7 @@ export function attachEd(io: Server, directory: string, options: Options = {}) {
     seat: socket => { const r = socket.data.edRoom as EdRoom | undefined, p = r?.me(socket.data.edToken); return r && p ? { code: r.code, player: p.id, name: p.name } : null; },
     room: code => { const r = store.get(code); return r ? { key: roomKey(r.file), host: r.partyHostId ?? r.file.hostId, open: r.phase === "lobby" } : null; },
     clean: cleanProgress,
-    label: p => ({ title: p.cleared.length || Object.keys(p.tries).length ? `接下来：${STAGES[p.stage].name}（${LEVELS[p.level].name}）` : "", detail: p.cleared.length ? `过了 ${p.cleared.length} 关` : "一关还没过" }),
+    label: p => p.story && p.tale ? { title: p.tale.at >= TALE.length ? `故事打完了，${tally(p.tale).total} 分` : `故事：${STAGES[TALE[p.tale.at]].name}（${LEVELS[p.tale.level].name}）`, detail: `${tally(p.tale).total} 分` } : ({ title: p.cleared.length || Object.keys(p.tries).length ? `接下来：${STAGES[p.stage].name}（${LEVELS[p.level].name}）` : "", detail: p.cleared.length ? `过了 ${p.cleared.length} 关` : "一关还没过" }),
     load: (code, p, _slots, saveCode) => { const r = store.get(code) ?? fail("没有找到房间"); r.loadProgress(p, saveCode); broadcast(r); },
   });
   let nextPrune = 0;

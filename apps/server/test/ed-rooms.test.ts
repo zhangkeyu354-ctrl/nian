@@ -19,7 +19,7 @@ function offline(names = ["甲", "乙"], bots = 0, settings: Partial<EdSettings>
   room.partyHostId = made.seats[0].playerId; for (const s of made.seats) room.connections.set(s.playerId, 1); const ids = room.file.players.map(p => p.id), state = () => room.file.state!;
   room.command(ids[0], { type: "SETTINGS", settings }, true); room.command(ids[0], { type: "START" }, true);
   const wait = (ms: number, by = 1000) => { for (let t = 0; t < ms; t += by) { now += by; room.tick(undefined, 400); } };
-  const play = () => { for (let k = 0; !state().result; k++) { expect(k).toBeLessThan(3000); const s = state(), w = waiting(s)[0]; if (s.step !== "first" && room.file.players[s.cfg.solo ? 0 : w].bot) wait(1000); else room.command(ids[s.cfg.solo ? 0 : w], rank(s, w)[0]?.move ?? { type: "DRAW", seat: w }, true); } };
+  const play = () => { for (let k = 0; !state().result; k++) { expect(k).toBeLessThan(3000); const s = state(), w = waiting(s)[0]; if (s.step !== "first" && room.file.players[s.cfg.solo ? 0 : w].bot) wait(1000); else room.command(ids[s.cfg.solo ? 0 : w], rank(s, w)[0]?.move ?? (s.tale ? { type: "GIVEUP" } : { type: "DRAW", seat: w }), true); } };
   return { store, dir, room, ids, state, wait, play, now: () => now };
 }
 describe("永恒牌房间", () => {
@@ -30,6 +30,15 @@ describe("永恒牌房间", () => {
   });
   it("掉线满时间才代打，回来就停", { timeout: 20_000 }, () => { const f = offline(["甲", "乙"], 0, { pace: "none" }); f.room.command(f.ids[1], { type: "FIRST" }, true); f.room.connections.delete(f.ids[1]); const t = f.state().turn; f.wait(ED_OFFLINE_MS - 5000); expect(f.state().turn).toBe(t); f.wait(20_000); expect(f.state().turn).toBeGreaterThan(t); });
   it("重启接回原样；派对再来一局带着进度和选项", { timeout: 40_000 }, () => { const f = offline(["甲", "乙"], 0, { pace: "slow" }); f.room.file.log = []; f.play(); const again = new EdRooms(f.dir, f.now); expect(again.get(f.room.code)!.file.state).toEqual(JSON.parse(JSON.stringify(f.state()))); const p = eternalDecksParty(f.store), made = p.start([{ name: "甲" }, { name: "乙" }] as never, { addBots: 0, hostIndex: 0, settings: p.replaySettings!(f.room.code) } as never), r = f.store.get(made.code)!; expect(r.file.settings.pace).toBe("slow"); expect(r.file.tries["A:beginner"]).toBe(1); });
+  it("故事模式：输两次记 0 分往下走，进度能存能读，重启不丢", { timeout: 60_000 }, () => {
+    const f = offline(["甲"], 0, { tale: true, taleLevel: "beginner" }); expect(f.state().tale!.at).toBe(0); expect(f.room.snapshot(f.room.file.players[0], 0).players.map(p => p.name)).toEqual(["阿尔法", "贝塔", "伽马"]);
+    expect(() => f.room.command(f.ids[0], { type: "RESTART" }, false)).toThrow(); f.play(); const won = f.state().result!.win; if (!won) { expect(f.room.file.tale!.lost).toBe(1); f.room.command(f.ids[0], { type: "START" }, false); f.play(); }
+    const t = f.room.file.tale!; expect(t.at).toBe(1); expect(t.marks).toHaveLength(1); if (!f.state().result!.win) expect(t.marks[0].total).toBe(0);
+    let kept: unknown = null; f.room.keep(p => { kept = p; return "code"; }); expect(kept).toMatchObject({ story: true, tale: { at: 1 } });
+    const g = offline(["乙"]); g.room.file.state = null; g.room.loadProgress(JSON.parse(JSON.stringify(kept)), "code"); expect(g.room.file.settings.tale).toBe(true); expect(g.room.file.tale).toEqual(t);
+    expect(new EdRooms(f.dir, f.now).get(f.room.code)!.file.tale).toEqual(t);
+    g.room.command(g.ids[0], { type: "START" }, true); expect(g.state().cfg.stage).toBe("B"); expect(g.state().tale!.at).toBe(1);
+  });
   it("下一关的顺序", () => { expect(nextLevel({ stage: "P", level: "beginner" })).toEqual({ stage: "A", level: "beginner" }); expect(nextLevel({ stage: "A", level: "pro" })).toEqual({ stage: "B", level: "pro" }); expect(nextLevel({ stage: "E", level: "beginner" })).toEqual({ stage: "F", level: "expert" }); });
   it("真的连上：开房、入座、选颜色称号、开局、出牌", { timeout: 15_000 }, async () => {
     const http = createServer(), io = new Server(http); attachEd(io, folder()); await new Promise<void>(res => http.listen(0, "127.0.0.1", res)); cleanup.push(async () => { await io.close(); }); const port = (http.address() as { port: number }).port;

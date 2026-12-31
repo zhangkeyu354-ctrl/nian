@@ -1,5 +1,7 @@
 import { BAN_COL, BAN_NUM, COLNAME, families, family, familyOf, FIELDS, INFO, parts, PUZZLES, RECIPES, RIVERS, SEATS, TASKS, TEN, TOWN, type Aid, type AnyRecipe, type Card, type Col, type Color, type Eid, type Family, type FieldId, type Level, type Perk, type Recipe, type RiverRecipe, type Seatcol, type Stage, type TaskKind } from "./data.ts";
 export * from "./data.ts";
+import { hexLeft, improve, keepWhy, keptAt, taleFamilies, tipOn, tipWhy, GOLEMS, type Hex, type Improve, type Mark, type Tale, type Tip } from "./story.ts";
+export * from "./story.ts";
 
 export type Rng = (n: number) => number;
 export type StarSrc = "j1" | "j2" | "nine" | "r159" | "lap4" | "abil" | "river" | "dragon";
@@ -12,8 +14,8 @@ export interface Seat { col: Seatcol; /** 两人局的第二种颜色 */ col2?: 
 export type Ask =
   | { k: "revive"; seat: number; row: number } | { k: "camp"; seat: number } | { k: "star"; seat: number; to: "hand" | "dragon" } | { k: "take"; seat: number } | { k: "kappa"; seat: number }
   | { k: "mummy"; seat: number; left: number } | { k: "river"; seat: number; opts: RiverRecipe[] } | { k: "jewel"; seat: number; tag: NonNullable<Awake["jewel"]> } | { k: "disc"; seat: number } | { k: "bonus"; seat: number } | { k: "task"; seat: number };
-export type Todo = { t: "row"; row: number } | { t: "river" | "clear" | "end" | "gk" | "next" | "dragon" | "second" } | { t: "ask"; ask: Ask };
-export interface Cfg { stage: Stage; level: Level; n: number; colors: Seatcol[]; perks?: (Perk | null)[]; /** 单人：一个人管三席，main 是主魔像 */ solo?: { main: number }; /** 开场的四个族照规则书第一局 */ first?: boolean; /** 几颗星星算赢，只有自然之星用 */ goal?: number; /** 自然之星：开局前拿走的星星 */ less?: StarSrc[] }
+export type Todo = { t: "row"; row: number } | { t: "river" | "clear" | "end" | "gk" | "next" | "dragon" | "second" | "after" | "back" } | { t: "ask"; ask: Ask };
+export interface Cfg { stage: Stage; level: Level; n: number; colors: Seatcol[]; perks?: (Perk | null)[]; /** 单人：一个人管三席，main 是主魔像 */ solo?: { main: number }; /** 开场的四个族照规则书第一局 */ first?: boolean; /** 几颗星星算赢，只有自然之星用 */ goal?: number; /** 自然之星：开局前拿走的星星 */ less?: StarSrc[]; /** 单人故事模式 */ tale?: true }
 export interface Result { win: boolean; why: string }
 export interface Ev { n: number; t: string; seat?: number; /** 只有这些人看得见 card */ to?: number[]; card?: Card; cards?: Card[]; row?: number; i?: number; e?: Eid; v?: number; s?: string; seat2?: number }
 export interface State {
@@ -21,8 +23,10 @@ export interface State {
   used: AnyRecipe[]; recipes: AnyRecipe[]; stars: { src: StarSrc; seat: number }[]; left: StarSrc[]; abil: number; keys: { seat: number; c: Seatcol }[];
   /** 紫星牌、白骷髅、守门人牌：得星星时拿 */ stock: Card[]; piles: number[][]; level: number; hp: number; gk: Card[] | null; keyc: Partial<Record<Seatcol, number>>; tasks: Task[]; random: Card[];
   /** 龙那关 */ keyRare: number | null; discsOn: Partial<Record<Seatcol, "seat" | "gk">>; boards: number[]; bonuses: string[]; dragon: boolean;
-  step: "first" | "turn" | "second" | "ask" | "over"; seat: number; start: number; ask: Ask | null; todo: Todo[]; acts: number; turn: number; /** 这回合动过的行 */ touched: number[]; /** 亮着的手牌 */ shown: number[]; taskOpen: boolean; markOn: boolean; window: number; result: Result | null; seq: number; uid: number;
+  step: "first" | "turn" | "second" | "after" | "ask" | "over"; seat: number; start: number; ask: Ask | null; todo: Todo[]; acts: number; turn: number; /** 这回合动过的行 */ touched: number[]; /** 亮着的手牌 */ shown: number[]; taskOpen: boolean; markOn: boolean; window: number; result: Result | null; seq: number; uid: number;
   /** 练习里送牌不花爱心：连着送了几次，电脑靠它避免来回送个没完 */ gifts?: number;
+  /** 故事模式：整趟的记录、还没送出去的魔像宝石、猫在不在镇上、伽马补到 4 张、这一章的成绩 */
+  tale?: Tale; gems?: number[]; catIn?: true; catGem?: AnyRecipe; four?: true; /** 出完牌后停一下，好用圆片 */ hold?: boolean; mark?: Mark | null;
   stats: { rareTop: boolean; wild: boolean; max: number; over: number; plays: number; jewels: number; cover: number; hands: number };
 }
 export type To = number | "river";
@@ -31,8 +35,12 @@ export type Move =
   | { type: "ABILITY"; card: number; row?: number; i?: number; cards?: number[]; recipe?: AnyRecipe; target?: Eid }
   | { type: "JEWEL"; cards: number[]; recipe: Recipe; target: Eid } | { type: "GIVE"; card: number; to: number }
   | { type: "ANSWER"; e?: Eid; own?: boolean; row?: number; card?: number; from?: number; recipe?: RiverRecipe | null; c?: Seatcol; b?: string; task?: number }
+  | { type: "STORE"; card: number } | { type: "GEM"; from: "golem" | "cat"; target: Eid } | DiscMove | Improve | { type: "HOLD"; on: boolean }
   | { type: "DRAW"; seat: number } | { type: "MARK"; i: number; at: string | null } | { type: "GIVEUP" };
 
+export type DiscUse = "draw" | "give" | "free" | "store" | "river" | "lend" | "sweep" | "down" | "four";
+/** 故事模式用圆片。from 是抽牌的来处，cards 是用到的牌 */
+export interface DiscMove { type: "DISC"; use: DiscUse; from?: ("own" | "rand")[]; cards?: number[]; to?: number; row?: number; flip?: boolean }
 const bad = (m: string): never => { throw Error(m); };
 export const has = (c: Color | undefined, x: Col) => !!c && parts(c).includes(x);
 export const GOAL_KEYS = 4;
@@ -62,31 +70,34 @@ function fieldPlan(stage: Stage, level: Level, r: Rng): FieldId[][] {
   if (level === "standard") return [top, ["CAVE"], four];
   const l = mix(TEN.filter(f => f !== "MOUNTAIN" && f !== "CAMP")); return [top, l.slice(0, 4), l.slice(4, 8)];
 }
-export function setup(cfg: Cfg, r: Rng): State {
+export function setup(cfg: Cfg, r: Rng, saga?: Tale): State {
+  const tale = saga && structuredClone(saga), kept = tale ? tale.golems.flatMap(g => g.kept.map(k => k.card)) : [];
+  /** 收藏在魔像那里的牌不再出现 */
+  const cut = (l: Card[]) => l.filter(c => { const i = kept.findIndex(x => x.k === c.k && x.n === c.n && x.c === c.c && x.o === c.o); if (i < 0) return true; kept.splice(i, 1); return false; });
   const { stage, level, n } = cfg, pro = level === "pro", plus = level === "plus"; let uid = 1; const next = () => uid++;
   const rare = (o: string): Card => ({ id: next(), k: "r", o }), purple = (v: number): Card => ({ id: next(), k: "n", c: "P", n: v, o: "p" });
-  const random: Card[] = shuffle([...SEATS.flatMap(c => Array.from({ length: 9 }, (_, i): Card => ({ id: next(), k: "n", c, n: i + 1, o: "x" }))), ...(pro || stage === "E" && plus ? [] : [0, 1, 2, 3].map(() => rare("x")))], r);
-  const fam = families(stage, level), decks: State["decks"] = {}, three = (f: Family) => { const all = family(f); if (f === "F") return [...all]; if (cfg.first) return all.slice(0, 3); if (stage === "A" && plus && f === "C") return shuffle(["C1" as Eid, ...pickSome(all.filter(e => e !== "C1"), 2, r)], r); return shuffle(pickSome(all, 3, r), r); };
-  let rows = fam.map(f => f === "B" && stage === "B" ? shuffle([...family("B")], r) : three(f));
+  const random: Card[] = shuffle(cut([...SEATS.flatMap(c => Array.from({ length: 9 }, (_, i): Card => ({ id: next(), k: "n", c, n: i + 1, o: "x" }))), ...(pro || stage === "E" && plus ? [] : [0, 1, 2, 3].map(() => rare("x")))]), r);
+  const fam = tale ? taleFamilies(stage, level) : families(stage, level), decks: State["decks"] = {}, three = (f: Family) => { const all = family(f); if (tale && f === "B") return shuffle(all.filter(e => e !== "B3"), r); if (tale?.out[f]) return shuffle(all.filter(e => e !== tale.out[f]), r); if (f === "F") return [...all]; if (cfg.first) return all.slice(0, 3); if (stage === "A" && plus && f === "C") return shuffle(["C1" as Eid, ...pickSome(all.filter(e => e !== "C1"), 2, r)], r); return shuffle(pickSome(all, 3, r), r); };
+  let rows = fam.map(f => f === "B" && stage === "B" && !tale ? shuffle([...family("B")], r) : three(f));
   if (stage === "F") { const [a, b, c] = rows; rows = [0, 1, 2].map(i => [a[i], b[i], c[i]]); }
   const fields = fieldPlan(stage, level, r);
   const colors = cfg.colors, seats: Seat[] = colors.slice(0, n).map((col, i) => {
-    const start = (c: Seatcol) => shuffle([1, 2, 3, 4, 5].map((v): Card => ({ id: next(), k: "n", c, n: v, o: c })), r), perk = cfg.perks?.[i] ?? undefined;
-    const size = perk === "apprentice" ? 4 : perk === "two" ? 2 : cfg.solo && stage !== "F" && i !== cfg.solo.main ? 2 : 3; let deck: Card[], col2: Seatcol | undefined;
+    const start = (c: Seatcol) => shuffle(cut([1, 2, 3, 4, 5].map((v): Card => ({ id: next(), k: "n", c, n: v, o: c }))), r), perk = cfg.perks?.[i] ?? undefined;
+    const size = perk === "apprentice" ? 4 : perk === "two" ? 2 : cfg.solo && !tale && stage !== "F" && i !== cfg.solo.main ? 2 : 3; let deck: Card[], col2: Seatcol | undefined;
     if (n === 2) col2 = colors[2 + i] ?? SEATS.filter(c => !colors.slice(0, 2).includes(c))[i];
     if (stage === "F") { const e = ("D" + (SEATS.indexOf(col) + 1)) as Eid; deck = shuffle(parse(INFO[e].deck!, e, e, next), r); }
     else if (perk === "destiny") deck = random.length >= 32 ? random.splice(0, 8) : shuffle(SEATS.flatMap(c => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((v): Card => ({ id: next(), k: "n", c, n: v, o: "x" }))), r).slice(0, 8);
-    else { deck = start(col); if (n === 2) deck.push(...start(col2!).slice(0, 2)); }
+    else { deck = start(col); if (n === 2) deck.push(...start(col2!).slice(0, 2)); if (tale?.golems[i].hex.includes("blue")) deck.push(...start("B").slice(0, 2)); }
     const jinn = stage === "F" && cfg.solo && col === "G" ? 4 : size, hand = deck.splice(0, jinn);
-    return { col, ...(col2 ? { col2 } : {}), hand, deck, size, ...(perk ? { perk } : {}), tasks: [], drew: 0, marks: [null, null], discs: cfg.solo ? 2 : 0 };
+    return { col, ...(col2 ? { col2 } : {}), hand, deck, size, ...(perk ? { perk } : {}), tasks: [], drew: 0, marks: [null, null], discs: cfg.solo ? tale?.golems[i].hex.includes("disc") ? 3 : 2 : 0 };
   });
   for (const e of rows.flat()) {
     const f = familyOf(e); if (f === "E" || f === "F") { decks[e] = random.splice(0, 8); continue; }
-    decks[e] = shuffle(parse(INFO[e].deck!, e, e, next).filter(c => stage !== "P" || c.k !== "a"), r);
+    decks[e] = shuffle(cut(parse(INFO[e].deck!, e, e, next)).filter(c => stage !== "P" || c.k !== "a"), r);
   }
   const recipes: AnyRecipe[] = stage === "P" ? [] : stage === "F" ? ["any3", "trio", "r159", "v1", "v2", "v3", "v4"] : n === 3 ? ["same3", "diff3", "one", "pair", "trio", "r159"] : ["any2", "any3", "same3", "diff3", "one", "pair", "trio", "r159"];
   const srcs: StarSrc[] = stage === "P" ? [] : stage === "F" ? ["river", "dragon", "j1", "j2", "nine"] : stage === "A" ? (plus ? ["nine", "r159", "lap4", "abil"] : ["j1", "j2", "nine", "r159", "lap4", "abil"]) : ["j1", "j2", "nine", "r159", "lap4"];
-  const bonus: Card[] = pro ? [1, 5, 9].map(purple) : stage === "A" && plus ? [] : [0, 1, 2].map(() => rare("v")), discard: Card[] = stage === "A" && plus ? [rare("v")] : [];
+  const bonus: Card[] = pro ? [1, 5, 9].map(purple) : stage === "A" && plus ? [] : (tale ? cut([0, 1, 2, 3].map(() => rare("v"))).slice(0, 3) : [0, 1, 2].map(() => rare("v"))), discard: Card[] = stage === "A" && plus ? [rare("v")] : [];
   const gkCard = (o: string, c: Col | Aid): Card => c.length === 1 ? { id: next(), k: "s", c: c as Col, o } : { id: next(), k: "a", a: c as Aid, o };
   const half2 = () => shuffle([...(["R", "B", "G", "Y", "P", "P"] as Col[]).map(c => gkCard("k2", c)), gkCard("k2", "KJ"), gkCard("k2", "KS")], r);
   let gk: Card[] | null = null;
@@ -95,18 +106,19 @@ export function setup(cfg: Cfg, r: Rng): State {
     const one: Card[] = [...(["R", "B", "G", "Y"] as Col[]).map(c => gkCard("k1", c)), { id: next(), k: "a", a: "KJ", n: 2, o: "k1" }, gkCard("k1", "KS")]; if (n === 3) one.push({ id: next(), k: "a", o: "k1" }, { id: next(), k: "a", o: "k1" });
     gk = [...shuffle(one, r), ...half2()];
   }
-  const stock: Card[] = stage === "B" || stage === "C" ? [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(v => !pro || ![1, 5, 9].includes(v)).map(purple) : stage === "D" ? [0, 1, 2, 3].map((): Card => ({ id: next(), k: "w", o: "p" })) : stage === "F" ? half2().sort((a, b) => a.id - b.id) : [];
+  const stock: Card[] = stage === "B" || stage === "C" ? cut([1, 2, 3, 4, 5, 6, 7, 8, 9].filter(v => !pro || ![1, 5, 9].includes(v)).map(purple)) : stage === "D" ? [0, 1, 2, 3].map((): Card => ({ id: next(), k: "w", o: "p" })) : stage === "F" ? half2().sort((a, b) => a.id - b.id) : [];
   const s: State = {
     cfg, seats, rows: rows.map((sleep, i) => ({ cells: [], sleep, fields: fields[i], lap: 1, closed: false, camp: -1 })), decks, awake: [], town: null, river: [], bonus, discard, hearts: 3,
     used: [], recipes, stars: [], left: srcs.filter(x => !cfg.less?.includes(x)), abil: 0, keys: [], stock, piles: stage === "C" ? [0, 1].map(() => [0, 0, 0, 0]) : [], level: 0, hp: 20, gk, keyc: {}, tasks: [], random,
     keyRare: null, discsOn: {}, boards: seats.map(() => 0), bonuses: stage === "F" ? ["rare", "heart", "camp", "river"] : [], dragon: false,
     step: "first", seat: 0, start: 0, ask: null, todo: [], acts: 0, turn: 0, touched: [], shown: [], taskOpen: !!cfg.solo, markOn: stage !== "E", window: -1, result: null, seq: 0, uid,
     stats: { rareTop: false, wild: false, max: 3, over: 0, plays: 0, jewels: 0, cover: 0, hands: 0 },
+    ...(tale ? { tale, gems: [0, 1, 2].filter(g => stage === "E" && keptAt(tale, g)), hold: true } : {}),
   };
   if (stage === "C") for (let l = 0; l < 4; l++) { const [a, b] = pickSome([0, 1, 2, 3], 2, r); s.piles[0][l] = a; s.piles[1][l] = b; }
   if (stage === "E") {
     let tid = 1; const nums = shuffle(["n6", "n7", "n8", "n9"] as TaskKind[], r), gen = shuffle((["star", "star", "jewel", "jewel", "late", "column", "rare", "twin"] as TaskKind[]).filter(k => !plus || k !== "late" && k !== "rare"), r);
-    for (const p of seats) p.tasks = [{ id: tid++, k: "start" }, { id: tid++, k: nums.pop()! }, { id: tid++, k: gen.pop()! }];
+    for (const p of seats) p.tasks = [...(tale ? [] : [{ id: tid++, k: "start" as TaskKind }]), { id: tid++, k: nums.pop()! }, { id: tid++, k: gen.pop()! }];
     if (n < 4) s.tasks = gen.map(k => ({ id: tid++, k })); for (const c of SEATS) s.keyc[c] = 0;
     if (plus) for (const p of seats) p.marks = [null];
   }
@@ -157,13 +169,13 @@ function colorsLeft(row: Row, upto: number): Col[] {
   }
   return ok;
 }
-export interface Laid { flip?: boolean; face?: boolean; /** 电脑推算时先算好的诅咒，省得每张牌重算 */ cur?: Eid[] }
+export interface Laid { flip?: boolean; face?: boolean; /** 电脑推算时先算好的诅咒，省得每张牌重算 */ cur?: Eid[]; /** 伽马用圆片盖着放 */ force?: boolean }
 export const sides = (c: Card, flip?: boolean): [Col, Col] => { const p = parts(c.c!); return p.length === 1 ? [p[0], p[0]] : flip ? [p[1], p[0]] : [p[0], p[1]]; };
 /** 能不能放进这一行。能放返回 null，不能返回一句话的原因 */
 export function fieldWhy(s: State, seat: number, card: Card, r: number, laid: Laid = {}): string | null {
   const row = s.rows[r], p = s.seats[seat]; if (!row) return "没有这一行"; if (row.closed) return "这一行已经走完了";
-  const open = firstNaked(row), full = row.cells.length >= slots(s, r), at = open >= 0 ? open : row.cells.length, f = fieldOf(row), free = p?.perk === "challenger" && card.k === "n" && card.c === "Y", cur = free ? [] : laid.cur ?? curses(s, seat);
-  const face = !!laid.face; if (face && !canFace(s, seat, card)) return "这张牌不能盖着放";
+  const open = firstNaked(row), full = row.cells.length >= slots(s, r), at = open >= 0 ? open : row.cells.length, f = fieldOf(row), free = (p?.perk === "challenger" || hexOn(s, seat, "yellow")) && card.k === "n" && card.c === "Y", cur = free ? [] : laid.cur ?? curses(s, seat);
+  const face = !!laid.face; if (face && !laid.force && !canFace(s, seat, card)) return "这张牌不能盖着放";
   if (card.k === "a" && !face) return "能力牌要直接使用，或者放进河里";
   if (card.k === "w") return row.cells.some(c => c.card?.k === "s") ? null : "白骷髅只能盖在彩色骷髅上";
   if (card.k === "r" || face) {
@@ -198,25 +210,36 @@ export function riverWhy(s: State, card: Card): string | null {
   return s.river.length >= 5 ? "河已经满了" : null;
 }
 /** 盖着的能力牌、数字牌也按稀有牌算 */
+export type Knack = Perk | "redcol" | "rednum";
 const colorOpts = (c: Card, wild: boolean): Col[] => c.k === "r" || wild && c.c === "R" ? ["R", "B", "G", "Y", "P"] : c.k === "n" ? parts(c.c!) : [];
 const numOpts = (c: Card, wild: boolean): number[] => c.k === "r" || wild && c.c === "R" && c.k === "n" ? NUMS : c.k === "n" ? [c.n!] : [];
-export function recipeFits(r: Recipe, cards: Card[], perk?: Perk): boolean {
-  const w = perk === "passion"; if (cards.length !== RECIPES[r].n || cards.some(c => c.k === "s" || c.k === "w")) return false; if (r === "any2" || r === "any3" || r === "town2") return true; if (cards.some(c => c.k === "a")) return false;
-  const cs = cards.map(c => colorOpts(c, w)), ns = cards.map(c => numOpts(c, w)), inAll = <T>(l: T[][]) => l[0].some(x => l.every(y => y.includes(x)));
+export function recipeFits(r: Recipe, cards: Card[], perk?: Knack): boolean {
+  const w = perk === "passion" || perk === "redcol", wn = perk === "passion" || perk === "rednum"; if (cards.length !== RECIPES[r].n || cards.some(c => c.k === "s" || c.k === "w")) return false; if (r === "any2" || r === "any3" || r === "town2") return true; if (cards.some(c => c.k === "a")) return false;
+  const cs = cards.map(c => colorOpts(c, w)), ns = cards.map(c => numOpts(c, wn)), inAll = <T>(l: T[][]) => l[0].some(x => l.every(y => y.includes(x)));
   switch (r) {
     case "one": return ns[0].includes(1) || ns[0].includes(9); case "four": return ns[0].includes(4); case "pair": case "trio": return inAll(ns); case "same3": return inAll(cs);
     case "diff3": return cs[0].some(a => cs[1].some(b => b !== a && cs[2].some(c => c !== a && c !== b)));
     case "r159": return [[1, 5, 9], [1, 9, 5], [5, 1, 9], [5, 9, 1], [9, 1, 5], [9, 5, 1]].every(o => !o.every((v, i) => ns[i].includes(v))) ? false : true;
   }
 }
+export const hexOn = (s: State, seat: number, h: Hex) => !!s.tale?.golems[seat]?.hex.includes(h);
+/** 这一席拿这几张牌能不能做这颗宝石 */
+export function canMake(s: State, seat: number, r: Recipe, cards: Card[]): boolean {
+  const p = s.seats[seat], a = hexOn(s, seat, "col"), b = hexOn(s, seat, "num"); if (recipeFits(r, cards, p?.perk ?? (a && b ? "passion" : a ? "redcol" : b ? "rednum" : undefined))) return true;
+  return hexOn(s, seat, "four") && cards.length === 4 && p.hand.length === 4 && s.recipes.includes(r) && cards.every(c => c.k !== "s" && c.k !== "w");
+}
+/** 一次最多用几张做宝石 */
+export const maxCraft = (s: State, seat: number) => hexOn(s, seat, "four") && s.seats[seat].hand.length === 4 ? 4 : 3;
 export function riverFits(cards: Card[], r: RiverRecipe): boolean {
   const need = [...RIVERS[r].need], ok = (c: Card, t: string) => t === "*" || c.k === "r" || (t === "S" ? c.k === "s" : t === "PS" ? c.k === "s" && c.c === "P" : t === "57" ? c.k === "n" && (c.n === 5 || c.n === 7) : t === "8" ? c.k === "n" && c.n === 8 : t === "G3" ? c.k === "n" && c.n === 3 && has(c.c, "G") : t === "D" ? false : (c.k === "n" || c.k === "s") && has(c.c, t as Col));
   const go = (i: number, usedMask: number): boolean => i === need.length || cards.some((c, j) => !(usedMask >> j & 1) && ok(c, need[i]) && go(i + 1, usedMask | 1 << j)); return go(0, 0);
 }
+/** 静默那章的最后一颗：九个族都有宝石，三颗魔像宝石、爱猫宝石都送出去了，就送给猫 */
+export const catTakes = (s: State) => !!s.tale && s.cfg.stage === "E" && s.tale.cat === 2 && shared(s).length === 9 && s.awake.every(a => a.jewel) && s.awake.filter(a => a.jewel === "store").length === 3 && s.awake.some(a => a.jewel === "cat");
 /** 还能收宝石的族。幽灵镇上那位只认自己的配方 */
 export const targets = (s: State, r?: AnyRecipe): Eid[] => r === "four" || r === "town2" ? (s.town && !s.town.jewel ? [s.town.e] : []) : s.awake.filter(a => !a.jewel && familyOf(a.e) !== "F").map(a => a.e);
-export const openRecipes = (s: State): Recipe[] => [...(s.town && !s.town.jewel ? ["four", "town2"] as Recipe[] : []), ...(targets(s).length ? s.recipes.filter(r => !s.used.includes(r) && !(r in RIVERS)) as Recipe[] : [])];
-export const freeGive = (s: State, seat: number, c: Card) => { const p = s.seats[seat].perk; return s.cfg.stage === "P" || p === "guide" || p === "harmony" && c.k === "n" && c.c === "G" && c.n! % 2 === 1; };
+export const openRecipes = (s: State): Recipe[] => [...(s.town && !s.town.jewel ? ["four", "town2"] as Recipe[] : []), ...(targets(s).length || catTakes(s) ? s.recipes.filter(r => !s.used.includes(r) && !(r in RIVERS)) as Recipe[] : [])];
+export const freeGive = (s: State, seat: number, c: Card) => { const p = s.seats[seat].perk; return s.cfg.stage === "P" || p === "guide" || hexOn(s, seat, "g159") && c.k === "n" && c.c === "G" && [1, 5, 9].includes(c.n!) || p === "harmony" && c.k === "n" && c.c === "G" && c.n! % 2 === 1; };
 export function giveWhy(s: State, seat: number, c: Card): string | null { if (s.seats.length < 2) return "没有队友"; if (freeGive(s, seat, c)) return null; if (s.seats[seat].perk === "broken") return "你的称号不能花爱心"; return s.hearts > 0 ? null : "没有爱心了"; }
 
 /** 这一席现在能不能做点什么。能就返回 true，不列全部 */
@@ -227,9 +250,31 @@ export function canAct(s: State, seat: number): boolean {
     if (!must && (!riverWhy(s, c) || plays(s, seat, c).length)) return true;
   }
   if (must && p.hand.length > 1 && firstOk(s, seat).length) return true;
+  if (s.tale && (p.hand.some(c => !keepWhy(s.tale!, seat, c)) || gemReady(s, seat).length && targets(s).length)) return true;
   const open = openRecipes(s); if (!open.length) return false; const h = p.hand.filter(c => c.k !== "s" && c.k !== "w");
-  return combos(h, 3).some(l => open.some(r => recipeFits(r, l, p.perk)));
+  return combos(h, maxCraft(s, seat)).some(l => open.some(r => canMake(s, seat, r, l)));
 }
+/** 现在能送的特别宝石：自己收藏来的、爱猫带来的 */
+export const gemReady = (s: State, seat: number): ("golem" | "cat")[] => s.tale ? [...(s.gems?.includes(seat) ? ["golem" as const] : []), ...(s.tale.cat === 1 && s.tale.at >= 2 ? ["cat" as const] : [])] : [];
+export const DISC_TWO: DiscUse[] = ["lend", "down", "four"];
+/** 场上最右边的那张在哪几行。走完四圈的行不算 */
+export const sweepRows = (s: State) => { const l = s.rows.map(r => r.closed ? 0 : r.cells.length), m = Math.max(...l); return m ? l.flatMap((x, i) => x === m ? [i] : []) : []; };
+export const drawCount = (s: State, g: number) => Math.min(g === 2 ? 1 : tipOn(s.tale!, g, "draw2") ? 2 : 1, (g === 2 ? 0 : s.seats[g].deck.length) + (tipOn(s.tale!, g, "rand") ? s.random.length : 0));
+/** 圆片的这个本事学会了没有 */
+export const discKnown = (s: State, g: number, u: DiscUse): boolean => { const t = s.tale; if (!t) return false; if (u === "draw") return (["draw", "draw2", "rand"] as Tip[]).some(k => GOLEMS[g].tips.some(x => x.k === k) && tipOn(t, g, k)); if (u === "four") return t.golems[g].hex.includes("refill"); return tipOn(t, g, u); };
+/** 现在为什么不能这样用圆片。能用返回 null */
+export function discWhy(s: State, seat: number, u: DiscUse): string | null {
+  const p = s.seats[seat], t = s.tale; if (!t || !p) return "故事模式才能这样用圆片"; if (seat !== s.seat || s.step !== "turn" && s.step !== "after") return "只能在自己的回合用"; if (!s.markOn) return "拿到第一颗星星才能用圆片"; if (!discKnown(s, seat, u)) return "还没学会";
+  if (p.discs < (DISC_TWO.includes(u) ? 2 : 1)) return DISC_TWO.includes(u) && p.discs ? "要两枚圆片" : "圆片用完了";
+  switch (u) {
+    case "draw": return drawCount(s, seat) ? null : "牌堆是空的"; case "give": return p.hand.length ? null : "手里没有牌"; case "river": return s.river.length ? null : "河是空的"; case "sweep": return sweepRows(s).length ? null : "场上没有牌"; case "lend": return null; case "four": return s.four ? "已经补到 4 张了" : null;
+    case "free": return p.hand.some(c => freePlays(s, seat, c).length) ? null : "没有放得下的牌"; case "down": return p.hand.length && s.rows.some((_, r) => p.hand.some(c => !fieldWhy(s, seat, c, r, { face: true, force: true }))) ? null : "没有地方放"; case "store": return p.hand.some(c => s.seats.some((_, g) => g !== seat && !keepWhy(t, g, c))) ? null : "没有牌能收藏到别处";
+  }
+}
+export const DISC_USES: DiscUse[] = ["draw", "give", "free", "store", "river", "lend", "sweep", "down", "four"];
+export const discUses = (s: State, seat = s.seat) => DISC_USES.filter(u => !discWhy(s, seat, u));
+/** 不管诅咒时能放哪里 */
+export const freePlays = (s: State, seat: number, c: Card): { row: number; flip?: boolean }[] => c.k === "a" ? [] : s.rows.flatMap((_, row) => !fieldWhy(s, seat, c, row, { cur: [] }) ? [{ row }] : c.k === "n" && c.c!.length === 2 && !fieldWhy(s, seat, c, row, { cur: [], flip: true }) ? [{ row, flip: true }] : []);
 export function combos(h: Card[], max: number): Card[][] { const out: Card[][] = []; const go = (i: number, l: Card[]) => { if (l.length) out.push(l); if (l.length === max) return; for (let j = i; j < h.length; j++) go(j + 1, [...l, h[j]]); }; go(0, []); return out; }
 export type PlayMove = Extract<Move, { type: "PLAY" }>;
 /** 这张牌能放的每一种放法（不含进河） */
@@ -254,13 +299,23 @@ const cardOf = (s: State, seat: number, id: number) => s.seats[seat].hand.find(c
 const drop = (s: State, seat: number, id: number) => { const h = s.seats[seat].hand, i = h.findIndex(c => c.id === id); if (i < 0) bad("这张牌不在手里"); s.shown = s.shown.filter(x => x !== id); return h.splice(i, 1)[0]; };
 const gain = (s: State, seat: number, c: Card) => { s.seats[seat].hand.push(c); s.stats.max = Math.max(s.stats.max, s.seats[seat].hand.length); };
 const ask = (s: State, a: Ask) => s.todo.unshift({ t: "ask", ask: a });
-const lose = (s: State, why: string) => { if (s.result) return; s.result = { win: false, why }; s.step = "over"; s.ask = null; s.todo = []; emit(s, { t: "lose", s: why }); };
+const lose = (s: State, why: string) => { if (s.result) return; s.result = { win: false, why }; s.step = "over"; settle(s, false); s.ask = null; s.todo = []; emit(s, { t: "lose", s: why }); };
+/** 做宝石这一步里先把星星都算完，再看有没有过关 */
+let hush = false;
+/** 故事模式每章都要做完六种宝石；最后一章还要九个族都戴上宝石 */
+const taleGems = (s: State) => s.recipes.every(r => s.used.includes(r)) && (s.cfg.stage !== "E" || shared(s).length === 9 && s.awake.every(a => a.jewel));
+function settle(s: State, won: boolean) {
+  const t = s.tale; if (!t) return; const cap = (n: number, m: number) => Math.min(n, m), rares = [...s.river, ...s.seats.flatMap(p => p.hand)].filter(c => c.k === "r").length;
+  if (won) { const m: Mark = { star: cap(s.stars.length, 4), heart: cap(s.hearts, 2), rare: cap(rares, 2), lost: t.lost, total: 0 }; m.total = Math.max(0, m.star + m.heart + m.rare - m.lost); t.marks.push(m); t.stars += m.star; t.at++; t.lost = 0; s.mark = m; }
+  else if (t.lost) { s.mark = { star: 0, heart: 0, rare: 0, lost: 2, total: 0 }; t.marks.push(s.mark); t.at++; t.lost = 0; } else { t.lost = 1; s.mark = null; }
+}
 function checkWin(s: State) {
-  if (s.result) return true; const st = s.cfg.stage; let ok = false;
+  if (s.result) return true; const st = s.cfg.stage; let ok = false; if (hush || s.tale && !taleGems(s)) return false;
   if (st === "P") ok = s.awake.length >= 9; else if (st === "A") ok = s.stars.length >= (s.cfg.goal ?? 4); else if (st === "E" && s.cfg.level === "plus") ok = false; else ok = s.keys.length >= GOAL_KEYS;
   if (ok) win(s); return ok;
 }
-function win(s: State) { s.result = { win: true, why: STAGE_WIN[s.cfg.stage] }; s.step = "over"; s.ask = null; s.todo = []; emit(s, { t: "win" }); }
+function win(s: State) { s.result = { win: true, why: s.tale ? TALE_WIN[s.cfg.stage] ?? "" : STAGE_WIN[s.cfg.stage] }; settle(s, true); s.step = "over"; s.ask = null; s.todo = []; emit(s, { t: "win" }); }
+const TALE_WIN: Partial<Record<Stage, string>> = { A: "星星和六种宝石都齐了", B: "猫找到了，六种宝石也做完了", C: "走出了迷宫，六种宝石也做完了", D: "守门人倒下了，六种宝石也做完了", E: "九个族都戴上了宝石" };
 const STAGE_WIN: Record<Stage, string> = { P: "九个族都醒了", A: "星星集齐了", B: "四个幽灵都醒了", C: "走出了迷宫", D: "守门人倒下了", E: "任务都完成了", F: "找到了回家的路" };
 
 function reveal(s: State) { s.shown = s.seats.flatMap(p => p.hand.map(c => c.id)); emit(s, { t: "reveal" }); }
@@ -345,8 +400,11 @@ function wake(s: State, seat: number, row: number, e: Eid, own: boolean) {
   checkWin(s);
 }
 const boardsDone = (s: State, seat: number) => { if (SEATS.every(c => s.discsOn[c]) && !s.bonuses.includes("boards")) { s.bonuses.push("boards"); gainKey(s, seat); } };
+/** 猫回来了：镇上那一位去大家的复苏区，猫带来最后一把钥匙 */
+function catHome(s: State, seat: number) { const old = s.town; s.town = null; if (old) { delete old.jewel; s.awake.push(old); } s.catIn = true; s.tale!.cat = 1; emit(s, { t: "cat", seat }); if (shared(s).length === 9) gainStar(s, seat, "nine"); if (!s.result) gainKey(s, seat); }
 function lap4(s: State, seat: number, row: number) {
   const R = s.rows[row]; R.closed = true; emit(s, { t: "close", row, v: 4 }); R.lap = 4;
+  if (s.tale && s.cfg.stage === "B" && row === 0) { catHome(s, seat); return; }
   if (row === 1) { heart(s, 3); return; }
   if (row === 0) { campAsk(s, seat); return; }
   if (s.cfg.stage === "F") { s.todo.unshift({ t: "dragon" }); gainStar(s, seat, "dragon", "dragon"); return; }
@@ -398,10 +456,10 @@ function hurt(s: State, seat: number, n: number, r: Rng) {
   }
 }
 /** 把一张牌放上场或放进河里，马上发生的事都在这里 */
-function lay(s: State, seat: number, m: PlayMove, r: Rng = () => 0) {
+function lay(s: State, seat: number, m: PlayMove, r: Rng = () => 0, extra: Laid = {}) {
   const card = cardOf(s, seat, m.card), p = s.seats[seat];
   if (m.to === "river") { const why = riverWhy(s, card); if (why) bad(why); drop(s, seat, card.id); s.river.push(card); emit(s, { t: "river", seat, card }); return; }
-  const why = fieldWhy(s, seat, card, m.to, m); if (why) bad(why); drop(s, seat, card.id); s.stats.plays++;
+  const why = fieldWhy(s, seat, card, m.to, { ...m, ...extra }); if (why) bad(why); drop(s, seat, card.id); s.stats.plays++;
   const row = s.rows[m.to], open = card.k === "w" ? row.cells.findIndex(c => c.card?.k === "s") : firstNaked(row), face = !!m.face, wild = card.k === "r" || face; let i: number;
   if (card.k === "w" || card.k !== "s" && open >= 0) {
     i = open; const c = row.cells[i]; c.under.push(c.card!); c.card = card; if (face) c.face = true; if (card.k === "n" && !face) c.lr = sides(card, m.flip); else delete c.lr;
@@ -418,7 +476,7 @@ function lay(s: State, seat: number, m: PlayMove, r: Rng = () => 0) {
 /** 出完牌：先叫醒，再收河，最后补牌 */
 function finish(s: State) {
   if (s.result) return; const rows = s.touched.filter(r => complete(s, r)); s.touched = [];
-  s.todo.push(...rows.map(row => ({ t: "row", row } as Todo)), { t: "river" }, { t: "end" });
+  s.todo.push(...rows.map(row => ({ t: "row", row } as Todo)), { t: "river" }, ...(s.tale ? [{ t: "after" } as Todo] : []), { t: "end" });
 }
 function riverTodo(s: State) {
   if (s.river.length < 5) return;
@@ -434,12 +492,12 @@ function riverClear(s: State) {
   if (!s.bonus.length) return; if (new Set(s.bonus.map(c => c.k + c.n)).size > 1) ask(s, { k: "take", seat: s.seat }); else takeBonus(s, s.seat, s.bonus[0].id);
 }
 function takeBonus(s: State, seat: number, id: number) { const i = s.bonus.findIndex(c => c.id === id); if (i < 0) bad("没有这张牌"); const c = s.bonus.splice(i, 1)[0]; gain(s, seat, c); emit(s, { t: "take", seat, card: c }); }
-const goal = (s: State, seat: number) => { const p = s.seats[seat]; return p.perk === "two" ? 2 : p.perk === "apprentice" || boon(s, seat, "D3") ? 4 : p.size; };
+const goal = (s: State, seat: number) => { const p = s.seats[seat]; return p.perk === "two" ? 2 : p.perk === "apprentice" || boon(s, seat, "D3") || s.four && seat === 2 ? 4 : p.size; };
 function end(s: State) {
   if (s.river.length >= 5) { s.todo.unshift({ t: "river" }, { t: "end" }); return; }
   const seat = s.seat, g = goal(s, seat); while (s.seats[seat].hand.length < g && drawOne(s, seat)) { /* 补到够 */ }
   if (s.window === s.turn) rareTask(s); if (s.result) return; s.acts++; s.shown = []; const every = s.seats.length === 3 ? 3 : 4;
-  if (s.gk && s.acts % every === 0) s.todo.push({ t: "gk" }); s.todo.push({ t: "next" });
+  if (s.gk && s.acts % every === 0 && !(s.tale && s.keys.length >= GOAL_KEYS)) s.todo.push({ t: "gk" }); s.todo.push({ t: "next" });
 }
 function gkTurn(s: State, r: Rng) {
   const c = s.gk!.shift(), next = (s.seat + 1) % s.seats.length; if (!c) { lose(s, "守门人的牌翻完了"); return; }
@@ -454,9 +512,12 @@ function gkTurn(s: State, r: Rng) {
 }
 function deal(s: State, from: number, r: Rng) { const l = shuffle(s.seats.flatMap(p => p.hand), r), n = s.seats.length; for (const p of s.seats) p.hand = []; l.forEach((c, i) => gain(s, (from + i) % n, c)); s.shown = []; emit(s, { t: "shuffle", seat: from }); }
 function begin(s: State) { s.step = "turn"; s.turn++; s.touched = []; emit(s, { t: "turn", seat: s.seat }); stuck(s); }
+/** 故事模式走不动时还有没有别的办法：圆片，或者现在学一样本事 */
+export function rescue(s: State) { const t = s.tale, g = s.seat, p = s.seats[g]; if (!t || !p) return false; if (hexLeft(t, g) > 0) return true; return s.markOn && p.discs > 0 && (discUses({ ...s, step: "turn" }, g).length > 0 || GOLEMS[g].tips.some(x => !tipWhy(t, g, x.k))); }
 /** 轮到的人什么都做不了就输了。单人时还有圆片能抽牌就再等等 */
 function stuck(s: State) {
-  const p = s.seats[s.seat]; if (canAct(s, s.seat)) return; if (s.cfg.solo && p.deck.length && p.discs > (s.cfg.stage === "F" ? 1 : 0)) return;
+  const p = s.seats[s.seat]; if (canAct(s, s.seat)) return;
+  if (s.tale) { if (rescue(s)) return; } else if (s.cfg.solo && s.markOn && p.deck.length && p.discs > (s.cfg.stage === "F" ? 1 : 0)) return;
   lose(s, p.hand.length ? "轮到的人一步也走不了" : "轮到的人手里没有牌了");
 }
 function dragon(s: State, seat: number, r: Rng) {
@@ -469,11 +530,14 @@ function run(s: State, r: Rng) {
   s.ask = null;
   for (let guard = 0; guard < 400 && s.todo.length && !s.result; guard++) {
     const t = s.todo.shift()!;
+    if (s.tale && checkWin(s)) return;
     if (t.t === "ask") { s.ask = t.ask; s.step = "ask"; return; }
     switch (t.t) {
       case "row": if (complete(s, t.row)) { const R = s.rows[t.row]; if (!R.sleep.length) lap4(s, s.seat, t.row); else if (R.sleep.length === 1 && !(s.cfg.stage === "F" && boardsLeft(s, s.seat))) wake(s, s.seat, t.row, R.sleep[0], false); else ask(s, { k: "revive", seat: s.seat, row: t.row }); } break;
       case "river": riverTodo(s); break; case "clear": riverClear(s); break; case "end": end(s); break; case "gk": gkTurn(s, r); break; case "dragon": dragon(s, s.seat, r); break;
       case "second": if (allPlays(s, s.seat).length) { s.step = "second"; return; } finish(s); break;
+      case "after": if (s.hold && discUses({ ...s, step: "after" }).length) { s.step = "after"; return; } break;
+      case "back": s.step = "turn"; stuck(s); return;
       case "next": s.seat = (s.seat + 1) % s.seats.length; begin(s); break;
     }
   }
@@ -524,22 +588,48 @@ function answer(s: State, seat: number, m: Extract<Move, { type: "ANSWER" }>, r:
     case "task": { const i = s.tasks.findIndex(t => t.id === m.task); if (i < 0) bad("选一张任务"); s.seats[seat].tasks.push(s.tasks.splice(i, 1)[0]); emit(s, { t: "newtask", seat }); break; }
   }
 }
+/** 把手牌收到某个魔像那里 */
+function keep(s: State, seat: number, golem: number, id: number) { const c = drop(s, seat, id), t = s.tale!; t.golems[golem].kept.push({ at: t.at, card: { id: 0, k: c.k, o: c.o, ...(c.k === "n" ? { c: c.c, n: c.n } : {}) } }); emit(s, { t: "keep", seat, seat2: golem, card: c }); if (s.cfg.stage === "E") { s.gems!.push(golem); emit(s, { t: "golemgem", seat: golem }); } }
+function useDisc(s: State, seat: number, m: DiscMove, r: Rng) {
+  const p = s.seats[seat], ids = [...new Set(m.cards ?? [])], only = () => { if (ids.length !== 1) bad("选一张牌"); return cardOf(s, seat, ids[0]); }, mate = () => { const to = m.to ?? -1; if (!Number.isInteger(to) || !s.seats[to] || to === seat) bad("选另一个魔像"); return to; };
+  const pay = () => { p.discs -= DISC_TWO.includes(m.use) ? 2 : 1; emit(s, { t: "disc", seat, s: m.use }); }, play = (extra: Laid) => { const c = only(), row = m.row ?? -1; if (![0, 1, 2].includes(row)) bad("没有这一行"); const why = fieldWhy(s, seat, c, row, { flip: m.flip, ...extra }); if (why) bad(why); pay(); lay(s, seat, { type: "PLAY", card: c.id, to: row, ...(m.flip ? { flip: true } : {}), ...(extra.face ? { face: true } : {}) }, r, extra); };
+  switch (m.use) {
+    case "draw": { const l = m.from ?? [], own = l.filter(x => x === "own").length, n = drawCount(s, seat); if (l.length !== n || !l.every(x => x === "own" || x === "rand") || own > (seat === 2 ? 0 : p.deck.length) || n - own > (tipOn(s.tale!, seat, "rand") ? s.random.length : 0)) bad("选好从哪里抽"); pay(); for (const x of l) if (x === "own") drawOne(s, seat); else { const c = s.random.shift()!; gain(s, seat, c); emit(s, { t: "draw", seat, seat2: seat, to: [seat], card: c, s: "rand" }); } break; }
+    case "give": { const to = mate(); if (!ids.length || ids.length > 1 && !tipOn(s.tale!, seat, "any")) bad("只能送一张"); const l = ids.map(id => cardOf(s, seat, id)); pay(); for (const c of l) { drop(s, seat, c.id); gain(s, to, c); emit(s, { t: "give", seat, seat2: to, to: [seat, to], card: c }); } break; }
+    case "free": { const c = only(); if (c.k === "a") bad("能力牌不能这样放"); play({ cur: [] }); break; }
+    case "down": play({ face: true, force: true, cur: [] }); break;
+    case "store": { const c = only(), to = mate(), why = keepWhy(s.tale!, to, c); if (why) bad(why); pay(); keep(s, seat, to, c.id); break; }
+    case "river": { const i = s.river.findIndex(c => c.id === ids[0]); if (i < 0 || ids.length !== 1) bad("选河里的一张牌"); pay(); const c = s.river.splice(i, 1)[0]; gain(s, seat, c); emit(s, { t: "kraken", seat, card: c }); break; }
+    case "lend": { const to = mate(); pay(); s.seats[to].discs++; emit(s, { t: "lend", seat, seat2: to }); break; }
+    case "sweep": { const l = sweepRows(s), row = l.length === 1 ? l[0] : m.row ?? -1; if (!l.includes(row)) bad("选最右边的那一张"); pay(); const R = s.rows[row], c = R.cells.pop()!; toDiscard(s, [c.card, ...c.under]); if (c.camp) R.camp = -1; emit(s, { t: "wreck", row, i: R.cells.length, ...(c.card ? { card: c.card } : {}) }); break; }
+    case "four": pay(); s.four = true; break; default: bad("没有这种用法");
+  }
+}
 /** 圆片能放的地方：场上的格子、河、某种宝石、某一族、弃牌堆、某人的牌库 */
 const SPOT = /^(f[0-2]-[0-7]|v|x|j:[a-z0-9]{2,5}|e:[A-F][1-4]|d[0-3])$/;
 export function apply(s: State, seat: number, m: Move, r: Rng) {
-  if (s.result) bad("这一局已经结束了"); if (!m || typeof m !== "object") bad("请求格式错误");
-  if (m.type === "GIVEUP") { lose(s, "大家决定到这里为止"); return; }
-  if (["PLAY", "JEWEL", "ABILITY"].includes(m.type)) s.gifts = 0;
+  if (!m || typeof m !== "object") bad("请求格式错误");
+  if (m.type === "LIGHT" || m.type === "OPEN" || m.type === "OUT") { const t = s.tale ?? bad("故事模式才能强化魔像"); improve(t, m); if (m.type === "OPEN" && m.hex === "disc" && !s.result) s.seats[1].discs++; s.seq++; return; }
+  if (s.result) bad("这一局已经结束了");
+  if (m.type === "HOLD") { if (!s.tale) bad("请求格式错误"); s.hold = m.on === true; s.seq++; return; }
+  if (m.type === "GIVEUP") { lose(s, s.cfg.solo ? "这一局到这里为止" : "大家决定到这里为止"); return; }
+  if (["PLAY", "JEWEL", "ABILITY", "STORE", "GEM", "DISC"].includes(m.type)) s.gifts = 0;
   if (m.type === "MARK") {
     const p = s.seats[seat] ?? bad("请先坐下"); if (s.cfg.solo) bad("单人玩不用圆片沟通"); if (!s.markOn) bad("拿到第一颗星星才能用圆片"); const plus = s.cfg.stage === "E" && s.cfg.level === "plus", max = plus ? 1 : 2 - (s.cfg.stage === "F" && s.discsOn[p.col] === "seat" ? 1 : 0);
     if (!Number.isInteger(m.i) || m.i < 0 || m.i >= max) bad("没有这枚圆片"); if (m.at !== null && (typeof m.at !== "string" || !SPOT.test(m.at) || plus && !/^[fv]/.test(m.at))) bad("圆片不能放在这里"); p.marks[m.i] = m.at; s.seq++; return;
   }
   if (m.type === "FIRST") { if (s.step !== "first" || !s.seats[seat]) bad("先手已经定了"); s.start = s.seat = seat; emit(s, { t: "first", seat }); begin(s); return; }
   if (m.type === "DRAW") {
-    const p = s.seats[m.seat]; if (!s.cfg.solo || !p || !["turn", "second", "ask", "first"].includes(s.step)) return bad("现在不能抽牌"); const F = s.cfg.stage === "F"; if (p.discs <= (F ? 1 : 0)) bad("这一席的圆片用完了"); if (!p.deck.length) bad("牌库是空的"); p.discs--; emit(s, { t: "disc", seat: m.seat }); drawOne(s, m.seat); if (F) drawOne(s, m.seat); if (s.step === "turn") stuck(s); return;
+    const p = s.seats[m.seat]; if (s.tale) bad("故事模式要在自己的回合用圆片"); if (!s.markOn) bad("拿到第一颗星星才能用圆片"); if (!s.cfg.solo || !p || !["turn", "second", "ask", "first"].includes(s.step)) return bad("现在不能抽牌"); const F = s.cfg.stage === "F"; if (p.discs <= (F ? 1 : 0)) bad("这一席的圆片用完了"); if (!p.deck.length) bad("牌库是空的"); p.discs--; emit(s, { t: "disc", seat: m.seat }); drawOne(s, m.seat); if (F) drawOne(s, m.seat); if (s.step === "turn") stuck(s); return;
   }
   if (m.type === "ANSWER") { if (s.step !== "ask") bad("现在不用选"); const a = s.ask!; const back = s.todo; s.todo = []; try { answer(s, seat, m, r); } catch (e) { s.todo = back; s.ask = a; throw e; } s.todo.push(...back); run(s, r); return; }
-  if (seat !== s.seat) bad("还没轮到你"); if (s.step !== "turn" && s.step !== "second") bad("现在不能出牌");
+  if (seat !== s.seat) bad("还没轮到你");
+  if (m.type === "DISC") {
+    const why = discWhy(s, seat, m.use); if (why) bad(why); const was = s.step, rest = s.todo.splice(0); useDisc(s, seat, m, r); if (s.result) return;
+    const asks = s.todo.splice(0), rows = s.touched.filter(x => complete(s, x)); s.touched = []; s.todo.push(...asks, ...rows.map(row => ({ t: "row", row } as Todo)), { t: was === "after" ? "after" : "back" }, ...rest); run(s, r); return;
+  }
+  if (s.step === "after") { if (m.type !== "STOP") bad("这回合出过牌了，还能用圆片，或者结束回合"); run(s, r); return; }
+  if (s.step !== "turn" && s.step !== "second") bad("现在不能出牌");
   if (s.step === "second") { if (m.type === "STOP") { if (twice(s, seat) === "must" && allPlays(s, seat).length) bad("节日里必须出两张"); finish(s); run(s, r); return; } if (m.type !== "PLAY") bad("第二张只能放进场地或河里"); }
   switch (m.type) {
     case "PLAY": {
@@ -550,12 +640,18 @@ export function apply(s: State, seat: number, m: Move, r: Rng) {
     }
     case "ABILITY": ability(s, seat, m, r); break;
     case "JEWEL": {
-      const p = s.seats[seat], ids = [...new Set(m.cards)], cards = ids.map(id => cardOf(s, seat, id)); if (!Object.hasOwn(RECIPES, m.recipe) || !openRecipes(s).includes(m.recipe)) bad("这颗宝石现在做不了"); if (!recipeFits(m.recipe, cards, p.perk)) bad(`这几张牌不够做「${RECIPES[m.recipe].name}」`); if (!targets(s, m.recipe).includes(m.target)) bad("选一个还没有宝石的族");
-      for (const id of ids) s.river.push(drop(s, seat, id)); emit(s, { t: "craft", seat, cards, s: m.recipe }); if (m.recipe !== "four" && m.recipe !== "town2") s.used.push(m.recipe); giveJewel(s, seat, m.target, m.recipe); if (["same3", "diff3", "trio"].includes(m.recipe)) did(s, seat, "jewel"); if (m.recipe === "r159" && s.cfg.stage !== "F") gainStar(s, seat, "r159"); handDone(s, seat); break;
+      const ids = [...new Set(m.cards)], cards = ids.map(id => cardOf(s, seat, id)); if (!Object.hasOwn(RECIPES, m.recipe) || !openRecipes(s).includes(m.recipe)) bad("这颗宝石现在做不了"); if (!canMake(s, seat, m.recipe, cards)) bad(`这几张牌不够做「${RECIPES[m.recipe].name}」`); const cat = !targets(s).length && catTakes(s); if (!cat && !targets(s, m.recipe).includes(m.target)) bad("选一个还没有宝石的族"); hush = !!s.tale;
+      try {
+      for (const id of ids) s.river.push(drop(s, seat, id)); emit(s, { t: "craft", seat, cards, s: m.recipe }); if (m.recipe !== "four" && m.recipe !== "town2") s.used.push(m.recipe); if (cat) { s.catGem = m.recipe; s.stats.jewels++; emit(s, { t: "catgem", seat, s: m.recipe }); } else giveJewel(s, seat, m.target, m.recipe); if (["same3", "diff3", "trio"].includes(m.recipe)) did(s, seat, "jewel"); if (m.recipe === "r159" && s.cfg.stage !== "F") gainStar(s, seat, "r159"); handDone(s, seat);
+      } finally { hush = false; }
+      break;
     }
     case "GIVE": { const c = cardOf(s, seat, m.card), why = giveWhy(s, seat, c); if (why) bad(why); if (!s.seats[m.to] || m.to === seat) bad("选一个队友"); if (!freeGive(s, seat, c)) s.hearts--; s.gifts = (s.gifts ?? 0) + 1; drop(s, seat, c.id); gain(s, m.to, c); emit(s, { t: "give", seat, seat2: m.to, to: [seat, m.to], card: c }); break; }
+    case "STORE": { const t = s.tale ?? bad("故事模式才能收藏"), c = cardOf(s, seat, m.card), why = keepWhy(t, seat, c); if (why) bad(why); keep(s, seat, seat, c.id); break; }
+    case "GEM": { if (!gemReady(s, seat).includes(m.from)) bad("没有这颗宝石"); if (!targets(s).includes(m.target)) bad("选一个还没有宝石的族"); hush = true; try { if (m.from === "cat") s.tale!.cat = 2; else s.gems = s.gems!.filter(g => g !== seat); giveJewel(s, seat, m.target, m.from === "cat" ? "cat" : "store"); } finally { hush = false; } break; }
     default: bad("请求格式错误");
   }
+  if (s.tale && checkWin(s)) return;
   if (s.result) return; const asks = s.todo.splice(0); finish(s); s.todo.unshift(...asks); run(s, r);
 }
 /** 带上演出：返回这一步里依次发生的事，和每件事发生时的样子 */

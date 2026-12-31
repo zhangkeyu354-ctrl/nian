@@ -2,6 +2,7 @@
 //   normal：两个人（390×844 和 360×640）打完一局，中途刷新，再看结算。
 //   party：派对房选游戏、打完一局、回派对结算。
 //   wide：一个人带两个电脑，电脑横屏。  solo：一个人管三个魔像。
+//   tale：单人故事模式打两局（ED_WIDE=1 用电脑横屏）。
 //   stage-X：X 是 P A B C D E F，一个人带电脑打那一章（ED_LEVEL 指定难度）。
 // ED_ONLY 用逗号隔开，默认全部；ED_OUT、ED_PORT、ED_SECONDS、ED_PACE、PW_CHROME 可改。
 import { spawn } from "node:child_process";
@@ -45,7 +46,7 @@ async function play(code: string, seats: Map<number, [Page, string]>, where: str
     const s = state(code); if (s?.result) return true; if (Date.now() - t0 > SECONDS * 1000) { errors.add(`${where} ${SECONDS} 秒没打完`); return false; } if (!s) { await pages[0][0].waitForTimeout(200); continue; }
     const key = `${s.seq}:${s.turn}:${s.step}`; if (key !== last) { last = key; still = Date.now(); } if (Date.now() - still > 45_000) { errors.add(`${where} 卡住：${s.step} 席 ${s.seat} ${JSON.stringify(s.ask)}`); for (const [p, tag] of pages) await shot(p, `${tag}卡住`); return false; }
     const w = waiting(s).find(i => seats.has(i)); if (w === undefined) { await pages[0][0].waitForTimeout(120); continue; } const [p, tag] = seats.get(w)!; if (await p.locator(".ed-table[data-busy], .ed-show").count() || !await p.locator(".ed-table").count()) { await p.waitForTimeout(80); continue; }
-    await check(p, `${tag}${s.step}${s.ask ? "-" + s.ask.k : ""}`); await shot(p, `${tag}${s.step}${s.ask ? "-" + s.ask.k : ""}`); const m = rank(s, w)[miss % 3]?.move ?? rank(s, w)[0].move; seen.add(m.type + ("recipe" in m && m.recipe ? "-" + m.recipe : ""));
+    await check(p, `${tag}${s.step}${s.ask ? "-" + s.ask.k : ""}`); await shot(p, `${tag}${s.step}${s.ask ? "-" + s.ask.k : ""}`); const l = rank(s, w); if (!l.length) { await p.getByTestId("ed-stuck").click(); await p.getByTestId("ed-giveup-yes").click(); await p.waitForTimeout(300); continue; } const m = l[miss % 3]?.move ?? l[0].move; seen.add(m.type + ("recipe" in m && m.recipe ? "-" + m.recipe : ""));
     try { await doMove(p, m, 30); miss = 0; } catch (e) { const now = state(code); if (now && `${now.seq}:${now.turn}:${now.step}` === key) { miss++; if (miss === 3) errors.add(`${where} 点不出来：${JSON.stringify(m)} ${String(e).split("\n")[0]}`); if (miss === 1) await shot(p, `${tag}没点成-${n}`); if (await p.getByTestId("ed-gem").count() && await p.getByText("不做了").count()) await p.getByText("不做了").click().catch(() => {}); } }
     await p.waitForTimeout(120); if (++n === 6 && mid) await mid(); if (n % 8 === 7) for (const [q, t] of pages) { await check(q, `${t}牌桌`); await shot(q, `${t}第${n}步`); }
   }
@@ -63,6 +64,13 @@ const jobs: Record<string, () => Promise<void>> = {
   },
   async wide() { const a = await open("电脑屏", 1440, 900), c = await enter(a); await a.getByTestId("ed-add-bot").first().click(); await a.waitForTimeout(300); await a.getByTestId("ed-add-bot").first().click(); await a.waitForTimeout(400); await shot(a, "宽-候场"); await check(a, "宽-候场"); await a.getByTestId("ed-start").click(); await a.locator(".ed-table").waitFor(); const ok = await play(c, new Map([[0, [a, "宽-"]]]), "宽屏局"); if (ok) await ended(a, "宽-"); results.push(`宽屏局${ok ? "打完" : "没打完"}`); await a.context().close(); },
   async solo() { const a = await open("单人", 375, 667), c = await enter(a); await a.getByTestId("ed-start").click(); await a.locator(".ed-table").waitFor(); const x: [Page, string] = [a, "单-"], ok = await play(c, new Map([[0, x], [1, x], [2, x]]), "单人局"); if (ok) await ended(a, "单-"); results.push(`单人局${ok ? "打完" : "没打完"}`); await a.context().close(); },
+  /** 故事模式：开一趟，打完一章，看记录纸、圆片、收藏，中途刷新，再接下一局 */
+  async tale() {
+    const wide = !!process.env.ED_WIDE, a = await open("故事", wide ? 1366 : 360, wide ? 768 : 640), c = await enter(a); await a.getByRole("button", { name: "故事模式" }).click(); await a.getByTestId("ed-tale").waitFor(); await a.waitForTimeout(300); await shot(a, "故-候场"); await check(a, "故-候场"); await a.getByTestId("ed-start").click(); await a.locator(".ed-table").waitFor();
+    const x: [Page, string] = [a, "故-"], all = new Map([[0, x], [1, x], [2, x]]), mid = async () => { await a.reload(); await a.locator(".ed-table").waitFor(); await a.waitForTimeout(500); };
+    for (let k = 0; k < 2; k++) { if (!await play(c, all, "故事第 " + (k + 1) + " 局", k ? undefined : mid)) return; await ended(a, `故-第${k + 1}局-`); if (!k) { await a.locator("[data-testid=ed-again], [data-testid=ed-next]").click(); await a.locator(".ed-table").waitFor(); } }
+    await a.getByTestId("ed-lobby").click(); await a.getByTestId("ed-tale").click(); await a.getByTestId("ed-paper").waitFor(); await a.waitForTimeout(300); await shot(a, "故-记录纸"); await check(a, "故-记录纸"); results.push("故事两局打完"); await a.context().close();
+  },
   async party() {
     const a = await open("派对房主"), b = await open("派对玩家", 360, 640, "小葵"); await a.goto(base + "/?party=new"); await a.locator(".party-lobby").waitFor(); await b.goto(base + "/?party=" + new URL(a.url()).searchParams.get("party")); await b.locator(".party-lobby").waitFor(); await a.waitForTimeout(600); await a.locator('.party-games button[data-game="ed"]').click(); await a.waitForTimeout(400); await shot(a, "派对-选游戏"); await a.locator(".party-detail .party-start-button").click();
     for (const p of [a, b]) await p.getByRole("button", { name: "我看懂了" }).click({ timeout: 6000 }).catch(() => {}); for (const p of [a, b]) await p.locator(".ed-crew").waitFor({ timeout: 20_000 }); await a.waitForTimeout(400); await shot(a, "派对-候场-房主"); await shot(b, "派对-候场-玩家"); await check(a, "派对候场"); await check(b, "派对候场小屏"); await a.getByTestId("ed-start").click(); for (const p of [a, b]) await p.locator(".ed-table").waitFor(); await a.waitForTimeout(500); const room = readdirSync(join(data, "ed")).filter(f => f.endsWith(".json") && readFileSync(join(data, "ed", f), "utf8").includes("小葵") && !normals.has(f)).at(-1)!.slice(0, -5);

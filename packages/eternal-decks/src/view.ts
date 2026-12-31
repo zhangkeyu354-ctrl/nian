@@ -10,7 +10,7 @@ export function viewFor(s: State, seat: number): View {
   const solo = !!s.cfg.solo && seat >= 0, over = s.step === "over", seen = new Set(s.shown);
   return {
     ...s, seats: s.seats.map((p, i) => ({ ...p, hand: solo || over || i === seat ? p.hand : p.hand.map(c => seen.has(c.id) ? c : { ...hide(c), id: c.id }), deck: p.deck.map(hide), tasks: p.tasks.map(t => solo || over || i === seat || t.done || s.taskOpen || t.k === "start" ? t : { id: t.id, k: "star", hidden: true }) })),
-    decks: {}, random: [], gk: s.gk && blank(s.gk.length, "k"),
+    decks: {}, random: s.tale ? blank(s.random.length) : [], gk: s.gk && blank(s.gk.length, "k"),
     tasks: s.cfg.solo ? s.tasks : s.tasks.map(t => ({ id: t.id, k: "star" as const, hidden: true as const })), todo: [],
   };
 }
