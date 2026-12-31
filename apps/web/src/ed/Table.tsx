@@ -11,7 +11,7 @@ import { Fuse, Icon, Seg, Sheet, useSeconds } from "./parts.tsx";
 import { useFilm, useGlide } from "./replay.ts";
 import { cue } from "./sfx.ts";
 import { Show } from "./Show.tsx";
-import { canGrow, Discs, PaperSheet, TaleFinal, useName } from "./Tale.tsx";
+import { canGrow, Discs, PaperSheet, TaleFinal, discWord } from "./Tale.tsx";
 import { say, type Name } from "./words.ts";
 
 type Pick = { cards: number[]; to: string | null; flip: boolean; face: boolean; recipe: Recipe | null; target: Eid | null; extra: string[] };
@@ -103,7 +103,7 @@ export function Table({ snap, me: mine, go, busy: net, host, party, back, menu, 
   /** 确认键：写清按下去会发生什么 */
   const act: { t: string; m: Move | null; why?: string } | null = (() => {
     if (mode === "disc") {
-      const m = { type: "DISC", use: how } as const, to = p.to?.[0] === "d" ? +p.to[1] : -1, ids = p.cards, what = useName(v, me, how);
+      const m = { type: "DISC", use: how } as const, to = p.to?.[0] === "d" ? +p.to[1] : -1, ids = p.cards, what = discWord(v, me, how);
       switch (how) {
         case "draw": { const from = ways[+(p.extra[0] ?? 0)] ?? ways[0]; return { t: `抽 ${from?.length ?? 0} 张`, m: from ? { ...m, from } : null, why: ways.length > 1 ? "选从哪里抽" : what }; }
         case "four": return { t: "这一章都补到 4 张", m, why: "两枚圆片都会用掉" }; case "river": { const c = v.river.find(c => p.extra.includes("c" + c.id)); return { t: c ? `拿走${cardName(c)}` : "点河里的一张牌", m: c ? { ...m, cards: [c.id] } : null, why: what }; }
@@ -139,7 +139,7 @@ export function Table({ snap, me: mine, go, busy: net, host, party, back, menu, 
     <header className="ed-bar"><button type="button" className="ed-round" hidden={party} aria-label="回大厅" onClick={back}><Icon k="back"/></button><h1>{STAGES[v.cfg.stage].name}<small>{tale ? `故事第 ${tale.at + 1} 章` : STAGES[v.cfg.stage].levels.length > 1 ? LEVELS[v.cfg.level].name : ""}</small></h1><Goal v={v}/>{v.cfg.stage !== "P" && <Hearts n={v.hearts} hit={e?.t === "heart" || e?.t === "give"}/>}<button type="button" className="ed-round" aria-label="记录" onClick={openLog}><Icon k="log"/></button><button type="button" className="ed-round" aria-label="菜单" onClick={menu}><Icon k="menu"/></button></header>
     <section className="ed-mates" style={{ "--n": mates.length } as CSSProperties}>{mates.map(i => { const q = v.seats[i], x = snap.players[i], id = "d" + i, on = asked ? asked.seat === i : v.seat === i && v.step !== "first"; return <button type="button" key={i} className="ed-mate" data-testid={id} data-at={id} data-seat={i} data-on={on || undefined} data-off={x && !x.online || undefined} data-ok={desk.aim && ok(id) || undefined} data-pick={p.to === id || undefined} style={seatStyle(q.col)} onClick={() => tap(id)} aria-label={`${name(i)}，手牌 ${q.hand.length} 张，牌库 ${q.deck.length} 张`}><Img s={"t/disc-" + q.col} className="ed-badge"/><span className="ed-name"><b>{name(i)}</b><small>{x?.auto ? "电脑代打" : x && !x.online ? "掉线了" : tale ? `牌库 ${q.deck.length} 圆片 ${q.discs}` : `牌库 ${q.deck.length}`}</small></span><span className="ed-fan">{q.hand.map(c => <span key={c.id} data-c={c.id}><Card c={c}/></span>)}</span>{x?.emote && <em className="ed-bubble" key={x.emote.at}>{x.emote.k}</em>}<Marks v={v} id={id}/></button>; })}</section>
     <div className="ed-board"><AwakeZone d={desk}/><Rows d={desk} puz={puz}/><River d={desk}/></div>
-    <div className="ed-aims"><StagePanel v={v} e={e}/><Gems d={desk}/></div>
+    <div className="ed-aims"><StagePanel v={v} e={e} open={() => { cue("tap"); setInfo("g"); }}/><Gems d={desk}/></div>
     <section className="ed-mine" style={seatStyle(my?.col)}>
       {!asking && <p className="ed-hint" data-warn={!!note || undefined} role="status"><span>{hint}</span></p>}{w && w.total > 0 && w.kind !== "offline" && !playing && <Fuse left={left} total={w.total}/>}
       {asking && !playing ? <Ask key={v.seq} a={asked!} v={v} name={i => i === me ? solo ? name(i) : "自己" : name(i)} busy={busy} send={send}/> : my ? <>

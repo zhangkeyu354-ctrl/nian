@@ -31,14 +31,14 @@ function OutPick({ f, t, go, busy }: { f: Family; t: Tale; go: Go; busy: boolean
   return <><h3>{f} 族来哪三个<small>{t.out[f] ? `${INFO[t.out[f]!].name}不来` : "没选就随机来三个"}</small></h3><div className="ed-out">{family(f).map((e: Eid) => <button type="button" key={e} disabled={busy} aria-pressed={t.out[f] === e} onClick={() => { cue("tap"); void go({ type: "OUT", family: f as "A", e: t.out[f] === e ? null : e }); }}><Img s={`e/${e}-s`}/><small>{INFO[e].name}</small></button>)}</div></>;
 }
 export const PaperSheet = ({ t, go, busy, close, at }: { t: Tale; go: Go; busy: boolean; close: () => void; at?: number }) => <Sheet title="记录纸" close={close} wide><Paper t={t} go={go} busy={busy} at={at}/></Sheet>;
-export const useName = (s: State, g: number, u: DiscUse): string => {
+export const discWord = (s: State, g: number, u: DiscUse): string => {
   const t = s.tale!; if (u === "four") return "用两枚圆片，这一章都补到 4 张"; if (u !== "draw") return u === "give" && tipOn(t, g, "any") ? "送任意几张手牌给另一个魔像" : GOLEMS[g].tips.find(x => x.k === u)!.name;
   const two = g !== 2 && tipOn(t, g, "draw2") ? 2 : 1; return g === 2 ? "从随机牌堆抽 1 张" : `从${tipOn(t, g, "rand") ? "自己的牌库或随机牌堆" : "自己的牌库"}抽 ${two} 张`;
 };
 /** 用圆片做什么 */
 export function Discs({ v, me, name, busy, go, close, choose, paper }: { v: State; me: number; name: string; busy: boolean; go: Go; close: () => void; choose: (u: DiscUse) => void; paper: () => void }) {
   const p = v.seats[me], l = DISC_USES.filter(u => discKnown(v, me, u)), t = v.tale!;
-  return <Sheet title={`${name}的圆片，还有 ${p.discs} 枚`} close={close}><div className="ed-stack"><p>圆片只能在自己的回合用，补牌以前都行，不占这回合要做的事</p><div className="ed-uses">{l.map(u => { const why = discWhy(v, me, u); return <button type="button" key={u} data-testid={"ed-use-" + u} disabled={!!why || busy} onClick={() => { cue("pick"); choose(u); }}><Img s={"t/disc-" + p.col}/><span><b>{useName(v, me, u)}</b>{why && <small>{why}</small>}</span></button>; })}</div>
+  return <Sheet title={`${name}的圆片，还有 ${p.discs} 枚`} close={close}><div className="ed-stack"><p>圆片只能在自己的回合用，补牌以前都行，不占这回合要做的事</p><div className="ed-uses">{l.map(u => { const why = discWhy(v, me, u); return <button type="button" key={u} data-testid={"ed-use-" + u} disabled={!!why || busy} onClick={() => { cue("pick"); choose(u); }}><Img s={"t/disc-" + p.col}/><span><b>{discWord(v, me, u)}</b>{why && <small>{why}</small>}</span></button>; })}</div>
     <button type="button" className="ed-alt" data-testid="ed-paper-open" onClick={() => { cue("flip"); paper(); }}><Img s="t/star-on"/>记录纸，强化魔像{t.stars > 0 && `（${t.stars} 颗星星）`}</button>
     <button type="button" role="switch" aria-checked={v.hold !== false} className="ed-switch" data-testid="ed-hold" disabled={busy} onClick={() => { cue("tap"); void go({ type: "HOLD", on: v.hold === false }); }}><span><b>出完牌停一下</b><small>停下来还能用圆片，再按结束回合。关掉就直接补牌</small></span><i aria-hidden="true"/></button></div></Sheet>;
 }
