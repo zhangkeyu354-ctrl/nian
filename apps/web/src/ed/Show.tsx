@@ -8,7 +8,7 @@ export function Show({ v, e, name }: { v: View; e: Ev | null; name: Name }) {
   switch (e.t) {
     case "wake": return box("wake", <span className="ed-rise"><Img s="snake" className="ed-snake"/><Img s={"e/" + e.e}/></span>, `${INFO[e.e!].name}醒了`, `${INFO[e.e!].curse}。它的 ${e.v} 张牌进了${name(e.seat)}的牌库`);
     case "dragon": return box("dragon", <span className="ed-rise"><Img s="snake" className="ed-snake"/><Img s="e/dragon"/></span>, "龙醒了", "下面一行的牌洗进了牌库，换四个更凶的族来");
-    case "star": return box("star", <span className="ed-rise"><Img s="t/star"/></span>, v.cfg.stage === "A" ? `第 ${e.v} 颗星星` : "拿到星星", say(e, name));
+    case "star": return box("star", <span className="ed-rise"><Img s="t/star-on"/></span>, v.cfg.stage === "A" ? `第 ${e.v} 颗星星` : "拿到星星", say(e, name));
     case "key": return box("key", <span className="ed-rise"><Img s={"t/key-" + (v.keys.at(-1)?.c ?? "Y")}/></span>, `第 ${e.v} 把钥匙`, say(e, name));
     case "attack": return box("boss", <span className="ed-rise"><Img s="e/keeper"/></span>, "守门人反击", DICE[e.v!]);
     case "hurt": return box("hurt", <span className="ed-rise"><Img s="e/keeper"/><em>−{e.v}</em></span>, `体力还剩 ${v.hp}`, e.s === "short" ? "这把钥匙要由对应颜色的人来打" : undefined);
