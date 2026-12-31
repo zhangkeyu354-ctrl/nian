@@ -13,6 +13,8 @@ import { attachSaves, saveStoreBeside, type SaveLink, type SaveStore } from "./s
 import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 
 /** 电脑每一步之间停一下，让真人看清它做了什么。 */
+/** 服务器忙的时候，一步最多想这么久 */
+const ED_BRAIN_MS = 5000;
 export const ED_BOT_MS = 1100;
 /** 验收脚本用：把电脑和动画一起调快，正式环境不设。 */
 const PACE = Number(process.env.ED_PACE) || 1;
@@ -63,7 +65,7 @@ export class EdRoom {
   /** 刚刚这一步的演出，只留在内存里 */
   private film: { seq: number; from: State; list: { e: Ev; s: State }[] } | null = null;
   /** 电脑正在想的那一步：分好多小段想，不耽误别的房间 */
-  private brain: { key: string; run: ReturnType<typeof think>; move?: Move | null } | null = null;
+  private brain: { key: string; from: number; run: ReturnType<typeof think>; move?: Move | null } | null = null;
   /** 现在这一步从什么时候开始、到什么时候为止。 */
   private step = { key: "", from: 0, until: 0, total: 0 };
   /** 每个人什么时候会自己动：电脑，还有手里。 */
@@ -227,8 +229,8 @@ export class EdRoom {
   }
   /** 想一小会儿。想完了返回要走的那步，没想完返回 undefined */
   private ponder(seat: number, ms: number): Move | null | undefined {
-    const s = this.file.state!, key = `${this.file.match}:${s.seq}:${seat}`; if (this.brain?.key !== key) this.brain = { key, run: think(s, seat, randomInt, 4, 5, 6) };
-    const b = this.brain, end = performance.now() + ms; while (b.move === undefined && performance.now() < end) { const x = b.run.next(); if (x.done) b.move = x.value; } return b.move;
+    const s = this.file.state!, key = `${this.file.match}:${s.seq}:${seat}`; if (this.brain?.key !== key) this.brain = { key, from: performance.now(), run: think(s, seat, randomInt) };
+    const b = this.brain, end = performance.now() + ms; while (b.move === undefined && performance.now() < end) { const x = b.run.next(performance.now() - b.from > ED_BRAIN_MS); if (x.done) b.move = x.value; } return b.move;
   }
   /** 定时推进：电脑、断线代打、倒计时到点。返回画面有没有变。ms 是这一下最多想多久 */
   tick(think = ED_BOT_MS, ms = 45) {

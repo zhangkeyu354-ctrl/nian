@@ -9,7 +9,7 @@ export const BY: Partial<Record<Stage, Partial<typeof BASE>>> = {
   C: { star: 119, key: 174, awake: 18.5, heart: 3.15, curseA: 5.52, curseB: 82.6, curseC: 16.6, curseD: 3.09, line: 1.79, river2: 0.367, river1: 2.73, bonus: 43.9, dryNear: 118, abil: 15.6, done2: 34.9, done1: 5.22, skull: 1.4, ready: 10.8, short: 6.51, tight: 12.2, open: 8.39, poor: 267, poorScale: 1.4, cards: 1.19, last: 224, rare: 17.3, power: 10.5, starCard: 5.47, fit: 1.48, fit2: 0.327, same: 2.2, mark: 2.12, help: 7.16, give: 17.2, puzzle: 63.9, damage: 16.7, task: 21.3, own: 6.94, board: 11.1, brew: 16.3 },
   D: { key: 316, heart: 5.36, curseA: 4.44, curseB: 43.6, curseC: 27.4, curseD: 7.88, line: 1.22, river2: 0.402, river1: 3.4, bonus: 45.4, dry: 15.7, abil: 10.3, skull: 6.57, tight: 6.74, open: 3.28, closed: 20.8, cards: 0.926, last: 96.9, power: 6.13, fit: 7.99, fit2: 0.801, varied: 0.189, mark: 1.95, give: 38.9, puzzle: 33.7, damage: 16.7, task: 67.8, own: 23.3, brew: 4.94 },
   E: { star: 56.5, key: 183, awake: 38.8, heart: 6.15, curseA: 5.27, curseB: 25.5, curseC: 20.2, river2: 0.354, dryNear: 63.1, done2: 72.1, done1: 6.69, ready: 7.64, tight: 10, open: 5.03, closed: 15.4, poor: 120, poorScale: 1.76, last: 74.6, rare: 22.8, fit: 2.85, fit2: 0.895, same: 5.16, help: 5.3, give: 19.5, puzzle: 30.8, damage: 11.4, task: 30.9, own: 21.5, board: 33.2, brew: 5.43 },
-  F: { star: 107, key: 178, awake: 45.8, heart: 3.32, curseA: 5.14, curseB: 31.7, curseD: 10.5, line: 1.76, river1: 3.29, bonus: 31.9, dryNear: 39.3, done2: 63.7, done1: 8.18, skull: 14.1, ready: 20.9, short: 29.9, tight: 7.48, open: 8.59, closed: 13.2, poorScale: 2.3, cards: 0.67, power: 12.8, starCard: 16, fit: 3.03, fit2: 0.615, mark: 3.99, help: 10.8, give: 65.8, puzzle: 29.5, damage: 20.6, task: 111, own: 32.6, board: 96 },
+  F: { star: 194, key: 60.4, awake: 97.7, heart: 2.85, curseA: 80.3, curseB: 30.5, curseC: 35.7, curseD: 14.6, line: 1.66, river2: 0.556, river1: 3.67, bonus: 82, dry: 8.45, dryNear: 72.7, abil: 19.2, done2: 9.01, done1: 19.5, skull: 28.1, ready: 33.6, short: 30.7, tight: 18.3, open: 8.13, closed: 6.88, poor: 211, poorScale: 1.88, cards: 1.63, last: 66.1, rare: 34.8, power: 16.3, starCard: 9.54, fit: 2.17, fit2: 0.271, same: 2.73, varied: 0.671, mark: 1.41, help: 6.6, give: 35.6, puzzle: 138, damage: 151, task: 236, own: 63.3, board: 73.5, brew: 14.9, plan: 0.155 },
   P: { star: 114, key: 102, awake: 74.2, heart: 3.81, curseA: 4.86, curseB: 33.7, curseC: 9.39, curseD: 13.7, line: 0.769, river2: 0.76, river1: 2.3, bonus: 32.4, dry: 36.4, dryNear: 44.5, abil: 52.7, done2: 41.2, done1: 6.89, skull: 13.3, ready: 12.2, short: 18.1, open: 3.16, closed: 17.4, poor: 364, poorScale: 1.55, cards: 2.32, last: 111, rare: 4.39, power: 6.18, starCard: 21.9, fit: 5.26, fit2: 0.243, same: 2.97, varied: 0.768, mark: 3.64, help: 4.73, give: 24.4, puzzle: 25, task: 60, own: 15.6, board: 26.4, brew: 12.4 },
 };
 export const W = { ...BASE }; let using: Stage | null = null;
@@ -145,14 +145,14 @@ export function guess(s: State, seat: number, r: Rng): State {
   for (const g of pool.values()) shuffle(g, r); for (const { l, i } of spots) l[i] = pool.get(l[i].o)!.pop()!; return t;
 }
 /** 往后想几步：把看不见的牌猜几种，每种猜测里让大家照平常的打法走几回合，看哪种开头结果最好。
- *  用生成器写，每猜完一次停一下，服务器可以先去忙别的。 */
-export function* think(s: State, seat: number, r: Rng, wide = 4, times = 5, deep = 6): Generator<void, Move | null> {
+ *  用生成器写，每猜完一次停一下，服务器可以先去忙别的。传 true 进来就是别想了，猜完这一轮就定。 */
+export function* think(s: State, seat: number, r: Rng, wide = 6, times = 8, deep = 8): Generator<void, Move | null, boolean | undefined> {
   const l = rank(s, seat); if (l.length <= 1) return l[0]?.move ?? null; const top = l.slice(0, wide).filter(x => l[0].score - x.score < 60); if (top.length === 1) return top[0].move;
-  const sum = top.map(x => x.score * .5);
-  for (let k = 0; k < times; k++) {
+  const sum = top.map(x => x.score * .5); let late = false;
+  for (let k = 0; k < times && !late; k++) {
     const g = guess(s, seat, r);
     for (let i = 0; i < top.length; i++) {
-      sum[i] += silently(() => { const t = copy(g); try { apply(t, seat, top[i].move, r); for (let d = t.turn + deep, n = 0; n < 40 && !t.result && t.turn < d; n++) { const w = waiting(t)[0], b = rank(t, w, true)[0]; if (!b) break; apply(t, w, b.move, r); } } catch { return -500; } return t.result ? t.result.win ? 900 : -500 + t.turn * 4 : value(t, seat); }) / 2; yield;
+      sum[i] += silently(() => { const t = copy(g); try { apply(t, seat, top[i].move, r); for (let d = t.turn + deep, n = 0; n < 40 && !t.result && t.turn < d; n++) { const w = waiting(t)[0], b = rank(t, w, true)[0]; if (!b) break; apply(t, w, b.move, r); } } catch { return -500; } return t.result ? t.result.win ? 900 : -500 + t.turn * 4 : value(t, seat); }) / 2; if (yield) late = true;
     }
   }
   return top[sum.indexOf(Math.max(...sum))].move;
