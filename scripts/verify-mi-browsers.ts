@@ -2,7 +2,7 @@
 //   普通房：建房、加入、开局、打完、中途刷新、看对手、结算、再来一局。派对房：选游戏、开局、打完、回派对房结算。单人：和亚瑟打完一局。
 //   满座：派对房 1 人加 4 个电脑，开着「规则速览」，换着小屏和横屏量版式。
 // 每换一种画面就检查：没有横向溢出，牌桌一屏放下，骰子在盘里，字不小于 12px，控制台零报错。
-// MI_ONLY=normal / party / solo / crowd 只跑一段；MI_OUT、MI_SEED、MI_SIZE=360x640、MI_LEVEL=0/1/2 可改；MI_ALL=1 每种画面都截图。
+// MI_ONLY=normal / party / solo / crowd / dice 只跑一段；MI_OUT、MI_SEED、MI_SIZE=360x640、MI_LEVEL=0/1/2 可改；MI_ALL=1 每种画面都截图。
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, openSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -147,9 +147,43 @@ async function crowd() {
   for (const [w, h] of [[740, 360], [667, 375], [844, 390], [360, 600], [360, 640]]) { await a.setViewportSize({ width: w, height: h }); await a.waitForTimeout(200); await check(a, `满座有牌 ${w}×${h}`); await shot(a, `41-满座有牌-${w}x${h}`); }
   results.push("满座：5 人开着规则速览，七种屏幕版式，再打到手里有牌"); await a.context().close();
 }
+// #5523: use PW_CHROME to exercise an actual pre-container-unit engine (not a spoofed UA).
+// A data-face attribute alone does not prove the fruit can be seen or tapped.
+async function diceSmoke() {
+  const a = await phone("host"), b = await phone("guest");
+  // Current Playwright's actionability helper calls Element.checkVisibility, absent on Chrome 97.
+  // Use CSS locators for ordinary controls; real mouse events still have to reach the buttons.
+  const pointer = { force: true };
+  await a.goto(base + "/?game=mi"); await a.locator(".mi-entry input").first().fill("水果甲", pointer);
+  await a.locator(".mi-entry button.mi-btn.main").first().click(pointer); await a.waitForFunction(() => !!document.querySelector(".mi-people b"));
+  await b.goto(base + "/?game=mi&room=" + await a.getByTestId("mi-code").textContent());
+  await b.locator(".mi-sit input").fill("水果乙", pointer); await b.locator(".mi-sit .mi-btn:not(:disabled)").click(pointer);
+  await a.waitForFunction(() => document.querySelector(".mi-people")?.textContent?.includes("水果乙")); await a.getByTestId("mi-start").click(pointer);
+  for (const p of [a, b]) await p.waitForFunction(() => !!document.querySelector(".mi-play"));
+  const actor = await a.getByTestId("mi-roll").count() ? a : b;
+  await actor.locator('[data-testid="mi-roll"]:not(:disabled)').click(pointer);
+  for (const p of [a, b]) {
+    await p.waitForFunction(() => !!document.querySelector(".mi-die[data-face]"));
+    await p.waitForFunction(() => !document.querySelector(".mi-cube[data-spin]"));
+    const metrics = await p.evaluate(() => {
+      const tray = document.querySelector(".mi-tray")!.getBoundingClientRect();
+      return { tray: tray.height, dice: [...document.querySelectorAll<HTMLElement>(".mi-tray [data-die]")].map(d => {
+        const face = d.querySelector<SVGElement>(".mi-cube > .mi-face > svg")!;
+        return { size: d.offsetWidth, fruit: face.getBoundingClientRect().width, visible: getComputedStyle(face.parentElement!).visibility };
+      }) };
+    });
+    console.log(browser.version(), metrics);
+    assert(metrics.tray >= 48 && metrics.dice.length > 0 && metrics.dice.every(d => d.size >= 30 && d.fruit >= 15 && d.visible === "visible"), "#5523 invisible tray, die or fruit");
+  }
+  const die = actor.locator("button.mi-die:not(:disabled)").first(); await die.click(pointer);
+  assert.equal(await die.getAttribute("aria-pressed"), "true"); await actor.getByTestId("mi-reroll").click(pointer);
+  await actor.waitForFunction(() => document.querySelector(".mi-die") && !document.querySelector('.mi-die[aria-pressed="true"]'));
+  await shot(actor, "兼容-重掷后"); results.push("正常房两人可见水果，骰子可选择并重掷");
+  await a.context().close(); await b.context().close();
+}
 process.on("SIGTERM", () => { server.kill("SIGKILL"); process.exit(1); });
 let fail: unknown;
-try { if (!only || only === "normal") await normal(); if (!only || only === "party") await party(); if (!only || only === "solo") await solo(); if (!only || only === "crowd") await crowd(); } catch (e) { fail = e; }
+try { if (only === "dice") await diceSmoke(); if (!only || only === "normal") await normal(); if (!only || only === "party") await party(); if (!only || only === "solo") await solo(); if (!only || only === "crowd") await crowd(); } catch (e) { fail = e; }
 await browser.close(); server.kill("SIGKILL");
 for (const r of results) console.log("✓", r);
 for (const l of layout) console.log("版式：", l);
