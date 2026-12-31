@@ -151,16 +151,19 @@ async function crowd() {
 // A data-face attribute alone does not prove the fruit can be seen or tapped.
 async function diceSmoke() {
   const a = await phone("host"), b = await phone("guest");
-  await a.goto(base + "/?game=mi"); await a.locator(".mi-entry input").first().fill("水果甲");
-  await a.getByRole("button", { name: "开一桌" }).click(); await a.locator(".mi-people b").first().waitFor();
+  // Current Playwright's actionability helper calls Element.checkVisibility, absent on Chrome 97.
+  // Use CSS locators for ordinary controls; real mouse events still have to reach the buttons.
+  const pointer = { force: true };
+  await a.goto(base + "/?game=mi"); await a.locator(".mi-entry input").first().fill("水果甲", pointer);
+  await a.locator(".mi-entry button.mi-btn.main").first().click(pointer); await a.waitForFunction(() => !!document.querySelector(".mi-people b"));
   await b.goto(base + "/?game=mi&room=" + await a.getByTestId("mi-code").textContent());
-  await b.locator(".mi-sit input").fill("水果乙"); await b.locator(".mi-sit .mi-btn").click();
-  await a.getByText("水果乙", { exact: true }).first().waitFor(); await a.getByTestId("mi-start").click();
-  for (const p of [a, b]) await p.locator(".mi-play").waitFor();
+  await b.locator(".mi-sit input").fill("水果乙", pointer); await b.locator(".mi-sit .mi-btn:not(:disabled)").click(pointer);
+  await a.waitForFunction(() => document.querySelector(".mi-people")?.textContent?.includes("水果乙")); await a.getByTestId("mi-start").click(pointer);
+  for (const p of [a, b]) await p.waitForFunction(() => !!document.querySelector(".mi-play"));
   const actor = await a.getByTestId("mi-roll").count() ? a : b;
-  await actor.getByTestId("mi-roll").click();
+  await actor.locator('[data-testid="mi-roll"]:not(:disabled)').click(pointer);
   for (const p of [a, b]) {
-    await p.locator(".mi-die[data-face]").first().waitFor({ state: "attached" });
+    await p.waitForFunction(() => !!document.querySelector(".mi-die[data-face]"));
     await p.waitForFunction(() => !document.querySelector(".mi-cube[data-spin]"));
     const metrics = await p.evaluate(() => {
       const tray = document.querySelector(".mi-tray")!.getBoundingClientRect();
@@ -172,8 +175,8 @@ async function diceSmoke() {
     console.log(browser.version(), metrics);
     assert(metrics.tray >= 48 && metrics.dice.length > 0 && metrics.dice.every(d => d.size >= 30 && d.fruit >= 15 && d.visible === "visible"), "#5523 invisible tray, die or fruit");
   }
-  const die = actor.locator("button.mi-die:not(:disabled)").first(); await die.click();
-  assert.equal(await die.getAttribute("aria-pressed"), "true"); await actor.getByTestId("mi-reroll").click();
+  const die = actor.locator("button.mi-die:not(:disabled)").first(); await die.click(pointer);
+  assert.equal(await die.getAttribute("aria-pressed"), "true"); await actor.getByTestId("mi-reroll").click(pointer);
   await actor.waitForFunction(() => document.querySelector(".mi-die") && !document.querySelector('.mi-die[aria-pressed="true"]'));
   await shot(actor, "兼容-重掷后"); results.push("正常房两人可见水果，骰子可选择并重掷");
   await a.context().close(); await b.context().close();
