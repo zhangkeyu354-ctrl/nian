@@ -75,11 +75,19 @@ var K="boot-reload",n=0,retrying=false,ready=false,r=document.getElementById("ro
 function retryUrl(){var u=new URL(location.href);u.searchParams.set("_v",Date.now());return u}
 function resetRetries(){n=0;try{sessionStorage.removeItem(K)}catch(e){}}
 function retryManually(){if(retrying)return;retrying=true;resetRetries();location.replace(retryUrl())}
+// 断网时刷新只会停在浏览器的错误页，而且网回来也不会自己恢复。先等连得上，再刷新
+function reloadWhenBack(){
+  if(!window.fetch){location.replace(retryUrl());return}
+  if(navigator.onLine===false){setTimeout(reloadWhenBack,1000);return}
+  fetch("/api/health?lite&_="+Date.now(),{cache:"no-store"}).then(function(){location.replace(retryUrl())},function(){setTimeout(reloadWhenBack,2000)})
+}
 function again(){
+  // 可有可无的部件（例如立体近景）自己有退路，下不来不用刷新整页
+  if(window.__softLoad)return;
   if(retrying)return;
   if(n>=2){show();return}
   retrying=true;n++;try{sessionStorage.setItem(K,n)}catch(e){}
-  location.replace(retryUrl())
+  reloadWhenBack()
 }
 // 主包在超慢网中可能大于 90 秒。下载还在继续时不能把正常开屏写成失败页。
 var progressAt=Date.now(),progressObserver,progressTick,resourceCount=0;

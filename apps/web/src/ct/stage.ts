@@ -31,7 +31,7 @@ function seaNames() { const out = ["gold-0", "gold-1", "fog-0", "fog-1", "pirate
 /** 城市与骑士才用的图 */
 function ckNames() { const out = ["merchant", "raider", "barb0", "barb1", "barb2", "diee", ...ICON.slice(5).flatMap(k => [k, "card-" + k, "art-" + k]), ...DECK.map(k => "back-" + k), ...[0, 1, 2].flatMap(t => [1, 2, 3, 4, 5].map(n => `step${t}-${n}`))]; for (const c of COLORS) out.push("walla-" + c, "wallb-" + c, ...[0, 1, 2].map(k => `metro${k}-${c}`), ...[1, 2, 3].flatMap(k => [`knight${k}a-${c}`, `knight${k}b-${c}`])); return out; }
 const asked = new Map<string, Promise<void>>();
-const fetchPic = (k: string) => { let p = asked.get(k); if (!p) { p = new Promise<void>(ok => { const m = new Image(); m.decoding = "async"; m.onload = () => { cache.set(k, m); void (m.decode?.() ?? Promise.resolve()).then(() => ok(), () => ok()); }; m.onerror = () => { asked.delete(k); ok(); }; m.src = url(k); }); asked.set(k, p); } return p; };
+const fetchPic = (k: string) => { let p = asked.get(k); if (!p) { p = new Promise<void>(ok => { /* 网断一下就缺一块地，不行：隔一会儿再取，断网的时候不算次数 */ const get = (n: number) => { const m = new Image(); m.decoding = "async"; m.onload = () => { cache.set(k, m); void (m.decode?.() ?? Promise.resolve()).then(() => ok(), () => ok()); }; m.onerror = () => { const off = navigator.onLine === false; if (n >= 5 && !off) { asked.delete(k); ok(); return; } setTimeout(() => get(off ? n : n + 1), off ? 1000 : 600 * (n + 1)); }; m.src = url(k); }; get(0); }); asked.set(k, p); } return p; };
 /** 开局前把图下载好；on 报进度。航海家的图只在玩航海家时才下 */
 export function load(on?: (n: number) => void, sea = false, ck = false, tb: string | null = null, ep: string | null = null) { const all = [...names(), ...(sea ? seaNames() : []), ...(ck ? ckNames() : []), ...(tb ? folkNames(tb) : []), ...(ep ? trekNames(ep) : [])]; let done = 0; return Promise.all(all.map(k => fetchPic(k).then(() => on?.(++done / all.length)))).then(() => {}); }
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -74,9 +74,11 @@ export class Stage {
   // ---------- 近景 3D ----------
   close: Close | null = null; asked = false; veil = false;
   /** 有空时把近景要的模型下好、编好。机器太老、省流量、不要动画的，就一直用平面画法 */
+  private again = false;
   async prep() {
     const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }; if (this.asked || this.quiet || this.calm || this.dead || typeof DecompressionStream === "undefined" || n.connection?.saveData || (n.deviceMemory ?? 8) < 3 || (n.hardwareConcurrency ?? 8) < 4) return; this.asked = true; if (Stage.flat()) { this.asked = false; return; }
-    try { const m = await import("./close.ts"); if (this.dead || !m.able()) return; const c = new m.Close(this.canvas.parentElement!), s = this.scene3(); await c.setLand(s, k => cache.get(k) ?? null); await c.warm(s); if (this.dead) c.free(); else this.close = c; } catch (e) { console.warn("近景没准备好，用平面画法", e); }
+    const w = window as unknown as { __softLoad?: number }, soft = (n: number) => { w.__softLoad = (w.__softLoad ?? 0) + n; }; let held = true; soft(1); const release3 = () => { if (held) { held = false; soft(-1); } };
+    try { const m = await import("./close.ts"); release3(); if (this.dead || !m.able()) return; const c = new m.Close(this.canvas.parentElement!), s = this.scene3(); await c.setLand(s, k => cache.get(k) ?? null); await c.warm(s); if (this.dead) c.free(); else this.close = c; } catch (e) { console.warn("近景没准备好，用平面画法", e); /* 网断了一下的，回来以后再试一次 */ if (!this.again) { this.again = true; setTimeout(() => { this.asked = false; void this.prep(); }, 15_000); } } finally { release3(); }
   }
   deep3() { return !!this.close?.ready && (!this.sea || this.close.naval) && !this.moved && !this.quiet && !Stage.flat(); }
   film3(kind: "city" | "settle" | "robber" | "win" | "raid" | "wonder" | "triumph" | "metro" | "siege" | "ruin" | "drill" | "storm" | "rout" | "span" | "seize", q: Site, now: number, span: number, hold = 0) { const tall = this.h > this.w, pad = kind === "siege" ? { ...this.pad, t: this.pad.t + (tall ? 96 : this.h > 520 ? 70 : 34) } : this.pad; this.close!.start(kind, this.scene3(), q, this.cam, () => this.goal, pad, now, span, hold, this.last1); this.veil = true; }
