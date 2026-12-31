@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ALT, BLACK, SCENARIOS, TOKEN, WIND, alarmSet, apply, blue, danger, noGear, options, orange, perksFor, reach, scenario, setup, spotsOf, stops, waiting, why, windNow, type Kind, type Move, type Perk, type Seat, type State } from "../src/engine.ts";
 import { decide, PERK_ORDER } from "../src/bot.ts";
+import { think } from "../src/think.ts";
 import { framesFor, viewFor } from "../src/view.ts";
 
 const rng = (seed: number) => (n: number) => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return Math.floor(((t ^ t >>> 14) >>> 0) / 4294967296 * n); };
@@ -130,4 +131,10 @@ describe("电脑同伴把 59 条航线都打完", () => {
       } expect(s.result).toBeTruthy();
     }
   });
+  it.each(SCENARIOS.map((S, i) => [S.id, i] as const))("会推演的电脑只看自己看得见的，也能把 %s 飞完", (id, i) => {
+    const S = scenario(id), r = rng(77); for (let g = i % 2, k = 0; k < 1; k++) {
+      const all = PERK_ORDER.filter(p => perksFor(S).includes(p)), s = setup({ id, perks: (g ? [...all].reverse() : all).slice(0, S.pick) }, r); let n = 0;
+      while (s.step !== "over") { expect(++n).toBeLessThan(300); const p = waiting(s)[0]; apply(s, p, think(viewFor(s, p), p, 2, 4), r); } expect(s.result).toBeTruthy();
+    }
+  }, 20_000);
 });

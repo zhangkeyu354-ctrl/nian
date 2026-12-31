@@ -1,5 +1,5 @@
 /** 电脑同伴想得深一点的那一步：猜几种对方手里的骰子，把这一轮剩下的飞完，看哪种走法以后更容易落地。只用自己看得见的东西。 */
-import { apply, dieAt, landing, must, options, quota, stuck, TOKEN, BLACK, waiting, type Move, type Rng, type Seat, type State } from "./engine.ts";
+import { alarmSet, apply, dieAt, landing, must, options, quota, stuck, TOKEN, BLACK, waiting, type Move, type Rng, type Seat, type State } from "./engine.ts";
 import { value } from "./bot.ts";
 import { chance } from "./sense.ts";
 type Place = Extract<Move, { type: "PLACE" }>;
@@ -25,7 +25,10 @@ export function quick(s: State, p: Seat): Move {
 /** 把这一轮飞完，估一估以后能不能落地 */
 function out(s: State, rng: Rng): number { const alt = s.alt; for (let k = 0; k < 40 && s.step !== "over" && s.alt === alt; k++) { const p = waiting(s)[0]; apply(s, p, quick(s, p), rng); } return s.result ? s.result.win ? 1 : 0 : chance(s); }
 export const mix = (seed: number): Rng => { let a = seed | 0; return n => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return Math.floor(((t ^ t >>> 14) >>> 0) / 4294967296 * n); }; };
-const deal = (s: State, p: Seat, rng: Rng) => { const t = structuredClone(s); for (const d of t.hands[1 - p]) d.v = rng(6) + 1; return t; };
+const deal = (s: State, p: Seat, rng: Rng) => { const t = structuredClone(s); for (const d of t.hands[1 - p]) d.v = rng(6) + 1;
+  // 没翻开的警报、同伴挑了哪颗来换，自己看不见，也要猜一个
+  const rest = alarmSet(t.cfg.id).filter(n => !t.alarms.some(a => a.n === n)); for (const a of t.alarms) if (!a.n) a.n = rest.splice(rng(rest.length), 1)[0];
+  const pick = t.ask?.pick; if (pick?.[1 - p] === -1) pick[1 - p] = t.hands[1 - p][rng(t.hands[1 - p].length)]?.id ?? null; return t; };
 /** 几种走法各试 n 次，同一次用同样的骰子，挑平均最好的 */
 export function weigh(s: State, p: Seat, list: Move[], n: number, seed = s.seq * 7919 + p): { m: Move; v: number }[] { return list.map(m => { let t = 0; for (let i = 0; i < n; i++) { const r = mix(seed + i * 104729), x = deal(s, p, r); try { apply(x, p, m, r); } catch { return { m, v: -1 }; } t += out(x, r); } return { m, v: t / n }; }).sort((a, b) => b.v - a.v); }
 export function think(s: State, p: Seat, n = 10, wide = 7): Move {

@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { applyFilm, COLOURS, isScenario, nextRoute, perksFor, scenario, setup, waiting, type Ev, type Move, type Perk, type Seat, type State } from "../../../packages/sky-team/src/engine.ts";
-import { advise, PERK_ORDER } from "../../../packages/sky-team/src/bot.ts";
+import { advise, decide, PERK_ORDER } from "../../../packages/sky-team/src/bot.ts";
 import { think as ponder } from "../../../packages/sky-team/src/think.ts";
 import { beatMs } from "../../../packages/sky-team/src/show.ts";
 import { eventFor, framesFor, viewFor } from "../../../packages/sky-team/src/view.ts";
@@ -16,6 +16,8 @@ import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 /** 电脑每一步之间停一下，让真人看清它做了什么。 */
 export const SKY_BOT_MS = 1100;
 /** 验收脚本用：把电脑和动画一起调快，正式环境不设。 */
+/** 电脑的主意。推演万一出错就用老办法，不能让一桌卡住 */
+const idea = (v: Parameters<typeof ponder>[0], seat: Seat) => { try { return ponder(v, seat, 8); } catch (e) { console.error("天合小队电脑推演出错", v.cfg.id, e); return decide(v, seat) ?? ponder(v, seat, 1); } };
 const PACE = Number(process.env.SKY_PACE) || 1;
 /** 录像时把时间放慢拍，倒计时跟着慢，报出去的秒数不变 */
 const DRAG = Math.max(1, PACE);
@@ -165,7 +167,7 @@ export class SkyRoom {
     if (this.file.rush && s.step !== "talk" && now >= this.file.rush) { this.play(s.turn, { type: "TIMEOUT" }); this.clock(); return true; } if (now < this.step.from) return false; const late = now >= this.step.until;
     for (const i of waiting(s)) {
       const p = this.at(i); if (!p) continue; const auto = this.auto(i); if (!auto && !late) continue; let at = this.think.get(p.id); if (at === undefined) { at = late ? now : now + ((s.step === "turn" ? think : 800) + randomInt(400)) * PACE; this.think.set(p.id, at); } if (now < at) continue; this.think.delete(p.id);
-      const m = ponder(viewFor(s, i), i, 8); if (s.step === "talk" && p.bot) { const l = advise(s).filter(k => !this.file.says.some(x => x.seat === i && x.k === k)); if (l.length) this.file.says = [...this.file.says, ...l.map(k => ({ seat: i, k }))]; }
+      const m = idea(viewFor(s, i), i); if (s.step === "talk" && p.bot) { const l = advise(s).filter(k => !this.file.says.some(x => x.seat === i && x.k === k)); if (l.length) this.file.says = [...this.file.says, ...l.map(k => ({ seat: i, k }))]; }
       this.play(i, m); this.clock(); return true;
     } return false;
   }
