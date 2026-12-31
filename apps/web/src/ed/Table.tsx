@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { allPlays, canAct, canFace, canMake, catTakes, drawCount, gemReady, keepWhy, maxCraft, sweepRows, tipOn, type DiscUse, type DiscMove, combos, fieldWhy, firstOk, freeGive, giveWhy, INFO, naked, openRecipes, RECIPES, RIVERS, riverWhy, STAGES, LEVELS, targets, twice, type AnyRecipe, type Card as C, type Eid, type Move, type Recipe } from "../../../../packages/eternal-decks/src/engine.ts";
+import { allPlays, canAct, canFace, canMake, catTakes, drawCount, gemReady, keepWhy, maxCraft, sweepRows, tipOn, type DiscUse, type DiscMove, combos, fieldWhy, firstOk, freeGive, giveWhy, INFO, naked, openRecipes, RECIPES, riverWhy, STAGES, LEVELS, targets, twice, type AnyRecipe, type Card as C, type Eid, type Move, type Recipe } from "../../../../packages/eternal-decks/src/engine.ts";
 import type { EdAction, EdSnapshot } from "../../../../packages/eternal-decks/src/protocol.ts";
 import { FIELDS } from "../../../../packages/eternal-decks/src/data.ts";
 import { Card, cardName, Img, seatStyle, short, shortOf } from "./art.tsx";
@@ -60,7 +60,7 @@ export function Table({ snap, me: mine, go, busy: net, host, party, back, menu, 
   /** 选了牌以后，某个地方现在能不能点 */
   const ok = (id: string): boolean => {
     if (mode === "mark") return true; if (mode === "disc") return discTo(id) === null; if (!turn || !p.cards.length && mode !== "gem") return false;
-    if (id[0] === "e") return aims.includes(id.slice(2) as Eid); if (id[0] === "j") return mode === "gem" ? can.includes(id.slice(2) as Recipe) : ab === "B3" && !sealed && v.recipes.includes(id.slice(2) as AnyRecipe) && !v.used.includes(id.slice(2) as AnyRecipe) && id !== "j:r159" && !(id.slice(2) in RIVERS);
+    if (id[0] === "e") return aims.includes(id.slice(2) as Eid); if (id[0] === "j") return mode === "gem" ? can.includes(id.slice(2) as Recipe) : ab === "B3" && !sealed && v.recipes.includes(id.slice(2) as AnyRecipe) && !v.used.includes(id.slice(2) as AnyRecipe) && id !== "j:r159";
     if (!card) return false; if (id[0] === "c") return ab === "C3" && !sealed && Number(id.slice(1)) !== v.keyRare;
     if (id[0] === "f") { if (id.length > 2) { const x = v.rows[+id[1]].cells[+id[3]]; return ab === "C2" && !sealed && !!x && !x.camp; } return !fit(card, +id[1], p.flip, p.face).why; }
     if (id === "v") return !riverOk(card); if (id[0] === "d") return !second && !must && +id[1] !== me && !giveWhy(v, me, card); return false;
