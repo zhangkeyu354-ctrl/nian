@@ -104,6 +104,12 @@ export const catalog: Catalog = {
     { section: "house", name: "规则书没写清的地方", kind: "site", note: "同一回合又赢又输时算赢；能力牌没有东西可选也能打出去；双色牌放下以后，左右颜色不再变。迷宫的谜题不能转，可以整块平移。", sources: [] },
     { section: "house", name: "网上加的地方", kind: "site", note: "每一步有时间，可以关掉。掉线后由电脑代打，回来能接着玩。聊天换成几句短话。故事模式还没有做。", sources: [] },
   ],
+  gd: [
+    { section: "base", name: "升级赛 · 4 人", kind: "official", note: "牌型大小、逢人配、升级、过 A、进贡还贡、抗贡和接风，照国家竞技掼蛋规则的转载全文，再用几所高校的赛事规则逐条对过。", sources: [{ title: "竞技掼蛋规则（转载全文）", url: "https://guanjunzhilu.com/2024/07/25/", locator: "2024-07-25 刊出的规则全文" }, { title: "掼蛋玩法和各地差异", url: "https://www.theworldatplay.com/zh-CN/games/guandan", locator: "全文" }] },
+    { section: "variant", name: "团团转 · 4 人", kind: "secondary", note: "搭档每副由明牌决定，各算各的分，固定打 2，不进贡。", sources: [{ title: "团团转玩法说明", url: "https://hy.lingti.com/guide/tuantuanzhuan", locator: "全文" }] },
+    { section: "variant", name: "六人局 · 三副牌", kind: "secondary", note: "六人掼蛋没有统一的竞赛规则，计分和抗贡照两份网上流传的打法整理。", sources: [{ title: "六人掼蛋规则", url: "https://www.tractorcardgame.com/2026/03/6人掼蛋", locator: "六人掼蛋" }] },
+    { section: "house", name: "可以改的规矩", kind: "site", note: "打 A 三次不过退回 2、双下升 4 级是一些地方的打法，默认不开。「不洗牌」怎么收牌、切牌、发牌是本站自己定的。", sources: [] },
+  ],
   ct: [
     { section: "base", name: "基本规则、固定地图、随机地图 · 3–4 人", kind: "official", note: "地块、数字、港口、造价、发展牌张数和回合流程，照出版社 2025 年英文规则书逐条对过。插图是本站自己做的，说明文字是本站自己写的。", sources: [{ title: "CATAN · 英文规则书（2025）", url: "https://www.catan.com/sites/default/files/2025-03/CN3081%20CATAN%E2%80%93The%20Game%20Rulebook%20secure%20%281%29.pdf", locator: "全文" }] },
     { section: "base", name: "5–6 人", kind: "official", note: "更大的岛、多出来的牌，还有每回合后隔两位的人可以顺便建造，照 5–6 人扩展的英文规则书。", sources: [{ title: "CATAN 5–6 · 英文规则书（2025）", url: "https://www.catan.com/sites/default/files/2025-03/CN3082%20CATAN%20%E2%80%93%205-6%20Rulebook%202025%20reduced.pdf", locator: "全文" }] },

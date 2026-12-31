@@ -123,7 +123,7 @@ export class GdRoom {
     }
   }
   private remove(id: string) { this.transact(() => { const f = this.file; f.players = f.players.filter(p => p.id !== id); if (f.hostId === id) f.hostId = f.players.find(p => !p.bot)?.id ?? null; }); }
-  leaveLobby(id: string) { this.remove(id); }
+  leaveLobby(id: string) { const was = this.playerCount; this.remove(id); if (was > 4 && this.playerCount === 4 && this.file.settings.mode === "six") { this.file.settings.mode = "up"; this.save(); } }
   private seconds(at: number) { return Math.max(0, Math.ceil((at - this.now()) / 1000)); }
   /** 全桌都不在时不算任何人掉线多久：从有人回来起，还没到的人重新等满时间。 */
   private trackAway() {

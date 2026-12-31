@@ -17,11 +17,13 @@ import { attachBb } from "../src/bb-rooms.ts";
 import { attachEd } from "../src/ed-rooms.ts";
 import { bombBustersParty } from "../src/party-adapters/bb.ts";
 import { eternalDecksParty } from "../src/party-adapters/ed.ts";
+import { attachGd } from "../src/gd-rooms.ts";
 import { attachTg } from "../src/tg-rooms.ts";
 import { attachDy } from "../src/dy-rooms.ts";
 import { attachFn } from "../src/fn-rooms.ts";
 import { attachHg } from "../src/hg-rooms.ts";
 import { attachMq } from "../src/mq-rooms.ts";
+import { guandanParty } from "../src/party-adapters/gd.ts";
 import { theGangParty } from "../src/party-adapters/tg.ts";
 import { attachMt } from "../src/mt-rooms.ts";
 import { muffinParty } from "../src/party-adapters/mt.ts";
@@ -63,7 +65,7 @@ import { doodleDashParty } from "../src/party-adapters/dd.ts";
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { vi.useRealTimers(); for (const fn of cleanups.splice(0)) await fn(); });
-const games = ["ab", "aw", "ag", "cr", "gh", "mi", "tt", "gc", "wl", "bb", "ed", "tg", "mt", "dy", "fn", "hg", "mq", "pq", "lv", "ld", "scout", "ll", "cz", "gm", "fl", "fv", "ww", "dd"] as const;
+const games = ["ab", "aw", "ag", "cr", "gh", "mi", "tt", "gc", "wl", "bb", "ed", "tg", "gd", "mt", "dy", "fn", "hg", "mq", "pq", "lv", "ld", "scout", "ll", "cz", "gm", "fl", "fv", "ww", "dd"] as const;
 type Game = (typeof games)[number];
 const emit = (s: Socket, event: string, data: object) => s.timeout(3000).emitWithAck(event, data);
 
@@ -112,6 +114,7 @@ async function table(game: Game) {
       case "wl": return woodlandParty(attachWl(io, child, opts));
       case "bb": return bombBustersParty(attachBb(io, child, opts));
       case "ed": return eternalDecksParty(attachEd(io, child, opts));
+      case "gd": return guandanParty(attachGd(io, child, opts));
       case "tg": return theGangParty(attachTg(io, child, opts));
       case "mt": return muffinParty(attachMt(io, child, opts));
       case "dy": return collectParty(attachDy(io, child, opts));
@@ -155,7 +158,7 @@ async function table(game: Game) {
     const view = async () => (await emit(socket, game + ":join", auth)).snapshot;
     const act = async (type: string) => {
       const s = await view();
-      const route = { ab: "act", aw: "act", ag: "act", cr: "act", gh: "act", mi: "act", tt: "act", gc: "act", wl: "act", bb: "act", ed: "act", tg: "act", mt: "act", dy: "act", fn: "act", hg: "act", mq: "act", pq: "act", lv: "act", ld: "act", ll: "act", scout: "action", cz: "lobby", gm: "lobby", fl: "action", fv: "action", ww: "action", dd: "action" };
+      const route = { ab: "act", aw: "act", ag: "act", cr: "act", gh: "act", mi: "act", tt: "act", gc: "act", wl: "act", bb: "act", ed: "act", tg: "act", gd: "act", mt: "act", dy: "act", fn: "act", hg: "act", mq: "act", pq: "act", lv: "act", ld: "act", ll: "act", scout: "action", cz: "lobby", gm: "lobby", fl: "action", fv: "action", ww: "action", dd: "action" };
       const scout = game === "scout" ? { epoch: s.gameEpoch, round: 0 } : {};
       return emit(socket, game + ":" + route[game], { ...auth, version: s.version, seq: s.nextSeq, ...scout, action: game === "ag" ? { t: type } : { type } });
     };
