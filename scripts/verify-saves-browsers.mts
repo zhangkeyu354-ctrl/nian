@@ -35,6 +35,8 @@ const day1 = played(3); console.log("第一天", day1); check("第一天真的�
 
 /** 炸弹克星：上次这两个人拆成过三关 */
 const bbSave = (() => { const c = "BB2024"; saveStoreBeside(join(root, "bb-rooms")).write("bb", "bb:OLD1:1", { mission: 4, cleared: [1, 2, 3], tries: { 1: 1, 2: 2, 3: 1, 4: 1 } }, { title: "接下来：第 4 关", detail: "拆成过 3 关" }, [{ device: deviceKey(ids[0]), name: "阿明" }, { device: deviceKey(ids[1]), name: "小雨" }], c); return c; })();
+/** 永恒牌：上次这两个人过了两章的入门，正要打迷宫 */
+const edSave = (() => { const c = "ED2026"; saveStoreBeside(join(root, "ed-rooms")).write("ed", "ed:OLD1:1", { stage: "C", level: "beginner", cleared: ["A:beginner", "B:beginner"], tries: { "A:beginner": 2, "B:beginner": 1, "C:beginner": 1 }, best: {} }, { title: "接下来：迷宫（入门）", detail: "过了 2 关" }, [{ device: deviceKey(ids[0]), name: "阿明" }, { device: deviceKey(ids[1]), name: "小雨" }], c); return c; })();
 
 const env = { ...process.env, PORT: String(PORT), HOST: "127.0.0.1", DBD_DATA_DIR: join(root, "rooms") };
 const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
@@ -81,6 +83,12 @@ try {
   const h = await phone(ids[1], { width: 360, height: 640 }); await h.goto(BASE + "/?game=bb"); await h.locator(".bb-form input").first().fill("雨"); await h.getByRole("button", { name: "开一桌" }).click(); await h.getByTestId("saved-game").waitFor(); await h.waitForTimeout(400); await shot(h, "8-炸弹克星-准备页"); check("炸弹克星：360 宽没有横向溢出", await fits(h));
   await h.getByTestId("saved-game-load").click(); await h.getByTestId("save-note").waitFor(); check("炸弹克星：接着打，关卡和存档码都对", await h.getByTestId("save-code").innerText() === bbSave && (await h.getByTestId("bb-mission").innerText()).includes("第 4 关")); await shot(h, "9-炸弹克星-读档以后");
   await h.getByTestId("bb-add-bot").click(); await h.getByTestId("bb-start").click(); await h.locator(".bb-brief").waitFor(); check("炸弹克星：接着打能开局", true);
+
+  // 永恒牌：普通房接着打
+  const k = await phone(ids[1], { width: 360, height: 640 }); await k.goto(BASE + "/?game=ed"); await k.locator(".ed-form input").first().fill("雨"); await k.getByRole("button", { name: "开一桌" }).click(); await k.getByTestId("saved-game").waitFor(); await k.waitForTimeout(400); await shot(k, "10-永恒牌-准备页"); check("永恒牌：360 宽没有横向溢出", await fits(k));
+  await k.getByTestId("saved-game-load").click(); await k.getByTestId("save-note").waitFor(); check("永恒牌：接着打，章节和存档码都对", await k.getByTestId("save-code").innerText() === edSave && (await k.locator(".ed-ticket").innerText()).includes("迷宫")); await shot(k, "11-永恒牌-读档以后");
+  await k.getByTestId("ed-stage").click(); check("永恒牌：打过的章节有记号", (await k.getByTestId("ed-stage-A").innerText()).includes("过了 1")); await shot(k, "12-永恒牌-选章"); await k.getByRole("button", { name: "关闭" }).click();
+  await k.getByTestId("ed-start").click(); await k.locator(".ed-table").waitFor(); check("永恒牌：接着打能开局", true);
   check("页面没有报错", !errors.length); if (errors.length) console.log(errors);
 } catch (e) { console.error(e); bad.push("中途停下"); } finally { await browser.close(); const gone = new Promise(r => srv.once("exit", r)); srv.kill(); await gone; rmSync(root, { recursive: true, force: true }); }
 console.log(bad.length ? "没通过：" + bad.join("；") : "全部通过"); process.exit(bad.length ? 1 : 0);

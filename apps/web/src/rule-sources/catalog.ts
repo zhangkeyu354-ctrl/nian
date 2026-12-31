@@ -97,6 +97,13 @@ export const catalog: Catalog = {
     {section:"base",name:"深海任务",kind:"physical",note:"合作方提供的英文规则书第 3–22 页及航海日志第 8、10、15、16、18、21 页。",sources:[]},
     {section:"house",name:"本站开放范围",kind:"site",note:"航海日志 32 关和自由练习都能玩，派对从第 1 关开始，再开一局就接着打。96 种任务的文字与难度依据网友整理的资料，与规则书、日志或实物冲突时以后者为准。双人由船长操作托诺娅，规则书没写清双人怎么求救换牌，暂不开放。",sources:[]},
   ],
+  ed: [
+    { section: "base", name: "基本流程和自然之星 · 1–4 人", kind: "official", note: "放牌、河、宝石、复苏、爱心、圆片和胜负，照英文规则书第四版。", sources: [{ title: "Eternal Decks 英文规则书第四版", url: "https://drive.google.com/file/d/1y6KHGb29apmAuTZL5P1xxDg3jdSlEylW/view", locator: "第 4–27 页" }] },
+    { section: "variant", name: "幽灵镇、迷宫、守门人、静默、龙", kind: "official", note: "六章各自的目标、难度和进阶玩法，照规则书后半本。每副牌的数字和颜色照规则书上的图逐张对过。", sources: [{ title: "Eternal Decks 英文规则书第四版", url: "https://drive.google.com/file/d/1y6KHGb29apmAuTZL5P1xxDg3jdSlEylW/view", locator: "第 30–54 页" }] },
+    { section: "variant", name: "单人和练习", kind: "official", note: "一个人玩时操作两三副手牌，用圆片换抽牌次数。练习模式拿掉能力牌，叫醒九个族就过关。", sources: [{ title: "Eternal Decks 英文规则书第四版", url: "https://drive.google.com/file/d/1y6KHGb29apmAuTZL5P1xxDg3jdSlEylW/view", locator: "练习、单人两节" }] },
+    { section: "house", name: "规则书没写清的地方", kind: "site", note: "同一回合又赢又输时算赢；能力牌没有东西可选也能打出去；双色牌放下以后，左右颜色不再变。迷宫的谜题不能转，可以整块平移。", sources: [] },
+    { section: "house", name: "网上加的地方", kind: "site", note: "每一步有时间，可以关掉。掉线后由电脑代打，回来能接着玩。聊天换成几句短话。故事模式还没有做。", sources: [] },
+  ],
   mb: [
     { section: "base", name: "基本规则 · 2 人", kind: "official", note: "回合、夺心魔虫、攻击和挡、五种本领的结算，照出版社「初遇」英文规则书和官方问答。", sources: [{ title: "Nerdlab · Mindbug First Contact 英文规则书", url: "https://mindbug.me/wp-content/uploads/2022/02/mindbug_rulebook-V6.pdf", locator: "全文" }, { title: "Nerdlab · 官方问答", url: "https://mindbug.me/faq/", locator: "剧毒、坚韧、猎手" }] },
     { section: "base", name: "先手、同时阵亡的先后", kind: "official", note: "力量大的先手、几个效果同时发生由当前回合的人排先后，照出版社后来的合订规则书。", sources: [{ title: "Nerdlab · Mindbug Battlefruits 英文规则书", url: "https://mindbug.me/wp-content/uploads/2025/08/mindbug-rulebook-BATTLEFRUITS-KINGDOM-AND-GALAXY-ENGLISH-120x170mm.pdf", locator: "第 8–11、20–27 页" }] },

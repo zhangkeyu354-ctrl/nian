@@ -295,6 +295,7 @@ def gem(c="P"):
     a = {"P": (LAV, "#9684c4", "#d8ccec", "#7a64b0")}[c]; O = P([(-.62, .72), (.62, .72), (.98, .26), (0, -.92), (-.98, .26)]); g(O.buffer(.05), PUR, line=0)
     for p, k in (([(-.62, .72), (-.32, .26), (-.98, .26)], 0), ([(-.62, .72), (0, .72), (-.32, .26)], 2), ([(0, .72), (.32, .26), (-.32, .26)], 0), ([(0, .72), (.62, .72), (.32, .26)], 2), ([(.62, .72), (.98, .26), (.32, .26)], 1), ([(-.98, .26), (-.32, .26), (0, -.92)], 2), ([(-.32, .26), (.32, .26), (0, -.92)], 0), ([(.32, .26), (.98, .26), (0, -.92)], 1)): g(clean(P(p)).buffer(-.022, join_style=2), a[k], line=0)
 def startok(): g(P([(0, .99), (.80, 0), (0, -.99), (-.80, 0)]).buffer(0), CREAM, line=0); g(P([(0, .93), (.75, 0), (0, -.93), (-.75, 0)]), "#14100f", line=0); star3(0, -.02, .56)
+def staron(): g(P([(0, .99), (.80, 0), (0, -.99), (-.80, 0)]), CREAM, line=0); g(P([(0, .86), (.69, 0), (0, -.86), (-.69, 0)]).difference(P([(0, .80), (.64, 0), (0, -.80), (-.64, 0)])), PUR, line=0); star3(0, -.02, .52, "#14100f", PUR)
 def hearttok(): heartS(0, .02, 1.02, PUR); heartS(0, .03, .92, LAV); BG[0] = "#d8ccec"; L([(-.56, .28, .5), (-.48, .46, 1), (-.28, .50, .6)], .05)
 def keyS(col): g(unary_union([C(0, .50, .20), C(-.27, .30, .17), C(.27, .30, .17), sbox(-.075, -.86, .075, .42), sbox(0, -.86, .36, -.72), sbox(0, -.60, .28, -.46), sbox(-.15, .10, .15, .18)]).difference(unary_union([C(0, .50, .085), C(-.27, .30, .07), C(.27, .30, .07)])), col, line=0)
 def key(c):
@@ -420,7 +421,7 @@ def sheet(out):
         shot(d + "/r", rare, w, h); shot(d + "/camp", camp, w, h); [shot(f"{d}/s-{c}", lambda: skull(c, d == "m"), w, h) for c in "RBGYPW"]; [shot(f"{d}/a-{e}", lambda: able(e), w, h) for e in [*[k for k in folk.CAST if k[0] in "ABC" and k != "B4"], "KJ", "KS", "KH", "K0"]]
     [shot(f"m/b-{o}", lambda: back(o), 120, 180) for o in ["R", "B", "G", "Y", "P", "x", "v", "k", *[k for k in folk.CAST if k[0] in "ABCD"]]]
     [(shot(f"f/{f}", lambda: field(f), 360, 500), shot(f"m/f-{f}", lambda: field(f, False), 156, 180)) for f in ("CAMP", "MOUNTAIN", "CAVE", "FOREST", "LAKE", "GRASSLAND", "RIVERSIDE", "VALLEY", "DESERT", "SWAMP", "CASTLE", "LOST", "FOG", "FESTIVAL", "LABYRINTH")]
-    [shot(f"t/{n}", f, 144, 144) for n, f in (("gem", gem), ("star", startok), ("heart", hearttok), *[("key-" + c, (lambda c: lambda: key(c))(c)) for c in "RBGYx"], *[("disc-" + c, (lambda c: lambda: disc(c))(c)) for c in "RBGYk"])]
+    [shot(f"t/{n}", f, 144, 144) for n, f in (("gem", gem), ("star", startok), ("star-on", staron), ("heart", hearttok), *[("key-" + c, (lambda c: lambda: key(c))(c)) for c in "RBGYx"], *[("disc-" + c, (lambda c: lambda: disc(c))(c)) for c in "RBGYk"])]
     [shot(f"t/r-{r}", lambda: recipe(r), 168, 72, 1.6) for r in ("any2", "any3", "same3", "diff3", "one", "pair", "trio", "r159", "four", "town2")]
     for k, f in folk.CAST.items(): shot(f"e/{k}", f, 480, 576, 2.12); shot(f"e/{k}-s", f, 132, 158, 2.12, 4); shot(f"e/{k}-z", f, 132, 158, 2.12, 4, flat=("#14100f", LAV), line=.014); k[0] in "ABCDE" and shot(f"t/i-{k}", lambda: putico(k, 1.2, 0, 0, CREAM), 96, 96)
     shot("title", title, 960, 960, 2.6); shot("snake", lambda: snake(0, 0, .85, .085), 480, 480, 2.1); shot("edge", edge, 640, 78, 2.0, 2)

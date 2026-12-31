@@ -18,7 +18,7 @@ const NONE: Pick = { cards: [], to: null, flip: false, face: false, recipe: null
 /** 目标和爱心：几颗星、几把钥匙 */
 function Goal({ v }: { v: EdSnapshot["view"] & object }) {
   const st = v.cfg.stage, star = st === "A", n = star ? v.cfg.goal ?? 4 : 4; if (st === "P") return <span className="ed-goal" data-at="goal"><b>{v.awake.length} / 9</b></span>;
-  return <span className="ed-goal" data-at="goal" role="img" aria-label={star ? `星星 ${v.stars.length} 颗，要 ${n} 颗` : `钥匙 ${v.keys.length} 把，要 4 把`}>{Array.from({ length: n }, (_, i) => star ? <Img key={i} s="t/star" className={i < v.stars.length ? "" : "ed-off"}/> : <Img key={i} s={v.keys[i] ? "t/key-" + v.keys[i].c : "t/key-x"} className={v.keys[i] ? "" : "ed-off"}/>)}</span>;
+  return <span className="ed-goal" data-many={n > 4 || undefined} data-at="goal" role="img" aria-label={star ? `星星 ${v.stars.length} 颗，要 ${n} 颗` : `钥匙 ${v.keys.length} 把，要 4 把`}>{Array.from({ length: n }, (_, i) => star ? <Img key={i} s={i < v.stars.length ? "t/star-on" : "t/star"} className={i < v.stars.length ? "" : "ed-off"}/> : <Img key={i} s={v.keys[i] ? "t/key-" + v.keys[i].c : "t/key-x"} className={v.keys[i] ? "" : "ed-off"}/>)}{n > 4 && <b>{v.stars.length} / {n}</b>}</span>;
 }
 const Hearts = ({ n, hit }: { n: number; hit: boolean }) => <span className="ed-hearts" data-hit={hit || undefined} role="img" aria-label={`爱心 ${n} 颗`}>{[0, 1, 2].map(i => <Img key={i} s="t/heart" className={i < n ? "" : "ed-off"}/>)}</span>;
 
