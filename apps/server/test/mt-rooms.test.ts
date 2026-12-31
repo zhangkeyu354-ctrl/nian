@@ -9,7 +9,7 @@ import { CARDS } from "../../../packages/muffin-time/src/cards.ts";
 import { size, viewFor, waitingFor } from "../../../packages/muffin-time/src/engine.ts";
 import { safe, think } from "../../../packages/muffin-time/src/bot.ts";
 import type { MtSnapshot, Settings } from "../../../packages/muffin-time/src/protocol.ts";
-import { attachMt, MT_LIMIT, MT_OFFLINE_MS, MtRooms } from "../src/mt-rooms.ts";
+import { attachMt, MT_BEAT_MS, MT_LIMIT, MT_OFFLINE_MS, MtRooms } from "../src/mt-rooms.ts";
 import { muffinParty } from "../src/party-adapters/mt.ts";
 
 const cleanup: (() => void | Promise<void>)[] = [];
@@ -41,5 +41,25 @@ describe("吸爆松饼房间", () => {
   it.each([[1, 1], [1, 4], [2, 6], [3, 0]])("%i 个真人加 %i 个电脑，从头打到底", { timeout: 40_000 }, (h, b) => { const f = offline(["甲", "乙", "丙"].slice(0, h), b); f.play(); const r = muffinParty(f.store).result!(f.room.code)!; expect(r.finished).toBe(true); expect(r.ranking[0]).toBe(f.state().win); expect([...r.ranking].sort((x, y) => x - y)).toEqual(f.state().hands.map((_, i) => i)); expect(f.room.phase).toBe("over"); });
   it("没人动：到点替他走，不会卡住", () => { const f = offline(["甲", "乙"], 2), r = f.state().round; f.wait(MT_LIMIT.turn * 1000 * 8, 1000); expect(f.state().round).toBeGreaterThan(r + 3); });
   it("掉线满 45 秒才代打，回来就停；桌上没有真人就停表", () => { const f = offline(["甲", "乙", "丙"]); f.room.connections.delete(f.ids[1]); f.wait(6000); expect(f.room.snapshot().players[1].auto).toBeUndefined(); f.wait(MT_OFFLINE_MS); expect(f.room.snapshot().players[1].auto).toBe(true); f.room.connections.set(f.ids[1], 1); expect(f.room.snapshot().players[1].auto).toBeUndefined(); f.room.connections.clear(); f.wait(400); const v = f.room.file.version; f.wait(900_000, 5000); expect(f.room.file.version).toBe(v); f.room.connections.set(f.ids[0], 1); f.wait(2000); expect(f.room.file.version).toBe(v); });
+  it("全桌离线时暂停无反击的出牌演出，回来后仍能看完再结算", () => {
+    const f = offline(["甲", "乙", "丙"]), s = f.state();
+    s.turn = 0;
+    const c = CARDS.findIndex(x => x.id === "BASE-008");
+    s.deck.push(...s.hands.flat()); s.hands = s.hands.map(() => []);
+    s.deck.splice(s.deck.indexOf(c), 1); s.hands[0].push(c);
+    for (let i = 0; i < 3; i++) {
+      const k = s.deck.findIndex(x => CARDS[x].kind === "trap");
+      s.hands[1].push(...s.deck.splice(k, 1));
+    }
+    f.room.command(f.ids[0], { type: "PLAY", c, to: 1 }, true);
+    expect(s.ask).toMatchObject({ k: "window", wait: [] });
+    f.room.tick(); f.room.connections.clear(); f.wait(400);
+    const v = f.room.file.version;
+    f.wait(900_000, 5000); expect(f.room.file.version).toBe(v);
+    f.room.connections.set(f.ids[0], 1); f.wait(400);
+    f.wait(MT_BEAT_MS - 1, 1); expect(f.room.file.version).toBe(v);
+    f.wait(1, 1); expect(f.room.file.version).toBe(v + 1);
+    expect(f.state().hands[1]).toHaveLength(0);
+  });
   it("重启接回原样；派对再来一局沿用选项", () => { const f = offline(["甲", "乙"], 1, { live: false, pace: "fast" }); f.play(); const again = new MtRooms(f.dir, f.now); expect(again.get(f.room.code)!.file.state).toEqual(f.state()); const p = muffinParty(f.store), made = p.start([{ name: "甲" }, { name: "乙" }] as never, { addBots: 1, hostIndex: 0, settings: p.replaySettings!(f.room.code) } as never) as { code: string }; expect(f.store.get(made.code)!.file.settings).toMatchObject({ live: false, pace: "fast" }); });
 });
