@@ -26,9 +26,9 @@ export function useFilm(snap: EdSnapshot, my: number): { v: View; e: Ev | null; 
 const mid = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
 /** 牌换了地方就自己滑过去。第一次露面的从它该来的地方出来，没了的飞去弃牌堆 */
 export function useGlide(root: RefObject<HTMLElement | null>, v: View, e: Ev | null) {
-  const was = useRef(new Map<string, { r: DOMRect; el: HTMLElement }>()), first = useRef(true), size = useRef("");
+  const was = useRef(new Map<string, { r: DOMRect; el: HTMLElement }>()), first = useRef(true), size = useRef(""), gem = useRef(0);
   useLayoutEffect(() => {
-    const box = root.current; if (!box) return; const wh = `${box.clientWidth}x${box.clientHeight}`, turned = size.current !== wh, still = calm() || first.current || turned; first.current = false; size.current = wh;
+    const box = root.current; if (!box) return; const wh = `${box.clientWidth}x${box.clientHeight}${box.querySelector(".ed-ask") ? "a" : ""}`, turned = size.current !== wh, still = calm() || first.current || turned; first.current = false; size.current = wh;
     const spot = (k: string) => box.querySelector(`[data-at="${k}"]`)?.getBoundingClientRect(), now = new Map<string, { r: DOMRect; el: HTMLElement }>(), moves: (() => void)[] = [];
     const from = !e ? undefined : e.t === "draw" ? spot("d" + (e.seat2 ?? e.seat)) : e.t === "play" || e.t === "river" || e.t === "craft" || e.t === "swap" || e.t === "give" ? spot("d" + e.seat) : e.t.startsWith("gk") ? spot("gk") : e.t === "take" || e.t === "medusa" ? spot("v") : e.t === "prize" ? spot("goal") : e.t === "kraken" ? spot("v") : undefined;
     for (const el of box.querySelectorAll<HTMLElement>("[data-c]")) {
@@ -46,6 +46,11 @@ export function useGlide(root: RefObject<HTMLElement | null>, v: View, e: Ev | n
         const g = o.el.cloneNode(true) as HTMLElement; g.removeAttribute("data-c"); g.removeAttribute("data-at"); g.removeAttribute("data-testid"); g.className = "ed-ghost"; Object.assign(g.style, { left: o.r.left - base.left + "px", top: o.r.top - base.top + "px", width: o.r.width + "px", height: o.r.height + "px" }); layer.append(g);
         const a = mid(o.r), b = mid(to); g.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${(b.x - a.x) * .4}px, ${(b.y - a.y) * .4 - 20}px) scale(.9) rotate(${i % 2 ? 6 : -6}deg)`, opacity: 1, offset: .5 }, { transform: `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(.45)`, opacity: .2 }], { duration: 460, delay: i++ * 45, easing: "cubic-bezier(.4, 0, .5, 1)", fill: "both" }).finished.finally(() => g.remove());
       }
+    }
+    if (!still && e?.t === "jewel" && gem.current !== e.n) {
+      // 宝石从桌子中间飞到那一族身上
+      gem.current = e.n; const to = spot("e:" + e.e), layer = box.querySelector<HTMLElement>(".ed-fx"), base = layer?.getBoundingClientRect(); if (to && layer && base) { const g = document.createElement("img"); g.src = "/assets/ed/t/gem.webp"; g.className = "ed-ghost"; Object.assign(g.style, { width: "110px", height: "110px", left: base.width / 2 - 55 + "px", top: base.height * .46 - 55 + "px" }); layer.append(g); const b = mid(to), dx = b.x - base.left - base.width / 2, dy = b.y - base.top - base.height * .46;
+        g.animate([{ transform: "scale(.2) rotate(-40deg)", opacity: 0 }, { transform: "scale(1.15)", opacity: 1, offset: .3 }, { transform: "scale(1)", opacity: 1, offset: .5, easing: "cubic-bezier(.5, 0, .7, .4)" }, { transform: `translate(${dx}px, ${dy}px) scale(.22)`, opacity: 1 }], { duration: 820, fill: "both" }).finished.finally(() => g.remove()); }
     }
     was.current = now;
   });

@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { finisher, INFO, limitOf, puzzle, RECIPES, recipeName, SEATS, shared, slots, TASKS, type AnyRecipe, type Awake, type Card as C, type Eid, type Ev } from "../../../../packages/eternal-decks/src/engine.ts";
+import { COLNAME, finisher, INFO, limitOf, puzzle, RECIPES, recipeName, SEATS, shared, slots, TASKS, type AnyRecipe, type Awake, type Card as C, type Eid, type Ev } from "../../../../packages/eternal-decks/src/engine.ts";
 import type { View } from "../../../../packages/eternal-decks/src/view.ts";
 import { Card, Field, Img, Laid, nameOf, RSHORT, Sign } from "./art.tsx";
 /** 桌上能点的东西都走 tap(位置码) */
@@ -16,10 +16,10 @@ export function AwakeZone({ d }: { d: Desk }) {
   return <section className="ed-awake" data-at="awake" aria-label="醒来的族">{v.cfg.stage === "B" && <div className="ed-group" data-town style={{ "--n": 1 } as CSSProperties}>{v.town ? <Folk a={v.town} d={d}/> : <span className="ed-hole"/>}<span className="ed-prize">镇上</span></div>}{group(0, 3, "j1", "三个都戴宝石")}{group(3, 3, "j2", "三个都戴宝石")}{group(6, 3, "nine", "九族全醒")}{own.length > 0 && <div className="ed-group" data-own style={{ "--n": own.length } as CSSProperties}>{own.map(a => <Folk key={a.e} a={a} d={d} own/>)}<span className="ed-prize">个人</span></div>}</section>;
 }
 const Sleep = ({ e, d, next }: { e: Eid; d: Desk; next: boolean }) => <button type="button" className="ed-sleep" data-next={next || undefined} aria-label={`${nameOf(e)}还在睡`} onClick={() => d.tap("e:" + e)}><Img s={`e/${e}-z`}/></button>;
-const REWARD: [string, string, string][] = [["m/camp", "营地牌", "放满以后得到一张营地牌"], ["t/heart", "爱心回满", "放满以后爱心回满"], ["t/star", "星星", "放满以后得到一颗星星"]];
+const REWARD: [string, string, string][] = [["m/camp", "营地", "放满以后得到一张营地牌"], ["t/heart", "爱心", "放满以后爱心回满"], ["t/star", "星星", "放满以后得到一颗星星"]];
 export function Rows({ d, puz }: { d: Desk; puz: Set<string> }) {
   const v = d.v; return <div className="ed-field-area">{v.rows.map((r, i) => {
-    const n = slots(v, i), id = "f" + i, ok = d.ok(id), rw = v.cfg.stage === "P" ? null : v.cfg.stage === "F" && i === 2 ? v.dragon ? null : ["e/dragon-s", "叫醒龙", "放满以后龙会醒来"] : REWARD[i], full = r.closed;
+    const n = slots(v, i), id = "f" + i, ok = d.ok(id), rw = v.cfg.stage === "P" ? null : v.cfg.stage === "F" && i === 2 ? v.dragon ? null : ["e/dragon-s", "龙", "放满以后龙会醒来"] : REWARD[i], full = r.closed;
     return <div className="ed-row" key={i} data-closed={full || undefined} data-dim={d.aim && !ok || undefined} data-ok={d.aim && ok || undefined} data-row={i}>
       <button type="button" className="ed-land" data-testid={"ed-row-" + i} data-new={d.e?.t === "field" && d.e.row === i || undefined} onClick={() => d.tap(id)}><Field f={r.fields[0]} key={r.fields[0]}/></button>
       {Array.from({ length: 8 }, (_, k) => {
@@ -29,7 +29,7 @@ export function Rows({ d, puz }: { d: Desk; puz: Set<string> }) {
         if (asleep) return <Sleep key={k} e={asleep} d={d} next={k === n}/>;
         if (k === 7 && rw) return <span key={k} className="ed-reward" data-got={full || undefined} role="img" aria-label={rw[2]}><Img s={rw[0]}/><small>{full ? "拿到了" : rw[1]}</small></span>;
         return <span key={k} className="ed-gap" aria-hidden="true"/>;
-      })}{full && <em className="ed-done">{v.cfg.stage === "P" ? "三个族都醒了" : "走完四圈"}</em>}</div>;
+      })}{full && v.cfg.stage === "P" && <em className="ed-done">三个族都醒了</em>}</div>;
   })}</div>;
 }
 const lr = (c: C, flip?: boolean) => { const p = c.c === "RG" ? ["R", "G"] : c.c === "BY" ? ["B", "Y"] : [c.c!, c.c!]; return (flip ? [p[1], p[0]] : p) as ["R", "G"]; };
@@ -48,11 +48,11 @@ export function Gems({ d }: { d: Desk }) {
 const Pattern = ({ p, off }: { p: string[]; off?: boolean }) => <span className="ed-pattern" data-off={off || undefined} style={{ "--w": p[0].length } as CSSProperties} role="img" aria-label="谜题图案">{p.flatMap((l, y) => [...l].map((c, x) => <i key={y + "-" + x} data-c={c === "." ? undefined : c}/>))}</span>;
 /** 每一关自己的目标 */
 export function StagePanel({ v, e }: { v: View; e: Ev | null }) {
-  const st = v.cfg.stage, every = v.seats.length === 3 ? 3 : 4, wait = every - v.acts % every, gk = v.gk && <span className="ed-gk" data-at="gk"><Img s="m/b-k"/><span><b>守门人 {wait === 1 ? "这回合后" : `${wait} 回合后`}行动</b><small>牌还剩 {v.gk.length} 张{v.gk.length <= 3 && "，翻完就输"}</small></span></span>;
+  const st = v.cfg.stage, every = v.seats.length === 3 ? 3 : 4, wait = every - v.acts % every, gk = v.gk && <span className="ed-gk" data-at="gk"><Img s="m/b-k"/><span><b>{wait === 1 ? "这回合后" : `${wait} 回合后`}它行动</b><small>{v.gk.length <= 3 ? `再翻 ${v.gk.length} 张就输` : `牌剩 ${v.gk.length} 张`}</small></span></span>;
   if (st === "A") { const l = v.left.includes("abil") || v.stars.some(s => s.src === "abil"); return l ? <div className="ed-panel" data-k="A"><span className="ed-gk"><Img s="t/star"/><span><b>自然族的能力牌用了 {Math.min(3, v.abil)} / 3 张</b><small>用满三张得一颗星星</small></span></span></div> : null; }
   if (st === "B") return gk ? <div className="ed-panel">{gk}</div> : null;
-  if (st === "C") { const plus = v.cfg.level === "plus", lv = Math.min(3, v.level), a = puzzle(v, 0, lv), b = puzzle(v, 1, lv); return <div className="ed-panel" data-k="C"><span className="ed-steps">{SEATS.map((c, i) => <i key={c} data-c={c} data-got={i < v.level || undefined} data-on={i === v.level || undefined}>{i + 1}</i>)}</span><span className="ed-puz"><Pattern p={a}/><em>{plus ? "和" : "或"}</em><Pattern p={b}/></span><small>{v.level > 3 ? "四层都解开了" : plus ? "两个都要拼出来，左边那张在左" : "在三行里拼出一个就行"}</small></div>; }
-  if (st === "D") { const lim = limitOf(v), plus = v.cfg.level === "plus"; return <div className="ed-panel" data-k="D"><span className="ed-boss" data-hit={e?.t === "hurt" || undefined} data-at="boss"><Img s="e/keeper-s"/>{e?.t === "hurt" && <em key={e.n}>−{e.v}</em>}</span><span className="ed-hp"><b>体力 {v.hp}</b><span><i style={{ width: v.hp * 5 + "%" }}/><u style={{ left: lim * 5 + "%" }}/></span><small>打到 {lim} 拿钥匙{plus && `，${finisher(v).length === v.seats.length ? "谁打都行" : "要对应颜色的人来打"}`}</small></span>{gk}</div>; }
+  if (st === "C") { const plus = v.cfg.level === "plus", lv = Math.min(3, v.level), a = puzzle(v, 0, lv), b = puzzle(v, 1, lv); return <div className="ed-panel" data-k="C"><span className="ed-steps">{SEATS.map((c, i) => <i key={c} data-c={c} data-got={i < v.level || undefined} data-on={i === v.level || undefined}>{i + 1}</i>)}</span><span className="ed-puz"><Pattern p={a}/><em>{plus ? "和" : "或"}</em><Pattern p={b}/></span><small>{v.level > 3 ? "四层都解开了" : plus ? "两个都要拼出来，左边那张在左" : "三行里拼出一个"}</small></div>; }
+  if (st === "D") { const lim = limitOf(v), plus = v.cfg.level === "plus"; return <div className="ed-panel" data-k="D"><span className="ed-boss" data-hit={e?.t === "hurt" || undefined} data-at="boss"><Img s="e/keeper-s"/>{e?.t === "hurt" && <em key={e.n}>−{e.v}</em>}</span><span className="ed-hp"><b>体力 {v.hp}</b><span><i style={{ width: v.hp * 5 + "%" }}/><u style={{ left: lim * 5 + "%" }}/></span><small>打到 {lim} 拿钥匙{plus && `，${finisher(v).length === v.seats.length ? "谁打都行" : `要${COLNAME[SEATS[v.keys.length]] ?? "黄"}色来打`}`}</small></span>{gk}</div>; }
   if (st === "E") return <div className="ed-panel" data-k="E">{SEATS.map(c => <span key={c} className="ed-half" data-c={c}><Img s={(v.keyc[c] ?? 0) >= 2 ? "t/key-" + c : "t/key-x"}/><b>{v.keyc[c] ?? 0} / 2</b></span>)}<small>每种颜色两个任务换一把钥匙</small></div>;
   if (st === "F") { const j = ["any3", "trio", "r159"].filter(r => v.used.includes(r as AnyRecipe)).length, b = SEATS.filter(c => v.discsOn[c]).length; return <div className="ed-panel" data-k="F">{([["三种宝石", j, 3], ["个人复苏", b, 4], ["五张5/7", v.used.includes("key") ? 1 : 0, 1], ["星星", Math.min(4, v.stars.length), 4]] as const).map(([t, a, n]) => <span key={t} className="ed-cond" data-got={a >= n || undefined}><b>{a} / {n}</b><small>{t}</small></span>)}</div>; }
   return null;
