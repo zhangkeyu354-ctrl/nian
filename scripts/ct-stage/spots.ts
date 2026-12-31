@@ -1,4 +1,4 @@
-// 摆好局面再点，专查出过错的两步：npx tsx scripts/ct-stage/spots.ts 截图目录。默认是骑士赶强盗；CT_CASE=TB4（或 TB2、EP1 这类剧本号）是掷 7 自己弃牌，一口气连点，看会不会多选。先 build
+// 摆好局面再点，专查出过错的两步：npx tsx scripts/ct-stage/spots.ts 截图目录。默认是骑士赶强盗；CT_CASE=TB4（或 TB2、EP1 这类剧本号）是掷 7 自己弃牌，一口气连点，看会不会多选；CT_CASE=TB4 CT_BUY=1 是真人买发展牌。先 build
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,6 +19,10 @@ const CASE = process.env.CT_CASE; if (!CASE) await p.getByTestId("ct-ck").click(
 if (CASE) {
   const f = files(data).find(f => f.endsWith(".json") && readFileSync(f, "utf8").includes('"robber"'))!, room = JSON.parse(readFileSync(f, "utf8")), r = (n: number) => Math.floor(Math.random() * n), me = room.players.findIndex((x: { bot?: boolean }) => !x.bot), s: State = setup(3, { random: true, goal: 12, map: CASE as "TB4" }, r);
   while (s.phase === "setup") { const q = waiting(s)[0]; apply(s, q, think(s, q, r)!, r); }
+  if (process.env.CT_BUY) {
+    Object.assign(s, { phase: "main", back: "main", turn: me, seq: (room.state.seq ?? 0) + s.seq, discard: [] }); s.players[me].res = [1, 1, 3, 3, 3]; room.settings.map = CASE; room.state = s; writeFileSync(f, JSON.stringify(room)); server = await up(); await p.reload(); await p.getByTestId("ct-end").waitFor({ timeout: 25_000 }); await p.waitForTimeout(800); await p.screenshot({ path: join(out, "买牌-1.png") });
+    await p.getByTestId("ct-dev").click({ timeout: 4000 }).catch(() => {}); await p.getByTestId("ct-buy").click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(3500); await p.screenshot({ path: join(out, "买牌-2.png") }); const left = JSON.parse(readFileSync(f, "utf8")).state.players[me].res as number[]; console.log("买牌后剩", left.join(), left[4] === 2 ? "买到了" : "没买到", errors.length ? errors : ""); await browser.close(); server.kill("SIGKILL"); rmSync(data, { recursive: true, force: true }); process.exit(left[4] === 2 && !errors.length ? 0 : 1);
+  }
   Object.assign(s, { phase: "discard", back: "main", discard: [me], seq: (room.state.seq ?? 0) + s.seq }); s.players[me].res = [5, 1, 1, 1, 1]; room.settings.map = CASE; room.state = s; writeFileSync(f, JSON.stringify(room));
   server = await up(); await p.reload(); const toss = p.getByTestId("ct-discard"); await toss.waitFor({ timeout: 25_000 }); await p.evaluate(() => { const one = (i: number, n: number) => { const e = document.querySelector<HTMLButtonElement>(`[data-testid=ct-res${i}]`)!; for (let k = 0; k < n; k++) e.click(); }; one(1, 6); one(0, 2); }); await p.waitForTimeout(400); await p.screenshot({ path: join(out, CASE + "-选牌.png") }); const said = await toss.innerText(); for (let i = 0; i < 6 && await toss.isDisabled(); i++) { await p.getByTestId("ct-res0").dispatchEvent("click"); await p.waitForTimeout(250); } await toss.click(); await toss.waitFor({ state: "detached", timeout: 5000 }).catch(() => {}); const stuck = await toss.count(); await p.screenshot({ path: join(out, CASE + "-弃完.png") });
   console.log(CASE, "连点后按钮写着", said, stuck ? "弃不掉" : "弃掉了", errors.length ? errors : ""); await browser.close(); server.kill("SIGKILL"); rmSync(data, { recursive: true, force: true }); process.exit(stuck || errors.length ? 1 : 0);
