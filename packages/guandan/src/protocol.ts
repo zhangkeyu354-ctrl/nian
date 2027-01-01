@@ -1,14 +1,19 @@
 import { power } from "./cards.ts";
 import type { Move, News, Opts, View } from "./engine.ts";
 export const GD_EVENTS = { create: "gd:create", join: "gd:join", claim: "gd:claim", act: "gd:act", update: "gd:update" } as const;
-export type Pace = "slow" | "normal" | "fast";
+/** 一手牌最多想多少秒 */
+export const SECS = [20, 30, 60, 90] as const;
 export const MAX = 6;
 /** 点一下就能说的话。规则不许和搭档通牌，所以只有气氛话 */
 export const PHRASES = ["快点吧，茶都凉了", "这一手漂亮！", "搭档，稳住", "哎哟，砸到我了", "炸弹还有没有？", "手气真背", "让你们先走一步", "再来一局？"] as const;
-export type Settings = Opts & { pace: Pace };
-export type GdAction = Move | { type: "START" | "LOBBY" | "ADD_BOT" | "MIX" } | { type: "SETTINGS"; settings: Partial<Settings> } | { type: "SAY"; n: number } | { type: "AUTO"; on: boolean } | { type: "SWAP"; a: number; b: number } | { type: "KICK_OFFLINE" | "TRANSFER_HOST" | "REMOVE_BOT"; target: string };
+export type Settings = Opts & { secs: (typeof SECS)[number] }
+/** 朝别人扔过去的东西。图在 assets/gd，名字就是文件名 */
+export const TOSSES = [{ k: "t-poop", name: "扔粑粑" }, { k: "t-tomato", name: "扔西红柿" }, { k: "t-slipper", name: "扔拖鞋" }, { k: "t-coffee", name: "送杯咖啡" }, { k: "t-flower", name: "送束花" }, { k: "t-like", name: "点个赞" }] as const;
+/** 自己头上冒出来的表情 */
+export const FACES = [{ k: "e-laugh", name: "笑死" }, { k: "e-smug", name: "得意" }, { k: "e-cool", name: "稳了" }, { k: "e-shock", name: "啊？" }, { k: "e-cry", name: "哭" }, { k: "e-angry", name: "气死" }, { k: "e-sleep", name: "等睡着了" }, { k: "e-beg", name: "求放过" }] as const;
+export type GdAction = Move | { type: "START" | "LOBBY" | "ADD_BOT" | "MIX" } | { type: "SETTINGS"; settings: Partial<Settings> } | { type: "SAY"; n: number } | { type: "FACE"; n: number } | { type: "TOSS"; n: number; to: number } | { type: "AUTO"; on: boolean } | { type: "SWAP"; a: number; b: number } | { type: "KICK_OFFLINE" | "TRANSFER_HOST" | "REMOVE_BOT"; target: string };
 export interface GdPlayer { id: string; name: string; online: boolean; host: boolean; bot?: boolean; /** 电脑正在代打：掉线、连着两次没动，或者自己点了托管 */ auto?: "away" | "self" }
-export interface Line { id: number; seat: number; n: number }
+export interface Line { id: number; seat: number; n: number; /** 不写就是说话 */ k?: "face" | "toss"; to?: number }
 export interface GdSnapshot {
   code: string; version: number; mySeat: string | null; match: number; settings: Settings; players: GdPlayer[]; view: View | null; chat: Line[];
   wait: { seconds: number; total: number; offline: number | null } | null;

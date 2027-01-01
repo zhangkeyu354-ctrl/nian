@@ -24,7 +24,7 @@ export function frame(w: number, h: number, n: number, pad = { l: 0, r: 0, b: 0 
   const sy = six ? top + face + th + 34 : top + face * 1.25, seats: Spot[] = six ? [{ x: face / 2 + 15, y: acts - 4 }, { x: w - face / 2 - 8, y: sy }, { x: w * .82, y: top }, { x: cx, y: top }, { x: w * .18, y: top }, { x: face / 2 + 8, y: sy }] : [{ x: face / 2 + 15, y: acts - 4 }, { x: w - face / 2 - 10, y: sy }, { x: cx, y: top }, { x: face / 2 + 10, y: sy }];
   const py = top + face / 2 + 28 + th / 2, low = Math.min(acts - 74 - th * .5, Math.max(sy + face / 2 + 30 + th / 2, six ? 0 : py + th + 14));
   const plays: Place[] = six ? [{ x: cx, y: acts - 18 - th / 2, side: 0, max: w * .6 }, { x: w - 10, y: low, side: -1, max: w * .42 }, { x: w - 8, y: py, side: -1, max: w * .31 }, { x: cx, y: py, side: 0, max: w * .31 }, { x: 8, y: py, side: 1, max: w * .31 }, { x: 10, y: low, side: 1, max: w * .42 }]
-    : [{ x: cx, y: acts - 18 - th / 2, side: 0, max: w * .56 }, { x: w - 12, y: low, side: -1, max: w * .45 }, { x: cx, y: py, side: 0, max: w * .5 }, { x: 12, y: low, side: 1, max: w * .45 }];
+    : [{ x: cx, y: acts - 18 - th / 2, side: 0, max: w * .56 }, { x: w - 12, y: low, side: -1, max: w * .45 }, { x: cx, y: py, side: 0, max: Math.min(w * .5, w - 2 * (face + 58)) }, { x: 12, y: low, side: 1, max: w * .45 }];
   return { wide, w, h, big: w > 620, cw, ch, tw, face, hand: { x: 8, y: base, w: w - 16, h: handH, rows: 2 }, seats, plays, mid: { x: cx, y: (py + zone) / 2 }, bar, me: seats[0], acts, pile: { x: cx, y: -th } };
 }
 export interface At { id: number; x: number; y: number; s: number; r: number; z: number; ix: number; /** 露出来多宽，点得到的范围 */ see?: number; /** 同一列里压在上面露边的那些牌，和每张露多高 */ over?: number[]; step?: number }
@@ -35,7 +35,7 @@ export function fan(cols: number[][], f: Frame): At[] {
   const full = cw * .36, deep = rows.map(r => Math.max(0, ...r.map(c => c.length - 1)) * full), want = deep.reduce((a, b) => a + b, 0) || 1, two = rows.length === 2, air = f.big ? 22 : 12, spare = hand.h - air - ch * rows.length + (two ? ch * .36 : 0), climb = two ? deep.map(d => Math.min(d, d / want * Math.max(0, spare))) : [Math.min(deep[0] ?? 0, rh - ch - air)], left = two ? Math.min(ch * .36 + 10, Math.max(0, spare - climb[0] - climb[1])) : 0;
   rows.forEach((row, ri) => {
     if (!row.length) return; const pitch = row.length < 2 ? 0 : Math.min(cw * (f.big ? .92 : 1.02), (hand.w - cw) / (row.length - 1)), width = cw + pitch * (row.length - 1), x0 = hand.x + (hand.w - width) / 2 + cw / 2, foot = hand.y + hand.h - ch / 2 - (two && !ri ? ch * .64 + climb[1] + left : 0);
-    row.forEach((col, ci) => { const step = col.length < 2 ? 0 : Math.min(full, climb[ri] / (col.length - 1)); col.forEach((id, i) => out.push({ id, x: x0 + ci * pitch, y: foot - (col.length - 1 - i) * step, s: 1, r: 0, z: 100 + ri * 200 + ci * 10 + i, ix: Math.min(cw * .34, Math.max(11, (step || cw) * .98)), see: ci < row.length - 1 ? pitch : cw, over: col.slice(0, i), step })); });
+    row.forEach((col, ci) => { const step = col.length < 2 ? 0 : Math.min(full, climb[ri] / (col.length - 1)); col.forEach((id, i) => out.push({ id, x: x0 + ci * pitch, y: foot - (col.length - 1 - i) * step, s: 1, r: 0, z: 100 + ri * 200 + ci * 10 + i, ix: Math.min(cw * .34, Math.max(11, (step || cw) * .8)), see: ci < row.length - 1 ? pitch : cw, over: col.slice(0, i), step })); });
   });
   return out;
 }

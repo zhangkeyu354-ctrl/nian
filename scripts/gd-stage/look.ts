@@ -27,6 +27,12 @@ const boom = (t: string, wait: number[]): Scene => ({ make: s => { up(s, 7); giv
 const SCENES: Record<string, Scene> = {
   deal: { shots: [700, 1300, 2300] },
   turn: { make: s => { up(s, 7); give(s, HAND); play(s, 1, "3S 3H 3C 4S 4D"); play(s, 2, "5H 5C 5D 小 小'"); apply(s, 3, { type: "PASS" }, rng(1)); }, act: async (_, p) => { await p.waitForTimeout(400); await p.getByTestId("gd-hint").click(); }, shots: [500] },
+  // 互动：打开扔东西的小盘、扔出去、表情
+  aim: { make: s => { up(s, 7); give(s, HAND); s.turn = 0; s.last = null; }, act: async (_, p) => { await p.waitForTimeout(300); await p.getByTestId("gd-poke").nth(Number(process.env.GD_AT ?? 0)).click(); }, shots: [400] },
+  toss: { make: s => { up(s, 7); give(s, HAND); s.turn = 0; s.last = null; }, act: async (_, p) => { await p.waitForTimeout(300); await p.getByTestId("gd-poke").nth(0).click(); await p.locator(".gd-aim button").nth(Number(process.env.GD_AT ?? 0)).click(); }, shots: [260, 620, 1100, 2200] },
+  face: { make: s => { up(s, 7); give(s, HAND); s.turn = 0; s.last = null; }, act: async (_, p) => { await p.waitForTimeout(300); await p.getByLabel("说句话").click(); await p.waitForTimeout(300); }, shots: [300] },
+  // 按住选好的牌往上拖
+  drag: { make: s => { up(s, 7); give(s, HAND); s.turn = 0; s.last = null; }, act: async (_, p) => { await p.waitForTimeout(400); await p.getByTestId("gd-hint").click(); await p.waitForTimeout(300); const b = (await p.locator(".gd-c[data-on]").last().boundingBox())!; await p.mouse.move(b.x + 14, b.y + 10); await p.mouse.down(); await p.mouse.move(b.x + 20, b.y - 20, { steps: 4 }); await p.mouse.move(b.x + 30, b.y - 90, { steps: 6 }); await p.waitForTimeout(250); }, shots: [60] },
   set: { make: s => { up(s, 7); give(s, HAND); s.turn = 0; s.last = null; }, act: async (_, p) => { await p.getByTestId("gd-sort").click(); await p.getByTestId("gd-score").click(); }, shots: [500] },
   max: { make: s => { up(s, 7); give(s, "大 小 7H AS KS QH' JS' 10S' 9S' 8S' 6S 6H 6C 6D 6S' 6H' 6C' 6D' 5S 4S 3S 2S 2H 2C AH KH QH", 9); play(s, 1, "8S 9S 10S JS QS"); play(s, 2, "3S 3H 3C 3D 3S' 3H' 3C' 3D'"); apply(s, 3, { type: "PASS" }, rng(1)); s.level = 7; }, shots: [2600] },
   few: { make: s => { up(s, 7); give(s, "大 KS KH 5S 5D 5C", 6); s.hands[2] = []; s.out = [2]; play(s, 1, "3S 3H 3C 4S 4D"); apply(s, 3, { type: "PASS" }, rng(1)); }, shots: [900] },

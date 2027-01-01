@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { beats, plays, power, rank, sorted, weigh, wild, type Play } from "../../../../packages/guandan/src/cards.ts";
 import { giveable, spot, teamOf, ways, type News } from "../../../../packages/guandan/src/engine.ts";
 import { neat, worth } from "../../../../packages/guandan/src/sort.ts";
-import { PHRASES, spanOf, type GdAction, type GdSnapshot } from "../../../../packages/guandan/src/protocol.ts";
-import { haptic } from "../feel/index.ts";
+import { FACES, PHRASES, spanOf, TOSSES, type GdAction, type GdSnapshot } from "../../../../packages/guandan/src/protocol.ts";
+import { haptic, rejectFeedback } from "../feel/index.ts";
 import { Back, Face, nameOf, src } from "./Card.tsx";
 import { Stage } from "./fx.ts";
 import { fan, frame, spread, type At } from "./layout.ts";
@@ -16,15 +16,16 @@ type Pad = { l: number; r: number; b: number };
 export interface TableProps { snap: GdSnapshot; me: number; go: (a: GdAction) => Promise<boolean>; busy: boolean; host: boolean; party: boolean; menu: () => void; back: () => void; w: number; h: number; pad: Pad; tilt: (() => void) | null; tilted: boolean }
 type Laid = At & { zone: "hand" | "table"; face?: number; from?: { x: number; y: number; s?: number }; wait?: number };
 const put = (c: { x: number; y: number; s?: number; r?: number }, w: number, h: number, lift = 0) => `translate3d(${(c.x - w / 2).toFixed(1)}px, ${(c.y - h / 2 - lift).toFixed(1)}px, 0) rotate(${c.r ?? 0}deg) scale(${(c.s ?? 1).toFixed(4)})`;
+const quiet = () => { try { return localStorage.getItem("gd-quiet") === "1"; } catch { return false; } };
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const OWN: Record<string, number> = { "电脑·丸子": 1, "电脑·老周": 2, "电脑·卷毛嫂": 3, "电脑·小赵": 4, "电脑·掌柜的": 6, "电脑·大厨": 7, "电脑·陈老师": 8 };
+const OWN: Record<string, number> = { "电脑·丸子": 8, "电脑·老周": 1, "电脑·卷毛嫂": 2, "电脑·小赵": 4, "电脑·掌柜的": 6, "电脑·大厨": 7, "电脑·陈老师": 3 };
 /** 头像：电脑各有各的脸，真人按座位拿剩下的，同一桌不重样 */
-export const faceOf = (players: { name: string }[], i: number) => { const used = new Set(players.map(p => OWN[p.name])), free = [1, 5, 4, 2, 3, 6, 7, 8].filter(k => !used.has(k)); return src("b" + (OWN[players[i]?.name ?? ""] ?? free[players.slice(0, i).filter(p => !OWN[p.name]).length % free.length])); };
+export const faceOf = (players: { name: string }[], i: number) => { const used = new Set(players.map(p => OWN[p.name])), free = [5, 4, 2, 8, 3, 7, 1, 6].filter(k => !used.has(k)); return src("b" + (OWN[players[i]?.name ?? ""] ?? free[players.slice(0, i).filter(p => !OWN[p.name]).length % free.length])); };
 
 export function Table({ snap, me, go, busy, host, party, menu, back, w, h, pad, tilt, tilted }: TableProps) {
   const v = snap.view!, n = v.n, lv = v.level, f = useMemo(() => frame(w, h, n, pad), [w, h, n, pad.l, pad.r, pad.b]), root = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), canvas = useRef<HTMLCanvasElement>(null), sheet = useRef<HTMLDivElement>(null);
   const base = me >= 0 ? spot(v, me) : 0, off = (p: number) => (spot(v, p) - base + n) % n, name = (p: number) => p === me ? "你" : short(snap.players[p]?.name ?? ""), mine = me >= 0 ? teamOf(v, me) : 0;
-  const [sel, setSel] = useState<number[]>([]), [mode, setMode] = useState<"rank" | "set">("rank"), [locks, setLocks] = useState<number[][]>([]), [ask, setAsk] = useState<Play[] | null>(null), [pend, setPend] = useState<{ step: number; play: Play } | null>(null), [hint, setHint] = useState(-1), [talk, setTalk] = useState(false), [memoOn, setMemo] = useState(false), [show, setShow] = useState<{ text: string; tone: string; key: number } | null>(null), [bub, setBub] = useState<Record<number, { text: string; key: number; tone?: string }>>({}), [flights, setFlights] = useState<{ key: number; card: number | null; from: number; to: number }[]>([]), [late, setLate] = useState(false), [dealt, setDealt] = useState(0);
+  const [sel, setSel] = useState<number[]>([]), [mode, setMode] = useState<"rank" | "set">("rank"), [locks, setLocks] = useState<number[][]>([]), [ask, setAsk] = useState<Play[] | null>(null), [pend, setPend] = useState<{ step: number; play: Play } | null>(null), [hint, setHint] = useState(-1), [talk, setTalk] = useState(false), [memoOn, setMemo] = useState(false), [show, setShow] = useState<{ text: string; tone: string; key: number } | null>(null), [bub, setBub] = useState<Record<number, { text: string; key: number; tone?: string; img?: string }>>({}), [flights, setFlights] = useState<{ key: number; card: number | null; from: number; to: number }[]>([]), [late, setLate] = useState(false), [aim, setAim] = useState<number | null>(null), [thrown, setThrown] = useState(0), [lift, setLift] = useState<"" | "low" | "ready">(""), [dealt, setDealt] = useState(0);
   const seen = useRef<number | null>(null), timers = useRef(new Set<number>()), later = (ms: number, fn: () => void) => { const t = window.setTimeout(() => { timers.current.delete(t); fn(); }, ms); timers.current.add(t); };
   const sent = pend && pend.step === v.step ? pend.play : null, hand = useMemo(() => sent ? v.hand_.filter(c => !sent.cards.includes(c)) : v.hand_, [v.hand_.join(), sent]), myTurn = v.phase === "play" && v.turn === me && !sent, giving = v.phase === "gift" && v.gifts.some(g => g.to === me && g.back === null), done = v.phase === "score" || v.phase === "over", can = useMemo(() => myTurn ? plays(hand, lv, v.last?.play ?? null, v.decks) : [], [myTurn, hand, v.step]), allow = useMemo(() => giving ? new Set(giveable(hand, lv)) : null, [giving, hand]);
   const auto = snap.players[me]?.auto, seconds = useSeconds(snap.wait?.seconds, v.step + ":" + v.phase + (snap.wait?.offline ?? "")), hot = seconds <= 5 && seconds > 0;
@@ -47,7 +48,7 @@ export function Table({ snap, me, go, busy, host, party, menu, back, w, h, pad, 
   useEffect(() => { setLocks([]); setSel([]); }, [v.hand, snap.match]);
   useEffect(() => { if (pend && pend.step !== v.step) setPend(null); }, [v.step]);
   useEffect(() => { if (hot && (myTurn || giving)) cue("tick"); }, [seconds]);
-  const bubble = (p: number, text: string, ms = 1500, tone?: string) => { const key = Math.random(); setBub(b => ({ ...b, [p]: { text, key, tone } })); later(ms, () => setBub(b => b[p]?.key === key ? { ...b, [p]: undefined! } : b)); };
+  const bubble = (p: number, text: string, ms = 1500, tone?: string, img?: string) => { const key = Math.random(); setBub(b => ({ ...b, [p]: { text, key, tone, img } })); later(ms, () => setBub(b => b[p]?.key === key ? { ...b, [p]: undefined! } : b)); };
   const shout = (text: string, tone: string, ms: number) => { const key = Math.random(); setShow({ text, tone, key }); later(ms, () => setShow(s => s?.key === key ? null : s)); };
 
   // 桌上发生的事，一件件演
@@ -75,15 +76,26 @@ export function Table({ snap, me, go, busy, host, party, menu, back, w, h, pad, 
     if (fresh.some(q => q.k === "end")) { setLate(true); later(Math.max(900, at - 600), () => setLate(false)); }
   }, [v.seq]);
   const lastTurn = useRef(-1); useEffect(() => { if (myTurn && lastTurn.current !== v.step) { lastTurn.current = v.step; later(180, () => cue("turn")); } }, [myTurn, v.step]);
-  const said = useRef<number | null>(null); useEffect(() => { const last = snap.chat.at(-1)?.id ?? 0; if (said.current !== null) for (const l of snap.chat) if (l.id > said.current) { bubble(l.seat, PHRASES[l.n], 2600, "say"); cue("say"); } said.current = last; }, [snap.chat]);
+  // 扔东西的小盘：扔完等一会儿自己收起来，不挡牌桌
+  useEffect(() => { if (aim === null) return; const t = setTimeout(() => setAim(null), thrown ? 2200 : 6000); return () => clearTimeout(t); }, [aim, thrown]); useEffect(() => { if (aim === null) setThrown(0); }, [aim]);
+  const said = useRef<number | null>(null); useEffect(() => { const last = snap.chat.at(-1)?.id ?? 0; if (said.current !== null) for (const l of snap.chat) if (l.id > said.current) {
+      if (l.k === "toss") { const t = TOSSES[l.n], from = f.seats[off(l.seat)], to = f.seats[off(l.to!)]; if (!t || quiet() && l.seat !== me) continue; cue("fling"); stage.current?.toss(t.k, from, to, f.face, () => { cue(t.k); const el = root.current?.querySelector(`.gd-seat[data-o="${off(l.to!)}"] .gd-ava`); if (l.n < 3) el?.animate([0, -9, 8, -6, 4, 0].map(x => ({ transform: `translateX(${x}px) rotate(${x * .9}deg)` })), 340); else el?.animate([{ transform: "scale(1)" }, { transform: "scale(1.14)" }, { transform: "scale(1)" }], 320); if (l.to === me) haptic("turn"); }); }
+      else if (l.k === "face") { if (FACES[l.n] && (!quiet() || l.seat === me)) { bubble(l.seat, FACES[l.n].name, 2600, "face", FACES[l.n].k); cue("say"); } }
+      else { bubble(l.seat, PHRASES[l.n], 2600, "say"); cue("say"); }
+    } said.current = last; }, [snap.chat]);
 
   // 选牌：点一下选一张，按住划过去选一片
-  const drag = useRef<{ on: boolean; seen: Set<number>; first: number[]; moved: boolean } | null>(null);
+  const drag = useRef<{ on: boolean; seen: Set<number>; first: number[]; moved: boolean; /** 按在已经选好的牌上：往上拖是出牌，横着划是取消，松手是放下这一张 */ hold?: number; x: number; y: number; up?: boolean } | null>(null);
+  const slide = (x: number, y: number) => { root.current?.style.setProperty("--dx", x.toFixed(1) + "px"); root.current?.style.setProperty("--dy", y.toFixed(1) + "px"); }, drop = () => { slide(0, 0); setLift(""); };
   const cardAt = (e: RPointer) => { const t = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-hand]"); return t && root.current?.contains(t) ? Number(t.dataset.hand) : null; };
   const touch = (id: number) => { const d = drag.current; if (!d || d.seen.has(id) || allow && !allow.has(id)) return; d.seen.add(id); if (d.seen.size > 1) d.moved = true; if (allow) { setSel([id]); cue("pick"); return; } setSel(s => d.on ? s.includes(id) ? s : [...s, id] : s.filter(x => x !== id)); cue(d.on ? "pick" : "off"); };
-  const down = (e: RPointer) => { if (e.button) return; const id = cardAt(e); if (id === null) { if ((e.target as HTMLElement).closest("button, [data-keep]")) return; if (sel.length) { setSel([]); cue("off"); } return; } drag.current = { on: !sel.includes(id), seen: new Set(), first: sel, moved: false }; try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* 已经松手 */ } touch(id); };
-  const over = (e: RPointer) => { if (!drag.current) return; const id = cardAt(e); if (id !== null) touch(id); };
-  const up = () => { const d = drag.current; drag.current = null; if (!d?.moved || !d.on || d.first.length || !myTurn) return;
+  const down = (e: RPointer) => { if (e.button || drag.current) return; if (aim !== null && !(e.target as HTMLElement).closest("button, [data-keep]")) setAim(null); const id = cardAt(e); if (id === null) { if ((e.target as HTMLElement).closest("button, [data-keep]")) return; if (sel.length) { setSel([]); cue("off"); } return; } drag.current = { on: !sel.includes(id), seen: new Set(), first: sel, moved: false, x: e.clientX, y: e.clientY, hold: sel.includes(id) ? id : undefined }; try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* 已经松手 */ } if (drag.current.hold === undefined) touch(id); };
+  const touchOff = (id: number) => { setSel(s => s.filter(x => x !== id)); cue("off"); };
+  const over = (e: RPointer) => { const d = drag.current; if (!d) return;
+    if (d.hold !== undefined) { const a = e.clientX - d.x, b = e.clientY - d.y, x = tilted ? b : a, y = tilted ? -a : b; if (!d.up) { if (y < -9 && -y > Math.abs(x)) { d.up = true; cue("off"); } else if (Math.hypot(x, y) > 12) { const id = d.hold; d.hold = undefined; touch(id); } else return; } if (d.up) { slide(x * .9, Math.min(8, y)); const now = y < -f.ch * .55 ? "ready" : "low"; if (now !== lift) { if (now === "ready" && (fits.length || giving)) { haptic("tap"); cue("pick"); } setLift(now); } return; } } const id = cardAt(e); if (id !== null) touch(id); };
+  const up = () => { const d = drag.current; drag.current = null;
+    if (d?.up) { const ok = lift === "ready"; drop(); if (ok) { if (giving) give(); else if (fits.length) press(); else if (myTurn) { cue("bad"); rejectFeedback(shape || "还不能出"); } } return; } if (d?.hold !== undefined) { d.on = false; touchOff(d.hold); return; }
+    if (!d?.moved || !d.on || d.first.length || !myTurn) return;
     // 划了一片：里面要是有能出的牌，就自动挑出来
     const own = [...d.seen]; if (ways(v, own).length) return; const fit = plays(own, lv, v.last?.play ?? null, v.decks).filter(p => p.cards.length > 2 && (p.cards.length >= own.length - 4)).sort((a, b) => b.cards.length - a.cards.length || Number(!!power(a, v.decks)) - Number(!!power(b, v.decks)) || a.key - b.key)[0]; if (fit) setSel(fit.cards); };
 
@@ -99,23 +111,24 @@ export function Table({ snap, me, go, busy, host, party, menu, back, w, h, pad, 
 
   const grouped = locks.findIndex(l => l.length && sel.length === l.filter(c => hand.includes(c)).length && sel.every(c => l.includes(c))), group = () => { cue("sort"); if (grouped >= 0) setLocks(l => l.filter((_, i) => i !== grouped)); else setLocks(l => [...l.map(x => x.filter(c => !sel.includes(c))).filter(x => x.length), sorted(sel, lv)]); setSel([]); };
   const waitText = v.phase === "gift" ? giving ? `挑一张还给${name(v.gifts.find(g => g.to === me && g.back === null)!.from)}，只能还 10 或更小的` : `等${v.gifts.filter(g => g.back === null).map(g => name(g.to)).join("、")}还牌` : done ? "" : snap.wait?.offline != null ? `等${name(snap.wait.offline)}回来` : myTurn ? v.last ? stuck ? "没有牌压得住" : `要压过${name(v.last.by)}` : "你先出，出什么都行" : v.turn === me ? "" : `等${name(v.turn)}出牌`;
+  const cue2 = lift && (giving || myTurn) ? lift === "ready" ? shape ? shape : "松手就出" : "往上拖，松手就出" : "";
   const vars = { "--w": f.cw + "px", "--h": f.ch + "px", "--tw": f.tw + "px", "--face": f.face + "px", "--bar": f.bar + "px" } as CSSProperties, up_ = v.opts.mode !== "turn", them = 1 - mine;
-  return <div className="gd-table" ref={root} style={vars} data-wide={f.wide || undefined} data-big={f.big || undefined} data-six={n === 6 || undefined} data-tight={!f.wide && w < 420 || undefined} onPointerDown={down} onPointerMove={over} onPointerUp={up} onPointerCancel={() => { drag.current = null; }}>
+  return <div className="gd-table" ref={root} style={vars} data-wide={f.wide || undefined} data-big={f.big || undefined} data-six={n === 6 || undefined} data-lift={lift || undefined} data-fit={giving || !!fits.length || undefined} data-tight={!f.wide && w < 420 || undefined} onPointerDown={down} onPointerMove={over} onPointerUp={up} onPointerCancel={() => { drag.current = null; drop(); }}>
     <div className="gd-sheet0" ref={sheet}>
       <div className="gd-cloth" aria-hidden="true"/>
       <div className="gd-mid" style={{ left: f.mid.x, top: f.mid.y }} aria-hidden="true"><b>{lvl(lv)}</b><span>这副打 {lvl(lv)}</span></div>
       {v.ring.map(p => { const o = off(p), s = f.seats[o], pl = snap.players[p], on = v.waits.includes(p) && !done, out = v.out.indexOf(p), team = teamOf(v, p), left = v.left[p], b = bub[p]; return <div key={p} className="gd-seat" data-o={o} data-on={on || undefined} data-team={team === mine ? "us" : "foe"} data-off={!pl?.online || undefined} data-side={s.x < w * .3 ? "l" : s.x > w * .7 ? "r" : "c"} data-out={!done && out >= 0 || undefined} style={{ transform: `translate(${s.x}px, ${s.y}px)` }}>
-        <span className="gd-ava"><img src={faceOf(snap.players, p)} alt="" draggable={false}/>{on && snap.wait && <svg className="gd-clock" viewBox="0 0 100 100" data-hot={hot || undefined} aria-hidden="true"><circle cx="50" cy="50" r="47" pathLength="100" style={{ strokeDashoffset: 100 - 100 * Math.min(1, seconds / Math.max(1, snap.wait.total)) }}/></svg>}{on && <i className="gd-sec" data-hot={hot || undefined}>{seconds}</i>}</span>
+        <span className="gd-ava"><img src={faceOf(snap.players, p)} alt="" draggable={false}/>{on && snap.wait && <svg className="gd-clock" viewBox="0 0 100 100" data-hot={hot || undefined} aria-hidden="true"><circle cx="50" cy="50" r="47" pathLength="100" style={{ strokeDashoffset: 100 - 100 * Math.min(1, seconds / Math.max(1, snap.wait.total)) }}/></svg>}{on && <i className="gd-sec" data-hot={hot || undefined}>{Math.min(seconds, snap.wait?.total ?? seconds)}</i>}</span>
         <span className="gd-tag"><b>{p === me ? "我" : short(pl?.name ?? "")}</b>{pl?.auto ? <small>托管中</small> : !pl?.online ? <small>掉线了</small> : null}</span>
         {!done && p !== me && out < 0 && <span className="gd-left" data-few={left !== null && left <= 10 || undefined}><Back/><b>{left ?? "多"}</b></span>}
         {!done && out >= 0 && <span className="gd-medal" data-first={out === 0 || undefined}>{place(out, n)}</span>}
-        {b && <span className="gd-bub" key={b.key} data-tone={b.tone} role="status">{b.text}</span>}</div>; })}
-      <Cards laid={laid} f={{ ...f }} sel={sel} allow={allow} lv={lv} deal={dealt} pile={f.pile} dim={!!auto || v.phase === "gift" && !giving} lift={f.ch * .13}/>
+        {b && <span className="gd-bub" key={b.key} data-tone={b.tone} role="status">{b.img ? <img src={src(b.img)} alt={b.text} draggable={false}/> : b.text}</span>}{me >= 0 && p !== me && <button type="button" className="gd-poke" aria-label={`朝${short(pl?.name ?? "")}扔东西`} data-testid="gd-poke" onClick={() => { cue("tap"); setAim(aim === p ? null : p); }}/>}</div>; })}
+      <Cards raise={!!lift} laid={laid} f={{ ...f }} sel={sel} allow={allow} lv={lv} deal={dealt} pile={f.pile} dim={!!auto || v.phase === "gift" && !giving} lift={f.ch * .13}/>
       {flights.map(x => <Flight key={x.key} card={x.card} from={f.seats[off(x.from)]} to={f.seats[off(x.to)]} mid={f.mid} f={f} lv={lv}/>)}
       {v.mateHand.map((m, i) => <div key={m.who} className="gd-mate" style={{ top: f.hand.y + (f.wide ? 20 : 34) + i * (f.tw * 1.42 + 30), left: f.hand.x, width: f.hand.w }}><small>{name(m.who)}手里的牌</small><div>{m.cards.map(c => <Face key={c} kind={c % 54} lv={lv}/>)}</div></div>)}
       {show?.tone === "king" && <div className="gd-shade" key={"s" + show.key} aria-hidden="true"/>}
       <canvas ref={canvas} className="gd-fx" aria-hidden="true"/>
-      {show && <div className="gd-shout" key={show.key} data-tone={show.tone} role="status"><b>{Array.from(show.text).map((c, i) => <i key={i} style={{ "--i": i } as CSSProperties}>{c}</i>)}</b></div>}
+      {show && <div className="gd-shout" key={show.key} style={{ "--most": ((w - 20) / (Array.from(show.text).length * 1.04 + .3)).toFixed(1) + "px" } as CSSProperties} data-tone={show.tone} role="status"><b>{Array.from(show.text).map((c, i) => <i key={i} style={{ "--i": i } as CSSProperties}>{c}</i>)}</b></div>}
     </div>
 
     <header className="gd-bar" data-keep style={{ paddingLeft: pad.l + 8, paddingRight: pad.r + 8 }}><button type="button" className="gd-round" aria-label="回大厅" onClick={back} hidden={party}><Icon k="back"/></button>
@@ -127,19 +140,20 @@ export function Table({ snap, me, go, busy, host, party, menu, back, w, h, pad, 
       {auto ? <button type="button" className="gd-go" data-testid="gd-take" onClick={() => void go({ type: "AUTO", on: false })}>电脑在替你打，点一下接回来</button>
         : myTurn ? <>{v.last && <button type="button" className="gd-no" data-testid="gd-pass" disabled={busy} onClick={skip}>{stuck ? "要不起" : "不要"}</button>}{!stuck && <button type="button" className="gd-alt" data-testid="gd-hint" onClick={tip}>提示</button>}{!stuck && <button type="button" className="gd-go" data-testid="gd-play" disabled={busy || !fits.length} onClick={press}>{shape || (fits.length ? "出牌" : "选好再出")}</button>}</>
         : giving ? <button type="button" className="gd-go" data-testid="gd-give" disabled={busy || sel.length !== 1} onClick={give}>{sel.length ? `还 ${nameOf(sel[0] % 54)}` : "点一张牌来还"}</button> : null}
-      {waitText && !auto && !show && <p className="gd-hint" role="status">{waitText}</p>}</div>}
+      {(cue2 || waitText) && !auto && !show && <p className="gd-hint" role="status">{cue2 || waitText}</p>}</div>}
     {!done && me >= 0 && hand.length > 0 && <div className="gd-tools" data-keep style={f.wide ? { left: pad.l + 6, bottom: pad.b + 4 } : { right: 8, top: f.acts - 104 }} data-hidden={undefined}>
       {sel.length > 1 && !allow ? <button type="button" className="gd-tool" data-testid="gd-group" onClick={group}><Icon k="group"/>{grouped >= 0 ? "拆开" : "归堆"}</button> : <button type="button" className="gd-tool" data-testid="gd-sort" onClick={() => { cue("sort"); setLocks([]); setMode(mode === "rank" ? "set" : "rank"); }}><Icon k="sort"/>{mode === "rank" ? "理牌" : "按点"}</button>}
       <button type="button" className="gd-tool" aria-label="说句话" onClick={() => { cue("tap"); setTalk(true); }}><Icon k="say"/>{f.wide ? "" : "说话"}</button></div>}
 
+    {aim !== null && me >= 0 && (() => { const s = f.seats[off(aim)], W = 196, H = 142, side = f.wide && s.x < w * .3 ? 1 : f.wide && s.x > w * .7 ? -1 : 0, left = Math.max(pad.l + 6, Math.min(w - pad.r - W - 6, side ? s.x + side * (f.face / 2 + 14) - (side < 0 ? W : 0) : s.x - W / 2)), top = Math.max(f.bar + 4, Math.min(h - H - 8, side ? s.y - H / 2 : s.y + f.face / 2 + 26)); return <div className="gd-aim" data-keep style={{ left, top, width: W, height: H }} role="dialog" aria-label={`朝${name(aim)}扔`}>{TOSSES.map((t, i) => <button type="button" key={t.k} aria-label={t.name} onClick={() => { setThrown(k => k + 1); void go({ type: "TOSS", n: i, to: aim }); }}><img src={src(t.k)} alt="" draggable={false}/><small>{t.name}</small></button>)}</div>; })()}
     {ask && <Sheet title="这几张当什么出" close={() => setAsk(null)}><div className="gd-ways">{ask.map((p, i) => <button type="button" key={p.k + p.key} onClick={() => void throwIt(i)}><span>{p.face.map((k, j) => <Face key={j} kind={p.cards[j] % 54} as={k} lv={lv}/>)}</span><b>{say(p, v.decks)}</b></button>)}</div></Sheet>}
-    {talk && <Sheet title="说句话" close={() => setTalk(false)}><div className="gd-says">{PHRASES.map((t, i) => <button type="button" key={t} className="gd-alt" onClick={() => { setTalk(false); void go({ type: "SAY", n: i }); }}>{t}</button>)}</div></Sheet>}
+    {talk && <Sheet title="说句话" close={() => setTalk(false)}><div className="gd-moods">{FACES.map((t, i) => <button type="button" key={t.k} aria-label={t.name} onClick={() => { setTalk(false); void go({ type: "FACE", n: i }); }}><img src={src(t.k)} alt="" draggable={false}/><small>{t.name}</small></button>)}</div><div className="gd-says">{PHRASES.map((t, i) => <button type="button" key={t} className="gd-alt" onClick={() => { setTalk(false); void go({ type: "SAY", n: i }); }}>{t}</button>)}</div><p className="gd-hint">点别人的头像，可以扔粑粑、送咖啡</p></Sheet>}
     {done && !late && !(seen.current !== null && v.news.some(q => q.k === "end" && q.id > seen.current!)) && <Score snap={snap} me={me} go={go} busy={busy} host={host} party={party} seconds={seconds} w={w} h={h} cheer={() => stage.current?.confetti()}/>}
   </div>;
 }
 
 /** 所有牌都在这一层：同一张牌从手里到桌上再到收走，一直是同一个东西在动 */
-function Cards({ laid, f, sel, allow, lv, deal, pile, dim, lift }: { laid: Laid[]; f: ReturnType<typeof frame>; sel: number[]; allow: Set<number> | null; lv: number; deal: number; pile: { x: number; y: number }; dim: boolean; lift: number }) {
+function Cards({ raise, laid, f, sel, allow, lv, deal, pile, dim, lift }: { raise: boolean; laid: Laid[]; f: ReturnType<typeof frame>; sel: number[]; allow: Set<number> | null; lv: number; deal: number; pile: { x: number; y: number }; dim: boolean; lift: number }) {
   const els = useRef(new Map<number, HTMLElement>()), was = useRef(new Map<number, Laid>()), dealt = useRef(-1), [ghosts, setGhosts] = useState<Laid[]>([]);
   useLayoutEffect(() => {
     const now = new Map(laid.map(c => [c.id, c])), fresh = laid.filter(c => !was.current.has(c.id)), gone = [...was.current.values()].filter(c => !now.has(c.id) && c.zone === "table"), dealing = dealt.current !== deal && fresh.filter(c => c.zone === "hand").length > 20; dealt.current = deal; was.current = now; if (calm()) return;
@@ -150,7 +164,7 @@ function Cards({ laid, f, sel, allow, lv, deal, pile, dim, lift }: { laid: Laid[
   }, [laid]);
   const live = new Set(laid.map(c => c.id));
   return <div className="gd-cards">{ghosts.filter(c => !live.has(c.id)).map(c => <span key={"g" + c.id} className="gd-c gd-ghost" style={{ transform: put({ ...c, s: c.s }, f.cw, f.ch), zIndex: c.z, "--gone": put({ x: c.x + (pile.x - c.x) * .3, y: c.y - f.h * .12, s: c.s * .7, r: 6 }, f.cw, f.ch) } as CSSProperties}><Face kind={c.id % 54} as={c.face} lv={lv}/></span>)}
-    {[...laid].sort((a, b) => a.id - b.id).map(c => { const on = c.zone === "hand" && sel.includes(c.id), off = c.zone === "hand" && allow && !allow.has(c.id); return <span key={c.id} ref={el => { if (el) els.current.set(c.id, el); else els.current.delete(c.id); }} className="gd-c" data-zone={c.zone} data-hand={c.zone === "hand" ? c.id : undefined} data-on={on || undefined} data-no={off || undefined} data-dim={dim && c.zone === "hand" || undefined} aria-label={c.zone === "hand" ? nameOf(c.id % 54) : undefined} style={{ transform: put(c, f.cw, f.ch, on ? c.over?.some(x => !sel.includes(x)) ? Math.min(lift, (c.step ?? 0) * .4) : lift : 0), zIndex: c.z, "--ix": c.ix ? c.ix.toFixed(1) + "px" : undefined } as CSSProperties}><Face kind={c.id % 54} as={c.face} lv={lv}/></span>; })}</div>;
+    {[...laid].sort((a, b) => a.id - b.id).map(c => { const on = c.zone === "hand" && sel.includes(c.id), off = c.zone === "hand" && allow && !allow.has(c.id); return <span key={c.id} ref={el => { if (el) els.current.set(c.id, el); else els.current.delete(c.id); }} className="gd-c" data-zone={c.zone} data-hand={c.zone === "hand" ? c.id : undefined} data-on={on || undefined} data-no={off || undefined} data-dim={dim && c.zone === "hand" || undefined} aria-label={c.zone === "hand" ? nameOf(c.id % 54) : undefined} style={{ transform: put(c, f.cw, f.ch, on ? c.over?.some(x => !sel.includes(x)) ? Math.min(lift, (c.step ?? 0) * .4) : lift : 0), zIndex: c.z + (raise && on ? 500 : 0), "--ix": c.ix ? c.ix.toFixed(1) + "px" : undefined } as CSSProperties}><Face kind={c.id % 54} as={c.face} lv={lv}/></span>; })}</div>;
 }
 /** 进贡和还牌：在桌子中间亮一下，再飞过去 */
 function Flight({ card, from, to, mid, f, lv }: { card: number | null; from: { x: number; y: number }; to: { x: number; y: number }; mid: { x: number; y: number }; f: ReturnType<typeof frame>; lv: number }) {

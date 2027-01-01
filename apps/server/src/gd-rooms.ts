@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { apply, DEFAULT as BASE, ranking, seatsOf, setup, teamOf, viewFor, waiting, type Move, type State } from "../../../packages/guandan/src/engine.ts";
 import { safe, think } from "../../../packages/guandan/src/bot.ts";
-import { GD_EVENTS, MAX, PHRASES, spanOf, type GdAction, type GdSnapshot, type Line, type Pace, type Settings } from "../../../packages/guandan/src/protocol.ts";
+import { FACES, GD_EVENTS, MAX, PHRASES, SECS, spanOf, TOSSES, type GdAction, type GdSnapshot, type Line, type Settings } from "../../../packages/guandan/src/protocol.ts";
 import { afterEmpty } from "./empty-table.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
@@ -15,12 +15,11 @@ const PACE = Number(process.env.GD_PACE) || 1;
 export const GD_BOT_MS = 650;
 /** 断线满这么久、且还有真人在桌上，才由电脑代打；回来就停。 */
 export const GD_OFFLINE_MS = 45_000;
-/** 每一步给多少秒：领出、跟牌、还牌、看这一副的结果 */
-export const GD_LIMIT = { lead: 40, follow: 25, gift: 30, score: 40 } as const;
+/** 出牌和还牌限时由房主定；看这一副的结果给这么多秒 */
+export const GD_SCORE_S = 40;
 /** 连着这么多次没动，就先由电脑代打，点一下就能接回来 */
 export const GD_STRIKES = 2;
-const DEFAULT: Settings = { ...BASE, pace: "normal" };
-const RATE: Record<Pace, number> = { slow: 2, normal: 1, fast: .6 };
+const DEFAULT: Settings = { ...BASE, secs: 60 };
 
 type Seat = { id: string; name: string; token: string; bot?: true };
 type GdFile = { schema: 1; code: string; createdAt: number; updatedAt: number; version: number; hostId: string | null; players: Seat[]; state: State | null; settings: Settings; match: number; chat: Line[]; said: number };
@@ -49,6 +48,10 @@ export class GdRoom {
   /** 前端已经演到第几条动静 */
   private shown = 0;
   private empty = false;
+  /** 电脑挨了扔，过一会儿回敬 */
+  private payback: { at: number; seat: number; line: Omit<Line, "id" | "seat"> }[] = [];
+  /** 每人最近扔东西的时间，防刷屏 */
+  private threw = new Map<string, number[]>();
   constructor(public file: GdFile, readonly directory: string, readonly now: () => number) {}
   get code() { return this.file.code; }
   get phase() { const s = this.file.state; return !s ? "lobby" : s.phase === "over" ? "over" : "play"; }
@@ -88,7 +91,7 @@ export class GdRoom {
   private setting(raw: Partial<Settings>) {
     const f = this.file, next = { ...f.settings }; if (!raw || typeof raw !== "object") fail("开局选项无效");
     const pick = <K extends keyof Settings>(k: K, list: readonly Settings[K][]) => { if (raw[k] === undefined) return; if (!list.includes(raw[k] as Settings[K])) fail("没有这个选项"); next[k] = raw[k] as Settings[K]; };
-    pick("pace", ["slow", "normal", "fast"]); pick("mode", ["up", "turn", "six"]); pick("start", [2, 5, 8, 10, 14]); pick("hands", [0, 1, 4, 8]); pick("big", [3, 4]);
+    pick("secs", SECS); pick("mode", ["up", "turn", "six"]); pick("start", [2, 5, 8, 10, 14]); pick("hands", [0, 1, 4, 8]); pick("big", [3, 4]);
     for (const k of ["tribute", "shuffle", "back", "memo"] as const) pick(k, [true, false]);
     if (next.mode === "turn" && !next.hands) next.hands = 4; if (f.players.length > seatsOf(next.mode)) fail("现在的人数坐不下这种玩法");
     this.transact(() => { f.settings = next; });
@@ -102,7 +105,7 @@ export class GdRoom {
     switch (action.type) {
       case "START": {
         if (!lead || !lobby && (!over || party)) fail("仅房主可以开局"); if (!n) fail("请先坐下"); if (f.players.some(p => !this.live(p)) && lobby) fail("请等所有玩家进入房间再开局");
-        this.transact(() => { const { pace: _, ...opts } = f.settings; while (f.players.length < seatsOf(opts.mode)) this.newBot(); f.state = setup(opts, randomInt); f.match++; f.chat = []; this.shown = 0; this.hosted.clear(); this.strikes.clear(); }); return;
+        this.transact(() => { const { secs: _, ...opts } = f.settings; while (f.players.length < seatsOf(opts.mode)) this.newBot(); f.state = setup(opts, randomInt); f.match++; f.chat = []; this.shown = 0; this.hosted.clear(); this.strikes.clear(); }); return;
       }
       case "MIX": if (!isHost || !lobby) fail("只有房主可以在开局前换座位"); this.transact(() => { for (let i = n - 1; i > 0; i--) { const j = randomInt(i + 1); [f.players[i], f.players[j]] = [f.players[j], f.players[i]]; } }); return;
       case "SWAP": {
@@ -117,11 +120,24 @@ export class GdRoom {
       case "TRANSFER_HOST": if (party || !isHost || !lobby && !over) fail("只可在普通房候场或结算时转让房主"); if (action.target === id || target().bot || !this.live(target())) fail("只能转给在线的其他玩家"); this.transact(() => { f.hostId = action.target; }); return;
       case "SAY": {
         if (seat < 0 || !s) fail("请先坐下"); if (!Number.isInteger(action.n) || !PHRASES[action.n]) fail("没有这句话"); const now = this.now(); if (now - (this.spoke.get(id) ?? 0) < 900) fail("说慢一点"); this.spoke.set(id, now);
-        this.transact(() => { f.chat = [...f.chat, { id: ++f.said, seat, n: action.n }].slice(-20); }); return;
+        this.line({ seat, n: action.n }); return;
+      }
+      case "FACE": {
+        if (seat < 0 || !s) fail("请先坐下"); if (!Number.isInteger(action.n) || !FACES[action.n]) fail("没有这个表情"); const now = this.now(); if (now - (this.spoke.get(id) ?? 0) < 900) fail("慢一点"); this.spoke.set(id, now);
+        this.line({ seat, n: action.n, k: "face" }); return;
+      }
+      case "TOSS": {
+        const { n: what, to } = action; if (seat < 0 || !s) fail("请先坐下"); if (!Number.isInteger(what) || !TOSSES[what] || !Number.isInteger(to) || !f.players[to] || to === seat) fail("扔不到那边");
+        // 可以连着扔，但十秒里最多十次
+        const now = this.now(), past = (this.threw.get(id) ?? []).filter(t => now - t < 10_000); if (past.length >= 10 || now - (past.at(-1) ?? 0) < 250) fail("手歇一下"); this.threw.set(id, [...past, now]);
+        this.line({ seat, n: what, k: "toss", to });
+        if (f.players[to].bot && !this.payback.some(q => q.seat === to) && randomInt(10) < 7) this.payback.push({ at: now + 1100 + randomInt(900), seat: to, line: what < 3 ? randomInt(3) ? { k: "toss", n: randomInt(3), to: seat } : { k: "face", n: 4 + randomInt(2) } : randomInt(2) ? { k: "toss", n: 3 + randomInt(3), to: seat } : { k: "face", n: randomInt(2) } });
+        return;
       }
       default: if (seat < 0) fail("请先坐下"); this.play(seat, action as Move); this.strikes.delete(id);
     }
   }
+  private line(l: Omit<Line, "id">) { this.transact(() => { const f = this.file; f.chat = [...f.chat, { id: ++f.said, ...l }].slice(-30); }); }
   private remove(id: string) { this.transact(() => { const f = this.file; f.players = f.players.filter(p => p.id !== id); if (f.hostId === id) f.hostId = f.players.find(p => !p.bot)?.id ?? null; }); }
   leaveLobby(id: string) { const was = this.playerCount; this.remove(id); if (was > 4 && this.playerCount === 4 && this.file.settings.mode === "six") { this.file.settings.mode = "up"; this.save(); } }
   private seconds(at: number) { return Math.max(0, Math.ceil((at - this.now()) / 1000)); }
@@ -137,11 +153,13 @@ export class GdRoom {
     const s = this.file.state, now = this.now(); if (!s || s.phase === "over") { this.step = { key: "", from: 0, until: 0, total: 0 }; return; }
     // 看结果和还牌时，别人先点了不重新计时
     const key = this.file.match + ":" + (s.phase === "play" ? s.step : s.hand + s.phase); if (this.step.key === key) return; const played = s.news.filter(q => q.id > this.shown).reduce((n, q) => n + spanOf(q, s.decks), 0); this.shown = s.seq;
-    const total = GD_LIMIT[s.phase === "play" ? s.last ? "follow" : "lead" : s.phase] * 1000 * RATE[this.file.settings.pace], from = now + Math.min(6000, played) * PACE; this.step = { key, from, until: from + total, total }; this.due = 0;
+    const total = (s.phase === "score" ? GD_SCORE_S : this.file.settings.secs) * 1000, from = now + Math.min(6000, played) * PACE; this.step = { key, from, until: from + total, total }; this.due = 0;
   }
   /** 定时推进：电脑、断线代打、倒计时到点。返回画面有没有变。 */
   tick() {
-    const s = this.file.state, now = this.now(); this.trackAway(); this.clock(); if (!s || s.phase === "over") return false;
+    const s = this.file.state, now = this.now(); this.trackAway(); this.clock(); if (!s) { this.payback = []; return false; }
+    const q = this.payback.findIndex(x => now >= x.at); if (q >= 0) { const [x] = this.payback.splice(q, 1); if (this.file.players[x.seat]?.bot) { this.line({ seat: x.seat, ...x.line }); return true; } }
+    if (s.phase === "over") return false;
     if (!this.humansHere()) { this.empty = true; return false; }
     if (this.empty) { this.empty = false; this.step.until = afterEmpty(this.step.until, now); }
     if (now < this.step.from) return false; const list = waiting(s), late = now >= this.step.until, i = late ? list[0] : list.find(p => this.auto(p)); if (i === undefined) return false; const seat = this.file.players[i], auto = this.auto(i);

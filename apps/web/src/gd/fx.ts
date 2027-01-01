@@ -4,7 +4,7 @@ type Bit = { x: number; y: number; vx: number; vy: number; r: number; vr: number
 const INK = "#1e1a18", RED = "#c8372d", GOLD = "#e9b23c", MILK = "#f6ebd3", GREEN = "#1f6b52", BLUE = "#24486e", PINK = "#efa6a0";
 const pics = new Map<string, HTMLImageElement>();
 const pic = (n: string) => { let i = pics.get(n); if (!i) { i = new Image(); i.src = src(n); pics.set(n, i); } return i; };
-export const preload = () => ["egg", "duck", "splat", "splat2", "gold"].forEach(pic);
+export const preload = () => ["egg", "duck", "splat", "splat2", "gold", "s-poop", "s-tomato", "t-poop", "t-tomato", "t-slipper", "t-coffee", "t-flower", "t-like"].forEach(pic);
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches, rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const back = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 /** 图还没到就先用画笔画一枚，手机网慢也不会少了那一下 */
@@ -42,6 +42,16 @@ export class Stage {
     const spin = rnd(1.6, 2.6) * (Math.random() < .5 ? -1 : 1) * Math.PI;
     this.add({ x: 0, y: 0, life: ms, size, draw: (c, b, t) => { const e = t * t * (1.6 - .6 * t), x = from.x + (to.x - from.x) * t, y = from.y + (to.y - from.y) * e - Math.sin(t * Math.PI) * Math.min(this.h * .3, 190), s = b.size * (.7 + Math.sin(Math.min(1, t * 1.15) * Math.PI) * .75 + .1); c.save(); c.globalAlpha = .28; c.fillStyle = INK; c.beginPath(); c.ellipse(x, from.y + (to.y - from.y) * t + s * .3, s * .34, s * .16, 0, 0, 6.283); c.fill(); c.restore(); c.translate(x, y); c.rotate(spin * t); paint(c, kind, 0, 0, s); } }, wait);
     this.later(wait + ms, () => { const deck = kind === "duck" ? "splat2" : "splat", tint = kind === "duck" ? "#bcd6cf" : kind === "gold" ? GOLD : MILK, turn = rnd(-.5, .5); land(); this.image(deck, to.x, to.y, size * (kind === "gold" ? 3 : 2.3), hold, 0, t => ({ s: t < .14 ? .3 + .7 * back(t / .14) : 1, a: t > .8 ? (1 - t) * 5 : 1, r: turn })); this.shells(to.x, to.y, kind === "gold" ? 30 : 13, size * (kind === "gold" ? 7 : 6), tint); this.drops(to.x, to.y, 12, size * 5.4, ["#f4b32a", "#fff6df"]); });
+  }
+  /** 互动：把东西扔到别人头像上。粑粑和西红柿糊一脸再往下淌，拖鞋弹开，咖啡和花稳稳落下 */
+  toss(k: string, from: { x: number; y: number }, to: { x: number; y: number }, face: number, land: () => void) {
+    const s = face * .86, ms = 520, soft = k === "t-coffee" || k === "t-flower" || k === "t-like", spin = soft ? 0 : rnd(1.6, 2.4) * Math.PI * (to.x < from.x ? -1 : 1), arc = Math.min(this.h * .24, 130);
+    if (!calm()) this.add({ x: 0, y: 0, life: ms, draw: (c, _b, t) => { const x = from.x + (to.x - from.x) * t, y = from.y + (to.y - from.y) * t - Math.sin(t * Math.PI) * arc; c.translate(x, y); c.rotate(spin * t + (soft ? Math.sin(t * 9) * .12 : 0)); paint(c, k, 0, 0, s * (.55 + Math.sin(t * Math.PI) * .5 + t * .45)); } });
+    this.later(calm() ? 0 : ms, () => { land(); const { x, y } = to;
+      if (k === "t-poop" || k === "t-tomato") { const n = k === "t-poop" ? "s-poop" : "s-tomato", r = rnd(-.3, .3); this.add({ x, y, life: 1900, draw: (c, _b, t) => { c.translate(0, face * .3 * Math.max(0, t - .25) ** 1.5); c.rotate(r); c.globalAlpha = t > .8 ? (1 - t) * 5 : 1; const q = t < .08 ? .4 + .6 * back(t / .08) : 1; c.scale(1, 1 + Math.max(0, t - .25) * .16); paint(c, n, 0, 0, face * 1.45 * q); } }); this.drops(x, y, 12, face * 5, k === "t-poop" ? ["#7a4a26", "#a0673a"] : [RED, "#e2604f", GOLD]); }
+      else if (k === "t-slipper") { const d = Math.sign(to.x - from.x) || 1; this.rays(x, y, face * 1.2, 11, [GOLD, MILK], 0, 300); this.add({ x, y, vx: d * 150, vy: -330, g: 1300, vr: d * 11, life: 900, draw: c => paint(c, k, 0, 0, s) }); }
+      else { this.image(k, x, y - face * .12, s * 1.1, 1700, 0, t => ({ s: t < .12 ? .7 + .3 * back(t / .12) : 1, a: t > .84 ? (1 - t) * 6 : 1, r: Math.sin(t * 16) * .07 * (1 - t) })); if (k === "t-like") this.rays(x, y, face * 1.5, 12, [RED, GOLD, MILK], 0, 420); else for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28), col = k === "t-flower" ? [PINK, RED, GREEN][i % 3] : [MILK, "#8a5a34"][i % 2]; this.add({ x, y, vx: Math.cos(a) * face * 2.2, vy: -rnd(1, 3.4) * face, g: face * 6, r: a, vr: rnd(-7, 7), life: rnd(700, 1100), size: rnd(4, 8), draw: (c, b, t) => { c.globalAlpha = 1 - t * t; c.beginPath(); c.ellipse(0, 0, b.size, b.size * .55, 0, 0, 6.283); c.fillStyle = col; c.fill(); c.lineWidth = 1.3; c.strokeStyle = INK; c.stroke(); } }); } }
+    });
   }
   /** 牌拍到桌上扬起一点灰 */
   puff(x: number, y: number, w: number) { if (calm()) return; for (let i = 0; i < 7; i++) this.add({ x: x + rnd(-w / 2, w / 2), y: y + rnd(8, 20), vx: rnd(-46, 46), vy: rnd(-22, 4), life: rnd(240, 420), size: rnd(4, 9), draw: (c, b, t) => { c.beginPath(); c.arc(0, 0, b.size * (.5 + t), 0, 6.283); c.globalAlpha = .3 * (1 - t); c.fillStyle = MILK; c.fill(); } }); }
