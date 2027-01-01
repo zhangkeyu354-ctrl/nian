@@ -458,5 +458,8 @@ export function viewFor(s: State, me: number): View {
   if (a?.k === "pick" && a.who !== me) a.cards = [];
   if (a && "ans" in a) a.ans = a.ans.map((x, i) => x === null || (a.k === "game" ? a.who[i] : i) === me ? x : -9);
   if (a?.k === "game") delete a.ok;
-  return structuredClone({ ...rest, deck: deck.length, peelOn: s.peel, busy: q.length > 0, sizes: hands.map(h => h.length), hands: hands.map((h, i) => i === me || s.open.length ? h : null), traps: traps.map((t, i) => t.map(x => i === me || x.up ? x : null)), bait: bait?.by === me, sticks: sticks.map(x => ({ by: x.by, c: x.by === me ? x.c : null })), used: s.heap.filter(c => used[c] === me), notes: notes.filter(x => x.seat === me).slice(-12), ask: a, waiting: ask?.k === "window" ? (a as { can: number[] }).can.length ? [me] : [] : waitingFor(s) });
+  // Parameters may name unplayed cards in a hand (e.g. a gift). Keep them out of
+  // every other player's snapshot, including spectators and rejoining players.
+  const plays = s.plays.map(p => ({ ...p, cs: p.by === me ? p.cs : [], pass: p.pass.filter(w => w === me) }));
+  return structuredClone({ ...rest, plays, deck: deck.length, peelOn: s.peel, busy: q.length > 0, sizes: hands.map(h => h.length), hands: hands.map((h, i) => i === me || s.open.length ? h : null), traps: traps.map((t, i) => t.map(x => i === me || x.up ? x : null)), bait: bait?.by === me, sticks: sticks.map(x => ({ by: x.by, c: x.by === me ? x.c : null })), used: s.heap.filter(c => used[c] === me), notes: notes.filter(x => x.seat === me).slice(-12), ask: a, waiting: ask?.k === "window" ? (a as { can: number[] }).can.length ? [me] : [] : waitingFor(s) });
 }

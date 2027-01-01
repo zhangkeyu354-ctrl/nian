@@ -7,6 +7,8 @@ import { fill, lacking, marks, People, Plan } from "./Plan.tsx";
 import { cue } from "./sfx.ts";
 import { ARM, nameOf, POSES, RPS } from "./words.ts";
 
+import { responseContext } from "./public-play.ts";
+
 type P = { v: View; me: number; names: string[]; go: (m: Move) => void; busy: boolean; left: number; total: number };
 const LIVE_RULE: Partial<Record<string, string>> = { race: "按钮一亮就按，最慢的人弃 3 张", duel: "按钮一亮就按，快的人摸 3 张", stop: "心里数到 8 秒按下去，最接近的人摸 3 张" };
 
@@ -14,7 +16,8 @@ const LIVE_RULE: Partial<Record<string, string>> = { race: "按钮一亮就按�
 export function Answer({ v, me, names, go, busy, left, total }: P) {
   const a = v.ask as Extract<View["ask"], { k: "window" }>, p = v.plays.find(x => x.id === a.p)!, can = a.can ?? [], [on, setOn] = useState<number | null>(can.length === 1 ? can[0] : null), [x, setX] = useState<Params>({}), call = p.kind === "call", full = on === null ? x : fill(v, me, on, x), why = on === null ? "先选一张" : lacking(v, me, on, full);
   const mine = p.hits.filter(h => h.w === me).map(h => h.k === "drop" ? h.n > 90 ? "你要弃光手牌" : `你要弃 ${Math.min(h.n, v.sizes[me])} 张` : h.k === "steal" && h.t !== me ? h.n > 90 ? `${names[h.t]}拿走你的整手牌` : `${names[h.t]}抽走你 ${Math.min(h.n, v.sizes[me])} 张` : h.k === "skip" ? "你下一回合跳过" : h.k === "draw" ? `你摸 ${h.n} 张` : "").filter(Boolean);
-  return <div className="mt-veil" role="dialog" aria-label="要反击吗"><div className="mt-head"><Puff i={p.by} n={v.sizes[p.by]}/>{call ? `${names[p.by]}喊了「松饼时间」` : `${p.by === me ? "你" : names[p.by]}${p.to === me ? "对你" : p.to >= 0 && p.to !== p.by ? `对${names[p.to]}` : ""}打出`}</div>
+  const info = responseContext(p, v, i => i === me ? "你" : names[i]);
+  return <div className="mt-veil" role="dialog" aria-label="要反击吗"><div className="mt-head"><Puff i={p.by} n={v.sizes[p.by]}/><div className="mt-play-context"><b>{info.speaker}{call ? "喊了" : "打出"}{info.title}</b>{info.prior && <span>{info.prior}</span>}{!(info.prior && info.targets === "回应前一张牌") && <span>{info.targets}</span>}{info.copied && <span>{info.copied}</span>}</div></div>
     <div className="mt-duel">{call ? <span className="mt-shout"><Puff i={p.by} n={v.sizes[p.by]}/></span> : <Card c={p.c} big/>}</div>
     <div className="mt-answer"><Fuse left={left} total={total}/><p>{mine.length ? `不管的话，${mine.join("，")}` : "要插一手吗？"}</p>
       <div className="mt-row" data-many={can.length > 2 || undefined}>{can.map(c => <button type="button" key={c} aria-pressed={on === c} onClick={() => { cue("pick"); setOn(c); setX({}); }}><Card c={c} on={on === c}/></button>)}</div>
