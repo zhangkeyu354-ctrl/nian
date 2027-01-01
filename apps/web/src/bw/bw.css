@@ -33,7 +33,7 @@
 /* 身份牌 */
 .bw-card { position: relative; display: block; width: var(--cw); height: calc(var(--cw) * 1.3); perspective: 700px; } .bw-flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .42s cubic-bezier(.4, .1, .3, 1); } .bw-card[data-up] > .bw-flip { transform: rotateY(180deg); }
 .bw-back, .bw-front { position: absolute; inset: 0; border-radius: calc(var(--cw) * .07); overflow: hidden; overflow: clip; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: var(--lift); background: var(--ink); } .bw-back img { width: 112%; height: 108%; margin: -4% -6%; object-fit: cover; }
-.bw-front { transform: rotateY(180deg); border: max(1.5px, calc(var(--cw) * .035)) solid var(--paper); } .bw-front img { width: 100%; height: 100%; object-fit: cover; }
+.bw-front { transform: rotateY(180deg); border: max(1.5px, calc(var(--cw) * .035)) solid var(--paper); } .bw-front img { width: 100%; height: 100%; object-fit: cover; } .bw-front img:has(+ b) { height: 78%; object-position: 50% 20%; } .bw-front img[src*="acrobat"] { object-position: 50% 100%; }
 .bw-front b { position: absolute; left: 0; right: 0; bottom: 0; padding: .1em 0 .05em; background: var(--paper); color: var(--ink); font: 400 calc(var(--cw) * .25)/1.15 var(--title); text-align: center; white-space: nowrap; }
 
 /* 牌桌 */
