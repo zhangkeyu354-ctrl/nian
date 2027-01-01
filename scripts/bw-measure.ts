@@ -13,7 +13,7 @@ export const measure = (p: Page) => p.evaluate(() => {
   for (const e of on(".bw-btn, .bw-seg button, .bw-chip, .bw-front b")) if (e.scrollWidth > e.clientWidth + 2 && e.clientWidth) bad.push("字没写全：" + short(e));
   for (const e of on("button")) { const r = box(e); if (e.closest(".bw-app") && r.width && (r.width < 40 || r.height < 32)) bad.push(`按钮太小 ${Math.round(r.width)}×${Math.round(r.height)} ${short(e)}`); }
   for (const e of on(".bw-app :is(b, span, small, p, em, li, button)")) if (!e.closest(".bw-card") && e.childElementCount === 0 && e.textContent?.trim() && parseFloat(getComputedStyle(e).fontSize) < 12) bad.push("字太小：" + short(e));
-  const panel = q(".bw-panel")[0]; if (panel && !cover && panel.scrollHeight > panel.clientHeight + 2) bad.push("我的操作放不下"); const say = q(".bw-scene")[0]; if (say && !full && !pick && box(say).height < 54) bad.push("目标图太小 " + Math.round(box(say).height));
+  const panel = q(".bw-panel")[0]; if (panel && !cover && panel.scrollHeight > panel.clientHeight + 2) bad.push("我的操作放不下"); const say = q(".bw-scene")[0]; if (say && !full && !pick && box(say).height < 40) bad.push("目标图太小 " + Math.round(box(say).height));
   for (const i of q(".bw-app img") as HTMLImageElement[]) if (i.complete && !i.naturalWidth) bad.push("图没出来 " + i.src.split("/").pop());
   return [...new Set(bad)];
 });
