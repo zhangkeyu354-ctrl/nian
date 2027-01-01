@@ -8,7 +8,7 @@ const out = process.env.BW_OUT ?? "docs/bw/looks/演出", only = process.env.BW_
 const plan = Object.entries(SHOWS).filter(([k]) => !only || only.includes(k)).map(([k, make]) => [k, room(join(dir, "bw"), make())] as const), server = await serve(dir, { BW_QUIET_BOTS: "1" }), browser = await chromium.launch(chrome()), bad: string[] = [];
 async function one([name, code]: (typeof plan)[number]) {
   const p = await (await browser.newContext({ viewport: { width: w, height: h } })).newPage(); p.on("pageerror", e => bad.push(name + "：" + e.message)); await p.addInitScript(([k, v]) => localStorage.setItem(k, v), ["bw-seat-" + code, `seat-token-${code}-0`]);
-  await p.goto(`${server.base}/?game=bw&room=${code}`); await p.locator(".bw-act, .bw-exit, .bw-hush, .bw-rain").first().waitFor({ state: "attached", timeout: 20_000 }); await p.waitForLoadState("networkidle").catch(() => {});
+  await p.goto(`${server.base}/?game=bw&room=${code}`); await p.locator(".bw-opening, .bw-act, .bw-exit, .bw-hush, .bw-rain").first().waitFor({ state: "attached", timeout: 20_000 }); await p.waitForLoadState("networkidle").catch(() => {});
   // 把所有动画停住，拨到指定的时刻再拍，每次都一样
   for (const t of [250, 600, 1000, 1500, 1950, 2200]) { await p.evaluate(t => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t; } }, t); await p.screenshot({ path: `${out}/${name}-${String(t).padStart(4, "0")}.jpg`, type: "jpeg", quality: 84 }); }
   await p.context().close();
