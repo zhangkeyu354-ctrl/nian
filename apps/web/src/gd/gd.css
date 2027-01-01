@@ -122,3 +122,5 @@
 .gd-turn[data-wide] .gd-front:not([data-lobby]) > :not(.gd-top) { position: relative; justify-self: center; margin: 0 38% 0 0; transform: none; } .gd-turn[data-wide] .gd-front:not([data-lobby]) .gd-form { width: min(58%, 460px); } .gd-turn[data-wide]:not([data-low]) .gd-poster h1 i { width: 150px; height: 150px; font-size: 98px; } .gd-turn[data-wide]:not([data-low]) .gd-front:not([data-lobby]) { row-gap: 42px; padding-bottom: 12px; }
 .gd-turn[data-wide][data-low] .gd-front:not([data-lobby]) { row-gap: 14px; } .gd-turn[data-wide][data-low] .gd-poster h1 { margin: 0; } .gd-turn[data-wide][data-low] .gd-poster h1 i { width: 74px; height: 74px; font-size: 48px; } .gd-turn[data-wide][data-low] .gd-front:not([data-lobby]) .gd-form { gap: 9px; } .gd-turn[data-wide][data-low] .gd-front:not([data-lobby]) .gd-form > p { display: none; }
 .gd-front[data-lobby] { background: #fce6c7; } .gd-front[data-lobby] .gd-dock { background: #f3d6a4; }
+/* 出牌、收牌和进贡动画经过头像时，点击仍交给头像按钮。 */
+.gd-c[data-zone="table"], .gd-c.gd-fly, .gd-c.gd-ghost { pointer-events: none; }
