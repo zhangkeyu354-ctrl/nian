@@ -2,7 +2,7 @@ import { useEffect, type CSSProperties } from "react";
 import type { Role } from "../../../../packages/millions/src/data.ts";
 import { CALL } from "../../../../packages/millions/src/pace.ts";
 import type { View } from "../../../../packages/millions/src/engine.ts";
-import { A, art, gang } from "./Face.tsx";
+import { A, art, gang, scene } from "./Face.tsx";
 import { COLOR } from "./colors.ts";
 import { Named } from "./parts.tsx";
 import { buzz, cue, type Cue } from "./sfx.ts";
@@ -18,7 +18,7 @@ function Prop({ role, v }: { role: Role; v: View }) {
     case "mentalist": return <><svg className="spiral" viewBox="-100 -100 200 200"><path d={"M0 0" + Array.from({ length: 150 }, (_, i) => { const a = i * .25, r = i * .66; return `L${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`; }).join("")}/></svg><i className="watch"/>{c.at !== undefined && <span className="victim"><img src={gang(v.slots[c.at].who, true)} alt=""/></span>}{c.at !== undefined && wads(2)}</>;
     case "tech": return <><svg className="dial" viewBox="-100 -100 200 200"><circle r="92"/><circle r="66"/>{Array.from({ length: 24 }, (_, i) => <path key={i} d="M0 -88V-72" transform={`rotate(${i * 15})`}/>)}<path d="M0 0V-58"/></svg></>;
     case "snitch": return <><i className="beam a"/><i className="beam b"/></>;
-    case "brain": case "mastermind": return <><i className="grid"/><svg className="route" viewBox="0 0 300 200"><path d="M20 180 C60 90 120 170 150 100 S240 90 275 25"/><path d="M262 20l26 10m-8 -20l-10 28"/></svg></>;
+    case "brain": case "mastermind": return <><i className="grid"/><svg className="route" viewBox="0 0 300 200"><path d="M20 180 C60 90 120 170 150 100 S240 90 275 25"/></svg><img className="planner" src={art(role)} alt=""/><img className="goal" src={scene(v.target)} alt=""/></>;
     case "crook": return <span className="fan">{[0, 1, 2, 3, 4].map(i => <img key={i} style={{ "--i": i } as CSSProperties} src={i === 2 ? art("crook") : A + "back.webp"} alt=""/>)}</span>;
   }
 }
