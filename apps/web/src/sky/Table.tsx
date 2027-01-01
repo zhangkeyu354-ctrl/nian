@@ -72,4 +72,3 @@ export function Table({ snap, me, go, busy, host, party, back, menu, openLog }: 
     {drag && <span className="sky-dragging" style={{ left: drag.x, top: drag.y - 26 }}>{drag.id === TOKEN ? <Img s={"intern" + (s.token?.v ?? 0)}/> : <Die v={face} seat={my} black={drag.id === BLACK}/>}</span>}
   </div>;
 }
-

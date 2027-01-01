@@ -19,6 +19,7 @@ import { attachEd } from "./ed-rooms.ts";
 import { attachSky } from "./sky-rooms.ts";
 import { attachTg } from "./tg-rooms.ts";
 import { attachMb } from "./mb-rooms.ts";
+import { attachGd } from "./gd-rooms.ts";
 import { attachCt } from "./ct-rooms.ts";
 import { attachMt } from "./mt-rooms.ts";
 import { attachDy } from "./dy-rooms.ts";
@@ -29,6 +30,7 @@ import { attachMz } from "./mz-rooms.ts";
 import { attachMq } from "./mq-rooms.ts";
 import { theGangParty } from "./party-adapters/tg.ts";
 import { mindbugParty } from "./party-adapters/mb.ts";
+import { guandanParty } from "./party-adapters/gd.ts";
 import { catanParty } from "./party-adapters/ct.ts";
 import { muffinParty } from "./party-adapters/mt.ts";
 import { collectParty } from "./party-adapters/dy.ts";
@@ -501,7 +503,7 @@ const http = createServer((req, res) => {
     const games: [string, (code: string) => boolean][] = [
       ["dbd", () => has(store.rooms)],
       ["rose", c => roseStore.locate(c,token)],
-      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["az",azStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["fv",fvStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["gh",ghStore],["mi",miStore],["gc",gcStore],["tt",ttStore],["wl",wlStore],["bb",bbStore],["ed",edStore],["sky",skyStore],["tg",tgStore],["mb",mbStore],["ct",ctStore],["mt",mtStore],["dy",dyStore],["fn",fnStore],["hg",hgStore], ["mz",mzStore],["mq",mqStore],["clever",cleverStore],["pq",pqStore],["lv",lvStore],["ld",ldStore],["ab",abStore],["aw",awStore],["ag",agStore],["uc",ucStore],["we",weStore],["jx",jxStore],["tw",twStore],["avalon",avalonStore],["quest",questStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["lc",lcStore],["rt",rtStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
+      ...([ ["ma",maStore],["cn",cnStore],["dm",dmStore],["rk",rkStore],["ss",ssStore],["du",duStore],["tc",tcStore],["hm",hmStore],["az",azStore],["sp",spStore],["dd",ddStore],["ps",psStore],["sk",skStore],["nn",nnStore],["hd",hdStore],["fl",flStore],["fv",fvStore],["rr",rrStore],["xb",xbStore],["nd",ndStore],["cr",crStore],["gh",ghStore],["mi",miStore],["gc",gcStore],["tt",ttStore],["wl",wlStore],["bb",bbStore],["ed",edStore],["sky",skyStore],["tg",tgStore],["mb",mbStore],["gd",gdStore],["ct",ctStore],["mt",mtStore],["dy",dyStore],["fn",fnStore],["hg",hgStore], ["mz",mzStore],["mq",mqStore],["clever",cleverStore],["pq",pqStore],["lv",lvStore],["ld",ldStore],["ab",abStore],["aw",awStore],["ag",agStore],["uc",ucStore],["we",weStore],["jx",jxStore],["tw",twStore],["avalon",avalonStore],["quest",questStore],["dc",dcStore],["sc",scStore],["md",mdStore],["hw",hwStore],["ww",wwStore],["kb",kbStore],["nm",nmStore],["lt",ltStore],["wm",wmStore],["cb",cbStore],["gm",gmStore],["sd",sdStore],["cz",czStore],["un",unStore],["lc",lcStore],["rt",rtStore],["bf",bfStore],["ta",taStore],["crime-scene",csStore] ] as const).map(([game, source]): [string, (code: string) => boolean] => [game, () => has(source.rooms)]),
       ["tp", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "tp" && isRoomActive(r); }],
       ["fa", () => { const r = (dpStore.rooms as Map<string, {file?: {mode?: string}; finished?: boolean}>).get(code); return r?.file?.mode === "fa" && isRoomActive(r); }],
       ["wt", () => !!wtStore?.hasRoom(code)],
@@ -536,7 +538,7 @@ const http = createServer((req, res) => {
     if(roseStore.has(up)) games.push("rose");
     const pairs: [string, { rooms: Map<string, unknown> }][] = [
       ["ma", maStore], ["cn", cnStore], ["dm", dmStore], ["rk", rkStore], ["ss", ssStore], ["du", duStore], ["tc", tcStore], ["hm", hmStore], ["az", azStore], ["sp", spStore], ["dd", ddStore], ["ps", psStore], ["sk", skStore], ["nn", nnStore], ["hd", hdStore], ["fl", flStore], ["fv", fvStore],
-      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["gh", ghStore], ["mi", miStore], ["gc", gcStore], ["tt", ttStore], ["wl", wlStore], ["bb", bbStore], ["ed", edStore], ["sky", skyStore], ["tg", tgStore], ["mb", mbStore], ["ct", ctStore], ["mt", mtStore], ["dy", dyStore], ["fn", fnStore], ["hg", hgStore], ["mz", mzStore], ["mq", mqStore], ["clever", cleverStore], ["pq", pqStore], ["lv", lvStore], ["ld", ldStore], ["ab", abStore], ["aw", awStore], ["ag", agStore], ["uc", ucStore], ["we", weStore], ["jx", jxStore], ["tw", twStore], ["avalon", avalonStore],["quest",questStore],["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["lc", lcStore], ["rt", rtStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
+      ["rr", rrStore], ["xb", xbStore], ["nd", ndStore], ["cr", crStore], ["gh", ghStore], ["mi", miStore], ["gc", gcStore], ["tt", ttStore], ["wl", wlStore], ["bb", bbStore], ["ed", edStore], ["sky", skyStore], ["tg", tgStore], ["mb", mbStore], ["gd", gdStore], ["ct", ctStore], ["mt", mtStore], ["dy", dyStore], ["fn", fnStore], ["hg", hgStore], ["mz", mzStore], ["mq", mqStore], ["clever", cleverStore], ["pq", pqStore], ["lv", lvStore], ["ld", ldStore], ["ab", abStore], ["aw", awStore], ["ag", agStore], ["uc", ucStore], ["we", weStore], ["jx", jxStore], ["tw", twStore], ["avalon", avalonStore],["quest",questStore],["dc", dcStore], ["sc", scStore], ["md", mdStore], ["hw", hwStore], ["ww", wwStore], ["kb", kbStore], ["nm", nmStore], ["lt", ltStore], ["wm", wmStore], ["cb", cbStore], ["gm", gmStore], ["sd", sdStore], ["cz", czStore], ["un", unStore], ["lc", lcStore], ["rt", rtStore], ["bf", bfStore], ["ta", taStore], ["crime-scene", csStore],
     ];
     for (const [g, st] of pairs) if (has(st.rooms)) games.push(g);
     const dp = (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(code) ?? (dpStore.rooms as Map<string, { file?: { mode?: string } }>).get(up);
@@ -921,6 +923,7 @@ const bbStore = attachBb(io, resolve(process.env.BB_DATA_DIR ?? join(DATA, "../b
 const skyStore = attachSky(io, resolve(process.env.SKY_DATA_DIR ?? join(DATA, "../sky-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const edStore = attachEd(io, resolve(process.env.ED_DATA_DIR ?? join(DATA, "../ed-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const mbStore = attachMb(io, resolve(process.env.MB_DATA_DIR ?? join(DATA, "../mb-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
+const gdStore = attachGd(io, resolve(process.env.GD_DATA_DIR ?? join(DATA, "../gd-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const ctStore = attachCt(io, resolve(process.env.CT_DATA_DIR ?? join(DATA, "../ct-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const tgStore = attachTg(io, resolve(process.env.TG_DATA_DIR ?? join(DATA, "../tg-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
 const mtStore = attachMt(io, resolve(process.env.MT_DATA_DIR ?? join(DATA, "../mt-rooms")), { maxRooms: MAX_ROOMS, idleMs: ROOM_IDLE_MS });
@@ -1161,6 +1164,7 @@ const partyStore = attachParty(io, resolve(join(DATA, "../party-rooms")), [
   deepSeaParty(dsStore),
   theGangParty(tgStore),
   mindbugParty(mbStore),
+  guandanParty(gdStore),
   catanParty(ctStore),
   muffinParty(mtStore),
   collectParty(dyStore),
@@ -1497,7 +1501,7 @@ function allStores() {
   return {
     ds: dsStore, camel: camelStore, dbd: store, ma: maStore, cn: cnStore, dm: dmStore, rk: rkStore, ss: ssStore, du: duStore, tc: tcStore, hm: hmStore, az: azStore, sp: spStore, dd: ddStore,
     ps: psStore, sk: skStore, nn: nnStore, hd: hdStore, fl: flStore, fv: fvStore, rr: rrStore, xb: xbStore, dp: dpStore, ll: llStore, ek: ekStore,
-    pkm: pkmStore, scout: scoutStore, rt: rtStore, di: diStore, nd: ndStore, cr: crStore, gh: ghStore, mi: miStore, gc: gcStore, tt: ttStore, wl: wlStore, bb: bbStore, ed: edStore, sky: skyStore, tg: tgStore, mb: mbStore, ct: ctStore, mt: mtStore, dy: dyStore, fn: fnStore, hg: hgStore, mz: mzStore, mq: mqStore, clever: cleverStore, pq: pqStore, lv: lvStore, ld: ldStore, ab: abStore, aw: awStore, ag: agStore, uc: ucStore, we: weStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
+    pkm: pkmStore, scout: scoutStore, rt: rtStore, di: diStore, nd: ndStore, cr: crStore, gh: ghStore, mi: miStore, gc: gcStore, tt: ttStore, wl: wlStore, bb: bbStore, ed: edStore, sky: skyStore, tg: tgStore, mb: mbStore, gd: gdStore, ct: ctStore, mt: mtStore, dy: dyStore, fn: fnStore, hg: hgStore, mz: mzStore, mq: mqStore, clever: cleverStore, pq: pqStore, lv: lvStore, ld: ldStore, ab: abStore, aw: awStore, ag: agStore, uc: ucStore, we: weStore, jx: jxStore, tw: twStore, avalon:avalonStore,quest:questStore,dc: dcStore,
     sc: scStore, md: mdStore, hw: hwStore, ww: wwStore, kb: kbStore, nm: nmStore, lt: ltStore, wm: wmStore, cb: cbStore, gm: gmStore,
     ca: caStore, sd: sdStore, cz: czStore, un: unStore, lc: lcStore, ba: baStore, bf: bfStore, ta: taStore, rose: roseStore, cs: csStore, itb: itbStore, wt: wtStore, party: partyStore,
   };

@@ -14,7 +14,7 @@ import { Table } from "./Table.tsx";
 import { say } from "./words.ts";
 
 function Shell({ code, party, children, stage, root }: { code?: string; party?: boolean; children: ReactNode; stage: string; root: RefObject<HTMLElement | null> }) {
-  
+
   // 微信内置浏览器的 100dvh 会比看得见的高，用实际高度；派对房由外壳给 --app-h
   useEffect(() => { if (party) return; const set = () => { const h = Math.round(window.innerHeight); if (h) root.current?.style.setProperty("--app-h", h + "px"); }; set(); const late = setTimeout(set, 400); addEventListener("resize", set); window.visualViewport?.addEventListener("resize", set); return () => { clearTimeout(late); removeEventListener("resize", set); window.visualViewport?.removeEventListener("resize", set); }; }, [party]);
   return <main className="sky" onPointerDownCapture={primeAudio} ref={root} data-party={party || undefined} data-stage={stage} data-testid="sky-room" data-code={code}>{children}</main>;
