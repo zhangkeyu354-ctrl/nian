@@ -184,7 +184,7 @@ function PickStage({ v, room }: { v: DDView; room: Room }) {
 function WordTag({ word, children }: { word: string[] | null; children?: React.ReactNode }) {
   if (!word) return null;
   return (
-    <div className="dd-word" data-testid="dd-word">
+    <div className={`dd-word${word[0].length >= 8 ? " dd-long-word" : ""}`} data-testid="dd-word">
       <span className="dd-word-label">题目</span>
       <b>{word[0]}</b>
       {word.length > 1 && <small>也可以：{word.slice(1).join("、")}</small>}
@@ -683,7 +683,7 @@ function ResultStage({ v, room, setBig, big }: { v: DDView; room: Room; big: num
       <div className="dd-scroll">
         <div className={"dd-verdict" + (hit ? " hit" : " miss")} data-testid="dd-verdict">
           <span className="dd-verdict-tag">{hit ? `第 ${hit.group + 1} 组猜中` : `${v.guesses.length} 次都没猜中`}</span>
-          <b className="dd-answer">{v.word?.[0]}</b>
+          <b className={`dd-answer${(v.word?.[0].length ?? 0) >= 8 ? " dd-long-answer" : ""}`}>{v.word?.[0]}</b>
           <span className="dd-scorers">
             {v.scorers.length ? (
               v.scorers.map((s, i) => (

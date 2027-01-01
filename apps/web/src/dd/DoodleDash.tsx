@@ -10,9 +10,17 @@ import { Logo } from "./art.tsx";
 import { RULES, SEAT_COLORS, Sheet, initial } from "./kit.tsx";
 import { Game } from "./Table.tsx";
 import { toast, useRoomErrorToast } from "../feel/index.ts";
-import { roundsFor } from "../../../../packages/doodle-dash/src/index.ts";
+import { roundsFor, type WordPack } from "../../../../packages/doodle-dash/src/index.ts";
 
 type Room = ReturnType<typeof useDDRoom>;
+const WORD_PACK_OPTIONS: { id: WordPack; title: string; detail: string }[] = [
+  { id: "classic", title: "经典词库", detail: "原来的日常词语" },
+  { id: "idiom", title: "成语挑战", detail: "看图猜成语" },
+  { id: "sayings", title: "歇后语·俗语", detail: "老话新画" },
+  { id: "slang", title: "网络热词", detail: "把梗画出来" },
+  { id: "mixed", title: "全部混合", detail: "所有类别随机" },
+];
+
 const storage = {
   get: (k: string) => {
     try {
@@ -161,14 +169,28 @@ function Lobby({ room }: { room: Room }) {
                   标准
                 </button>
                 <button className={`dd-pill dd-wide${s.family ? " on" : ""}`} disabled={room.pending} onClick={() => room.act({ type: "SET_SETTINGS", family: true })} data-testid="dd-family">
-                  家庭（不出难词）
+                  家庭（不出标星词）
                 </button>
               </div>
+            </div>
+            <div className="dd-word-packs">
+              <span className="dd-pack-label">题目词库</span>
+              <div className="dd-pack-grid" role="group" aria-label="题目词库">
+                {WORD_PACK_OPTIONS.map(option => {
+                  const selected = (s.wordPack ?? "classic") === option.id;
+                  return <button key={option.id} className={`dd-pill dd-wide dd-pack-option${selected ? " on" : ""}`}
+                    aria-pressed={selected} disabled={room.pending} data-testid={`dd-pack-${option.id}`}
+                    onClick={() => room.act({ type: "SET_SETTINGS", wordPack: option.id })}>
+                      <b>{option.title}</b><small>{option.detail}</small>
+                    </button>;
+                })}
+              </div>
+              {s.family && (s.wordPack ?? "classic") !== "classic" && <p className="dd-note">家庭模式只屏蔽标星词，主题词可能仍有挑战。</p>}
             </div>
           </>
         ) : (
           <p className="dd-note">
-            {s.count} 人局 · {s.family ? "家庭模式" : "标准模式"}
+            {s.count} 人局 · {s.family ? "家庭模式" : "标准模式"} · {WORD_PACK_OPTIONS.find(o => o.id === (s.wordPack ?? "classic"))?.title ?? "经典词库"}
           </p>
         )}
         <p className="dd-note">
