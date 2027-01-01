@@ -169,5 +169,10 @@ describe("大富翁最终战报（#6105）",()=>{
   expect(t.room.snap(t.P[1].token).settlement).toEqual(result);expect(t.room.snap(token).settlement?.id).toBe(result.id);
   expect(JSON.stringify(result)).not.toContain(token);
   t.act(0,{type:"REMATCH"});expect(t.room.snap(token).settlement).toBeUndefined();expect(result.rows).toHaveLength(team?4:2);
+  // Miss the result, return only after the host reset and process was restarted.
+  const restored=new RichRoom(structuredClone(f),t.room.dir);
+  expect(restored.snap(t.P[1].token,true)).toMatchObject({settlementSeat:1,settlement:{id:result.id}});
+  expect(restored.snap(undefined,true).settlement).toBeUndefined();
+  const newSeat=restored.claim("后来的人");expect(restored.snap(newSeat.token,true).settlement).toBeUndefined();
  });
 });

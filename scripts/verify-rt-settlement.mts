@@ -51,6 +51,14 @@ try{
  await gc.setOffline(true);await g.setViewportSize({width:844,height:390});const bounds=await dialog(g).boundingBox();assert.ok(bounds&&bounds.height<391&&bounds.width<=844);
  await gc.setOffline(false);await g.waitForTimeout(6500);assert.ok(await dialog(g).isVisible());
  await dialog(g).getByRole("button",{name:"看完了，继续"}).click();await g.reload();await g.getByTestId("rt-lobby").waitFor();assert.equal(await dialog(g).count(),0);
- if(process.env.QA_SCREEN)await g.screenshot({path:join(dir,"guest.png")});
- console.log("PASS: real room/start/one-round/2 seats; host rematch independent; desktop and mobile portrait & landscape; refresh, offline, return; local save and PNG download");
+ // Fresh document: guest is really gone before completion, then reconnects only
+ // after the host has reset the game. Local tab state cannot supply the result.
+ await g.getByTestId("rt-ready").click();await h.getByTestId("rt-start").click();
+ await h.waitForFunction(()=>!!document.querySelector(".rt-app[data-playing]"));
+ await g.close();await finish(room);await dialog(h).waitFor();await dialog(h).getByRole("button",{name:"看完了，继续"}).click();
+ await h.frameLocator(".rt-board").locator("#dlg.on").getByRole("button",{name:"再来一局"}).first().click({timeout:60000});await h.getByTestId("rt-lobby").waitFor();
+ const recovered=await gc.newPage();await recovered.goto(base+"/?game=rt&room="+code);await dialog(recovered).waitFor();assert.match(await dialog(recovered).locator("li[data-mine]").innerText(),/海盐/);
+ await dialog(recovered).getByRole("button",{name:"看完了，继续"}).click();await recovered.reload();await recovered.getByTestId("rt-lobby").waitFor();assert.equal(await dialog(recovered).count(),0);
+ if(process.env.QA_SCREEN)await recovered.screenshot({path:join(dir,"guest.png")});
+ console.log("PASS: real room/start/one-round/2 seats; host rematch independent; desktop and mobile portrait & landscape; refresh, offline, return; local save and PNG download; original seat offline at finish recovers after host rematch");
 }finally{await b.close();await new Promise<void>(ok=>io.close(()=>ok()));await vite.close();rmSync(dir,{recursive:true,force:true});}

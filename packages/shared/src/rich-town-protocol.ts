@@ -7,7 +7,7 @@ export type RichSettings={rounds?:number|null;map:number;len:"short"|"normal"|"l
 /** 候场和房间管理的操作；棋盘上的操作走 rt:play。 */
 export type RichAction={type:"READY_LOBBY"}|{type:"SET";settings:Partial<RichSettings>}|{type:"ADD_BOT"}|{type:"REMOVE_BOT";target:string}|{type:"START"}|{type:"REMATCH"}|{type:"LEAVE"}|{type:"TRANSFER";target:string}|{type:"REMOVE";target:string}|{/** 选队伍；null 是不选。房主可以带 target 给电脑选 */type:"TEAM";team:number|null;target?:string}|{/** 选人物；null 是随机 */type:"LOOK";look:number|null};
 export type RichPlayer={id:string;name:string;seat:number;ready:boolean;connected:boolean;bot?:boolean;/** 自己选的队，没选就没有 */team?:number;/** 自己选的人物，没选开局随机 */look?:number;/** 掉线或者太久没动，由电脑代走 */away?:boolean;/** 掉线期间电脑替他走了几个回合，本人回来就清掉 */missed?:number};
-export type RichSnapshot={settlement?:import("../../rich-town/src/receipt.ts").RichReceipt;code:string;version:number;gameEpoch:number;mySeat:number|null;hostId:string|null;party:boolean;players:RichPlayer[];settings:RichSettings;playing:boolean;over:boolean;nextSeq?:number;serverNow:number};
+export type RichSnapshot={settlementSeat?:number;settlement?:import("../../rich-town/src/receipt.ts").RichReceipt;code:string;version:number;gameEpoch:number;mySeat:number|null;hostId:string|null;party:boolean;players:RichPlayer[];settings:RichSettings;playing:boolean;over:boolean;nextSeq?:number;serverNow:number};
 /** 棋盘的一步：rev 接在 base 后面；对不上就重新要整局。 */
 export type RichStep={code:string;epoch:number;base:number;rev:number;/** 走完这步以后房间的版本号；页面靠它知道自己没有漏消息 */version:number;ev:Ev[];/** 买卖股票、说话、别人先投了票这种小事：不用停下来演 */quiet?:boolean;patch?:Patch};
 export type RichFull={epoch:number;rev:number;view:State;table:Table|null};
