@@ -49,5 +49,5 @@ export function useLeft(left: number, key: string | number) {
 export function Zoom({ id, note, close }: { id: number; note?: ReactNode; close: () => void }) {
   const t = typeOf(id);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") close(); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, []);
-  return <div className="moa-zoom" role="dialog" aria-label={nameOf(id)} onClick={close}><div className="im"><Art id={id} big/></div><div className="tx"><h2>{nameOf(id)}</h2><p>{ARTISTS[artistOf(id)].size} 幅里的一幅</p><Tag t={t}/><p>{HOW[t]}。</p>{note}<button type="button" className="moa-btn inv">看好了</button></div></div>;
+  return <div className="moa-zoom" role="dialog" aria-label={nameOf(id)} onClick={close}><div className="im"><Art id={id} big/></div><div className="tx"><h2>{nameOf(id)}</h2><p className="ex">{ARTISTS[artistOf(id)].size} 幅里的一幅</p><Tag t={t}/><p className="ex">{HOW[t]}。</p>{note}<button type="button" className="moa-btn inv">看好了</button></div></div>;
 }

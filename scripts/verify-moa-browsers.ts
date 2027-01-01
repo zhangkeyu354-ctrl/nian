@@ -1,14 +1,15 @@
 // 现代艺术浏览器验收：先 npm run build 再运行。全部用点击玩，只看屏幕上有什么就点什么。
 //   normal：两部手机（390×844 和 360×640）带一个电脑打完一局，中途刷新，再来一局。
 //   wide：电脑 1280×720 一个人带四个电脑；short：手机横过来 844×390 带一个电脑；party：派对房选游戏、打完、回派对结算。
-// MOA_ONLY 用逗号隔开，默认 normal,wide,party；MOA_OUT 截图放哪，MOA_PACE 演出和倒计时的倍率（默认 0.25），MOA_SECONDS 每局最多几秒，MOA_SIZE=1440x900 换 wide 的尺寸。
+//   zoom：出价时点开手牌大图，四种屏幕上出价按钮都必须点得到。
+// MOA_ONLY 用逗号隔开，默认 normal,wide,party,zoom；MOA_OUT 截图放哪，MOA_PACE 演出和倒计时的倍率（默认 0.25），MOA_SECONDS 每局最多几秒，MOA_SIZE=1440x900 换 wide 的尺寸。
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright";
 
-const only = (process.env.MOA_ONLY ?? "normal,wide,party").split(","), PORT = Number(process.env.MOA_PORT ?? 7100 + Math.floor(Math.random() * 800)), base = `http://127.0.0.1:${PORT}`, out = process.env.MOA_OUT ?? "/tmp/moa-verify", SECONDS = Number(process.env.MOA_SECONDS ?? 300), [WW, WH] = (process.env.MOA_SIZE ?? "1280x720").split("x").map(Number); mkdirSync(out, { recursive: true });
+const only = (process.env.MOA_ONLY ?? "normal,wide,party,zoom").split(","), PORT = Number(process.env.MOA_PORT ?? 7100 + Math.floor(Math.random() * 800)), base = `http://127.0.0.1:${PORT}`, out = process.env.MOA_OUT ?? "/tmp/moa-verify", SECONDS = Number(process.env.MOA_SECONDS ?? 300), [WW, WH] = (process.env.MOA_SIZE ?? "1280x720").split("x").map(Number); mkdirSync(out, { recursive: true });
 const data = mkdtempSync(join(tmpdir(), "moa-verify-")), env: Record<string, string> = { ...(process.env as Record<string, string>), PORT: String(PORT), HOST: "127.0.0.1", WT_DISABLE: "1", MOA_PACE: process.env.MOA_PACE ?? "0.25" }; for (const k of ["MOA", "DBD", "PARTY"]) env[k + "_DATA_DIR"] = join(data, k.toLowerCase());
 const log = openSync(join(data, "server.log"), "w"), server = spawn(process.execPath, ["--import", "tsx", "apps/server/src/main.ts"], { env, stdio: ["ignore", log, log] }); process.on("exit", () => server.kill("SIGKILL"));
 for (let i = 0; i < 150; i++) { try { if ((await fetch(base + "/api/health")).ok) break; } catch { /* 还没起来 */ } await new Promise(r => setTimeout(r, 200)); }
@@ -65,6 +66,24 @@ const jobs: Record<string, () => Promise<void>> = {
   },
   async wide() { const a = await open("电脑", WW, WH); await enter(a, "宽-"); await bots(a, 4); await shot(a, "宽-候场"); await check(a, "宽-候场"); await a.getByTestId("moa-start").click(); await a.locator(".moa-table").waitFor(); await sheets(a, "宽-"); const ok = await play([[a, "宽-"]], "五人局"); if (ok) await end(a, "宽-"); results.push(`五人局${ok ? "打完" : "没打完"}`); await a.context().close(); },
   async short() { const a = await open("横屏", 844, 390); await enter(a, "横-"); await bots(a, 1); await a.getByTestId("moa-start").click(); await a.locator(".moa-table").waitFor(); await sheets(a, "横-"); const ok = await play([[a, "横-"]], "两人局"); if (ok) await end(a, "横-"); results.push(`两人局${ok ? "打完" : "没打完"}`); await a.context().close(); },
+  /** 出价时点开手牌大图，操作条必须还点得到：2027-01-02 查出来过，慢一拍点到手牌，大图盖住出价按钮，出价白白超时 */
+  async zoom() {
+    await Promise.all([[390, 844], [360, 640], [844, 390], [1280, 720]].map(async ([w, h]) => {
+      const p = await open(`大图 ${w}×${h}`, w, h), tag = `图${w}-`, left = new Set(["定价", "暗标"]); await enter(p, tag); await bots(p, 2); await p.getByTestId("moa-opt-first-host").click(); await p.getByTestId("moa-start").click(); await p.locator(".moa-table").waitFor();
+      for (const t0 = Date.now(); left.size && Date.now() - t0 < SECONDS * 1000;) {
+        const s = await at(p); if (s.over) break; await p.waitForTimeout(60); if (!s.mine) continue;
+        const want = s.step === "price" ? "定价" : s.step === "bid" && s.type === "暗标" ? "暗标" : "";
+        try {
+          if (want && left.has(want) && s.kind === "money" && await p.locator(".moa-hand button").count()) {
+            await p.locator(".moa-hand button").first().click({ timeout: 1500 }); await p.locator(".moa-zoom").waitFor({ timeout: 1500 }); await p.waitForTimeout(350); await shot(p, tag + "出价时看大图-" + want); await check(p, tag + "出价时看大图-" + want);
+            await p.locator(".moa-act button[aria-label=加一万]").click({ timeout: 1000 }); await p.locator(".moa-act .go").click({ timeout: 1000 }); await p.waitForFunction(k => (document.querySelector(".moa-table") as HTMLElement)?.dataset.step !== k || !document.querySelector(".moa-table[data-mine]"), s.step, { timeout: 3000 }); left.delete(want);
+          } else if (s.step === "play") { let c = p.locator(".moa-hand button:not([data-no])").first(); for (const t of left) { const x = p.locator(`.moa-hand button:not([data-no]):has-text("${t}")`); if (await x.count()) c = x.first(); } await c.click({ timeout: 1500 }); await tap(p, "[data-testid=moa-play]"); }
+          else if (s.step === "season") await tap(p, "[data-testid=moa-ready]"); else if (await p.locator("[data-testid=moa-no]:enabled").count()) await tap(p, "[data-testid=moa-no]"); else await tap(p, ".moa-act .go");
+        } catch (e) { if ((await at(p)).key === s.key) { errors.add(`大图 ${w}×${h} 挡住了${want || s.step}：${String(e).split("\n")[0]}`); await shot(p, tag + "挡住"); break; } }
+      }
+      results.push(`大图 ${w}×${h} ${left.size ? "没测到" + [...left].join("、") : "通过"}`); await p.context().close();
+    }));
+  },
   async party() {
     const a = await open("派对房主"), b = await open("派对玩家", 360, 640, "小葵"); await a.goto(base + "/?party=new"); await a.locator(".party-lobby").waitFor(); await b.goto(base + "/?party=" + new URL(a.url()).searchParams.get("party")); await b.locator(".party-lobby").waitFor(); await a.waitForTimeout(600); await a.locator('.party-games button[data-game="moa"]').click(); await a.waitForTimeout(400); await shot(a, "派对-选游戏"); await a.locator(".party-detail .party-start-button").click();
     for (const p of [a, b]) await p.getByRole("button", { name: "我看懂了" }).click({ timeout: 6000 }).catch(() => {}); for (const p of [a, b]) await p.locator(".moa-lobby").waitFor({ timeout: 20_000 }); await a.waitForTimeout(500); await shot(a, "派主-候场"); await check(a, "派主-候场"); await check(b, "派友-候场"); await a.getByTestId("moa-start").click(); for (const p of [a, b]) await p.locator(".moa-table").waitFor();
