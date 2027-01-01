@@ -65,4 +65,3 @@ try{
  assert.deepEqual(errors,[]);
  console.log("PASS: all five lobby options synchronized, non-host cannot edit, ready retained, refresh, 3 real browsers, themed pick, safe guesser view, mobile long word, swap",original,"=>",after);
 }finally{await browser.close();}
-

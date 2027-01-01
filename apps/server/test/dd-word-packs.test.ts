@@ -29,4 +29,3 @@ describe("秒懂房间主题选项",()=>{
     } finally { rmSync(dir,{recursive:true,force:true}); }
   });
 });
-

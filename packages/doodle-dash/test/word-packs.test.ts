@@ -42,4 +42,3 @@ describe("秒懂主题词库",()=>{
     expect(createDD(names,{seed:42})).toEqual(createDD(names,{seed:42,wordPack:"classic"}));
   });
 });
-
