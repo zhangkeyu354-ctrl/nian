@@ -3,6 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { apply, DEFAULT as BASE, ranking, seatsOf, setup, teamOf, viewFor, waiting, type Move, type State } from "../../../packages/guandan/src/engine.ts";
+import { power } from "../../../packages/guandan/src/cards.ts";
 import { safe, think } from "../../../packages/guandan/src/bot.ts";
 import { FACES, GD_EVENTS, MAX, PHRASES, SECS, spanOf, TOSSES, type GdAction, type GdSnapshot, type Line, type Settings } from "../../../packages/guandan/src/protocol.ts";
 import { afterEmpty } from "./empty-table.ts";
@@ -87,6 +88,10 @@ export class GdRoom {
   private play(seat: number, move: Move) {
     if (!this.file.state) fail("请先开局");
     this.transact(() => apply(this.file.state!, seat, move, randomInt));
+    // 有人掼了炸弹，桌上的电脑偶尔接一句：挨炸的喊疼，搭档叫好
+    const s = this.file.state!, bomb = s.news.filter(n => n.k === "play" && n.by === seat).at(-1); if (move.type !== "PLAY" || !bomb?.play || !power(bomb.play, s.decks) || this.payback.length || randomInt(10) > 3) return;
+    const bots = this.file.players.flatMap((p, i) => p.bot && i !== seat ? [i] : []); if (!bots.length) return; const who = bots[randomInt(bots.length)], nice = teamOf(s, who) === teamOf(s, seat);
+    this.payback.push({ at: this.now() + 1900, seat: who, /* 团团转的搭档是暗的，说话不能露底 */ line: { n: s.opts.mode === "turn" ? [6, 10, 14][randomInt(3)] : nice ? [1, 6, 14][randomInt(3)] : [4, 5, 15][randomInt(3)] } });
   }
   private setting(raw: Partial<Settings>) {
     const f = this.file, next = { ...f.settings }; if (!raw || typeof raw !== "object") fail("开局选项无效");

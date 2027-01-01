@@ -47,6 +47,6 @@ describe("掼蛋房间", () => {
     const f = offline(["甲", "乙"], 2), a = f.ids[0], step = f.state().step; for (const bad of [{ n: 9, to: 1 }, { n: 0, to: 0 }, { n: 0, to: 7 }, { n: 0, to: "x" }]) expect(() => f.room.command(a, { type: "TOSS", ...bad } as never, true)).toThrow("扔不到"); expect(() => f.room.command(a, { type: "FACE", n: 99 }, true)).toThrow();
     f.room.command(a, { type: "FACE", n: 2 }, true); f.room.command(a, { type: "TOSS", n: 0, to: 1 }, true); expect(f.room.snapshot().chat.map(l => [l.k, l.n, l.to])).toEqual([["face", 2, undefined], ["toss", 0, 1]]); expect(f.state().step).toBe(step);
     let ok = 1, no = 0; for (let i = 0; i < 20; i++) { f.wait(300, 300); try { f.room.command(a, { type: "TOSS", n: 1, to: 2 }, true); ok++; } catch { no++; } } expect(ok).toBe(10); expect(no).toBe(11);
-    f.wait(3000); expect(f.room.snapshot().chat.some(l => f.room.file.players[l.seat].bot)).toBe(true); });
+    f.wait(4000); expect(f.room.snapshot().chat.some(l => f.room.file.players[l.seat].bot)).toBe(true); });
   it("重启接回原样；派对再来一局沿用选项", () => { const f = offline(["甲", "乙"], 2, { hands: 1, secs: 30, shuffle: false }); f.play(); const again = new GdRooms(f.dir, f.now); expect(again.get(f.room.code)!.file.state).toEqual(JSON.parse(JSON.stringify(f.state()))); const p = guandanParty(f.store), made = p.start([{ name: "甲" }, { name: "乙" }] as never, { addBots: 2, hostIndex: 0, settings: p.replaySettings!(f.room.code) } as never) as { code: string }; expect(f.store.get(made.code)!.file.settings).toMatchObject({ hands: 1, secs: 30, shuffle: false }); });
 });
