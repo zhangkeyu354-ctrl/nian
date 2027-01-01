@@ -49,6 +49,7 @@ export function Act({ snap, me, pick, go, busy }: { snap: MoaSnapshot; me: numbe
       const turn = l!.type === "once", can = me >= 0 && cash > l!.bid && l!.by !== me && v.auto !== "hammer" && (!turn || mine), quit = l!.out.includes(me), called = call === 3 ? "第三次！" : call === 2 ? "第二次" : call === 1 ? "第一次" : "";
       const head = l!.by === null ? price("0", turn ? "还没人出价" : timed && left < 6000 ? "没人要就归卖家" : "还没人出价") : price(l!.bid, called && open ? <em className="call" key={call}>{called}</em> : `${name(l!.by)}领先`);
       if (can) { kind = "money"; body = <>{head}<Money key={"bid" + v.lots} min={l!.bid + 1} max={cash} start={l!.bid + 1} busy={busy} go={n => { send({ type: "BID", n }); }} label={() => "出价"} no={no(quit ? "不跟了" : "不跟", { type: "PASS" }, quit)}/></>; }
+      else if (v.auto === "hammer" && called) body = <>{price(l!.by === null ? "0" : l!.bid, l!.by === null ? "没人出价" : `${name(l!.by)}领先`)}<div className="say" role="status"><p className="cry" key={call}>{called}</p><small>{l!.by === null ? "没人要就归卖家" : `${name(l!.by)}要买走了`}</small></div></>;
       else body = <>{head}{say(v.auto === "hammer" ? l!.by === null ? "没人要，归卖家" : `${name(l!.by)}要买走了` : l!.by === me ? turn ? "你领先，看后面的人" : "你领先，看有没有人加价" : turn && l!.ask !== me ? `轮到${name(l!.ask!)}` : me < 0 ? "在竞价" : "你的钱不够再加", turn && l!.ask !== me && l!.by !== me && !quit && me >= 0 && l!.said[me] === null ? "每人只有一次机会，还没轮到你" : undefined)}</>;
     }
   }

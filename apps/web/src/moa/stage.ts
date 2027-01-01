@@ -26,4 +26,11 @@ export function pay(from: string, dest: string, n: number, delay: number) {
     c.animate([{ transform: "translate(-50%,-50%) scale(.3)", opacity: 0 }, { transform: `translate(calc(-50% + ${k}px), calc(-50% - ${26 + i * 2}px)) scale(1)`, opacity: 1, offset: .3 }, { transform: `translate(calc(-50% + ${x * .6 + k * .6}px), calc(-50% + ${y * .55 - 40}px)) scale(1)`, opacity: 1, offset: .7 }, { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(.5)`, opacity: 0 }], { duration: 820, delay: delay + i * 55, easing: "ease-in-out", fill: "both" }).finished.then(() => c.remove(), () => c.remove());
   }
 }
+/** 有人出价：座位上举起一块写着价钱的竞拍牌 */
+export function paddle(seat: string, n: number) {
+  const host = root(), a = spot(seat)?.getBoundingClientRect(); if (!host || !a || calm()) return; const r = host.getBoundingClientRect(), side = r.width > r.height; host.querySelectorAll(".moa-paddle").forEach(x => x.remove());
+  const c = document.createElement("i"); c.className = "moa-paddle"; c.setAttribute("aria-hidden", "true"); c.textContent = String(n); c.style.left = (side ? a.left - r.left - 6 : a.left - r.left + a.width / 2) + "px"; c.style.top = (side ? a.top - r.top + a.height / 2 : a.top - r.top + 4) + "px"; host.append(c);
+  const at = side ? "translate(-100%, -62%)" : "translate(-50%, -92%)"; c.style.transform = at; c.style.transformOrigin = side ? "100% 100%" : "50% 100%";
+  c.animate([{ transform: `${at} translateY(${side ? 0 : 50}%) rotate(${side ? 50 : -24}deg) scale(.4)`, opacity: 0, easing: "cubic-bezier(.2,1.5,.4,1)" }, { transform: `${at} rotate(-5deg)`, opacity: 1, offset: .22 }, { transform: `${at} rotate(3deg)`, offset: .34 }, { transform: at, opacity: 1, offset: .8 }, { transform: `${at} translateY(20%) scale(.8)`, opacity: 0 }], { duration: 1150, fill: "both" }).finished.then(() => c.remove(), () => c.remove());
+}
 export function pulse(name: string, kind: "good" | "bad" = "good") { const el = spot(name); if (!el || calm()) return; el.animate(kind === "good" ? [{ transform: "scale(1)" }, { transform: "scale(1.09)" }, { transform: "scale(1)" }] : [{ transform: "none" }, { transform: "translateX(-5px)" }, { transform: "translateX(5px)" }, { transform: "none" }], { duration: 320, easing: "ease-out" }); }

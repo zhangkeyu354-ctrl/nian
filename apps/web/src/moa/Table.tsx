@@ -8,7 +8,7 @@ import { Act, type Pick } from "./Act.tsx";
 import { Art, Icon, nameOf, Num, painter, Roll, SEASON, Sheet, short, src, Tag, tint, Zoom } from "./bits.tsx";
 import { Over, SeasonEnd } from "./Season.tsx";
 import { cue } from "./sfx.ts";
-import { carry, hang, pay, pulse, spot, take } from "./stage.ts";
+import { carry, hang, paddle, pay, pulse, spot, take } from "./stage.ts";
 
 type Name = (i: number) => string;
 export const revealMs = (v: View) => v.step === "sold" && v.lot?.bids ? 1900 : 0;
@@ -60,7 +60,7 @@ function Hand({ v, me, pick, choose, zoom }: { v: View; me: number; pick: number
 function Sold({ v, name, open }: { v: View; name: Name; open: (id: number) => void }) {
   const all = v.log.filter(e => e.season === v.season).flatMap(e => e.cards.map((c, i) => ({ c, e, i })));
   if (!all.length) return <div className="moa-title" key={v.season}><h2>{SEASON[v.season]}</h2><p>{v.season ? "行情接着往上加，手里的画接着卖" : "五位画家，谁先挂满五幅，这一季就收场"}</p></div>;
-  return <div className="moa-gone" data-n={all.length > 10 ? 3 : all.length > 5 ? 2 : all.length > 2 ? 1 : 0}><h2>这一季卖掉的</h2><ul>{all.map(({ c, e, i }) => <li key={c} style={tint(artistOf(c))}><button type="button" onClick={() => open(c)} aria-label={`看大图，${nameOf(c)}`}><Art id={c} alt={false}/>{!e.ghost && <i className="dot"/>}</button><span>{e.ghost ? "没人的" : <>{name(e.winner!)} {i ? "同上" : e.price ? <Num>{e.price}</Num> : "白拿"}</>}</span></li>)}</ul></div>;
+  return <div className="moa-gone" data-n={all.length > 10 ? 3 : all.length > 5 ? 2 : all.length === 4 ? 4 : all.length > 2 ? 1 : 0}><h2>这一季卖掉的</h2><ul>{all.map(({ c, e, i }) => <li key={c} style={tint(artistOf(c))}><button type="button" onClick={() => open(c)} aria-label={`看大图，${nameOf(c)}`}><Art id={c} alt={false}/>{!e.ghost && <i className="dot"/>}</button><span>{e.ghost ? "没人的" : <>{name(e.winner!)} {i ? "同上" : e.price ? <Num>{e.price}</Num> : "白拿"}</>}</span></li>)}</ul></div>;
 }
 function SoldShow({ v, name, me, delay }: { v: View; name: Name; me: number; delay: number }) {
   const l = v.lot!, r = l.result!, seller = l.sellers.at(-1)!;
@@ -81,11 +81,13 @@ export function Table({ snap, me, host, party, busy, go, menu }: { snap: MoaSnap
   const v = snap.view!, l = v.lot, name: Name = i => i === me ? "你" : short(snap.players[i].name), [pick, setPick] = useState<number | null>(null), [ask, setAsk] = useState<Ask>(null), root = useRef<HTMLElement>(null), delay = revealMs(v), mine = v.waiting.includes(me);
   const old = useRef({ step: "", lots: 0, bid: 0, done: 0, out: 0, cards: 0, turn: false, said: 0 }), [shown, setShown] = useState(true);
   useEffect(() => { setPick(null); }, [v.step, v.lots, v.season]);
+  // 大图会盖住整张桌子：桌面换了一步就自己收起来，免得错过出价
+  useEffect(() => { setAsk(a => a?.k === "zoom" ? null : a); }, [v.step, v.lots, mine]);
   // 每次桌面变了，该响什么响什么
   useEffect(() => {
     const o = old.current, n = { step: v.step, lots: v.lots, bid: l?.bid ?? 0, done: l?.done.length ?? 0, out: l?.out.length ?? 0, cards: l?.cards.length ?? 0, turn: mine, said: snap.chat.at(-1)?.id ?? 0 }; old.current = n;
     if (v.step === "show" && (o.lots !== n.lots || o.cards !== n.cards)) { cue("fly"); cue("hang", 380); }
-    if (v.step === "bid" && n.bid > o.bid && o.lots === n.lots) { cue("bid", 0, .9 + Math.min(1, n.bid / 90)); if (l!.by !== null) pulse("seat-" + l!.by); }
+    if (v.step === "bid" && n.bid > o.bid && o.lots === n.lots) { cue("bid", 0, .9 + Math.min(1, n.bid / 90)); if (l!.by !== null) { pulse("seat-" + l!.by); paddle("seat-" + l!.by, n.bid); } }
     if (v.step === "bid" && l!.type === "sealed" && n.done > o.done) cue("seal"); if (v.step === "bid" && n.out > o.out) { cue("out"); pulse("seat-" + l!.out.at(-1), "bad"); }
     if (n.turn && (!o.turn || o.step !== n.step) && v.step !== "season") { cue("turn"); haptic("turn"); } if (n.said > o.said) cue("tap");
   }, [v.seq, snap.chat.length, mine]);
@@ -100,7 +102,7 @@ export function Table({ snap, me, host, party, busy, go, menu }: { snap: MoaSnap
   return <section className="moa-table" ref={root} data-step={v.step} data-mine={mine || undefined} data-two={frames > 1 || undefined} data-reveal={sold && delay > 0 && !shown || undefined} data-testid="moa-table">
     <header className="moa-top"><span className="l"><b>{SEASON[v.season]}</b><span className="se" aria-label={`一共四季，现在第 ${v.season + 1} 季`}>{SEASON.map((_, i) => <i key={i} data-on={i <= v.season || undefined}/>)}</span></span>{me >= 0 && <span className="cash" data-testid="moa-cash">你有<Roll to={v.cash[me] ?? 0} wait={sold ? delay + 1250 : 0}/>万</span>}<button type="button" className="moa-btn" data-testid="moa-menu" onClick={() => { cue("sheet"); menu(); }}>菜单</button></header>
     <Market v={v} next={v.step === "play" && pick !== null ? artistOf(pick) : pair && pick !== null ? artistOf(pick) : null} open={() => { cue("sheet"); setAsk({ k: "artist" }); }}/>
-    <div className="moa-wall" data-dead={stop && l && !l.result || undefined}>{wall.length ? <div className="moa-hang" data-n={frames}>
+    <div className="moa-wall" data-dead={stop && l && !l.result || undefined}>{wall.length ? <div className="moa-hang" data-n={frames} style={{ "--jolt": delay + "ms" } as never}>
       {wall.map((c, i) => <Frame key={c} id={c} lot={v.lots} seat={l?.ghost ? -1 : l?.sellers[i] ?? me} preview={v.step === "play"} late={delay + 2600} buyer={sold ? l!.result!.winner : null} tag={l?.type === "fixed" && (v.step === "bid" || sold) && i === wall.length - 1 && l.bid ? l.bid : null} open={() => zoom(c)} mark={sold ? <i className="dot" style={{ "--d": delay + 720 + "ms" } as never}/> : stop && l && !l.result && !l.ghost ? <span className="stamp">不卖</span> : null}/>)}
       {pair && (pick !== null ? <div className="moa-fr" data-preview data-spot="preview"><button type="button" aria-label="看大图" onClick={() => zoom(pick)}><Art id={pick} big/></button></div> : <div className="moa-slot"><span>再来一幅<br/>{painter(artistOf(one))}</span></div>)}
     </div> : stop ? null : <Sold v={v} name={name} open={zoom}/>}</div>
