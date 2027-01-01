@@ -70,7 +70,7 @@ export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
  * 新游戏若支持一人开局，请核验实际模式后登记；仅支持掉线托管不算人机补位。
  */
 export const NATIVE_SOLO_GAMES = ["ed", "clever", "fn", "sp", "mi", "ag", "gh", "nm", "ca", "hm"];
-export const BOT_SOLO_GAMES = ["gd", "sky", "ct", "mb", "mt", "mq", "mz", "rose", "dy", "hg", "tg", "bb", "pq", "tt", "wl", "gc", "fv", "lv", "ab", "aw", "rt", "lc", "az", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "itb", "fl", "hd", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const BOT_SOLO_GAMES = ["moa", "gd", "sky", "ct", "mb", "mt", "mq", "mz", "rose", "dy", "hg", "tg", "bb", "pq", "tt", "wl", "gc", "fv", "lv", "ab", "aw", "rt", "lc", "az", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "itb", "fl", "hd", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 export const SOLO_GAMES = [...NATIVE_SOLO_GAMES, ...BOT_SOLO_GAMES];
 export function soloKind(id: string): "native" | "bots" | null {
   return NATIVE_SOLO_GAMES.includes(id) ? "native" : BOT_SOLO_GAMES.includes(id) ? "bots" : null;
@@ -88,10 +88,10 @@ export const CATEGORIES: { key: string; label: string; games: string[] }[] = [
   { key: "word", label: "文字猜词", games: ["ld", "we", "uc", "cz", "wm", "sc", "dc", "md", "jx", "cn"] },
   { key: "draw", label: "画画看图", games: ["di", "hw", "tp", "tw", "dd", "fa", "dm"] },
   { key: "card", label: "纸牌出牌", games: ["gd", "ed", "mb", "mt", "ds", "dy", "hg", "fn", "tg", "tt", "wl", "fv", "lc", "pkm", "ek", "ll", "scout", "un", "cb", "lt", "nm", "ba", "sk", "du", "kb", "tc", "ps", "rk", "fl", "bf"] },
-  { key: "strategy", label: "策略烧脑", games: ["gd", "sky", "ed", "ct", "mb", "ds", "dy", "clever", "tg", "bb", "tt", "wl", "lv", "mi", "ag", "gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
+  { key: "strategy", label: "策略烧脑", games: ["moa", "gd", "sky", "ed", "ct", "mb", "ds", "dy", "clever", "tg", "bb", "tt", "wl", "lv", "mi", "ag", "gh", "rt", "az", "hm", "ca", "pkm", "cr", "scout", "gm", "sd", "itb", "dbd", "ma", "rk", "sk"] },
   { key: "luck", label: "运气手速", games: ["ct", "mt", "camel", "hg", "clever", "fv", "lv", "mi", "ab", "aw", "rt", "lc", "fl", "sp", "rr", "dd", "ma"] },
   { key: "team", label: "合作组队", games: ["gd", "sky", "ed", "ds", "tg", "bb", "pq", "tt", "ld", "rt", "sc", "nd", "bf", "nm", "dc", "ps", "cn", "ba", "kb"] },
-  { key: "duo", label: "两人也好玩", games: ["sky", "ed", "mb", "mt", "mz", "dy", "hg", "clever", "fn", "bb", "pq", "tt", "wl", "ld", "lv", "mi", "ab", "ag", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
+  { key: "duo", label: "两人也好玩", games: ["moa", "sky", "ed", "mb", "mt", "mz", "dy", "hg", "clever", "fn", "bb", "pq", "tt", "wl", "ld", "lv", "mi", "ab", "ag", "gh", "we", "rt", "az", "ca", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "tc", "cb", "rk", "sp", "du"] },
 ];
 const norm = (s: string) => s.toLowerCase().replace(/[\s·・\-–!！:：']/g, "");
 /** 按分类、人数（能容纳这么多人）和关键字（中文名、英文名、类型）筛选游戏。 */
@@ -130,6 +130,7 @@ export function isUpdatedGame(g: Pick<Game, "added" | "updated">, all: Pick<Game
 /** 加群：群满 200 人后不能扫码进，改放站长个人微信码（apps/web/public/assets/brand/wechat-owner.jpg，不会过期），加好友后由站长拉进群（2026-12-19）。 */
 
 export const GAMES: Game[] = [
+  { id: "moa", added: "2027-01-02", title: "现代艺术", en: "Modern Art", min: 2, max: 5, tag: "拍卖 · 手牌", time: "45–60 分钟", blurb: "你是画商，也是买家。每人 100 万，轮流把手里的画挂上墙拍卖：公开喊价、一轮定输赢、暗标、定价，还有两幅一起卖。同一位画家挂满五幅，这一季就收场，最红的三位才值钱。四季以后钱最多的人赢。70 幅画全是本站自己画的，人不够能加电脑。", art: img("/assets/hall/moa-card.webp"), bg: "#efe8dd", fill: true, online: "/?game=moa", join: (c) => "/?game=moa&room=" + c.toUpperCase() },
   { id: "gd", added: "2027-01-01", title: "掼蛋", en: "Guandan", min: 4, max: 6, tag: "两两搭档 · 升级", time: "20–60 分钟", blurb: "四个人两副牌，对家是搭档。谁先出完谁是头游，一队从 2 升到 A，先打过 A 就赢。攒够炸弹就往桌上掼。还能玩团团转、六人局、不洗牌，人不够可以加电脑。", art: img("/assets/hall/gd-card.webp"), bg: "#1f6b52", fill: true, online: "/?game=gd", join: (c) => "/?game=gd&room=" + c.toUpperCase() },
   { id: "sky", added: "2026-12-31", title: "天合小队", en: "Sky Team", min: 2, max: 2, tag: "双人合作 · 骰子", time: "15–20 分钟", blurb: "两个人开一架客机，一个机长，一个副机长。先商量怎么飞，掷完骰就不能再说话，轮流把骰子放上仪表盘：扳平机身、推油门、请走前面的飞机、放起落架。七轮以内要稳稳停在跑道上。59 条航线一条比一条难，飞成会自动存档，没人陪也能和电脑飞。", art: img("/assets/hall/sky-card.webp"), bg: "#1c252b", fill: true, online: "/?game=sky", join: (c) => "/?game=sky&room=" + c.toUpperCase() },
   { id: "ed", added: "2026-12-31", title: "永恒牌", en: "Eternal Decks", min: 1, max: 4, tag: "合作 · 手牌", time: "30–60 分钟", blurb: "大家是一队，轮流把手牌接进三行场地，放满一行就叫醒一个永恒族。它送来一整副牌，也带来一道诅咒，要做颗宝石才能解开。手牌不能说，只能用圆片提示队友。七章一章比一章难，打过的会自动存档，人不够能加电脑。", art: img("/assets/hall/ed-card.webp"), bg: "#14100f", fill: true, online: "/?game=ed", join: (c) => "/?game=ed&room=" + c.toUpperCase() },

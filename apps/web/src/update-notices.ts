@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean; source?: { label: string; url: string } }> = [
+  { id: "2027-01-02-moa", date: "2027-01-02", game: "现代艺术", title: "新游戏：现代艺术", text: "· 2–5 人拍卖，一局 45 到 60 分钟，人不够可以加电脑\n· 你既卖画也买画，五种卖法：公开喊价、一轮、暗标、定价、两幅一起卖\n· 同一位画家挂满五幅就收场，最红的三位才值钱，别买错人\n· 70 幅画每幅都不一样，点一下能看大图\n· 说明书写法不同的地方，都能在开局前自己选" },
+  { id: "2027-01-02-moa-dev", dev: true, date: "2027-01-02", game: "现代艺术", title: "现代艺术首版（Claude）", text: "代号 moa。规则 packages/modern-art：data.ts 是 70 张牌表和开关，engine.ts 结算，pace.ts 是每一步停多久，bot.ts 只看自己看得到的。房间 moa-rooms.ts，派对 party-adapters/moa.ts。画面在 apps/web/src/moa，样式由 scripts/modern-art/css.py 展开，画、槌子、音效的脚本也在那里。规则和本站定的见 docs/modern-art/规则.md。" },
   { id: "2027-01-01-rt-receipt", date: "2027-01-01", game: "大富翁", title: "大富翁：结算等你看完", text: "结算由每位玩家自己收起。即使同桌先返回或开始下一局，也能接着看自己的战报。可保存到本机「我的游戏档案」，也能把排名与资产明细存成图片；旧局无法补录。" },
   { id: "2027-01-01-mt-played-card", date: "2027-01-01", game: "吸爆松饼", title: "吸爆松饼：反击前先看清这张牌", text: "点桌面中央的明牌，或点记录里已打出的牌，就能读完整效果。反击时会写清谁出了牌、指定谁，接着反击还能看到正在回应哪张牌。盖着的陷阱和别人的手牌照旧保密。感谢玩家建议！" },
   { id: "2027-01-01-dd-word-packs", date: "2027-01-01", game: "秒懂", title: "秒懂：新词库来啦！", text: "· 房主开局前可以自由选择经典词库、成语挑战、歇后语·俗语、网络热词或全部混合。\n· 新增 735 个主题题目，原来的经典词库、家庭模式、避重和换题都保留。感谢玩家的建议！" },

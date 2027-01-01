@@ -77,6 +77,8 @@ function record(s: State) { const l = s.lot!, r = l.result; s.log.push({ season:
 
 /** 双拍能配的画：同一位画家，本身不是双拍 */
 export const matches = (hand: readonly number[], first: number) => hand.filter(c => artistOf(c) === artistOf(first) && typeOf(c) !== "double");
+/** 现在能挂出来卖的画。两个人玩时，双拍要手里有能配的才能卖；手里只剩这样的双拍，就照样能卖 */
+export function sellable(hand: readonly number[], n: number) { const ok = n === 2 ? hand.filter(c => typeOf(c) !== "double" || matches(hand, c).length) : [...hand]; return ok.length ? ok : [...hand]; }
 function askPair(s: State) {
   const l = s.lot!;
   // 两个人时只有自己能配自己的
@@ -181,7 +183,7 @@ export function apply(s: State, p: number, m: Move) {
   const l = s.lot, cash = s.cash[p]; if (!Number.isInteger(p) || p < 0 || p >= s.n) no("请先坐下");
   switch (m.type) {
     case "PLAY": {
-      if (s.step !== "play" || s.ask !== p) no("还没轮到你卖画"); if (!s.hands[p].includes(m.card)) no("你手里没有这幅画");
+      if (s.step !== "play" || s.ask !== p) no("还没轮到你卖画"); if (!s.hands[p].includes(m.card)) no("你手里没有这幅画"); if (!sellable(s.hands[p], s.n).includes(m.card)) no("两个人玩时，手里有能配的才能卖双拍");
       s.hands[p] = s.hands[p].filter(c => c !== m.card); s.lot = null; return hang(s, m.card, p);
     }
     case "PAIR": case "SKIP": {

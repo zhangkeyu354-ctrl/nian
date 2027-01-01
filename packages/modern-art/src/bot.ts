@@ -1,5 +1,5 @@
 import { artistOf, CARDS, FIFTH, typeOf } from "./data.ts";
-import { matches, worth, type Move, type Rng, type View } from "./engine.ts";
+import { matches, sellable, worth, type Move, type Rng, type View } from "./engine.ts";
 
 /** 每位画家还有几张没露过面（不算我手里的） */
 function unseen(v: View) { const left = [0, 0, 0, 0, 0]; for (const c of CARDS) left[c.a]++; for (const e of v.log) for (const c of e.cards) left[artistOf(c)]--; for (const c of v.lot && !v.lot.result && v.step !== "stop" ? v.lot.cards : []) left[artistOf(c)]--; for (const c of v.hand) left[artistOf(c)]--; return left; }
@@ -18,8 +18,8 @@ const mood = (rng: Rng) => .9 + rng(21) / 100;
 export function choose(v: View, me: number, rng: Rng): Move {
   const cash = v.cash[me] ?? 0, n = v.held.length, l = v.lot, others = (n - 1) / n;
   if (v.step === "play") {
-    const seen = new Map<string, number>(); for (const c of v.hand) seen.set(artistOf(c) + typeOf(c), c);
-    let best = v.hand[0], top = -Infinity; const memo = new Map<number, number[]>();
+    const seen = new Map<string, number>(); for (const c of sellable(v.hand, n)) seen.set(artistOf(c) + typeOf(c), c);
+    let best = sellable(v.hand, n)[0], top = -Infinity; const memo = new Map<number, number[]>();
     for (const c of seen.values()) {
       const a = artistOf(c), t = typeOf(c), counts = v.counts.map((x, i) => x + (i === a ? 1 : 0)), ends = counts[a] >= FIFTH; if (!memo.has(a)) memo.set(a, expect(v, counts, rng)); const e = memo.get(a)!;
       const mine = v.own[me].reduce((s, x) => s + e[artistOf(x)], 0), rest = v.own.flatMap((o, i) => i === me ? [] : o).reduce((s, x) => s + e[artistOf(x)], 0) / Math.max(1, n - 1);

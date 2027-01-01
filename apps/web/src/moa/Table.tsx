@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ARTISTS, artistOf, BONUS, FIFTH, titleOf, TYPE_NAME, typeOf } from "../../../../packages/modern-art/src/data.ts";
-import { matches, rankOf, type View } from "../../../../packages/modern-art/src/engine.ts";
+import { matches, rankOf, sellable, type View } from "../../../../packages/modern-art/src/engine.ts";
 import type { MoaAction, MoaSnapshot } from "../../../../packages/modern-art/src/protocol.ts";
 import { PHRASES } from "../../../../packages/modern-art/src/protocol.ts";
 import { haptic } from "../feel/index.ts";
@@ -51,16 +51,16 @@ function Seats({ snap, me, open, ready }: { snap: MoaSnapshot; me: number; open:
       <span className="pips">{v.own[i].map(c => <i key={c} style={tint(artistOf(c))}/>)}</span>{line && <q key={line.id}>{PHRASES[line.n]}</q>}</button>; })}</div>;
 }
 function Hand({ v, me, pick, choose, zoom }: { v: View; me: number; pick: number | null; choose: (id: number, el: Element) => void; zoom: (id: number) => void }) {
-  const box = useRef<HTMLDivElement>(null), cards = [...v.hand].sort((a, b) => a - b), pair = v.step === "pair" && v.waiting.includes(me), can = pair ? matches(v.hand, v.lot!.cards[0]) : null, turn = v.step === "play" && v.ask === me;
+  const box = useRef<HTMLDivElement>(null), cards = [...v.hand].sort((a, b) => a - b), pair = v.step === "pair" && v.waiting.includes(me), can = pair ? matches(v.hand, v.lot!.cards[0]) : v.step === "play" && v.ask === me ? sellable(v.hand, v.held.length) : null, turn = v.step === "play" && v.ask === me;
   useEffect(() => { if (pick !== null) box.current?.querySelector(`[data-card="${pick}"]`)?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); }, [pick]);
   // 鼠标滚轮也能左右翻
-  return <div className="moa-hand" data-turn={turn || pair || undefined} data-spot="hand"><div className="row" ref={box} style={{ "--n": cards.length } as never} onWheel={e => { if (box.current && !e.deltaX) box.current.scrollLeft += e.deltaY; }}>{cards.map((c, i) => <button type="button" key={c} data-card={c} data-testid="moa-card" data-on={pick === c || undefined} data-no={can && !can.includes(c) || undefined} style={{ ...tint(artistOf(c)), "--i": i } as never} aria-pressed={pick === c} aria-label={`${nameOf(c)}，${TYPE_NAME[typeOf(c)]}`} onClick={e => turn || can?.includes(c) ? choose(c, e.currentTarget) : zoom(c)}><Art id={c} alt={false}/><span className="ft"><Icon t={typeOf(c)}/>{TYPE_NAME[typeOf(c)]}</span></button>)}</div>{!cards.length && me >= 0 && <p>手牌打光了，还能出价</p>}</div>;
+  return <div className="moa-hand" data-turn={turn || pair || undefined} data-spot="hand"><div className="row" ref={box} style={{ "--n": cards.length } as never} onWheel={e => { if (box.current && !e.deltaX) box.current.scrollLeft += e.deltaY; }}>{cards.map((c, i) => <button type="button" key={c} data-card={c} data-testid="moa-card" data-on={pick === c || undefined} data-no={can && !can.includes(c) || undefined} style={{ ...tint(artistOf(c)), "--i": i } as never} aria-pressed={pick === c} aria-label={`${nameOf(c)}，${TYPE_NAME[typeOf(c)]}`} onClick={e => can?.includes(c) ? choose(c, e.currentTarget) : zoom(c)}><Art id={c} alt={false}/><span className="ft"><Icon t={typeOf(c)}/>{TYPE_NAME[typeOf(c)]}</span></button>)}</div>{!cards.length && me >= 0 && <p>手牌打光了，还能出价</p>}</div>;
 }
 /** 没有东西在卖的时候，墙上挂着这一季卖掉的画 */
 function Sold({ v, name, open }: { v: View; name: Name; open: (id: number) => void }) {
   const all = v.log.filter(e => e.season === v.season).flatMap(e => e.cards.map((c, i) => ({ c, e, i })));
   if (!all.length) return <div className="moa-title" key={v.season}><h2>{SEASON[v.season]}</h2><p>{v.season ? "行情接着往上加，手里的画接着卖" : "五位画家，谁先挂满五幅，这一季就收场"}</p></div>;
-  return <div className="moa-gone" data-n={all.length > 10 ? 3 : all.length > 5 ? 2 : 1}><h2>这一季卖掉的</h2><ul>{all.map(({ c, e, i }) => <li key={c} style={tint(artistOf(c))}><button type="button" onClick={() => open(c)} aria-label={`看大图，${nameOf(c)}`}><Art id={c} alt={false}/>{!e.ghost && <i className="dot"/>}</button><span>{e.ghost ? "没人的" : <>{name(e.winner!)} {i ? "同上" : e.price ? <Num>{e.price}</Num> : "白拿"}</>}</span></li>)}</ul></div>;
+  return <div className="moa-gone" data-n={all.length > 10 ? 3 : all.length > 5 ? 2 : all.length > 2 ? 1 : 0}><h2>这一季卖掉的</h2><ul>{all.map(({ c, e, i }) => <li key={c} style={tint(artistOf(c))}><button type="button" onClick={() => open(c)} aria-label={`看大图，${nameOf(c)}`}><Art id={c} alt={false}/>{!e.ghost && <i className="dot"/>}</button><span>{e.ghost ? "没人的" : <>{name(e.winner!)} {i ? "同上" : e.price ? <Num>{e.price}</Num> : "白拿"}</>}</span></li>)}</ul></div>;
 }
 function SoldShow({ v, name, me, delay }: { v: View; name: Name; me: number; delay: number }) {
   const l = v.lot!, r = l.result!, seller = l.sellers.at(-1)!;
@@ -97,7 +97,7 @@ export function Table({ snap, me, host, party, busy, go, menu }: { snap: MoaSnap
   const wall = v.step !== "play" && l ? l.cards : pick !== null ? [pick] : [], frames = pair ? 2 : wall.length, zoom = (id: number) => { cue("sheet"); setAsk({ k: "zoom", id }); };
   const act: typeof go = async a => { if ((a.type === "PLAY" || a.type === "PAIR") && "card" in a) take(a.card, spot("preview") ?? root.current?.querySelector(`[data-card="${a.card}"]`) ?? null); return go(a); }, one = wall[0] ?? 0, t = pair && pick !== null ? typeOf(pick) : l && v.step !== "play" ? l.type : typeOf(one);
   const P: Pick = { id: pick, set: setPick };
-  return <section className="moa-table" ref={root} data-step={v.step} data-mine={mine || undefined} data-two={frames > 1 || undefined} data-testid="moa-table">
+  return <section className="moa-table" ref={root} data-step={v.step} data-mine={mine || undefined} data-two={frames > 1 || undefined} data-reveal={sold && delay > 0 && !shown || undefined} data-testid="moa-table">
     <header className="moa-top"><span className="l"><b>{SEASON[v.season]}</b><span className="se" aria-label={`一共四季，现在第 ${v.season + 1} 季`}>{SEASON.map((_, i) => <i key={i} data-on={i <= v.season || undefined}/>)}</span></span>{me >= 0 && <span className="cash" data-testid="moa-cash">你有<Roll to={v.cash[me] ?? 0} wait={sold ? delay + 1250 : 0}/>万</span>}<button type="button" className="moa-btn" data-testid="moa-menu" onClick={() => { cue("sheet"); menu(); }}>菜单</button></header>
     <Market v={v} next={v.step === "play" && pick !== null ? artistOf(pick) : pair && pick !== null ? artistOf(pick) : null} open={() => { cue("sheet"); setAsk({ k: "artist" }); }}/>
     <div className="moa-wall" data-dead={stop && l && !l.result || undefined}>{wall.length ? <div className="moa-hang" data-n={frames}>

@@ -63,7 +63,7 @@ describe("双拍", () => {
     const a = table([[d, F[0]], [o, F[1]], [F[2]]], {}, { counts: [0, 4, 0, 0, 0] }); play(a, 0, d); expect(a.step).toBe("stop"); expect(a.lot!.unsold).toBe(true); expect(a.counts[1]).toBe(5); advance(a, rng); expect(a.seasons[0].earn).toEqual([0, 0, 0]);
     const b = table([[d, F[0]], [o, F[1]], [F[2]]], {}, { counts: [0, 3, 0, 0, 0] }); play(b, 0, d); apply(b, 1, { type: "PAIR", card: o }); advance(b, rng); advance(b, rng); expect(b.step).toBe("stop"); expect(b.counts[1]).toBe(5); expect(b.own.flat()).toEqual([]); expect(b.cash).toEqual([100, 100, 100]); advance(b, rng); expect(b.start).toBe(2);
   });
-  it("两个人时只能自己配", () => { const s = table([[d, F[0]], [o, F[1]]]); play(s, 0, d); expect(waiting(s)).toEqual([]); advance(s, rng); expect(s.own[0]).toEqual([d]); });
+  it("两个人时只能自己配", () => { const s = table([[d, F[0]], [o, F[1]]]); expect(() => apply(s, 0, { type: "PLAY", card: d })).toThrow("能配的"); s.hands[0] = [d]; apply(s, 0, { type: "PLAY", card: d }); advance(s, rng); expect(waiting(s)).toEqual([]); advance(s, rng); expect(s.own[0]).toEqual([d]); });
 });
 describe("收场", () => {
   it("普通第五张不卖；手牌留着，下一季从左边开始", () => { const s = table([[card(0, "open"), F[0]], [F[1]], [F[2]]], {}, { counts: [4, 1, 0, 0, 0], own: [[card(1, "open")], [card(0, "fixed")], []] }); play(s, 0, card(0, "open")); expect(s.step).toBe("stop"); advance(s, rng); expect(s.cash).toEqual([120, 130, 100]); for (const p of [0, 1, 2]) ready(s, p); advance(s, rng); expect(s.season).toBe(1); expect(s.ask).toBe(1); expect(s.hands.map(h => h.length)).toEqual([7, 7, 7]); expect(s.own.flat()).toEqual([]); });
