@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>现代艺术美术馆版</title>
+<meta name="claude:search" content="桌游《现代艺术》当代美术馆画风的打磨样张。白墙木地板的展厅里挂着抽象画，有手机版和电脑版牌桌，可以试公开、一轮、暗标、定价、双拍五种拍卖，看成交演出和季末结算，还能看二十幅原创作品大图。">
+<style>
+@font-face{font-family:Sa;src:url(f/sa.woff2);font-weight:100 900}@font-face{font-family:Sf;src:url(f/sf.woff2);font-weight:100 1000}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}html,body{margin:0}
+body{color-scheme:light;background:#f4f2ee;color:#151515;font:16px/1.6 Sa,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}button:focus-visible{outline:3px solid #1f3fae;outline-offset:2px}
+main{max-width:1312px;margin:auto;padding:0 16px 56px}.hero{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+h1{font-size:34px;line-height:1.1;margin:20px 0 4px;font-weight:900}h2{font-size:24px;margin:40px 0 10px;font-weight:900}p{margin:0;max-width:36em}
+.try{display:flex;gap:6px;overflow-x:auto;padding:10px 0;margin-top:12px;scrollbar-width:none}.try button{flex:none;min-height:44px;padding:0 14px;font-weight:700;font-size:15px;border:1.5px solid #151515;background:#fff}.try button[aria-pressed=true]{background:#151515;color:#fff}
+.box{position:relative;overflow:hidden;box-shadow:0 14px 44px #3a2c1c33}.bp{width:100%;max-width:390px;aspect-ratio:390/844;border-radius:26px;margin:auto}.bd{width:100%;aspect-ratio:16/9}
+.arts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.arts h3{grid-column:1/-1;margin:14px 0 0;font-size:17px}.arts button img{width:100%;display:block;aspect-ratio:4/5;object-fit:cover;box-shadow:0 3px 9px #0002}
+@media(min-width:900px){.arts{grid-template-columns:repeat(10,1fr)}.arts h3{display:none}}
+/* table */
+.g{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;user-select:none;background:#eee center/100% 100%}
+.g *{position:relative}.g img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}.g i{font-style:normal}
+.g svg{width:1em;height:1em;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.g .top,.g .mk,.g .wall,.g .lab,.g .who,.g .act,.g .hand,.g .dim,.g .cry,.g .end,.g .zoom{position:absolute}
+.n{font-family:Sf,Sa,sans-serif;font-weight:800;font-variant-numeric:tabular-nums}
+.top b{font-weight:900}.se{display:flex;gap:4px;align-items:center}.se i{width:16px;height:4px;background:#15151530}.se i.on{background:#151515}
+.mk>div{display:grid}.mk .bar{background:var(--c)}.mk .sq{display:flex;gap:3px}.mk .sq i{height:8px;width:8px;box-shadow:inset 0 0 0 1.5px var(--c)}.mk .sq i.on{background:var(--c)}.mk .sq i.new{animation:pop .5s .2s both cubic-bezier(.3,1.8,.5,1)}@keyframes pop{from{transform:scale(0)}}
+.mk em{font-style:normal;font-weight:800;color:#fff;background:var(--c);font-size:13px;line-height:18px;padding:0 4px;height:18px}
+.fr{position:absolute!important;background:#fff;border:6px solid;border-color:#ead2ab #c8a471 #b48d58 #dcbf92;box-shadow:0 0 0 .5px #8a6a40,0 2px 3px #3a260f40,5px 14px 16px #3a260f45,10px 30px 46px #3a260f30;animation:hang .5s cubic-bezier(.2,.9,.3,1)}
+.fr:after{content:"";position:absolute;inset:0;box-shadow:inset 0 3px 5px #0005,inset 2px 0 3px #0002;background:linear-gradient(115deg,#ffffff26,#fff0 38%)}@keyframes hang{from{opacity:0;transform:translateY(-26px)}}
+.lab .card{background:#fff;box-shadow:0 1px 2px #0003,0 3px 7px #3a260f26;display:flex;align-items:center;gap:10px}.lab b{font-weight:900}.ty{display:flex;align-items:center;gap:6px;font-weight:800;color:#fff;background:#151515}
+.dot{position:absolute!important;border-radius:50%;background:radial-gradient(circle at 38% 32%,#ff5a4a,#d8160f 70%);box-shadow:0 1px 2px #0005;animation:stk .35s .25s both cubic-bezier(.3,1.5,.5,1)}@keyframes stk{from{opacity:0;transform:scale(3.4)}}
+.who .p{display:grid;background:#fffffff2;box-shadow:0 2px 6px #3a260f2e}.who .p b{font-weight:700}.who .p span{font-weight:800}.who .hi{background:#151515;color:#fff}.who .out{opacity:.62}.who .me b:after{content:"";}
+.act{background:#151515;color:#fff;display:grid;align-items:stretch}.act .st{display:flex;align-items:center;justify-content:center}.act .st button{height:100%;font-size:28px}.act .go{background:#e1251b;font-weight:900}.act .go:active{background:#b81a12}.act .no{background:#2b2b2b;font-weight:600}.act .wait{display:flex;align-items:center;justify-content:center;font-weight:700}
+.act small{display:block;color:#c9c5be;font-weight:500}
+.hand button{position:absolute!important;background:#fff;box-shadow:0 0 0 .5px #0003,0 2px 3px #0003,-3px 5px 12px #3a260f30;transition:transform .2s cubic-bezier(.2,.9,.3,1.2)}.hand button:hover{transform:translateY(-10px)}.hand .ft{display:flex;align-items:center;gap:4px;font-weight:700;border-top:4px solid var(--c)}
+.dim{inset:0;z-index:5;background:radial-gradient(circle at var(--x) var(--y),#0a080600 0,#0a080600 var(--r),#0a0806e0 calc(var(--r)*1.45));animation:fade .35s both}@keyframes fade{from{opacity:0}}
+.cry{z-index:7;color:#fff;text-align:center;animation:up .5s .15s both cubic-bezier(.2,.9,.3,1)}@keyframes up{from{opacity:0;transform:translateY(26px)}}.cry .n{display:block;line-height:.9}.cry b{font-weight:800}
+.end{inset:0;z-index:9;background:#f4f2ee;animation:fade .3s both}.end h4{margin:0;font-weight:900;position:absolute}.end .c{position:absolute;text-align:center;animation:hang .6s both cubic-bezier(.2,.9,.3,1)}.end .c .im{border:5px solid;border-color:#ead2ab #c8a471 #b48d58 #dcbf92;box-shadow:4px 10px 16px #3a260f40}.end .c .n{display:block;color:var(--c);line-height:1}.end .rest,.end .sum,.end .nx{position:absolute}.end .rest{display:flex;justify-content:center;gap:22px;color:#5d5850}.end .sum{text-align:center}.end .nx{background:#e1251b;color:#fff;font-weight:900}
+.zoom{inset:0;z-index:12;background:#151515;color:#fff;animation:fade .2s both;display:grid;cursor:pointer}.zoom .zi{box-shadow:0 20px 50px #000}.zoom .zt{display:grid;gap:4px;align-content:start}
+/* phone */
+.m{width:390px;height:844px;background-image:url(i/wall_p.webp)}
+.m .top{left:18px;right:18px;top:12px;height:30px;display:flex;align-items:center;justify-content:space-between;font-size:15px}.m .top b{font-size:21px}.m .top .l{display:flex;gap:10px;align-items:center}.m .top .n{font-size:21px;margin:0 2px}
+.m .mk{left:14px;right:14px;top:50px;display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.m .mk>div{gap:0;padding:0 0 4px;font-size:14px;line-height:20px}.m .mk .bar{height:5px;margin-bottom:3px}.m .mk .v{display:flex;align-items:center;justify-content:space-between;height:26px}.m .mk .n{font-size:27px;line-height:26px}.m .mk .sq{margin-top:4px}.m .mk .im{display:none}.m .mk .now>span{font-weight:900}
+.m .lab{left:0;right:0;top:476px;display:grid;justify-items:center}.m .lab .card{height:44px;padding:0 5px 0 13px;font-size:15px}.m .lab b{font-size:17px}.m .ty{height:34px;padding:0 11px}.m .ty svg{font-size:18px}.m .dot{width:20px;height:20px;left:-9px;top:-9px}
+.m .who{left:12px;right:12px;top:533px;display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.m .who .p{height:50px;padding:6px 0 0 9px;font-size:14px;line-height:18px}.m .who .p span{font-size:15px;line-height:21px}.m .who .p .n{font-size:21px}
+.m .act{left:0;right:0;top:596px;height:84px;grid-template-columns:96px 1fr 96px 62px}.m .act .pr{padding:13px 0 0 16px;font-size:13px;line-height:1.2}.m .act .pr .n{display:block;font-size:42px;line-height:.9}.m .act .st b{font-size:31px;width:38px;text-align:center}.m .act .st button{width:40px}.m .act .go{font-size:20px}.m .act .no{font-size:16px}
+.m .hand{left:0;right:0;bottom:0;height:164px;background:linear-gradient(#00000014,#0000 14px)}.m .hand button{width:92px;height:137px;padding:4px 4px 0;top:15px}.m .hand .im{height:105px}.m .hand .ft{height:28px;font-size:13px;margin:0 -4px;padding:0 5px;white-space:nowrap}.m .hand .ft svg{font-size:16px}
+.m .cry{left:0;right:0;top:545px;font-size:21px;text-shadow:0 2px 14px #000}.m .cry .n{font-size:104px}
+.m .end h4{left:0;right:0;text-align:center;top:34px;font-size:30px}.m .end .c .n{font-size:46px;margin-top:10px}.m .end .c{font-size:17px;font-weight:800}.m .end .rest{left:0;right:0;top:494px;font-size:15px}.m .end .sum{left:24px;right:24px;top:556px;font-size:18px;line-height:1.5}.m .end .sum .n{font-size:64px;line-height:1.05;margin-right:6px}.m .end .nx{left:24px;right:24px;bottom:34px;height:60px;font-size:20px}
+.m .zoom{align-content:center;padding:0 20px;gap:18px}.m .zoom .zi{width:350px;height:437px}.m .zoom .zt{font-size:16px}.m .zoom b{font-size:26px}
+/* desktop */
+.d{width:1280px;height:720px;background-image:url(i/wall_d.webp)}
+.d .top{left:28px;right:28px;top:16px;height:36px;display:flex;align-items:center;justify-content:space-between;font-size:17px}.d .top b{font-size:26px}.d .top .l{display:flex;gap:16px;align-items:center}.d .top .n{font-size:28px;margin:0 3px}.d .se i{width:24px}
+.d .mk{left:28px;top:72px;width:272px;display:grid;gap:9px}.d .mk>div{grid-template-columns:7px 58px 1fr auto;column-gap:12px;background:#fffffff2;box-shadow:0 2px 7px #3a260f26;height:80px;align-items:center;padding-right:12px;font-size:17px;line-height:1.2}.d .mk .bar{height:80px}.d .mk .im{height:64px;width:52px}.d .mk>div>span{align-self:start;padding-top:13px;font-weight:700}.d .mk .v{grid-column:4;grid-row:1;display:grid;justify-items:end;gap:3px}.d .mk .n{font-size:36px;line-height:1}.d .mk .sq{position:absolute;left:89px;bottom:15px}.d .mk .sq i{width:12px;height:12px}.d .mk .now{box-shadow:0 0 0 3px #151515,0 6px 14px #3a260f40}
+.d .lab{left:320px;width:640px;top:500px;display:grid;justify-items:center}.d .lab .card{height:46px;padding:0 5px 0 18px;font-size:17px}.d .lab b{font-size:20px}.d .ty{height:36px;padding:0 14px}.d .ty svg{font-size:20px}.d .dot{width:24px;height:24px;left:-11px;top:-11px}
+.d .who{right:28px;width:272px;top:72px;display:grid;gap:8px}.d .who .p{height:54px;grid-template-columns:1fr auto;align-items:center;padding:0 16px;font-size:18px}.d .who .p .n{font-size:30px}
+.d .act{right:28px;width:272px;top:330px;height:216px;grid-template-columns:1fr 1fr;grid-template-rows:88px 62px 66px}.d .act .pr{grid-column:1/-1;padding:12px 18px;font-size:15px;line-height:1.3;display:flex;align-items:center;gap:14px}.d .act .pr .n{font-size:66px;line-height:.95}.d .act .st{grid-column:1/-1;background:#2b2b2b}.d .act .st b{font-size:38px;width:70px;text-align:center}.d .act .st button{width:80px}.d .act .go{font-size:22px}.d .act .no{font-size:18px;background:#3a3a3a}.d .act .wait{grid-column:1/-1;grid-row:2/4}
+.d .hand{left:0;right:0;bottom:0;height:160px}.d .hand button{width:106px;height:156px;padding:5px 5px 0;top:8px}.d .hand .im{height:118px}.d .hand .ft{height:33px;font-size:15px;margin:0 -5px;padding:0 7px}.d .hand .ft svg{font-size:18px}
+.d .cry{left:950px;width:310px;top:190px;font-size:28px;text-align:center;text-shadow:0 2px 14px #000}.d .cry .n{font-size:180px}
+.d .end h4{left:0;right:0;text-align:center;top:34px;font-size:38px}.d .end .c .n{font-size:60px;margin-top:12px}.d .end .c{font-size:20px;font-weight:800}.d .end .rest{left:0;width:860px;top:640px;font-size:18px}.d .end .sum{right:60px;width:320px;top:230px;font-size:20px}.d .end .sum .n{font-size:110px;line-height:1.05;margin-right:8px}.d .end .nx{right:60px;width:320px;top:500px;height:66px;font-size:22px}
+.d .zoom{grid-template-columns:auto 340px;justify-content:center;align-items:center;gap:56px}.d .zoom .zi{width:512px;height:640px}.d .zoom .zt{font-size:20px}.d .zoom b{font-size:44px;line-height:1.2}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}}
+</style></head><body><main><img class="hero" src="i/wide.webp" alt="五位画家的作品挂在白墙展厅里">
+<h1>现代艺术，美术馆版</h1><p>先点一种拍卖方式，再在牌桌上出价。点画或手牌能看大图。对手和金额都是演示用的。</p>
+<div class="try" id="try"></div><div class="box bp"><div class="g m" id="m"></div></div>
+<h2>电脑版牌桌</h2><div class="box bd"><div class="g d" id="d"></div></div><h2>二十幅作品</h2><div class="arts" id="arts"></div></main>
+<script>{
+const T={open:['公开','谁都能随时加价，没人再加就落槌。','<path d="M9 14.500 4.500 19"/><path d="m8 7 7 7M11 4l7 7"/><path d="m9 8 3-3M14 13l3-3"/><path d="M12 21h9"/>'],once:['一轮','从左边开始，每人只能出一次价。','<path d="M20 12a8 8 0 1 1-3-6.200"/><path d="M20 3v5h-5"/>'],seal:['暗标','每人偷偷写一个价，同时揭开。','<rect x="3" y="6" width="18" height="13" rx="1"/><path d="m3.500 7 8.500 7 8.500-7"/>'],fix:['定价','卖家定一个价，谁先要谁买走。','<path d="M3 4v8l9 9 8-8-9-9z"/><circle cx="8" cy="9" r="1.300"/>'],dbl:['双拍','同一位画家的两幅画一起卖。','<rect x="3" y="3" width="11" height="14"/><path d="M17.500 7H21v14H10v-1"/>']};
+const A=[['宋弦','line','#e0402a','起伏|花心|沙漏|相遇'],['苏满','orb','#7a3f8a','日环|双月|四段黄昏|日食'],['季裁云','cut','#1f3fae','浪与月|圈层|拱门|七对叶'],['孟漾','flow','#0f7a62','深海回旋|夜花园|莓果|苔原'],['石垒','knife','#b87a08','港口|麦浪|玫瑰岸|夜航']].map(a=>({n:a[0],k:a[1],c:a[2],t:a[3].split('|')}));
+const P=['小月','大树','阿哲','你'],$=i=>document.getElementById(i),im=(a,k,s)=>`<img src="i/${A[a].k}${k}${s?'_s':''}.webp" alt="${A[a].n}《${A[a].t[k]}》">`,ic=t=>`<svg viewBox="0 0 24 24">${T[t][2]}</svg>`,ri=n=>Math.floor(Math.random()*n);
+const LOT={open:[[2,0]],once:[[1,3]],seal:[[4,0]],fix:[[3,0]],dbl:[[0,2],[0,1]]};
+const hand=[[0,0,'open'],[1,1,'seal'],[2,2,'dbl'],[2,3,'once'],[3,1,'fix'],[3,2,'open']];
+let g,tm,pressed='open';const later=(f,ms)=>{clearTimeout(tm);tm=setTimeout(f,ms)};
+function start(t,lot){const L=lot||LOT[t],cnt=[2,3,1,3,0];if(!g||g.reset)g={cash:86,mine:[3,1],cnt,val:[50,20,0,40,10]};
+L.forEach(l=>g.cnt[l[0]]++);Object.assign(g,{t,lot:L,ph:'bid',zoom:null,turn:1,cur:0,who:-1,r:0,st:['','','',''],nw:L[0][0]});
+if(t=='open'||t=='dbl'){g.cur=t=='dbl'?38:24;g.who=0;g.st=[g.cur,'不跟','卖家','可加价']}
+if(t=='once'){g.cur=19;g.who=1;g.st=[15,19,'卖家','轮到你']}
+if(t=='seal'){g.st=['封好了','封好了','封好了','在写'];g.hid=[21,26,18]}
+if(t=='fix'){g.cur=30;g.who=2;g.st=['不要','还没轮到','卖家','轮到你']}
+g.my=t=='seal'?20:g.cur+1;g.key=Math.random();draw()}
+function sold(w,c){g.ph='sold';g.who=w;g.cur=c;if(w==3){g.cash-=c;g.lot.forEach(l=>g.mine.push(l[0]))}draw();later(()=>{const a=[2,1,4,3][ri(4)],k=ri(4);if(g.cnt[a]>=4||g.lot.length>1&&g.cnt.some(x=>x>=5)){season();return}pressed=['open','once','seal','fix'][ri(4)];chips();start(pressed,[[a,k]])},2600)}
+function rank(){return [0,1,2,3,4].filter(i=>g.cnt[i]).sort((a,b)=>g.cnt[b]-g.cnt[a]||a-b).slice(0,3)}
+function season(){clearTimeout(tm);g.ph='end';pressed='end';chips();draw()}
+function act(d){if(g.ph!='bid')return;const t=g.t;
+if(d.s){if(g.turn){g.my=Math.max(t=='seal'?0:g.cur+1,Math.min(g.cash,g.my+ +d.s));draw(1)}return}
+if(!g.turn)return;const go='go'in d;
+if(t=='open'||t=='dbl'){if(!go){g.turn=0;g.st[3]='不跟';draw(1);later(()=>sold(g.who,g.cur),900);return}if(g.my>g.cash)return;g.cur=g.my;g.who=3;g.st[3]=g.cur;g.turn=0;g.r++;draw(1);later(()=>{if(g.r<2){g.cur+=1+ri(3);g.who=0;g.st[0]=g.cur;g.my=g.cur+1;g.turn=1;draw(1)}else{g.st[0]='不跟';draw(1);later(()=>sold(3,g.cur),900)}},1100)}
+if(t=='once'){g.turn=0;if(go){if(g.my>g.cash)return;g.cur=g.my;g.who=3;g.st[3]=g.cur}else g.st[3]='不跟';g.st[2]='在想';draw(1);later(()=>{g.st[2]='不加';draw(1);later(()=>sold(g.who,g.cur),800)},1100)}
+if(t=='seal'){g.turn=0;g.st[3]='封好了';draw(1);const b=[...g.hid,go?g.my:0];later(()=>{g.st=b.slice();const mx=Math.max(...b),w=b[2]==mx?2:b.indexOf(mx);g.who=w;g.cur=mx;draw(1);later(()=>sold(w,mx),1700)},1000)}
+if(t=='fix'){g.turn=0;if(go){if(g.cash<g.cur)return;g.st[3]='买下';g.who=3;draw(1);later(()=>sold(3,g.cur),600)}else{g.st[3]='不要';g.st[0]='不要';g.st[1]='买下';g.who=1;draw(1);later(()=>sold(1,g.cur),1100)}}}
+function html(m){const q=m=='m',t=g.t,R=rank(),a0=g.lot[0][0],s=g.ph;
+const top=`<div class="top"><div class="l"><b>第三季</b><div class="se">${[1,2,3,4].map(i=>`<i class="${i<4?'on':''}"></i>`).join('')}</div></div><div>你有<i class="n">${g.cash}</i>万</div></div>`;
+const mk=`<div class="mk">${A.map((x,i)=>{const r=R.indexOf(i);return `<div class="${i==a0?'now':''}" style="--c:${x.c}"><i class="bar"></i><div class="im">${im(i,0,1)}</div><span>${x.n}</span><div class="v"><i class="n">${g.val[i]}</i>${r>=0?`<em>+${[30,20,10][r]}</em>`:''}</div><div class="sq">${[0,1,2,3,4].map(j=>`<i class="${j<g.cnt[i]?'on':''} ${i==g.nw&&j==g.cnt[i]-1?'new':''}"></i>`).join('')}</div></div>`}).join('')}</div>`;
+const two=g.lot.length>1,G=q?(two?[[14,178,174,217],[202,232,174,217]]:[[60,150,262,311]].map(()=>[72,158,246,305])):(two?[[368,98,248,310],[664,140,248,310]]:[[484,76,312,390]]);
+const fr=g.lot.map((l,i)=>{const b=G[i],Z=s=='sold'?'z-index:6;':'';return `<div class="fr" data-z="${l[0]},${l[1]},${t}" style="${Z}left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;height:${b[3]}px;${s=='sold'||g.still?'animation:none':''}">${im(l[0],l[1])}</div>`}).join('');
+const lab=`<div class="lab" style="${s=='sold'?'z-index:6':''}"><div class="card">${s=='sold'?'<i class="dot"></i>':''}<div><b>${A[a0].n}</b>${two?'　两幅一起卖':`《${A[a0].t[g.lot[0][1]]}》`}</div><div class="ty">${ic(t)}${T[t][0]}</div></div></div>`;
+const who=s=='sold'?'':`<div class="who">${P.map((p,i)=>`<div class="p ${i==g.who&&g.t!='fix'||g.st[i]=='买下'?'hi':''} ${/^不/.test(g.st[i])?'out':''}"><b>${p}</b><span class="${typeof g.st[i]=='number'?'n':''}">${g.st[i]}</span></div>`).join('')}</div>`;
+const step=`<div class="st"><button data-s="-1" aria-label="减一">−</button><b class="n">${g.my}</b><button data-s="1" aria-label="加一">+</button></div>`,wt=x=>`<div class="wait" style="${q?'grid-column:2/-1':''}">${x}</div>`;
+let pr=g.cur?`<div class="pr"><i class="n">${g.cur}</i><span>${t=='fix'?'阿哲定的价':P[g.who]+'领先'}</span></div>`:`<div class="pr"><i class="n">?</i><span>还没揭开</span></div>`,bd;
+if(!g.turn)bd=pr+wt(g.who==3&&t!='seal'?'看有没有人加价':'等其他人');else if(t=='fix')bd=pr+`<button class="go" data-go style="grid-column:${q?'2/4':'1/-1'}">${g.cur} 万买下</button><button class="no" data-no style="${q?'':'grid-column:1/-1'}">不要</button>`;
+else bd=pr+step+`<button class="go" data-go>${t=='seal'?'封好':'出价'}</button><button class="no" data-no>${t=='seal'?'写 0':'不跟'}</button>`;
+const W=q?390:1280,cw=q?92:106,nh=hand.length,gp=q?(W-28-cw)/(nh-1):116,x0=q?14:(W-cw-gp*(nh-1))/2;
+const hd=`<div class="hand">${hand.map((h,i)=>`<button data-z="${h}" aria-label="${A[h[0]].n}，${T[h[2]][0]}" style="--c:${A[h[0]].c};left:${x0+gp*i}px"><div class="im">${im(h[0],h[1],1)}</div><div class="ft">${ic(h[2])}${q&&i<nh-1?T[h[2]][0]:q?T[h[2]][0]:A[h[0]].n}</div></button>`).join('')}</div>`;
+let ov='';if(s=='sold'){const b=G[0];ov=`<div class="dim" style="--x:${two?(q?195:640):b[0]+b[2]/2}px;--y:${b[1]+b[3]/2}px;--r:${q?(two?215:200):(two?330:245)}px"></div><div class="cry"><i class="n">${g.cur}</i><b>${P[g.who]}拍得</b></div>`}
+if(s=='end'){const mv=i=>g.val[i]+(R.indexOf(i)>=0?[30,20,10][R.indexOf(i)]:0),mn=g.mine.filter(i=>R.includes(i)),tot=mn.reduce((x,i)=>x+mv(i),0);
+const pos=q?[[120,106,150,188],[14,196,104,130],[272,226,104,130]]:[[320,112,220,275],[70,232,180,225],[610,262,180,225]];
+ov=`<div class="end"><h4>第三季结算</h4>${R.map((i,r)=>{const b=pos[r];return `<div class="c" style="--c:${A[i].c};left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;animation-delay:${(2-r)*.35}s"><div class="im" style="height:${b[3]}px">${im(i,g.cnt[i]%4)}</div><i class="n">+${[30,20,10][r]}</i>${A[i].n}<br>每幅值 ${mv(i)} 万</div>`}).join('')}<div class="rest">${[0,1,2,3,4].filter(i=>!R.includes(i)).map(i=>`<span>${A[i].n}　这季不值钱</span>`).join('')}</div><div class="sum">你的 ${g.mine.length} 幅画卖得<div><i class="n">${tot}</i>万</div></div><button class="nx" data-nx>进入第四季</button></div>`}
+if(g.zoom){const z=g.zoom;ov+=`<div class="zoom" data-x><div class="zi">${im(z[0],z[1])}</div><div class="zt"><b>${A[z[0]].n}《${A[z[0]].t[z[1]]}》</b><span>全副牌里有 ${12+z[0]} 张</span>${z[2]?`<span>${T[z[2]][0]}：${T[z[2]][1]}</span>`:''}</div></div>`}
+return top+mk+fr+lab+who+(s=='sold'?'':`<div class="act">${bd}</div>`)+hd+ov}
+function draw(still){g.still=still;$('m').innerHTML=html('m');$('d').innerHTML=html('d');g.nw=-1}
+function click(e){const z=e.target.closest('[data-x]');if(z){g.zoom=null;draw(1);return}const b=e.target.closest('button,[data-z]');if(!b)return;const d=b.dataset;if('nx'in d){g=null;pressed='open';chips();start('open');return}if(d.z){if(g.ph!='bid')return;const a=d.z.split(',');g.zoom=[+a[0],+a[1],a[2]];draw(1);return}act(d)}
+$('m').onclick=$('d').onclick=click;
+function chips(){$('try').innerHTML=Object.keys(T).map(k=>[k,T[k][0]]).concat([['end','季末结算']]).map(([k,n])=>`<button data-t="${k}" aria-pressed="${k==pressed}">${n}</button>`).join('')}
+$('try').onclick=e=>{const b=e.target.closest('button');if(!b)return;clearTimeout(tm);pressed=b.dataset.t;g=null;if(pressed=='end'){start('open');g.cnt=[2,3,1,5,0];g.mine=[3,3,1,4];season()}else{chips();start(pressed)}};
+$('arts').innerHTML=A.map((x,i)=>`<h3>${x.n}</h3>`+x.t.map((n,k)=>`<button data-a="${i},${k}" aria-label="${x.n}《${n}》">${im(i,k)}</button>`).join('')).join('');
+$('arts').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(g.ph!='bid'){clearTimeout(tm);g=null;pressed='open';chips();start('open')}const a=b.dataset.a.split(',');g.zoom=[+a[0],+a[1]];draw(1);(innerWidth<900?$('m'):$('d')).parentNode.scrollIntoView({block:'center'})};
+const fit=()=>{for(const [i,w] of[['m',390],['d',1280]])$(i).style.transform=`scale(${$(i).parentNode.clientWidth/w})`};const ro=new ResizeObserver(fit);ro.observe($('m').parentNode);ro.observe($('d').parentNode);
+chips();start(T[location.hash.slice(1)]?pressed=location.hash.slice(1):'open');chips();fit();
+}</script></body></html>

@@ -67,8 +67,8 @@ def damwall(w,h,z0,tile=.5,a='#4a0f1a',b='#7a1f2a'):
     rr=n.nodes.new('ShaderNodeMapRange');rr.inputs[3].default_value=.85;rr.inputs[4].default_value=.38;n.links.new(t.outputs[0],rr.inputs[0]);n.links.new(rr.outputs[0],B.inputs['Roughness'])
     o=quad((0,z0+h/2),w,h,m);
     for d in o.data.uv_layers[0].data: d.uv=(d.uv[0]*w/tile,d.uv[1]*h/(tile*1.4))
-def wood(c1='#2a130a',c2='#5a2c14',rough=.3,sc=3):
-    m=mat(c1,rough);n=m.node_tree;b=n.nodes['Principled BSDF'];tc=n.nodes.new('ShaderNodeTexCoord');mp=n.nodes.new('ShaderNodeMapping');mp.inputs['Scale'].default_value=(sc*.3,sc,sc*5);t=n.nodes.new('ShaderNodeTexNoise');t.inputs['Detail'].default_value=8;t.inputs['Distortion'].default_value=1.2
+def wood(c1='#2a130a',c2='#5a2c14',rough=.3,sc=3,fl=0):
+    m=mat(c1,rough);n=m.node_tree;b=n.nodes['Principled BSDF'];tc=n.nodes.new('ShaderNodeTexCoord');mp=n.nodes.new('ShaderNodeMapping');mp.inputs['Scale'].default_value=(sc*6,sc*.35,sc) if fl else (sc*.3,sc,sc*5);t=n.nodes.new('ShaderNodeTexNoise');t.inputs['Detail'].default_value=8;t.inputs['Distortion'].default_value=1.2
     r=n.nodes.new('ShaderNodeValToRGB');r.color_ramp.elements[0].position=.35;r.color_ramp.elements[0].color=(*lin(c1),1);r.color_ramp.elements[1].position=.65;r.color_ramp.elements[1].color=(*lin(c2),1)
     n.links.new(tc.outputs['Object'],mp.inputs[0]);n.links.new(mp.outputs[0],t.inputs[0]);n.links.new(t.outputs[0],r.inputs[0]);n.links.new(r.outputs[0],b.inputs['Base Color']);return m
 def lamp(x,z,w=.5):
@@ -93,12 +93,12 @@ def w1():
     for q in(-.075,.075): lathe([(.0565,-.008),(.0585,0),(.0565,.008)],br,(H_[0]+q*math.cos(.5)*.95,H_[1]+q*math.sin(.5)*.95,H_[2]-q*.25),(0,math.pi/2+.25,.5))
     spot((.8,-3.6,3.8),(0,-1.35,.9),110,30);sc.view_settings.exposure=1.15;cam((0,-5.9,1.74),(0,0,1.62),36);render('/tmp/work/out/wide1.png')
 def w2():
-    sc=setup(1600,900,64);world((.9,.95,1),.45);W_=mat('#f3f1ec',.9)
-    quad((0,2.2),12,5.6,W_);fl=wood('#b08a5e','#d8b58a',.28,.8);box((0,-5,-.05),(12,10,.1),fl)
+    sc=setup(1600,900,36);world((.9,.95,1),.45);W_=mat('#f3f1ec',.9)
+    quad((0,2.2),12,5.6,W_);fl=wood('#b08a5e','#d8b58a',.28,.8,1);box((0,-5,-.05),(12,10,.1),fl)
     for i in range(-20,21): box((i*.28,-5,.0005),(.004,10,.001),mat('#7a5a38',.9))
     obj('sw',[(-3.6,0,0),(-3.6,-10,0),(-3.6,-10,5),(-3.6,0,5)],[(0,1,2,3)],W_,False);box((0,-.02,.05),(12,.03,.1),mat('#dedad2'))
-    for n,x,z,w_ in [('s2_line0',-2.45,1.62,1.0),('s2_orb1',-1.12,1.62,1.0),('s2_cut0',.36,1.68,1.34),('s2_flow0',1.82,1.62,1.0),('s2_knife0',3.1,1.62,1.0)]:
-        quad((x,z),w_,w_*1.25,texmat(S(n),.6),-.07);plain((x,z),w_,w_*1.25,mat('#d9b98a' if n!='s2_cut0' else '#fafafa',.6),0,.014,.085);quad((x+w_/2+.10,z-w_*.5),.10,.07,mat('#ffffff'),-.006);spot((x,-3.,4.4),(x,0,z),75,30,'#fff3e2')
+    for n,x,z,w_ in [('m_line2',-2.45,1.62,1.0),('m_orb3',-1.12,1.62,1.0),('m_cut0',.36,1.68,1.34),('m_flow0',1.82,1.62,1.0),('m_knife1',3.1,1.62,1.0)]:
+        quad((x,z),w_,w_*1.25,texmat(S(n),.6),-.07);plain((x,z),w_,w_*1.25,mat('#d9b98a' if n!='m_cut0' else '#fafafa',.6),0,.014,.085);quad((x+w_/2+.10,z-w_*.5),.10,.07,mat('#ffffff'),-.006);spot((x,-3.,4.4),(x,0,z),75,30,'#fff3e2')
     area((1,-3.5,4.9),(0,-1,0),4,150,'#eef5ff')
     box((-.2,-2.2,.40),(1.7,.42,.07),wood('#7a4f2c','#a87444',.4));[box((x,-2.2,.18),(.07,.36,.37),mat('#1c1c1c',.5)) for x in(-.85,.45)]
     cam((.3,-6.3,1.62),(.3,0,1.5),33);render('/tmp/work/out/wide2.png')
@@ -157,4 +157,12 @@ def p4():
         for k in range(1,4): box((xx+(.07*k)*(1 if xx>0 else -1),-.05,1.8),(.016,.04,5),dk)
     box((0,-.5,.62),(3,.9,.06),dk)
     spot((-.8,-3,4.8),(0,0,1.9),190,42,'#ffe2b8');c=cam((0,-5.2,1.62),(0,0,1.62),50);prj(c,x,z,w_,h);render('/tmp/work/out/bg_p4.png')
+def wall(w,h,c_,out):
+    sc=setup(w*2//3,h*2//3,40);sc.view_settings.exposure=.28;world((1,.995,.985),.72);W_=mat('#f7f6f3',.92);n=W_.node_tree;t=n.nodes.new('ShaderNodeTexNoise');t.inputs['Scale'].default_value=60;t.inputs['Detail'].default_value=6;b=n.nodes.new('ShaderNodeBump');b.inputs['Strength'].default_value=.06;n.links.new(t.outputs[0],b.inputs['Height']);n.links.new(b.outputs[0],n.nodes['Principled BSDF'].inputs['Normal'])
+    quad((0,2.5),9,7,W_);fl=wood('#b98f60','#dcbd92',.22,.8,1);box((0,-5,-.05),(12,10,.1),fl)
+    for i in range(-22,23): box((i*.2,-5,.0005),(.004,10,.001),mat('#86623a',.9))
+    box((0,-.02,.05),(9,.03,.1),mat('#ebe7e0'));spot((-.5,-3.4,4.4),(0,0,1.45),150,46,'#fff4e6',1);area((2.5,-3.5,5),(0,0,.8),3,60,'#eef5ff')
+    cam((0,-5.2,c_),(0,0,c_),50);render(out)
+def wp(): wall(1170,2532,.60,'/tmp/work/out/wall_p.png')
+def wd(): wall(1920,1080,.44,'/tmp/work/out/wall_d.png')
 for a in A: globals()[a]()
