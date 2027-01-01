@@ -1,0 +1,15 @@
+.cast-panel fieldset { border: 0; min-width: 0; padding: 0; margin: 0; }
+.cast-panel legend, .cast-panel label, .cast-panel .cast-label { display: block; font-weight: 700; margin: .7em 0 .35em; }
+.cast-panel .cast-options, .cast-panel .cast-actions { display: flex; flex-wrap: wrap; gap: .45em; }
+.cast-panel button { font: inherit; padding: .5em .8em; border-radius: .65em; border: 1px solid #a6926d; background: transparent; color: inherit; cursor: pointer; }
+.cast-panel button[aria-pressed=true], .cast-panel .cast-primary { background: #463726; color: #fff5e2; border-color: #463726; font-weight: 700; }
+.cast-panel textarea, .cast-panel input[type=text] { box-sizing: border-box; width: 100%; padding: .65em; font: inherit; font-size: max(16px, 1em); line-height: 1.4; border: 1px solid #a6926d; border-radius: .65em; }
+.cast-panel .cast-help { display: flex; justify-content: space-between; gap: .3em; }
+.cast-panel .cast-preview { margin: .8em 0 .45em; padding: .6em .8em; background: #f8e7b8; color: #302616; border-radius: .65em; }
+.cast-preview small, .cast-preview span { display: block; }
+.cast-preview span { margin-top: .2em; overflow-wrap: anywhere; white-space: pre-line; }
+.cast-preview b { font-variant-numeric: tabular-nums; margin-left: .5em; }
+.cast-panel .cast-actions { margin-top: .65em; }
+.cast-panel button:disabled { opacity: .55; cursor: default; }
+.cast-panel .cast-result { margin: .5em 0 0; }
+.cast-panel .cast-result:empty { margin: 0; }
