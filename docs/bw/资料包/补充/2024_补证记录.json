@@ -1,0 +1,177 @@
+{
+  "scope": "2024 edition, four previously missing loot cards",
+  "carry_forward_complete": 6,
+  "new_complete": 4,
+  "complete_total": 10,
+  "known_count": 10,
+  "foil_15M_is_unknown": true,
+  "cards": [
+    {
+      "name_en": "United States Mint",
+      "face_M": 15,
+      "roles": [
+        {
+          "role_en": "The Brute",
+          "bonus_M": 3
+        },
+        {
+          "role_en": "The Acrobat",
+          "bonus_M": 3
+        }
+      ],
+      "complete": true,
+      "sources": [
+        "M1"
+      ],
+      "scope": "English text on actual bilingual cards; no separate 2nd-English copy used for this card.",
+      "name_zh": "美国造币局"
+    },
+    {
+      "name_en": "Standard Bank",
+      "face_M": 17,
+      "roles": [
+        {
+          "role_en": "The Brute",
+          "bonus_M": 5
+        }
+      ],
+      "complete": true,
+      "sources": [
+        "B1"
+      ],
+      "scope": "Section 5, embedded scan, English and Chinese. New York, USA.",
+      "name_zh": "标准银行"
+    },
+    {
+      "name_zh": "威尼斯赌场",
+      "name_en": null,
+      "name_en_note": "English row in M2 too small for exact typesetting confirmation; not a reconstructed translation.",
+      "face_M": 15,
+      "roles": [
+        {
+          "role_en": "The Tech",
+          "bonus_M": 3
+        },
+        {
+          "role_en": "The Acrobat",
+          "bonus_M": 3
+        }
+      ],
+      "complete_gameplay_fields": true,
+      "sources": [
+        "R1",
+        "R2",
+        "M2"
+      ],
+      "scope": "Clearly identified target in Simplified Chinese raw full promotional strip and physical photo."
+    },
+    {
+      "name_zh": "玛丽·安托瓦内特怀表",
+      "name_en": null,
+      "face_M": 17,
+      "roles": [
+        {
+          "role_en": "The Acrobat",
+          "bonus_M": 5
+        }
+      ],
+      "complete_gameplay_fields": true,
+      "sources": [
+        "R1",
+        "R2"
+      ],
+      "scope": "Read from Chinese photo; punctuation normalized. English wording as actually printed still unverified. R3 corroborates the object name only, not a game source."
+    }
+  ],
+  "banknotes": {
+    "count": 100,
+    "denominations_M": [
+      1,
+      5
+    ],
+    "count_by_denomination": null,
+    "sources": [
+      "B1",
+      "G2"
+    ],
+    "do_not_use_2016_counts": true
+  },
+  "url": {
+    "P1": "https://thegioiboardgame.vn/products/tro-choi-board-game-millions-of-dollars-to-doi-cuop-ngan-hang",
+    "M1": "https://cdn.hstatic.net/products/1000019936/o1cn01s3ayic1vzxokqoi7v_22164983_245e35e0b08b400a81e2e72ec6d749e7_master.png",
+    "M2": "https://cdn.hstatic.net/products/1000019936/o1cn01gb9a4t1vzxolko0k3_22164983_a5991aaa85f54b0cb06c56da56d30183_master.png",
+    "B1": "https://thegioiboardgame.vn/blogs/luat-boardgame/huong-dan-choi-millions-of-dollars-thanh-lap-bang-nhom-cuop-ngan-han",
+    "C1": "https://img.alicdn.com/i4/211816929/O1CN01E5rx8P213XJcsJaAA_!!211816929.jpg",
+    "C2": "https://tao.hooos.com/goods_ANWo2GqNCzt4eWA2GPVummNTvtn-VeR99wcpZWkq2yYiz.html",
+    "C3": "https://img.alicdn.com/i4/578625526/O1CN01g4c79U1qgxdSdDlPx_!!578625526.jpg",
+    "G1": "https://www.grailgames.games/our-games/millions-of-dollars",
+    "G2": "https://images.squarespace-cdn.com/content/v1/62e17bf47de1842f5a971df9/c06fff77-ff7b-4b2a-88df-307606daeedd/What%2Bwill%2BI%2Breceive%2BSM%2BMillions.jpg",
+    "J1": "https://cdn-ak.f.st-hatena.com/images/fotolife/m/mikine1228/20260512/20260512154222.jpg",
+    "F1": "https://www.miniaturemarket.com/media/27/51/04/1768585903/GRL-MIL-004-413.webp",
+    "V1": "https://www.bilibili.com/list/820583?bvid=BV1rRtZebEnp&oid=113169150255093",
+    "V2": "https://www.bilibili.com/video/BV1ctNvegEJS/",
+    "I1": "https://boardgamegeek.com/image/8169322/millions-of-dollars",
+    "R0": "https://www.ruten.com.tw/item/22618612539409/",
+    "R1": "https://img.alicdn.com/imgextra/i3/2206547296638/O1CN01YeDvB71yuG3p1o76A_!!2206547296638.png",
+    "R2": "https://img.alicdn.com/imgextra/i2/2206547296638/O1CN01jCUudY1yuG3p3JEEb_!!2206547296638.jpg",
+    "R3": "https://www.breguet.com/zh-hans/magazine-quai-de-l-horloge/di10qi/n-160-maliantuowaneitehuaibiao"
+  },
+  "file_provenance": [
+    {
+      "source": "M1",
+      "dimensions": [
+        800,
+        800
+      ],
+      "sha256": "1225ea94457b8999f86d99c1fe1c1a0dcb6229bf9a1511c776904bfb416baa8a",
+      "hash_of": "original HTTP response bytes (extension may differ)"
+    },
+    {
+      "source": "M2",
+      "dimensions": [
+        800,
+        800
+      ],
+      "sha256": "54888dd726099f8c1e3d108531ed3fc6b37c5f5be8810f7465029a690e40d6cf",
+      "hash_of": "original HTTP response bytes (extension may differ)"
+    },
+    {
+      "source": "C1",
+      "dimensions": [
+        750,
+        750
+      ],
+      "sha256": "147fa8885b547205064cd8a7d5ff52c180d14229ea61db302fee096cf232c95f",
+      "hash_of": "original HTTP response bytes (extension may differ)"
+    },
+    {
+      "source": "B1",
+      "dimensions": [
+        186,
+        262
+      ],
+      "sha256": "b281e2a17ce221d4bc0957538eb3cc0d1c42712e4d3df943f4a52e3ec0c27210",
+      "hash_of": "decoded image re-saved PNG locally"
+    },
+    {
+      "source": "R1",
+      "dimensions": [
+        750,
+        3036
+      ],
+      "sha256": "c8b7571db48e59628c4b1128e4c48ffba5e33fd1b9468cbd2b8975c235ab556f",
+      "hash_of": "original source bytes"
+    },
+    {
+      "source": "R2",
+      "dimensions": [
+        2000,
+        3008
+      ],
+      "sha256": "3b2831a64dc21efe067cd39346f38fa2a7ef049740b61287ac9ee18186404201",
+      "hash_of": "original source bytes"
+    }
+  ],
+  "complete_criterion": "Chinese or English printed title identifies each target; face, all rewarded roles, and all bonus amounts read. Not a claim to have all English printings or art.",
+  "dedup_note": "C1/C3 and R1 depict the same layout; only R1 is the uncropped source, not independent corroboration. R2 is a differently staged photograph, not a mere repost of R1. M1/M2 are separately composed photographs from one merchant. B1 is one inline example, not additional sources for retailer repeats."
+}

@@ -1,0 +1,167 @@
+{
+  "currencyUnit": "游戏币百万/M",
+  "standard1": {
+    "ed": "2016 Matagot",
+    "startingCash": 5,
+    "drawFrom": 10,
+    "rounds": 8,
+    "threshold": 20,
+    "rounding": "floor",
+    "rolesByPlayers": {
+      "3": {
+        "choose": 2,
+        "roles": [
+          "brute",
+          "driver",
+          "crook",
+          "snitch",
+          "mastermind"
+        ]
+      },
+      "4": {
+        "choose": 1,
+        "roles": [
+          "brute",
+          "driver",
+          "crook"
+        ]
+      },
+      "5": {
+        "choose": 1,
+        "roles": [
+          "brute",
+          "driver",
+          "crook",
+          "snitch"
+        ]
+      },
+      "6": {
+        "choose": 1,
+        "roles": [
+          "brute",
+          "driver",
+          "crook",
+          "snitch"
+        ]
+      },
+      "7": {
+        "choose": 1,
+        "roles": [
+          "brute",
+          "driver",
+          "crook",
+          "snitch",
+          "mastermind"
+        ]
+      },
+      "8": {
+        "choose": 1,
+        "roles": [
+          "brute",
+          "driver",
+          "crook",
+          "snitch",
+          "mastermind"
+        ]
+      }
+    },
+    "order": [
+      "snitch",
+      "brute",
+      "driver",
+      "crook",
+      "mastermind"
+    ],
+    "sharedWin": true
+  },
+  "standard2": {
+    "ed": "2024 Grail/Matagot",
+    "startingCash": 10,
+    "drawFrom": 10,
+    "rounds": 5,
+    "threshold": 50,
+    "rounding": "ceil",
+    "rolesByPlayers": {
+      "3": {
+        "choose": 2,
+        "roles": [
+          "acrobat",
+          "brute",
+          "driver",
+          "mentalist",
+          "tech"
+        ]
+      },
+      "4": {
+        "choose": 1,
+        "roles": [
+          "acrobat",
+          "brute",
+          "driver"
+        ]
+      },
+      "5": {
+        "choose": 1,
+        "roles": [
+          "acrobat",
+          "brute",
+          "driver",
+          "mentalist"
+        ]
+      },
+      "6": {
+        "choose": 1,
+        "roles": [
+          "acrobat",
+          "brute",
+          "driver",
+          "mentalist",
+          "tech"
+        ]
+      },
+      "7": {
+        "choose": 1,
+        "roles": [
+          "acrobat",
+          "brute",
+          "driver",
+          "mentalist",
+          "tech",
+          "brain"
+        ]
+      },
+      "8": {
+        "choose": 1,
+        "roles": [
+          "acrobat",
+          "brute",
+          "driver",
+          "mentalist",
+          "tech",
+          "brain"
+        ]
+      },
+      "9": {
+        "choose": 1,
+        "roles": [
+          "acrobat",
+          "brute",
+          "driver",
+          "mentalist",
+          "tech",
+          "brain"
+        ]
+      }
+    },
+    "order": [
+      "tech",
+      "acrobat",
+      "brute",
+      "mentalist",
+      "brain",
+      "driver"
+    ],
+    "antePerRole": 2,
+    "sharedWin": false
+  }
+}
