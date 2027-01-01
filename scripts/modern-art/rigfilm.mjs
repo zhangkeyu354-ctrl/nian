@@ -1,0 +1,15 @@
+// 给摆好的局面录短片：先开 rig 的本地页，再 node scripts/modern-art/rigfilm.mjs 输出目录 场景 人数 手机|电脑，录完用 cut.py 剪
+import { chromium } from "playwright"; import { mkdirSync, writeFileSync } from "node:fs"; import { join } from "node:path";
+const [out, s, n, kind = "手机"] = process.argv.slice(2), wide = kind === "电脑"; mkdirSync(out, { recursive: true });
+const b = await chromium.launch({ executablePath: process.env.PW_CHROME, args: ["--autoplay-policy=no-user-gesture-required"] }), p = await (await b.newContext({ viewport: wide ? { width: 1280, height: 720 } : { width: 390, height: 844 }, deviceScaleFactor: wide ? 1.5 : 2, isMobile: !wide, hasTouch: true })).newPage();
+await p.addInitScript("globalThis.__cues = []; const S = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (w, o, d) { globalThis.__cues.push([Date.now() + Math.max(0, ((w || 0) - this.context.currentTime) * 1000), o || 0, d || 0, this.playbackRate.value]); return S.apply(this, arguments); };");
+const url = `http://127.0.0.1:7777/?s=${encodeURIComponent(s)}&n=${n}`; await p.goto(url); await p.waitForTimeout(3000); const cdp = await p.context().newCDPSession(p), frames = []; let k = 0;
+cdp.on("Page.screencastFrame", f => { void cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {}); const name = `f${String(k++).padStart(5, "0")}.jpg`; writeFileSync(join(out, name), Buffer.from(f.data, "base64")); frames.push([f.metadata.timestamp * 1000, name]); });
+await p.goto(url, { waitUntil: "commit" }); await p.locator(".moa-table, .moa-over").first().waitFor(); await cdp.send("Page.startScreencast", { format: "jpeg", quality: 88, maxWidth: wide ? 1920 : 780, maxHeight: wide ? 1080 : 1688 });
+const w = ms => p.waitForTimeout(ms), tap = async (name, times = 1) => { for (let i = 0; i < times; i++) { await p.getByLabel(name, { exact: true }).click(); await w(160); } };
+if (s === "暗标" || s === "同价") { await p.locator(".moa-act[data-kind=money]").waitFor(); await w(700); await tap("加十万"); await tap("加一万", s === "同价" ? 1 : 3); await w(300); await p.getByTestId("moa-go").click(); await p.locator(".moa-open").waitFor(); await w(8600); }
+if (s === "公开") { await p.locator(".moa-paddle").waitFor({ timeout: 9000 }); await w(900); await tap("加5万"); await w(200); await p.getByTestId("moa-go").click(); await w(2600); await tap("加10万"); await w(200); await p.getByTestId("moa-go").click(); await w(5000); }
+if (s === "季末") { await p.locator(".moa-end").waitFor({ timeout: 9000 }); await w(5000); }
+if (s === "终局") { await p.locator(".moa-over[data-end]").waitFor({ timeout: 20000 }); await w(2500); }
+await cdp.send("Page.stopScreencast"); const cues = await p.evaluate("globalThis.__cues"); writeFileSync(join(out, "cues.json"), JSON.stringify({ t0: frames[0][0], cues }));
+writeFileSync(join(out, "frames.txt"), frames.map(([t, f], i) => `file ${f}\nduration ${(((frames[i + 1]?.[0] ?? t + 40) - t) / 1000).toFixed(4)}`).join("\n")); console.log(frames.length, "帧", ((frames.at(-1)[0] - frames[0][0]) / 1000).toFixed(1), "秒"); await b.close();
