@@ -58,6 +58,7 @@
     "verify:fn-stuck": "tsx scripts/verify-fn-stuck.ts",
     "verify:fn-browsers": "tsx scripts/verify-fn-browsers.ts",
     "verify:ed-browsers": "tsx scripts/verify-ed-browsers.ts",
+    "verify:moa-browsers": "tsx scripts/verify-moa-browsers.ts",
     "verify:sky-browsers": "tsx scripts/verify-sky-browsers.ts",
     "verify:gd-browsers": "tsx scripts/verify-gd-browsers.ts",
     "verify:mb-browsers": "tsx scripts/verify-mb-browsers.ts",

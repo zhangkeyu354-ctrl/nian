@@ -104,6 +104,14 @@ export const catalog: Catalog = {
     {section:"base",name:"深海任务",kind:"physical",note:"合作方提供的英文规则书第 3–22 页及航海日志第 8、10、15、16、18、21 页。",sources:[]},
     {section:"house",name:"本站开放范围",kind:"site",note:"航海日志 32 关和自由练习都能玩，派对从第 1 关开始，再开一局就接着打。96 种任务的文字与难度依据网友整理的资料，与规则书、日志或实物冲突时以后者为准。双人由船长操作托诺娅，规则书没写清双人怎么求救换牌，暂不开放。",sources:[]},
   ],
+  moa: [
+    { section: "base", name: "拍卖版 · 3–5 人", kind: "official", note: "70 张画、五种拍卖、四季、发牌张数、第五幅收场、前三名加 30、20、10 万、累计价钱，照英文规则书核对。画家、画和文字都是本站自己做的。这是拍卖版，和后来 95 张的卡牌版是两款游戏。", sources: [{ title: "CMON · Modern Art 英文规则书", url: "https://www.cmon.com/wp-content/uploads/2023/06/MA_Rulebbok_Artbook_v18-low.pdf", locator: "第 2–5、28 页" }, { title: "Mayfair 波兰授权版规则", url: "https://repository.rebel.pl/files/instrukcje/ModernArt.pdf", locator: "第 4、7–8 页" }] },
+    { section: "variant", name: "双拍分钱、最后一张", kind: "official", note: "两个人合卖双拍时归后配的人还是平分，所有人手牌打光的最后一张拍不拍，各版规则书写法不同，房主开局前选。", sources: [{ title: "CMON · Modern Art 英文规则书", url: "https://www.cmon.com/wp-content/uploads/2023/06/MA_Rulebbok_Artbook_v18-low.pdf", locator: "第 4、28 页" }, { title: "Fractal · 西班牙文规则书", url: "https://fractaljuegos.com/wp-content/uploads/2025/11/Arte-moderno.pdf", locator: "第 12 页" }] },
+    { section: "variant", name: "三人局加一份没人的牌", kind: "official", note: "规则书里的三人变化，由卖家决定翻不翻。「由买到的人决定」是玩家间的另一种说法，也能选。", sources: [{ title: "CMON · Modern Art 英文规则书", url: "https://www.cmon.com/wp-content/uploads/2023/06/MA_Rulebbok_Artbook_v18-low.pdf", locator: "第 5 页" }] },
+    { section: "variant", name: "两人局", kind: "community", note: "多数规则书写的是 3–5 人。两人局是玩家想出来的玩法，DiceTree 版的规则书收录过：多两个没人的席位，轮到时自动翻一张，只算张数。", sources: [{ title: "DiceTree · Modern Art 英文规则书", url: "https://dicetreegames.com/home/web/products/ma_rulebook_3rd_EN.pdf", locator: "第 5 页" }] },
+    { section: "house", name: "规则书没写清的地方", kind: "site", note: "只剩 0 万又轮到定价时，可以标 0 万，也可以让画直接归自己，由房主选。没人出价白拿、双拍没配上以后能不能翻没人的牌，也由房主选。双拍问谁有画可配时，大家同时悄悄交，再按座位顺序算。最后钱一样多就并列。", sources: [] },
+    { section: "house", name: "网上加的地方", kind: "site", note: "公开拍卖有人加价后等 8 秒，没人再加就落槌，快慢能选。现金默认只有自己看得到。掉线 45 秒后由电脑代打，回来接着玩。", sources: [] },
+  ],
   sky: [
     { section: "base", name: "基本流程 · 2 人", kind: "official", note: "讨论、掷骰、轮流放骰子、仪表盘每个位置的作用、降落条件和失败条件，照出版社英文规则书。插图是本站自己做的，说明文字是本站自己写的。", sources: [{ title: "Sky Team · 英文规则书", url: "https://www.scorpionmasque.com/sites/scorpionmasque.com/files/st_rules01_en_06jun2023.pdf", locator: "全文" }] },
     { section: "variant", name: "基础盒 21 条航线", kind: "official", note: "燃油、漏油、风、冰面、实习生、限时和能力牌，照出版社的飞行日志，每条航线逐格对过。", sources: [{ title: "Sky Team · 英文飞行日志", url: "https://www.scorpionmasque.com/sites/scorpionmasque.com/files/st_rules02_en_06jun2023.pdf", locator: "全文" }] },
