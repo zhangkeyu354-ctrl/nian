@@ -379,7 +379,7 @@ const miniResult = (x: Ev) => new Promise<void>((done) => { const ok = later(don
 
 /* ---------- 联机 ---------- */
 /** 外面那层网页给的：交操作、交小游戏成绩、说自己播到第几步了、重新要整局、打开房间菜单。返回的文字是出错原因。 */
-export interface Host { play(rev: number, a: Action): Promise<string | null>; mini(v: number): Promise<string | null>; ack(rev: number, wake?: boolean): void; resync(): void; menu(): void; again(): void; canAgain(): boolean }
+export interface Host { report?():void; play(rev: number, a: Action): Promise<string | null>; mini(v: number): Promise<string | null>; ack(rev: number, wake?: boolean): void; resync(): void; menu(): void; again(): void; canAgain(): boolean }
 /** 棋盘给外面那层网页的。 */
 export interface Board { /** 候场时当背景：慢慢转着看这张地图 */ idle(map: number): void; open(h: Host, r: RichSnapshot, f: RichFull): void; full(f: RichFull): void; step(q: RichStep): void; table(q: RichTable): void; room(r: RichSnapshot): void; /** 所有人物的头像，候场选人用 */ faces(): string[] }
 let net: Host | null = null, room: RichSnapshot | null = null, rev = 0, epoch = 0, queue: RichStep[] = [], pumping = false, sending = false, due = 0, miniNo = 0, tb: { t: Table | null; at: number } = { t: null, at: 0 }, tbWake: (() => void)[] = [];
@@ -487,7 +487,7 @@ function trend() {
 }
 function final() {
   const r = leader(s); dialog("结算", `${podium(r, (p) => r.indexOf(p) + 1, (p) => (s.players[p].out ? "出局" : `${fm(worth(s, p))} 元`))}<table><tr><th>玩家</th><th>总资产</th><th>收租</th><th>营业额</th><th>小游戏胜</th><th>最大付租</th></tr>${r.map((p, i) => `<tr><td>${i + 1} ${nm(p)}</td><td>${s.players[p].out ? "出局" : fm(worth(s, p))}</td><td>${fm(s.players[p].stat.rent ?? 0)}</td><td>${fm(s.players[p].stat.biz ?? 0)}</td><td>${s.players[p].stat.miniWin ?? 0}</td><td>${fm(s.players[p].stat.maxRent ?? 0)}</td></tr>`).join("")}</table>${trend()}
-  <h3 style="margin-top:14px">颁奖，每个称号 ${RULES.award} 元</h3><div class="list">${s.awards.map((a) => item(`${a.name}：${NM[a.p]}`, a.text, [], a.p === I)).join("")}</div><h3 style="margin-top:14px">秘密任务，完成奖 ${fm(RULES.goal)} 元</h3><div class="list">${s.players.map((P, i) => item(`${NM[i]}：${s.goals.includes(i) ? "完成" : "没完成"}`, goalText(s, i), [], i === I)).join("")}</div><div class="row">${[...again(), ...(net ? [["看棋盘", close] as Btn] : [])].map(B).join("")}</div>`);
+  <h3 style="margin-top:14px">颁奖，每个称号 ${RULES.award} 元</h3><div class="list">${s.awards.map((a) => item(`${a.name}：${NM[a.p]}`, a.text, [], a.p === I)).join("")}</div><h3 style="margin-top:14px">秘密任务，完成奖 ${fm(RULES.goal)} 元</h3><div class="list">${s.players.map((P, i) => item(`${NM[i]}：${s.goals.includes(i) ? "完成" : "没完成"}`, goalText(s, i), [], i === I)).join("")}</div><div class="row">${[...(net?.report ? [["保存结算战报", () => net?.report?.(), "alt"] as Btn] : []), ...again(), ...(net ? [["看棋盘", close] as Btn] : [])].map(B).join("")}</div>`);
 }
 const opening = () => `<b>开局</b>，每人 ${fm(s.mode.cash ?? RULES.cash)} 元和 ${RULES.pt} 点券，外加 ${RULES.start.length} 件小道具，地要自己去买。${NM[seatAt(s, s.first)]}先走，每轮都按这个顺序${s.mode.exact ? "。神仙、宝箱这些要停在那格才拿到" : ""}`;
 const set: { n: number; map: number; end: "round" | "goal" | "knock"; len: "short" | "normal" | "long"; team: boolean; roles: boolean; exact: boolean } = { n: 4, map: 0, end: "round", len: "normal", team: false, roles: false, exact: false };

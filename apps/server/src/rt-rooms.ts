@@ -1,5 +1,6 @@
 import { cutName } from "./name.ts";
-import {randomBytes,randomInt} from "node:crypto";
+import {richReceipt,type RichReceipt} from "../../../packages/rich-town/src/receipt.ts";
+import {createHash,randomBytes,randomInt} from "node:crypto";
 import {mkdirSync,readdirSync,readFileSync,renameSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import type {Server,Socket} from "socket.io";
@@ -91,9 +92,14 @@ export class RichRoom{
    return {playerId:p.id,token:p.token}
   })
  }
+ private completed:{epoch:number;value:RichReceipt}|null=null;
  snap(token?:string):RichSnapshot{
   const f=this.file,me=this.me(token),seat=me?f.players.indexOf(me):-1;
-  return {code:this.code,version:f.version,gameEpoch:f.gameEpoch,party:f.party,hostId:f.hostId??null,mySeat:seat>=0?seat:null,serverNow:Date.now(),
+  if(me&&f.state?.over&&this.completed?.epoch!==f.gameEpoch){
+   const id=createHash("sha256").update(JSON.stringify([this.code,f.gameEpoch,f.players.map(x=>x.id)])).digest("hex").slice(0,24);
+   this.completed={epoch:f.gameEpoch,value:richReceipt(f.state,f.players.map(x=>x.name),id)!};
+  }
+  return {...(me&&f.state?.over&&this.completed?{settlement:this.completed.value}:{}),code:this.code,version:f.version,gameEpoch:f.gameEpoch,party:f.party,hostId:f.hostId??null,mySeat:seat>=0?seat:null,serverNow:Date.now(),
    players:f.players.map((p,i)=>({id:p.id,name:p.name,seat:i,ready:p.ready||!!p.bot,connected:this.live(p),...(p.bot?{bot:true}:{}),...(p.team!==undefined?{team:p.team}:{}),...(p.look!==undefined?{look:p.look}:{}),...(!p.bot&&this.sleepy.has(p.id)?{away:true}:{}),...(this.missed.has(p.id)?{missed:this.missed.get(p.id)}:{})})),
    settings:f.settings,playing:!!f.state,over:!!f.state?.over,...(me?{nextSeq:f.seq[me.id]!+1}:{})}
  }
