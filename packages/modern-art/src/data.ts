@@ -14,6 +14,9 @@ export const TYPE_NAME: Record<Type, string> = { open: "公开", double: "双拍
 export const MATRIX = [[3, 2, 2, 2, 3], [3, 2, 3, 3, 2], [3, 2, 3, 3, 3], [3, 3, 3, 3, 3], [4, 3, 3, 3, 3]] as const;
 export type Card = { id: number; a: number; /** 这位画家的第几幅 */ k: number; t: Type };
 export const CARDS: readonly Card[] = MATRIX.flatMap((row, a) => row.flatMap((n, t) => Array.from({ length: n }, () => ({ a, t: TYPES[t] })))).map((c, id, all) => ({ ...c, id, k: id - all.findIndex(x => x.a === c.a) }));
+/** 每幅画的名字，顺序同编号 */
+const TITLES = ["起伏 花心 沙漏 相遇 涟漪 回声 绕石 绸带 罗盘 双翼 海螺 低语", "日环 双月 四段黄昏 日食 三粒 潮汐 斜日 晨昏线 井 露 远山 月相 灯", "浪与月 圈层 拱门 七对叶 海藻 窗 群鱼 静物 台阶 三山 半圆 蜗牛 帆 舞者", "深海回旋 夜花园 莓果 苔原 火山口 孔雀 薄荷 晚霞 墨池 珊瑚 极光 琥珀 雨林 银河 糖纸", "港口 麦浪 玫瑰岸 夜航 雪线 秋林 沙丘 暴雨前 葡萄园 盐湖 灯塔 红土 春汛 薄雾 午后 炉火"].join(" ").split(" ");
+export const titleOf = (id: number) => TITLES[id];
 export const artistOf = (id: number) => CARDS[id].a;
 export const typeOf = (id: number) => CARDS[id].t;
 

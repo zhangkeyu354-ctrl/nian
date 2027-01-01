@@ -1,0 +1,57 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { artistOf, TYPE_NAME, typeOf } from "../../../../packages/modern-art/src/data.ts";
+import { matches } from "../../../../packages/modern-art/src/engine.ts";
+import type { MoaAction, MoaSnapshot } from "../../../../packages/modern-art/src/protocol.ts";
+import { HOW, nameOf, Num, painter, short, useLeft } from "./bits.tsx";
+import { cue } from "./sfx.ts";
+
+/** 出价用的步进器：点一下一万，按住连着加，滑条直接拉到想要的数 */
+function Money({ min, max, start, go, label, no, busy }: { min: number; max: number; start: number; go: (n: number) => void; label: (n: number) => string; no?: ReactNode; busy: boolean }) {
+  const [raw, set] = useState(start), hold = useRef<ReturnType<typeof setTimeout>>(undefined), now = useRef(raw), n = Math.min(max, Math.max(min, raw)); now.current = n;
+  useEffect(() => () => clearTimeout(hold.current), []);
+  const add = (d: number) => { const x = Math.min(max, Math.max(min, now.current + d)); if (x !== now.current) { now.current = x; set(x); cue("tick", 0, .8 + x / 160); } }, stop = () => clearTimeout(hold.current);
+  const press = (d: number) => { add(d); let gap = 320; const more = () => { add(d); gap = Math.max(40, gap * .8); hold.current = setTimeout(more, gap); }; hold.current = setTimeout(more, gap); };
+  const key = (d: number) => ({ onPointerDown: () => press(d), onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop, onContextMenu: (e: { preventDefault(): void }) => e.preventDefault(), onKeyDown: (e: { key: string; preventDefault(): void }) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); add(d); } } });
+  return <><div className="st"><button type="button" aria-label="减一万" disabled={n <= min} {...key(-1)}>−</button><Num>{n}</Num><button type="button" aria-label="加一万" disabled={n >= max} {...key(1)}>+</button></div>
+    <input className="sl" type="range" min={min} max={max} value={n} aria-label="价钱" style={{ "--k": (n - min) / Math.max(1, max - min) } as never} onChange={e => { set(+e.target.value); cue("tick", 0, .8 + +e.target.value / 160); }}/>
+    <button type="button" className="go" data-testid="moa-go" disabled={busy} onClick={() => go(n)}>{label(n)}</button>{no}</>;
+}
+export interface Pick { id: number | null; set: (id: number | null) => void }
+export function Act({ snap, me, pick, go, busy }: { snap: MoaSnapshot; me: number; pick: Pick; go: (a: MoaAction) => Promise<boolean>; busy: boolean }) {
+  const v = snap.view!, w = snap.wait, l = v.lot, name = (i: number) => i === me ? "你" : short(snap.players[i].name), mine = v.waiting.includes(me), cash = v.cash[me] ?? 0, left = useLeft(w?.left ?? 0, v.seq + v.step), total = w?.total || 1, timed = !!w && !w.auto;
+  const send = (a: MoaAction) => { void go("lot" in a || a.type === "READY" ? a : { ...a, lot: v.lots } as MoaAction); }, open = v.step === "bid" && l?.type === "open", ring = open && l!.by !== null, k = left / total;
+  // 公开拍卖快落槌时喊价，轮到我又快没时间时滴答响
+  const call = ring || v.auto === "hammer" ? k < .22 ? 3 : k < .5 ? 2 : k < .78 ? 1 : 0 : 0; useEffect(() => { if (call) cue("tock", 0, 1 - call * .06); }, [call]);
+  const last = mine && timed && !ring && left < 5200 ? Math.ceil(left / 1000) : 0; useEffect(() => { if (last) cue("tick"); }, [last]);
+  const say = (a: ReactNode, b?: ReactNode) => <div className="say" role="status"><p>{a}</p>{b && <small>{b}</small>}</div>;
+  const price = (n: number | string, t: ReactNode) => <div className="pr" key={"p" + n}><Num>{n}</Num><span>{t}</span></div>;
+  const no = (t: string, a: MoaAction, off = false) => <button type="button" className="no" data-testid="moa-no" disabled={busy || off} onClick={() => { cue("out"); send(a); }}>{t}</button>;
+  let body: ReactNode = null, kind = "";
+  if (v.step === "play") {
+    if (!mine) body = say(`${name(v.ask!)}在挑画来卖`, "挂上墙以后才知道是哪一幅");
+    else if (pick.id === null) body = say("轮到你卖画", "从下面挑一幅，先看看再决定");
+    else { const id = pick.id, t = typeOf(id), full = v.counts[artistOf(id)] >= 4; kind = "two"; body = <><div className="say"><p>{full ? "这是第五幅，挂上去这一季就收场" : TYPE_NAME[t]}</p><small>{full ? "这一幅不卖，只算张数" : HOW[t]}</small></div><button type="button" className="go" data-testid="moa-play" disabled={busy} onClick={() => { send({ type: "PLAY", card: id }); }}>{full ? "挂上去收场" : "卖这幅"}</button><button type="button" className="no" onClick={() => { cue("tap"); pick.set(null); }}>再挑挑</button></>; }
+  } else if (v.step === "show") body = l!.ghost ? say("翻了一张没人的牌", `${painter(artistOf(l!.cards[0]))}多一幅，不拍卖`) : say(`${name(l!.sellers.at(-1)!)}${l!.cards.length > 1 ? "配上了第二幅" : "拿出了一幅"}`, nameOf(l!.cards.at(-1)!));
+  else if (v.step === "pair") {
+    const can = matches(v.hand, l!.cards[0]);
+    if (me >= 0 && l!.mine !== null && !mine && can.length) body = say(l!.mine >= 0 ? "你的画交上去了" : "你不配", "看看有没有人排在你前面");
+    else if (!mine) body = say("双拍，在找第二幅", me < 0 ? "同一位画家、不是双拍的画才能配" : snap.players.length === 2 && l!.sellers[0] !== me ? "两个人玩时只能自己配自己的" : "你手里没有能配的画，等别人");
+    else if (pick.id !== null && can.includes(pick.id)) { const c = pick.id, t = typeOf(c); kind = "two"; body = <><div className="say"><p>配上就按{TYPE_NAME[t]}来卖</p><small>{l!.sellers[0] === me ? "两幅都是你的，钱全归你" : snap.settings.split === "even" ? "钱和先拿画的人平分" : "钱全归你，先拿画的人没有"}</small></div><button type="button" className="go" data-testid="moa-play" disabled={busy} onClick={() => send({ type: "PAIR", card: c })}>配上这幅</button>{no("不配", { type: "SKIP" })}</>; }
+    else { kind = "one"; body = <>{say("要不要配第二幅？", `你有 ${can.length} 幅能配的，从下面点一幅`)}{no("不配", { type: "SKIP" })}</>; }
+  } else if (v.step === "price") body = mine ? cash ? (kind = "money", <Money key={"price" + v.lots} min={1} max={cash} start={Math.min(cash, Math.max(1, v.value[artistOf(l!.cards[0])] || 10) * l!.cards.length)} busy={busy} go={n => { send({ type: "PRICE", n }); }} label={n => `标价 ${n} 万`}/>) : (kind = "one", <>{say("你没有钱了，只能标 0 万", "谁要谁拿走，没人要就归你")}<button type="button" className="go" disabled={busy} onClick={() => send({ type: "PRICE", n: 0 })}>标 0 万</button></>) : say(`${name(v.ask!)}在定价`, "没人要的话，卖家得自己买下");
+  else if (v.step === "ghost") body = mine ? (kind = "two", <><div className="say"><p>要不要翻一张没人的牌？</p><small>还剩 {v.ghosts[0]} 张，翻出来只算张数，不拍卖</small></div><button type="button" className="go" disabled={busy} onClick={() => send({ type: "FLIP" })}>翻一张</button>{no("不翻", { type: "SKIP" })}</>) : say(`${name(v.ask!)}在想要不要翻牌`, `没人的牌还剩 ${v.ghosts[0]} 张`);
+  else if (v.step === "bid") {
+    const two = l!.cards.length > 1 ? "两幅一起，" : "";
+    if (l!.type === "sealed") { const at = l!.bids?.[me]; body = me < 0 || !mine ? <>{price(at ?? "?", at == null ? "还没揭开" : "你写的价")}{say("等大家写完", `${l!.done.length} / ${snap.players.length} 人封好了`)}</> : (kind = "money", <Money key={"seal" + v.lots} min={0} max={cash} start={0} busy={busy} go={n => { send({ type: "BID", n }); }} label={n => n ? `封好 ${n} 万` : "写 0 不要"}/>); }
+    else if (l!.type === "fixed") { const s = l!.sellers.at(-1)!; body = <>{price(l!.bid, `${two}${name(s)}定的价`)}{mine && cash >= l!.bid ? (kind = "buy", <><button type="button" className="go" data-testid="moa-go" disabled={busy} onClick={() => send({ type: "BID", n: l!.bid })}>{l!.bid} 万买下</button>{no("不要", { type: "PASS" })}</>) : say(l!.ask === me ? "你的钱不够" : s === me ? "看谁要" : `在问${name(l!.ask!)}`, s === me ? "都不要的话，你得自己买下" : l!.said[me] === null && !l!.out.includes(me) && me >= 0 ? "还没问到你" : undefined)}</>; }
+    else {
+      const turn = l!.type === "once", can = me >= 0 && cash > l!.bid && l!.by !== me && v.auto !== "hammer" && (!turn || mine), quit = l!.out.includes(me), called = call === 3 ? "第三次！" : call === 2 ? "第二次" : call === 1 ? "第一次" : "";
+      const head = l!.by === null ? price("0", turn ? "还没人出价" : timed && left < 6000 ? "没人要就归卖家" : "还没人出价") : price(l!.bid, called && open ? <em className="call" key={call}>{called}</em> : `${name(l!.by)}领先`);
+      if (can) { kind = "money"; body = <>{head}<Money key={"bid" + v.lots} min={l!.bid + 1} max={cash} start={l!.bid + 1} busy={busy} go={n => { send({ type: "BID", n }); }} label={() => "出价"} no={no(quit ? "不跟了" : "不跟", { type: "PASS" }, quit)}/></>; }
+      else body = <>{head}{say(v.auto === "hammer" ? l!.by === null ? "没人要，归卖家" : `${name(l!.by)}要买走了` : l!.by === me ? turn ? "你领先，看后面的人" : "你领先，看有没有人加价" : turn && l!.ask !== me ? `轮到${name(l!.ask!)}` : me < 0 ? "在竞价" : "你的钱不够再加", turn && l!.ask !== me && l!.by !== me && !quit && me >= 0 && l!.said[me] === null ? "每人只有一次机会，还没轮到你" : undefined)}</>;
+    }
+  }
+  const away = w?.offline != null ? short(snap.players[w.offline].name) : "";
+  return <div className="moa-act" data-kind={kind || undefined} data-mine={mine || undefined} data-testid="moa-act">{body}{away && <p className="away">{away}掉线了，等 45 秒由电脑代打</p>}
+    {timed && <i className="tm" key={v.step + v.lots + (l?.bid ?? 0) + (l?.ask ?? "")} data-hot={left < 5200 || undefined} style={{ transform: `scaleX(${k})` }}/>}</div>;
+}

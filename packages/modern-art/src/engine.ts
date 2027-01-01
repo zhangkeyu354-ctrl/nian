@@ -12,7 +12,7 @@ export type Lot = {
   /** 没人的席位翻出来的，不拍卖 */ ghost?: true;
   /** 现在的价，和是谁出的 */ bid: number; by: number | null;
   /** 轮流表态时轮到谁 */ ask: number | null;
-  /** 已经不跟的人 */ out: number[];
+  /** 已经不跟的人 */ out: number[]; /** 每个人最近一次喊的价 */ said: (number | null)[];
   /** 暗标：每个人写的数，null 是还没写好 */ bids: (number | null)[] | null;
   /** 双拍：每个人悄悄交的决定，画的编号、-1 不配、null 还没决定 */ pairs: (number | null)[] | null;
   result: Result | null; /** 第几张画惹的收场，这一件不卖 */ unsold?: true;
@@ -68,7 +68,7 @@ function next(s: State) {
   stop(s, "empty");
 }
 function hang(s: State, card: number, seller: number, ghost?: true) {
-  if (!s.lot || ghost) s.lot = { no: ++s.lots, cards: [], sellers: [], type: typeOf(card), bid: 0, by: null, ask: null, out: [], bids: null, pairs: null, result: null, ...(ghost ? { ghost } : {}) };
+  if (!s.lot || ghost) s.lot = { no: ++s.lots, cards: [], sellers: [], type: typeOf(card), bid: 0, by: null, ask: null, out: [], said: Array(s.n).fill(null), bids: null, pairs: null, result: null, ...(ghost ? { ghost } : {}) };
   const l = s.lot; l.cards.push(card); if (!ghost) l.sellers.push(seller); l.type = typeOf(card); l.pairs = null; s.counts[artistOf(card)]++; s.ask = null; s.step = "show"; s.seq++;
 }
 function flip(s: State, pile: number) { hang(s, s.ghosts[pile].pop()!, -1, true); }
@@ -84,7 +84,7 @@ function askPair(s: State) {
   s.step = "pair"; s.seq++;
 }
 function auction(s: State) {
-  const l = s.lot!, me = sellerOf(l); l.bid = 0; l.by = null; l.out = []; l.ask = null; l.bids = null;
+  const l = s.lot!, me = sellerOf(l); l.bid = 0; l.by = null; l.out = []; l.said = Array(s.n).fill(null); l.ask = null; l.bids = null;
   if (l.type === "fixed") { if (!s.cash[me] && s.opts.zero === "keep") return close(s, me, 0); s.step = "price"; s.ask = me; s.seq++; return; }
   if (l.type === "sealed") l.bids = s.cash.map(c => c ? null : 0);
   if (l.type === "once") l.ask = clockwise(s.n, me)[0];
@@ -199,7 +199,7 @@ export function apply(s: State, p: number, m: Move) {
       if (l!.type === "sealed") { if (l!.bids![p] !== null) no("你已经封好了"); l!.bids![p] = whole(m.n, 0, cash); s.seq++; if (l!.bids!.every(b => b !== null)) reveal(s); return; }
       if (l!.type === "fixed") { if (l!.ask !== p) no("还没问到你"); if (m.n !== l!.bid) no("价钱是定好的"); if (cash < l!.bid) no("你的钱不够"); l!.by = p; return close(s, p, l!.bid); }
       if (l!.type === "once" && l!.ask !== p) no("还没轮到你出价"); if (l!.by === p) no("现在最高价就是你的");
-      if (typeof m.n === "number" && m.n <= l!.bid) no(`已经有人出到 ${l!.bid} 万，要更高才行`); l!.bid = whole(m.n, l!.bid + 1, cash); l!.by = p;
+      if (typeof m.n === "number" && m.n <= l!.bid) no(`已经有人出到 ${l!.bid} 万，要更高才行`); l!.bid = whole(m.n, l!.bid + 1, cash); l!.by = p; l!.said[p] = l!.bid;
       if (l!.type === "once") return passOn(s); l!.out = l!.out.filter(i => i !== p); s.seq++; return;
     }
     case "PASS": {
