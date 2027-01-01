@@ -5,7 +5,7 @@ import type { Server, Socket } from "socket.io";
 import { choose, timeout } from "../../../packages/modern-art/src/bot.ts";
 import { BASE, cleanOpts, MAX, MIN } from "../../../packages/modern-art/src/data.ts";
 import { advance, apply, auto, finals, ready, setup, viewFor, waiting, type Move, type State } from "../../../packages/modern-art/src/engine.ts";
-import { BEAT, LIMIT, OFFLINE_MS, RATE } from "../../../packages/modern-art/src/pace.ts";
+import { BEAT, LIMIT, OFFLINE_MS, openMs, RATE } from "../../../packages/modern-art/src/pace.ts";
 import { MOA_EVENTS, PHRASES, type Line, type MoaAction, type MoaSnapshot, type Settings } from "../../../packages/modern-art/src/protocol.ts";
 import { afterEmpty } from "./empty-table.ts";
 import { onEngineClose } from "./engine-close.ts";
@@ -118,7 +118,7 @@ export class MoaRoom {
   private auto(i: number) { const p = this.file.players[i]; return !!p.bot || !this.live(p) && this.now() - (this.away.get(p.id) ?? this.now()) >= OFFLINE_MS; }
   /** 现在这一步该给多久（毫秒） */
   private span(s: State): { ms: number; auto: boolean } {
-    const a = auto(s), rate = RATE[this.file.settings.pace]; if (a) return { ms: BEAT[a] * PACE * (a === "sold" || a === "reveal" || a === "stop" ? 1 : Math.min(1, rate)), auto: true };
+    const a = auto(s), rate = RATE[this.file.settings.pace]; if (a) return { ms: (a === "reveal" ? openMs(s.lot!.bids) + BEAT.sold : BEAT[a]) * PACE * (a === "sold" || a === "reveal" || a === "stop" ? 1 : Math.min(1, rate)), auto: true };
     const l = s.lot, k = s.step === "bid" ? l!.type === "open" ? l!.by === null ? "open" : "hammer" : l!.type : s.step; return { ms: LIMIT[k as keyof typeof LIMIT] * 1000 * rate, auto: false };
   }
   /** 对一下表。暗标和双拍是大家一起写，有人交了不重新数；公开拍卖有人不跟也不重新数。 */
