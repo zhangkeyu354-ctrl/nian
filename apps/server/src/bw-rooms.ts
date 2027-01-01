@@ -5,7 +5,7 @@ import type { Server, Socket } from "socket.io";
 import { DEFAULT, MAX, problem, settings, type Settings } from "../../../packages/millions/src/data.ts";
 import { actors, advance, setup, viewFor, type Move, type State, type View } from "../../../packages/millions/src/engine.ts";
 import { botMove, newMind, observe, remember, type Mind } from "../../../packages/millions/src/bot.ts";
-import { OFFLINE_MS, PACE, type Phase } from "../../../packages/millions/src/pace.ts";
+import { OFFLINE_MS, paceOf, type Phase } from "../../../packages/millions/src/pace.ts";
 import { BW_EVENTS, type BwAction, type BwSnapshot } from "../../../packages/millions/src/protocol.ts";
 import { onEngineClose } from "./engine-close.ts";
 import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
@@ -72,7 +72,7 @@ export class BwRoom {
   }
 
   private think(i: number, v: View) { return this.minds[i] = observe(this.minds[i] ?? newMind(), v, rand); }
-  private clockFor(s: State) { const t = s.phase === "talk" ? s.rules.talk * 1000 : PACE[s.phase]; return t ? t / speed : null; }
+  private clockFor(s: State) { const t = s.phase === "talk" ? s.rules.talk * 1000 : paceOf(s); return t ? t / speed : null; }
   private step(i: number, m: Move | null) {
     const f = this.file, old = f.state!, left = this.remaining();
     this.transact(() => {

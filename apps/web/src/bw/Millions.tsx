@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import "./bw.css";
+import "./show.css";
 import { DEFAULT, EDITION, MAX, ROLES, TARGETS, UNCLEAR, crew, type Edition, type Role, type Settings } from "../../../../packages/millions/src/data.ts";
 import type { BwAction, BwSnapshot } from "../../../../packages/millions/src/protocol.ts";
 import { TokenRoomLifecycle } from "../TokenRoomLifecycle.tsx";
@@ -11,6 +12,7 @@ import { createRoom, seatKey, useBwRoom, type BwNet } from "./net.ts";
 import { Confirm, Named, Sheet } from "./parts.tsx";
 import { Rules } from "./Rules.tsx";
 import { buzz, canBuzz, cue, isMuted, primeAudio, setBuzz, setMuted, warmAudio } from "./sfx.ts";
+import { Rain } from "./Show.tsx";
 import { Table } from "./Table.tsx";
 import { logLine, namer, short, why } from "./words.ts";
 
@@ -67,9 +69,9 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: BwSnapshot; me:
 function Finale({ snap, me, host, party, go, busy }: { snap: BwSnapshot; me: number; host: boolean; party: boolean; go: (a: BwAction) => Promise<boolean>; busy: boolean }) {
   const v = snap.view!, { winners } = v.over!, who = namer(snap, me), rank = v.cash.map((_, p) => p).sort((a, b) => Number(winners.includes(b)) - Number(winners.includes(a)) || v.cash[b] - v.cash[a]), lead = host || !snap.players.find(p => p.host)?.online;
   useEffect(() => { cue("over"); }, []);
-  return <section className="bw-finale" data-testid="bw-finale" data-many={v.n > 6 || undefined}><div className="bw-winners">{winners.map(p => <img key={p} src={gang(p)} alt=""/>)}<span aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <img key={i} src="/assets/bw/wad.webp" alt="" style={{ left: `${[6, 30, 54, 76, 17, 42, 66, 30, 54][i]}%`, bottom: [0, 0, 0, 0, 18, 18, 18, 36, 36][i], animationDelay: `${i * .07}s` }}/>)}</span></div>
+  return <section className="bw-finale" data-testid="bw-finale" data-many={v.n > 6 || undefined}><Rain/><div className="bw-winners"><i className="bw-rays" aria-hidden="true"/>{winners.map(p => <img key={p} src={gang(p)} alt=""/>)}<span aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <img key={i} src="/assets/bw/wad.webp" alt="" style={{ left: `${[6, 30, 54, 76, 17, 42, 66, 30, 54][i]}%`, bottom: [0, 0, 0, 0, 18, 18, 18, 36, 36][i], animationDelay: `${i * .07}s` }}/>)}</span></div>
     <h2><Named text={winners.map(who).join("、") + "赢了"} names={winners.map(who)}/></h2><p>{why(v)}</p>
-    <ol>{rank.map(p => <li key={p} data-me={p === me || undefined} data-win={winners.includes(p) || undefined}><img src={gang(p)} alt=""/><b>{who(p)}</b><span>{v.cash[p]}M</span></li>)}</ol>
+    <ol>{rank.map((p, i) => <li key={p} style={{ "--i": i } as CSSProperties} data-me={p === me || undefined} data-win={winners.includes(p) || undefined}><img src={gang(p)} alt=""/><b>{who(p)}</b><span>{v.cash[p]}M</span></li>)}</ol>
     {!party && (lead && me >= 0 ? <div className="bw-row"><button type="button" className="bw-btn main" data-testid="bw-again" disabled={busy} onClick={() => { cue("tap"); void go({ type: "START" }); }}>再来一局</button><button type="button" className="bw-btn" data-testid="bw-lobby" disabled={busy} onClick={() => { cue("tap"); void go({ type: "LOBBY" }); }}>换版本、换人</button></div> : <p role="status">等房主再开一局</p>)}
   </section>;
 }

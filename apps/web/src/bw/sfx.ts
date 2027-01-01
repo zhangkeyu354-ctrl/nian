@@ -17,6 +17,7 @@ const bass = (f: number, t: number) => t < 0 ? 0 : (sine(f, t) + .5 * sine(f * 2
 const snap = (seed: number) => { const n = hiss(seed, .8, .3); return (t: number) => t < 0 ? 0 : (n() * 1.6 * Math.exp(-t * 95) + .3 * sine(1900, t) * Math.exp(-t * 120)) * Math.min(1, t * 2500); };
 /** 铜管短促一声 */
 const brass = (f: number, t: number, len = .25) => t < 0 ? 0 : [1, 2, 3, 4, 5].reduce((a, k) => a + sine(f * k, t) / k ** (1.1 + 1.2 * Math.min(1, t / len)), 0) * Math.min(1, t * 90) * Math.exp(-Math.max(0, t - len) * 22) * Math.exp(-t * 2);
+const snapAt = (t: number, d: number) => t < d ? 0 : sine(1700, t) * Math.exp(-(t - d) * 90);
 const MAKERS = {
   cash1: rate => { const n = hiss(11, .6, .2); return make(.14, rate, t => n() * 1.3 * Math.exp(-(((t - .03) / .022) ** 2)) + n() * .5 * Math.exp(-t * 40)); },
   cash2: rate => { const n = hiss(29, .5, .16); return make(.16, rate, t => n() * 1.4 * Math.exp(-(((t - .04) / .026) ** 2)) + n() * .4 * Math.exp(-t * 34)); },
@@ -34,11 +35,22 @@ const MAKERS = {
   none: rate => { const a = snap(33); return make(.3, rate, t => .6 * a(t)); },
   split: rate => make(1.2, rate, t => .22 * [0, .12, .24].reduce((s, d, i) => s + brass([294, 370, 440][i], t - d, .12), 0) + .24 * (brass(587, t - .42, .3) + brass(440, t - .42, .3)) + .7 * bass(73.4, t) + .7 * bass(147, t - .42)),
   over: rate => { const a = snap(9); return make(2.8, rate, t => [0, .25, .5, .75, 1, 1.25].reduce((s, d, i) => s + .7 * bass([73.4, 87.3, 98, 103.8, 110, 130.8][i], t - d), 0) + .6 * a(t - .25) + .22 * (brass(294, t - 1.5, .5) + brass(370, t - 1.5, .5) + brass(440, t - 1.5, .5) + brass(587, t - 1.5, .5)) + .8 * bass(73.4, t - 1.5)); },
+  /** 每个身份自己的声音 */
+  engine: rate => { const n = hiss(61, .12, .02); return make(1.5, rate, t => { const f = 62 + 70 * Math.min(1, t / .9); return (Math.sign(sine(f, t)) * .16 + sine(f * .5, t) * .5 + n() * 1.1) * Math.min(1, t * 8) * Math.min(1, (1.5 - t) * 2.2); }); },
+  rope: rate => { const n = hiss(71, .5, .12); return make(.9, rate, t => n() * 1.5 * Math.exp(-(((t - .28) / .16) ** 2)) + .5 * pizz(196, t - .55) + .5 * pizz(294, t - .62)); },
+  punch: rate => { const n = hiss(83, .2, .02); return make(.7, rate, t => (sine(120 - 75 * Math.min(1, t * 3), t) + n() * 1.8) * Math.exp(-t * 13) * Math.min(1, t * 1200)); },
+  hypno: rate => make(1.8, rate, t => .34 * (sine(392 + 9 * sine(5, t), t) + sine(466 + 9 * sine(5, t + .05), t) * .7) * Math.sin(Math.PI * Math.min(1, t / 1.8)) + .5 * snapAt(t, .2) + .5 * snapAt(t, .7) + .5 * snapAt(t, 1.2)),
+  siren: rate => make(1.5, rate, t => .26 * (Math.sin(TAU * (620 * t - 150 / (TAU * 1.6) * Math.cos(TAU * 1.6 * t)))) * Math.min(1, t * 12) * Math.min(1, (1.5 - t) * 3)),
+  dial: rate => { const n = hiss(97, .7, .3); return make(1.3, rate, t => { const k = t % .11; return (t < .8 ? n() * 1.1 * Math.exp(-k * 190) : 0) + .5 * bass(98, t - .9) + .35 * pizz(880, t - .92); }); },
+  plan: rate => make(1, rate, t => [0, .11, .22, .33, .5].reduce((s, d, i) => s + .42 * pizz([262, 330, 392, 494, 659][i], t - d), 0) + .5 * bass(65.4, t - .5)),
+  fan: rate => { const n = hiss(53, .6, .18); return make(.8, rate, t => t < .45 ? n() * 1.3 * Math.exp(-(t % .05) * 75) : .4 * pizz(587, t - .47) + .4 * pizz(740, t - .55)); },
+  /** 掉下去：音一路往下滑，最后咚一声 */
+  fall: rate => make(1.15, rate, t => t < .8 ? .32 * Math.sin(TAU * (900 * t - 420 * t * t)) * Math.min(1, t * 20) : .9 * sine(70, t) * Math.exp(-(t - .8) * 16)),
   tap: rate => make(.07, rate, t => pluck(420, t, .07) * .7),
 } satisfies Record<string, Make>;
 type Clip = keyof typeof MAKERS;
 export type Cue = Exclude<Clip, "cash1" | "cash2" | "cash3"> | "cash";
-const LEVEL: Record<Cue, number> = { cash: .5, title: .6, card: .5, turn: .5, word: .35, deal: .55, quit: .5, hush: .5, act: .45, clash: .6, none: .35, split: .55, over: .6, tap: .3 };
+const LEVEL: Record<Cue, number> = { cash: .5, title: .6, card: .5, turn: .5, word: .35, deal: .55, quit: .5, hush: .5, act: .45, clash: .6, none: .35, split: .55, over: .6, tap: .3, engine: .5, rope: .5, punch: .7, hypno: .5, siren: .35, dial: .5, plan: .5, fan: .45, fall: .45 };
 
 const KEY = "bw-muted";
 const read = (key: string) => { try { return localStorage.getItem(key) === "1"; } catch { return false; } };

@@ -25,6 +25,13 @@ export const LOOKS: Record<string, () => Look> = {
   分赃6: () => { const s = talk("new", 6, "egg"); s.slots[4].fate = "quit"; return { s: until(s, x => x.phase === "split", "acrobat"), n: 6, left: 60_000 }; }, 结果9: () => ({ s: until(talk("new", 9, "stardust"), x => x.phase === "tally"), n: 9 }), 结果旧5: () => ({ s: until(talk("old", 5, "city"), x => x.phase === "tally", "crook"), n: 5 }),
   收工4: () => { let s = talk("new", 4, "car"); s.cash[1] = 60; s = until(s, x => x.phase === "tally"); return { s: skip(s), n: 4 }; }, 收工旧8: () => { let s = talk("old", 8, "knox"); s.round = 7; s.cash = [30, 30, 30, 4, 5, 6, 7, 8]; s = until(s, x => x.phase === "tally", "mastermind"); s.over!.winners = [0, 1, 2]; return { s: skip(s), n: 8 }; },
 };
+/** 每种亮身份的演出：直接摆一个假的“正在亮身份” */
+const act = (e: Edition, role: Role, kind: "act" | "clash" | "named", slots: number[], more: object = {}) => (): Look => { const n = e === "new" ? 6 : 5, s = until(talk(e, n, e === "new" ? "crown" : "royal"), x => x.phase === "call", "acrobat"), c = { role, slots, kind, cash: kind === "act" && role !== "snitch" ? [{ from: "pool" as const, to: s.slots[slots[0]].who, n: role === "acrobat" ? 5 : role === "driver" ? 4 : 2 }] : [], ...more }; for (const i of slots) { s.slots[i].role = role; s.slots[i].fate = kind === "act" ? "in" : kind === "clash" ? "clash" : "named"; } s.call = c as State["call"]; return { s, n, left: 60_000 }; };
+export const SHOWS: Record<string, () => Look> = {
+  司机: act("new", "driver", "act", [2]), 杂技师: act("new", "acrobat", "act", [1]), 打手: act("new", "brute", "act", [3]), 精神师: act("new", "mentalist", "act", [4], { at: 3 }), 技师: act("new", "tech", "act", [5], { named: "driver" }), 军师: act("new", "brain", "act", [2]),
+  告密者: act("old", "snitch", "act", [3], { named: "crook" }), 骗子: act("old", "crook", "act", [1]), 策划: act("old", "mastermind", "act", [2]), 撞两个: act("new", "driver", "clash", [0, 2]), 撞三个: act("new", "brute", "clash", [1, 2, 3]), 点名: act("new", "acrobat", "named", [1]),
+  谈完: () => { const s = until(talk("new", 6, "egg"), x => x.phase === "close"); return { s, n: 6, left: 60_000 }; }, 分赃: () => { const s = talk("new", 6, "egg"); s.slots[4].fate = "quit"; return { s: until(s, x => x.phase === "split", "acrobat"), n: 6, left: 60_000 }; },
+};
 export function room(dir: string, look: Look): string {
   mkdirSync(dir, { recursive: true }); const code = Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.random() * 32 | 0]).join("");
   const players = Array.from({ length: look.n }, (_, i) => ({ id: "p" + i, name: NAMES[i], token: `seat-token-${code}-${i}`, ...(i ? { bot: true } : {}) }));

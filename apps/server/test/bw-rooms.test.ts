@@ -49,7 +49,7 @@ describe("百万美金房间", () => {
     for (let i = 0; i < 5; i++) { const s = io(url, { transports: ["websocket"], forceNew: true }); stops.push(() => { s.disconnect(); }); s.on("bw:update", (m: BwSnapshot) => all.push({ who: i, s: m, raw: JSON.stringify(m) })); await new Promise<void>(r => s.once("connect", () => r())); sockets.push(s); await call(s, "bw:join", { code }); if (i < 4) tokens.push((await call(s, "bw:claim", { code, name: "客" + i })).token!); }
     const act = (i: number, action: object) => call(sockets[i], "bw:act", { code, token: tokens[i], version: store.get(code)!.file.version, step: store.get(code)!.file.state?.step, action });
     expect((await act(0, { type: "START" })).ok).toBe(true); await until("choose"); const roles = ["driver", "driver", "brute", "acrobat"]; for (let i = 0; i < 4; i++) expect((await act(i, { type: "CHOOSE", roles: [roles[i]] })).ok).toBe(true);
-    await until("say"); while (state().phase === "say") expect((await act(actors(state())[0], { type: "SAY", slot: state().saying!, role: "brute" })).ok).toBe(true);
+    await until("say"); while (state().phase === "say") expect((await act(actors(state())[0], { type: "SAY", slot: state().slots.findIndex(x => x.who === actors(state())[0]), role: "brute" })).ok).toBe(true);
     // 同一步里大家各点各的，不会互相挤掉
     expect((await Promise.all([0, 1, 2, 3].map(i => act(i, { type: "WORD", word: i })))).every(x => x.ok)).toBe(true); const quit = state().slots.findIndex(x => x.who === 3); expect((await act(3, { type: "QUIT", slot: quit })).ok).toBe(true); for (let i = 0; i < 3; i++) await act(i, { type: "READY", on: true }); await until("close"); await until("call"); await new Promise(r => setTimeout(r, 80));
     for (const { who, s, raw } of all) {

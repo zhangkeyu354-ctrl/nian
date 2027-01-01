@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { EDITION, ORDER, ROLES, type Role } from "../../../../packages/millions/src/data.ts";
 import { WORDS, targetOf, type Cash, type Move, type News, type Purse, type View } from "../../../../packages/millions/src/engine.ts";
-import { PACE } from "../../../../packages/millions/src/pace.ts";
+import { SHOW, paceOf } from "../../../../packages/millions/src/pace.ts";
 import type { BwSnapshot } from "../../../../packages/millions/src/protocol.ts";
 import { A, Card, Chip, gang, scene, skill } from "./Face.tsx";
+import { Rain, Show } from "./Show.tsx";
 import { calm, Named } from "./parts.tsx";
 import { buzz, cue } from "./sfx.ts";
 import { namer, tell } from "./words.ts";
@@ -13,6 +14,12 @@ export function Money({ n, wait = 0 }: { n: number; wait?: number }) {
   const [shown, set] = useState(n), from = useRef(n);
   useEffect(() => { const a = from.current; if (a === n) return; if (calm()) { from.current = n; set(n); return; } let id = 0, t0 = 0; const t = setTimeout(() => { const step = (now: number) => { t0 ||= now; const k = Math.min(1, (now - t0) / 520); from.current = Math.round(a + (n - a) * k); set(from.current); if (k < 1) id = requestAnimationFrame(step); }; id = requestAnimationFrame(step); }, wait); const end = setTimeout(() => { from.current = n; set(n); }, wait + 900); return () => { clearTimeout(t); clearTimeout(end); cancelAnimationFrame(id); }; }, [n]);
   return <>{shown}M</>;
+}
+/** 钱变了，在人旁边跳一个加减数 */
+function Delta({ n, wait }: { n: number; wait: number }) {
+  const was = useRef(n), [pop, set] = useState<{ id: number; d: number } | null>(null);
+  useEffect(() => { const d = n - was.current; was.current = n; if (!d) return; const t = setTimeout(() => set(x => ({ id: (x?.id ?? 0) + 1, d })), wait), end = setTimeout(() => set(null), wait + 1900); return () => { clearTimeout(t); clearTimeout(end); }; }, [n]);
+  return pop && <em className="bw-delta" key={pop.id} data-down={pop.d < 0 || undefined}>{pop.d > 0 ? "+" : "−"}{Math.abs(pop.d)}M</em>;
 }
 /** 一沓沓钱从一个地方飞到另一个地方 */
 function fly(box: HTMLElement | null, list: Cash[], lead = 250) {
@@ -30,12 +37,12 @@ const FATE = { in: "", quit: "退出", clash: "撞了", named: "被点名" } as 
 
 export function Table({ snap, me, go, busy }: { snap: BwSnapshot; me: number; go: (m: Move) => Promise<boolean>; busy: boolean }) {
   const v = snap.view!, e = v.rules.edition, t = targetOf(e, v.target), root = useRef<HTMLElement>(null), who = namer(snap, me), my = v.waiting.includes(me);
-  const [mode, setMode] = useState<Mode>(null), [amount, setAmount] = useState(1), [picked, setPicked] = useState<Role[]>([]), [bubbles, setBubbles] = useState<Record<number, { id: number; text: string }>>({}), [toast, setToast] = useState<{ id: number; text: string } | null>(null), [list, setList] = useState(false);
+  const [mode, setMode] = useState<Mode>(null), [amount, setAmount] = useState(1), [picked, setPicked] = useState<Role[]>([]), [bubbles, setBubbles] = useState<Record<number, { id: number; text: string }>>({}), [toast, setToast] = useState<{ id: number; text: string } | null>(null), [list, setList] = useState(false), [exit, setExit] = useState<{ id: number; who: number; n: number } | null>(null);
   const mine = v.slots.flatMap((x, i) => x.who === me ? [i] : []), here = mine.filter(i => v.slots[i].fate === "in"), talking = v.phase === "talk", mute = e === "old" && !here.length, others = Array.from({ length: v.n - (me < 0 ? 0 : 1) }, (_, i) => (Math.max(0, me) + (me < 0 ? 0 : 1) + i) % v.n);
   const act = async (m: Move) => { cue("tap"); return go(m); };
   useEffect(() => { setMode(null); setPicked([]); setList(false); }, [v.step]);
   // 谈判一结束，话和提示都收掉，别压着亮身份
-  useEffect(() => { if (v.phase !== "talk" && v.phase !== "vote") { setToast(null); setBubbles({}); } }, [v.phase]);
+  useEffect(() => { if (v.phase !== "talk" && v.phase !== "vote") { setToast(null); setBubbles({}); setExit(null); } }, [v.phase]);
   // 正在谈的那份没了，就把出价的小窗收起来
   useEffect(() => { if (mode && "slot" in mode && v.slots[mode.slot]?.fate !== "in") setMode(null); }, [v]);
   const first = useRef(true), seen = useRef(v.seq);
@@ -43,6 +50,7 @@ export function Table({ snap, me, go, busy }: { snap: BwSnapshot; me: number; go
     const fresh: News[] = v.news.filter(x => x.id > seen.current); seen.current = v.seq; if (!fresh.length) return;
     for (const x of fresh) {
       if (x.k === "word") { cue("word"); setBubbles(b => ({ ...b, [x.who]: { id: x.id, text: WORDS[x.word!] } })); setTimeout(() => setBubbles(b => b[x.who]?.id === x.id ? Object.fromEntries(Object.entries(b).filter(([k]) => Number(k) !== x.who)) : b), 3200); continue; }
+      if (x.k === "deal" || x.k === "quit") { setExit({ id: x.id, who: x.who, n: x.n ?? 0 }); setTimeout(() => setExit(y => y?.id === x.id ? null : y), 2300); }
       const text = x.k === "deal" ? `${who(x.who)}收了 ${x.n}M，退出` : x.k === "quit" ? `${who(x.who)}退出了` : x.k === "peek" ? `${who(x.who)}偷看了${who(v.slots[x.slot!].who)}的身份` : x.ok ? "表决通过" : "表决没通过，接着谈";
       setToast({ id: x.id, text }); setTimeout(() => setToast(y => y?.id === x.id ? null : y), 2800); cue(x.k === "deal" ? "deal" : "quit"); if (x.cash) fly(root.current, x.cash, 0);
     }
@@ -52,12 +60,16 @@ export function Table({ snap, me, go, busy }: { snap: BwSnapshot; me: number; go
     switch (v.phase) {
       case "target": cue("title"); break; case "line": v.line.forEach((_, i) => cue("card", 200 + i * 110)); break; case "close": cue("hush"); break;
       case "choose": case "say": case "name": case "steal": case "vote": if (my) { cue("turn"); buzz(30); } break; case "talk": cue("turn"); break;
-      case "call": cue(c?.kind === "none" ? "none" : c?.kind === "act" || c?.kind === "alone" ? "act" : "clash"); if (c) fly(root.current, c.cash, 500); break;
-      case "split": cue("split"); fly(root.current, v.split!.cash, 500); break;
+      case "call": if (c?.kind === "none") cue("none"); if (c) fly(root.current, c.cash, SHOW[c.kind] + 50); break;
+      case "split": cue("split"); fly(root.current, v.split!.cash, 900); break;
     }
   }, [v.step]);
   const names = snap.players.map((_, p) => who(p));
-  const [line, sub] = tell(v, who, me), c = v.call, resolving = ["close", "name", "steal", "call", "split", "tally"].includes(v.phase), order = ORDER[e], at = c ? order.indexOf(c.role) : -1, all = v.phase === "talk" ? v.rules.talk * 1000 : PACE[v.phase] || 1;
+  const pops = v.phase === "call" && v.call ? SHOW[v.call.kind] + 650 : v.phase === "split" ? 1500 : 350;
+  // 有人出价，钱从他那里推到对方面前（还没付，只是摆出来）
+  const bids = useRef(v.slots.map(x => [...x.bids]));
+  useEffect(() => { const old = bids.current; bids.current = v.slots.map(x => [...x.bids]); if (v.phase !== "talk" || old.length !== v.slots.length) return; v.slots.forEach((x, i) => x.bids.forEach((n, p) => { if (n > (old[i][p] ?? 0)) fly(root.current, [{ from: p, to: x.who, n: 1 }], 0); })); }, [v]);
+  const [line, sub] = tell(v, who, me), c = v.call, resolving = ["close", "name", "steal", "call", "split", "tally"].includes(v.phase), order = ORDER[e], at = c ? order.indexOf(c.role) : -1, all = v.phase === "talk" ? v.rules.talk * 1000 : paceOf(v) || 1;
   const open = (slot: number) => { cue("tap"); const x = v.slots[slot]; setMode({ k: "bid", slot }); setAmount(x.bids[me] || Math.max(1, Math.min(v.cash[me], x.ask !== null ? Math.max(1, x.ask - sum(x.bids)) : 2))); };
   const room = (slot: number) => v.cash[me] - sum(v.slots.map(x => x.bids[me] ?? 0)) + (v.slots[slot].bids[me] ?? 0);
   const seat = (p: number) => {
@@ -66,10 +78,10 @@ export function Table({ snap, me, go, busy }: { snap: BwSnapshot; me: number; go
       <span className="bw-bust"><img src={gang(p)} alt=""/></span>
       <span className="bw-hand">{slots.map(i => <span key={i} data-fate={v.slots[i].fate} data-hit={c?.slots.includes(i) || undefined}><Card role={v.slots[i].role} plain/>{v.slots[i].fate !== "in" && <em>{FATE[v.slots[i].fate]}</em>}</span>)}{v.phase === "choose" && v.chosen[p] && <span><Card role={null}/></span>}</span>
       {v.leader === p && <em className="bw-lead">领队</em>}
-      {(v.phase === "say" || talking || v.phase === "vote") && !gone && <span className="bw-tags">{live.map(i => v.slots[i].said && <Chip key={i} role={v.slots[i].said!}/>)}</span>}{talking && !gone && <span className="bw-prices">{live.map(i => { const x = v.slots[i], got = sum(x.bids); return <span key={"b" + i} className="bw-price">{x.ask !== null ? `要 ${x.ask}M` : ""}{got ? `${x.ask !== null ? "，" : ""}已出 ${got}M` : ""}</span>; })}</span>}
+      {(v.phase === "say" || talking || v.phase === "vote") && !gone && <span className="bw-tags">{live.map(i => v.slots[i].said && <Chip key={i} role={v.slots[i].said!}/>)}</span>}{talking && !gone && <span className="bw-prices">{live.map(i => { const x = v.slots[i], got = sum(x.bids); return <span key={"b" + i} className="bw-price" data-offer={got || undefined}>{got > 0 && <img src={A + "wad.webp"} alt=""/>}{x.ask !== null ? `要 ${x.ask}M` : ""}{got ? `${x.ask !== null ? "，" : ""}已出 ${got}M` : ""}</span>; })}</span>}
       {talking && v.ready[p] && !gone && <em className="bw-done">谈完</em>}{player?.auto && <em className="bw-auto">电脑代打</em>}
-      <span className="bw-name"><span>{who(p)}</span><b><Money n={v.cash[p]} wait={700}/></b></span>
-      {bubbles[p] && <span className="bw-bubble" key={bubbles[p].id}>{bubbles[p].text}</span>}
+      <span className="bw-name"><span>{who(p)}</span><b><Money n={v.cash[p]} wait={pops}/></b></span>
+      <Delta n={v.cash[p]} wait={pops}/>{bubbles[p] && <span className="bw-bubble" key={bubbles[p].id}>{bubbles[p].text}</span>}
     </Tag>;
   };
   const label = (i: number) => mine.length > 1 && v.slots[i].role ? ROLES[v.slots[i].role!].name : "", my2 = (i: number) => label(i) ? `${label(i)}：` : "";
@@ -102,21 +114,25 @@ export function Table({ snap, me, go, busy }: { snap: BwSnapshot; me: number; go
   return <section className="bw-table" ref={root} data-phase={v.phase} data-step={v.step} data-n={v.n} data-testid="bw-table">
     <div className="bw-crew" data-count={others.length}>{others.map(seat)}</div>
     <div className="bw-stage">
-      <img className="bw-scene" key={v.target} src={scene(v.target)} alt=""/>
+      <i className="bw-rays" aria-hidden="true"/><img className="bw-scene" key={v.target} src={scene(v.target)} alt=""/>
       <div className="bw-plate"><b>{t.name}</b><span>{Object.entries(t.bonus).map(([r, n]) => <Chip key={r} role={r as Role}>{ROLES[r as Role].name} +{n}M</Chip>)}</span></div>
       <div className="bw-pool" aria-label={`${e === "new" ? "赃款" : "战利品"} ${loot}M`}><small>{e === "new" ? "赃款" : "战利品"}</small><b><Money n={loot} wait={500}/></b></div><i className="bw-bank"/>
-      <div className="bw-say" key={v.phase === "talk" || v.phase === "vote" ? "t" + v.round + v.phase : v.step} role="status">{v.phase === "call" && c && <span className="bw-show" data-kind={c.kind}><Card role={c.role}/></span>}<span><b><Named text={line} names={names}/></b>{sub && <small>{sub}</small>}</span></div>
+      <div className="bw-say" key={v.phase === "talk" || v.phase === "vote" ? "t" + v.round + v.phase : v.step} role="status">{v.phase === "call" && c && c.kind === "none" && <span className="bw-show" data-kind={c.kind}><Card role={c.role}/></span>}<span><b><Named text={line} names={names}/></b>{sub && <small>{sub}</small>}</span></div>
+      {exit && <div className="bw-exit" key={exit.id} data-paid={exit.n > 0 || undefined} aria-hidden="true"><span><img src={gang(exit.who)} alt=""/>{exit.n > 0 && <img className="bag" src={A + "wad.webp"} alt=""/>}</span></div>}
       {toast && <div className="bw-toast" key={toast.id} role="status"><Named text={toast.text} names={names}/></div>}
       {v.line.length > 0 && <div className="bw-line" style={{ "--n": v.line.length + 1 } as CSSProperties} aria-label="翻开的身份">{v.line.map((r, i) => <span key={i} style={{ "--i": i } as CSSProperties} data-now={resolving && c?.role === r || undefined} data-past={resolving && c && order.indexOf(r) < at && r !== v.named || undefined} data-same={talking && mine.some(j => v.slots[j].role === r && v.slots[j].fate === "in") || undefined}><Card role={r}/></span>)}<span style={{ "--i": v.line.length } as CSSProperties}><Card role={null}/></span></div>}
     </div>
     <div className="bw-mine" data-hot={my && !(talking && v.ready[me]) || undefined}>
-      {me >= 0 && <div className="bw-me" data-who={me}><div className="bw-own">{(mine.length ? mine.map(i => ({ role: v.slots[i].role, fate: v.slots[i].fate, i })) : (v.mine ?? []).map((role, i) => ({ role, fate: "in" as const, i }))).map(x => <span key={x.i} data-fate={x.fate}><Card role={x.role}/>{x.fate !== "in" && <em>{FATE[x.fate]}</em>}</span>)}{!mine.length && !v.mine && <img src={gang(me)} alt=""/>}</div><span className="bw-name"><span>{v.leader === me ? "领队" : "你"}</span><b data-testid="bw-cash"><Money n={v.cash[me]} wait={700}/></b></span>{v.threats[me] > 0 && <small className="bw-threat">威吓卡 {v.threats[me]}</small>}{bubbles[me] && <span className="bw-bubble" key={bubbles[me].id}>{bubbles[me].text}</span>}</div>}
+      {me >= 0 && <div className="bw-me" data-who={me}><div className="bw-own">{(mine.length ? mine.map(i => ({ role: v.slots[i].role, fate: v.slots[i].fate, i })) : (v.mine ?? []).map((role, i) => ({ role, fate: "in" as const, i }))).map(x => <span key={x.i} data-fate={x.fate}><Card role={x.role}/>{x.fate !== "in" && <em>{FATE[x.fate]}</em>}</span>)}{!mine.length && !v.mine && <img src={gang(me)} alt=""/>}</div><span className="bw-name"><span>{v.leader === me ? "领队" : "你"}</span><b data-testid="bw-cash"><Money n={v.cash[me]} wait={pops}/></b></span>{v.threats[me] > 0 && <small className="bw-threat">威吓卡 {v.threats[me]}</small>}<Delta n={v.cash[me]} wait={pops}/>{bubbles[me] && <span className="bw-bubble" key={bubbles[me].id}>{bubbles[me].text}</span>}</div>}
       <div className="bw-panel">{snap.left !== null && (my || talking) && v.phase !== "tally" && <Clock left={snap.left} step={v.step} all={all}/>}{panel()}</div>
     </div>
     <div className="bw-air" aria-hidden="true"/>
+    {v.phase === "call" && c && c.kind !== "none" && <Show key={v.step} v={v} line={line} sub={sub} names={names} step={v.step}/>}
+    {v.phase === "close" && <div className="bw-hush" aria-hidden="true"><i/></div>}
+    {v.phase === "split" && v.split!.kind === "share" && <Rain n={18}/>}
     {v.phase === "target" && <div className="bw-opening" key={v.round}><p>第 {v.round + 1} 轮<small>共 {EDITION[e].rounds} 轮</small></p><img src={scene(v.target)} alt=""/><h2>{t.name}</h2><b>{t.face}M</b><span>{who(v.leader)}当领队</span></div>}
     {v.phase === "choose" && my && <div className="bw-pick" role="dialog" aria-label="挑身份"><header><h2>{k > 1 ? "挑两个身份" : "这一趟你是谁"}</h2><span><i className="bw-what">{t.name} {t.face}M，</i>入场 {t.ante}M{k > 1 ? "一份" : ""}</span>{snap.left !== null && <Clock left={snap.left} step={v.step} all={all}/>}</header><ul data-count={v.roles.length}>{v.roles.map(r => { const off = !v.can.includes(r); return <li key={r}><button type="button" data-testid={"bw-role-" + r} disabled={off} aria-pressed={picked.includes(r)} onClick={() => toggle(r)}><Card role={r}/><small>{off ? "上一轮用过，这轮不能用" : skill(r, e)}</small>{tone(r) && <em>{e === "new" ? "赃款" : "你"} +{tone(r)}M</em>}</button></li>; })}</ul><button type="button" className="bw-btn main" data-testid="bw-choose" disabled={busy || picked.length !== k} onClick={() => void act({ type: "CHOOSE", roles: picked })}>{picked.length === k ? `派${picked.map(r => ROLES[r].name).join("和")}去` : k > 1 ? `还差 ${k - picked.length} 个` : "选一个"}</button></div>}
-    {v.phase === "tally" && !list && <div className="bw-tally" role="dialog" aria-label="这一轮的结果"><header><h2>{line}</h2><p>{sub}</p></header><ol>{Array.from({ length: v.n }, (_, p) => p).sort((a, b) => v.cash[b] - v.cash[a]).map(p => { const d = v.cash[p] - v.before[p]; return <li key={p} data-me={p === me || undefined}><img src={gang(p)} alt=""/><span><b>{who(p)}</b><small>{v.slots.filter(x => x.who === p).map((x, i) => <span key={i}>{x.role ? <Chip role={x.role}/> : <span className="bw-chip blank">没亮</span>}{FATE[x.fate]}</span>)}</small></span><i data-up={d > 0 || undefined} data-down={d < 0 || undefined}>{d > 0 ? "+" : d < 0 ? "−" : ""}{Math.abs(d)}</i><strong>{v.cash[p]}M</strong></li>; })}</ol>
+    {v.phase === "tally" && !list && <div className="bw-tally" role="dialog" aria-label="这一轮的结果"><header><h2>{line}</h2><p>{sub}</p></header><ol>{Array.from({ length: v.n }, (_, p) => p).sort((a, b) => v.cash[b] - v.cash[a]).map((p, row) => { const d = v.cash[p] - v.before[p]; return <li key={p} style={{ "--i": row } as CSSProperties} data-me={p === me || undefined}><img src={gang(p)} alt=""/><span><b>{who(p)}</b><small>{v.slots.filter(x => x.who === p).map((x, i) => <span key={i}>{x.role ? <Chip role={x.role}/> : <span className="bw-chip blank">没亮</span>}{FATE[x.fate]}</span>)}</small></span><i data-up={d > 0 || undefined} data-down={d < 0 || undefined}>{d > 0 ? "+" : d < 0 ? "−" : ""}{Math.abs(d)}</i><strong>{v.cash[p]}M</strong></li>; })}</ol>
       <footer>{v.next !== null && !v.over && <p>{v.next === me ? "下一轮你当领队" : `下一轮${who(v.next)}当领队`}</p>}{me >= 0 && <button type="button" className="bw-btn main" data-testid="bw-next" disabled={busy || v.ready[me]} onClick={() => void act({ type: "NEXT" })}>{v.ready[me] ? `等其他人，${v.ready.filter(Boolean).length} / ${v.n}` : v.over ? "看谁赢了" : "下一轮"}</button>}</footer></div>}
   </section>;
 }
