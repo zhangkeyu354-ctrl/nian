@@ -1,4 +1,4 @@
-import type { DDView, Drawing } from "../../doodle-dash/src/index.ts";
+import type { DDView, Drawing, WordPack } from "../../doodle-dash/src/index.ts";
 export const DD_EVENTS = {
   create: "dd:create",
   join: "dd:join",
@@ -20,7 +20,7 @@ export type DDAction =
   | { type: "NEXT" }
   | { type: "SWAP" }
   | { type: "SEEN"; ids: string[] }
-  | { type: "SET_SETTINGS"; count?: number; family?: boolean }
+  | { type: "SET_SETTINGS"; count?: number; family?: boolean; wordPack?: WordPack }
   | { type: "ADD_BOT" }
   | { type: "REMOVE_BOT"; seat: number }
   | { type: "READY" }
@@ -35,6 +35,7 @@ export interface DDSnapshot {
   hostId: string | null;
   count: number;
   family: boolean;
+  wordPack?: WordPack;
   players: { id: string; name: string; seat: number; ready: boolean; connected: boolean; bot?: boolean }[];
   view: DDView | null;
   serverNow: number;

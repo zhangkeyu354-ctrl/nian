@@ -13,6 +13,8 @@ import {
   viewForDD,
   CARDS,
   cardKey,
+  isWordPack,
+  type WordPack,
   assertInvariants,
   type DDState,
   type Command,
@@ -28,6 +30,7 @@ export interface DDFile {
   version: number;
   count: number;
   family: boolean;
+  wordPack?: WordPack;
   players: Seat[];
   state: DDState | null;
   seq: Record<string, number>;
@@ -119,6 +122,10 @@ export class DDRoom {
             ensure(Number.isInteger(count) && count >= 3 && count <= 7 && count >= this.file.players.length, "人数须为3至7且不少于已入座人数");
             this.file.count = count;
             if (typeof c.family === "boolean") this.file.family = c.family;
+            if (c.wordPack !== undefined) {
+              ensure(isWordPack(c.wordPack), "无效的词库");
+              this.file.wordPack = c.wordPack;
+            }
             break;
           }
           case "ADD_BOT": {
@@ -146,7 +153,7 @@ export class DDRoom {
               if (prev?.deck) prev.deck.slice(0, (prev.round ?? 0) + 1).forEach((id) => used.add(id));
               prev?.history?.forEach((h) => h.card !== undefined && used.add(h.card));
               fileAny.usedCards = [...used].slice(-600);
-              this.file.state = createDD(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), family: this.file.family, avoid: [...fileAny.usedCards, ...seenCards(seenBy(this.file, this.file.players.map((p) => p.id)))] }, now);
+              this.file.state = createDD(this.file.players.map((p) => p.name), { seed: c.seed ?? randomInt(0x100000000), family: this.file.family, wordPack: this.file.wordPack ?? "classic", avoid: [...fileAny.usedCards, ...seenCards(seenBy(this.file, this.file.players.map((p) => p.id)))] }, now);
             }
             break;
           case "KICK": {
@@ -250,6 +257,7 @@ export class DDRoom {
       hostId: this.file.players[0]?.id ?? null,
       count: this.file.count,
       family: this.file.family,
+      wordPack: this.file.wordPack ?? "classic",
       players: this.file.players.map((p, seat) => ({ id: p.id, name: p.name, seat, ready: p.ready, bot: !!p.bot, connected: (this.connections.get(p.id) ?? 0) > 0 })),
       view: me && this.file.state ? viewForDD(this.file.state, seat) : null,
       serverNow: now,

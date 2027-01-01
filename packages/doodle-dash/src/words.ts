@@ -4,6 +4,8 @@
  * 「/」分隔的写法都算对，画手看到全部写法。
  * 规则书：答出卡上的词即可，复数、相关动词、近义说法从宽（由画手投票判定）。
  */
+import { EXTRA_WORD_PACKS } from "./word-packs.ts";
+
 const RAW = `
 雨伞|长颈鹿|碰碰车|潜水员/潜水|爆米花|望远镜|*木马
 蜗牛|灯塔|牙刷|过山车|仙人掌|消防员|*捉蝴蝶
@@ -361,9 +363,24 @@ export interface WordCard {
   words: WordEntry[];
 }
 
-export const CARDS: WordCard[] = RAW.trim()
-  .split("\n")
-  .map((line, id) => ({
+export const WORD_PACKS = ["classic", "idiom", "sayings", "slang", "mixed"] as const;
+export type WordPack = (typeof WORD_PACKS)[number];
+export function isWordPack(value: unknown): value is WordPack {
+  return typeof value === "string" && (WORD_PACKS as readonly string[]).includes(value);
+}
+
+// IDs and hashes of the original 344 cards are preserved. New cards are append-only.
+const baseLines = RAW.trim().split("\n");
+const packLines = Object.entries(EXTRA_WORD_PACKS).flatMap(([pack, raw]) =>
+  raw.trim().split("\n").map(line => ({ pack: pack as WordPack, line })),
+);
+const allLines = [...baseLines.map(line => ({ pack: "classic" as WordPack, line })), ...packLines];
+export function wordPackCardIds(pack: WordPack = "classic"): number[] {
+  return allLines.flatMap(({ pack: category }, id) => pack === "mixed" || pack === category ? [id] : []);
+}
+
+export const CARDS: WordCard[] = allLines
+  .map(({ line }, id) => ({
     id,
     words: line.split("|").map((w) => {
       const starred = w.startsWith("*");
