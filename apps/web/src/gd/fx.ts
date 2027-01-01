@@ -4,7 +4,7 @@ type Bit = { x: number; y: number; vx: number; vy: number; r: number; vr: number
 const INK = "#1e1a18", RED = "#c8372d", GOLD = "#e9b23c", MILK = "#f6ebd3", GREEN = "#1f6b52", BLUE = "#24486e", PINK = "#efa6a0";
 const pics = new Map<string, HTMLImageElement>();
 const pic = (n: string) => { let i = pics.get(n); if (!i) { i = new Image(); i.src = src(n); pics.set(n, i); } return i; };
-export const preload = () => ["egg", "duck", "splat", "splat2", "gold", "s-poop", "s-tomato", "t-poop", "t-tomato", "t-slipper", "t-coffee", "t-flower", "t-like"].forEach(pic);
+export const preload = () => ["egg", "duck", "splat", "splat2", "gold", "first", "wind", "resist", "s-poop", "s-tomato", "t-poop", "t-tomato", "t-slipper", "t-coffee", "t-flower", "t-like"].forEach(pic);
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches, rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const back = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 /** 图还没到就先用画笔画一枚，手机网慢也不会少了那一下 */
