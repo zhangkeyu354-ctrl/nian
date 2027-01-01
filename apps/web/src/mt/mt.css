@@ -252,3 +252,13 @@
 /* 自己头上贴的牌：自己也看得见 */
 .mt-me { position: relative; } .mt-me > .mt-stuck { position: absolute; z-index: 2; left: 30px; top: -10px; width: 30px; transform: rotate(-8deg); pointer-events: none; } @container mt (min-aspect-ratio: 1 / 1) { .mt-me > .mt-stuck { left: 50%; top: calc(var(--u) * -1.200); width: calc(var(--u) * 4); margin-left: calc(var(--u) * -1); } }
 @container mt (max-width: 340px) { .mt-others { gap: 0 1px; padding: 0 2px; } .mt-others[data-many] .mt-name { font-size: 10px; padding: 2px 3px 3px; } }
+
+/* 中央牌、记录沿用游戏内牌面，只读，不占用玩家的行动。 */
+.mt-now .mt-inspect { pointer-events:auto; position:relative; display:block; width:100%; min-width:44px; min-height:44px; padding:0; background:none; color:inherit; border:0; border-radius:8px; cursor:pointer; }
+.mt .mt-inspect:focus-visible,.mt .mt-log-inspect:focus-visible { outline:3px solid #048678; outline-offset:3px; }
+.mt-log .mt-log-inspect { display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; min-height:44px; border:0; padding:2px 6px; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.mt-log-inspect small { flex:none; color:#71501f; font-weight:800; }
+.mt-inspect:active .mt-rest,.mt-inspect:active .mt-land { transform:scale(.97); }
+.mt-play-context { display:grid; gap:4px; min-width:0; overflow-wrap:anywhere; }
+.mt-play-context span { display:block; font:700 14px/1.35 var(--body); color:#ffe8ac; }
+@container mt (max-height:480px) { .mt-head .mt-puff { width:44px } .mt-in .mt-head { padding-top:5px; font-size:17px } .mt-play-context {gap:1px} }
