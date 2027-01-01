@@ -92,6 +92,16 @@ export async function openTable(browser: Browser, base: string, game: string, { 
     const started = await press(); await wait(2500);
     return { game, host, guests, errors, started, before: "", at: "", press };
   }
+  if (game === "bw") { // 先放片头，再各自挑身份。两个人不够开局，房主先加一个电脑
+    const press = async () => {
+      for (const p of [...guests, host]) await quiet(p.getByRole("button", { name: "我看懂了" }).first().click({ timeout: 800 }));
+      for (let n = guests.length + 1; n < 3; n++) await quiet(host.getByTestId("bw-add-bot").click({ timeout: 3000 }));
+      await quiet(host.locator('[data-testid="bw-start"]:not([disabled])').click({ timeout: 8000 }));
+      return await quiet(guests[0].getByTestId("bw-table").waitFor({ timeout: 10_000 }));
+    };
+    const started = await press(); await wait(3500);
+    return { game, host, guests, errors, started, before: "", at: "", press };
+  }
   if (game === "mq") { // 开始以后先亮面具，每人都点“我记住了”才轮到第一个人
     const press = async () => {
       for (const p of [...guests, host]) await quiet(p.getByRole("button", { name: "我看懂了" }).first().click({ timeout: 800 }));
