@@ -3,6 +3,7 @@
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean; source?: { label: string; url: string } }> = [
   { id: "2027-01-01-gd", date: "2027-01-01", game: "掼蛋", title: "新游戏：掼蛋", text: "· 四个人两副牌，对家是搭档，从 2 打到 A。人不够可以加电脑\n· 逢人配、同花顺、天王炸、进贡还贡、抗贡、接风都有，打得过才让你选\n· 还能玩团团转、六人三副牌，也可以开「不洗牌」，炸弹特别多\n· 推荐横着玩：手机锁了竖屏，点一下「横着玩」也行\n· 每手限时 60 秒，房主能改。点别人头像能扔粑粑、扔西红柿、送咖啡，还有十八句互动话和一组表情" },
   { id: "2027-01-01-gd-dev", dev: true, date: "2027-01-01", game: "掼蛋", title: "掼蛋首版（Claude）", text: "代号 gd。规则 packages/guandan：cards.ts 认牌型和逢人配，engine.ts 结算，bot.ts 只看自己看得到的，sort.ts 理牌。房间 gd-rooms.ts，派对 party-adapters/gd.ts。画面在 apps/web/src/gd：layout.ts 按牌桌自己的宽高算每样东西的位置，所以能整块转 90 度；fx.ts 是演出，服务器按 protocol.ts 的 spanOf 等同样久。改了标题字要跑 scripts/gd-stage/font.py；年画原图用 import.py 收；看局面用 look.ts；整局检查 verify:gd-browsers。规则出处和裁定见 docs/guandan/规则.md。" },
+  { id: "2027-01-01-site-messages", date: "2027-01-01", game: "全站", title: "站长消息和维护提醒分开了", text: "逛大厅或玩游戏时，顶部可以收到站长发的新游和更新消息。普通通知不带倒计时，也不用退出房间；不想遮住画面，点 × 就能收起。" },
   { id: "2026-12-31-room-admission", date: "2026-12-31", game: "全站", title: "开房容量优化", text: "取消正常情况下每款游戏固定房间数量上限，改为根据服务器可用资源保护新房创建。旧房不会因为新开房被提前清理，加入好友及断线重连保持原样；开房过于频繁或实际资源不足时仍有保护。" },
   { id: "2026-12-31-mt-resume-beat", date: "2026-12-31", game: "吸爆松饼", title: "吸爆松饼：全桌重连时保留出牌演出", text: "全桌都断线后，第一位玩家重新连接时，不会立即跳过尚未播放完的出牌演出；看清后再继续结算。正常出牌、反击和断线代打规则不变。" },
   { id: "2026-12-31-invite-entry", date: "2026-12-31", game: "全站", title: "好友邀请：不再误开新房", text: "从好友分享的房间链接进入时，优先加入原来的房间，不再显示创建新房的按钮。邀请失效时可以重新核对房号或返回大厅；正常从大厅开房不受影响。感谢玩家反馈！" },

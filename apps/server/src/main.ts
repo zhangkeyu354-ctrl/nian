@@ -1,3 +1,4 @@
+import { readBroadcast, type SiteBroadcast } from "./site-broadcast.ts";
 import { createRoomAdmission, emergencyRoomCap, installRoomAdmission, sampleRoomResources } from "./room-admission.ts";
 import { deepSeaParty } from "./party-adapters/ds.ts";
 import { attachDeepSea } from "./deep-sea-rooms.ts";
@@ -427,20 +428,28 @@ const http = createServer((req, res) => {
     // 维护广播（2026-12-13）：只有知道管理密钥的人（站长本人）能发，其他人一律 403
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader("cache-control", "no-store");
-    if (req.method !== "POST" || !adminKeyOk(url)) { res.statusCode = 403; res.end(JSON.stringify({ ok: false, error: "没有权限" })); return; }
-    let body = "";
-    req.on("data", (c) => { body += c; if (body.length > 4000) req.destroy(); });
+    const key = process.env.STATUS_KEY || process.env.FEEDBACK_KEY;
+    if (req.method !== "POST" || !(adminKeyOk(url) || (key && req.headers.authorization === `Bearer ${key}`))) {
+      res.statusCode = 403; res.end(JSON.stringify({ ok: false, error: "没有权限" })); return;
+    }
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    req.on("data", (c: Buffer) => {
+      bytes += c.length;
+      if (bytes <= 4000) chunks.push(c);
+      else if (!res.writableEnded) { res.statusCode = 413; res.end(JSON.stringify({ ok: false, error: "通知内容太长" })); }
+    });
     req.on("end", () => {
+      if (res.writableEnded) return;
       try {
-        const b = JSON.parse(body || "{}") as { text?: unknown; minutes?: unknown; clear?: unknown };
-        if (b.clear) { siteBroadcast = null; io.of("/site").emit("broadcast", null); res.end(JSON.stringify({ ok: true, broadcast: null })); return; }
-        const text = typeof b.text === "string" ? b.text.trim().slice(0, 200) : "";
-        const minutes = Math.min(180, Math.max(1, Math.round(Number(b.minutes) || 15)));
-        if (!text) { res.statusCode = 400; res.end(JSON.stringify({ ok: false, error: "请填写通知内容" })); return; }
-        siteBroadcast = { text, until: Date.now() + minutes * 60000 };
-        io.of("/site").emit("broadcast", siteBroadcast);
-        res.end(JSON.stringify({ ok: true, broadcast: siteBroadcast }));
-      } catch { res.statusCode = 400; res.end(JSON.stringify({ ok: false, error: "格式不对" })); }
+        const next = readBroadcast(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"));
+        siteBroadcast = next;
+        io.of("/site").emit("broadcast", next);
+        res.end(JSON.stringify({ ok: true, broadcast: next }));
+      } catch (err) {
+        res.statusCode = 400;
+        res.end(JSON.stringify({ ok: false, error: err instanceof SyntaxError ? "格式不对" : err instanceof Error ? err.message : "格式不对" }));
+      }
     });
     return;
   }
@@ -738,7 +747,7 @@ const lastActive = new Map<string, number>();
 const lastTableActivity = new Map<string, number>();
 // /site：每个页面都连的提示频道（网站要重启时推送），不参与游戏
 /** 站长发的维护广播（只存在内存里，服务器重启就没了，正好：更新完自然消失） */
-let siteBroadcast: { text: string; until: number } | null = null;
+let siteBroadcast: SiteBroadcast | null = null;
 /** 每条连接是哪台设备 */
 const deviceOf = new Map<string, Device>();
 // Once a connection was authenticated it cannot silently become a guest on revocation.
@@ -777,7 +786,8 @@ const noteDevice = (sock: Socket) => {
 };
 io.of("/site").on("connection", (sock) => {
   noteDevice(sock);
-  if (siteBroadcast && siteBroadcast.until > Date.now()) sock.emit("broadcast", siteBroadcast);
+  if (siteBroadcast && siteBroadcast.until <= Date.now()) siteBroadcast = null;
+  sock.emit("broadcast", siteBroadcast); // 也同步空状态：重连期间已撤回的广播不能重新出现。
 });
 io.on("connection", (socket) => {
   noteDevice(socket);

@@ -14,3 +14,6 @@
 /* 站长维护广播 */
 .update-banner.is-broadcast { background: #f4c84a; color: #1f2b44; font-weight: 700; }
 .update-banner-count { margin-left: 8px; font-variant-numeric: tabular-nums; background: #1f2b44; color: #f4c84a; padding: 1px 7px; border-radius: 6px; }
+
+.update-banner.is-broadcast > span { min-width: 0; white-space: pre-line; overflow-wrap: anywhere; max-height: min(22vh, 7em); overflow-y: auto; }
+.update-banner.is-broadcast .update-banner-x { color: #1f2b44; }

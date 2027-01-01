@@ -17,13 +17,15 @@ export function UpdateBanner() {
   const playing = usePlaying();
   const [notice, setNotice] = useState<string | null>(null);
   // 站长发的维护广播：带倒计时，可以先收起
-  const [cast, setCast] = useState<{ text: string; until: number } | null>(null);
-  const [castHidden, setCastHidden] = useState(0);
+  type Broadcast = { id?: string; kind?: "message" | "maintenance"; title?: string; text: string; until: number };
+  const [cast, setCast] = useState<Broadcast | null>(null);
+  const [castHidden, setCastHidden] = useState<string | number | null>(null);
   const [, tick] = useState(0);
   useEffect(() => {
     if (!cast) return;
-    const t = setInterval(() => tick((x) => x + 1), 1000);
-    return () => clearInterval(t);
+    const expiry = setTimeout(() => setCast(null), Math.max(0, cast.until - Date.now()));
+    const tickId = cast.kind !== "message" ? setInterval(() => tick((x) => x + 1), 1000) : undefined;
+    return () => { clearTimeout(expiry); clearInterval(tickId); };
   }, [cast]);
   useEffect(() => {
     const local = __APP_VERSION__ === "local";
@@ -56,7 +58,7 @@ export function UpdateBanner() {
       setNotice(null);
       check();
     });
-    site.on("broadcast", (b: { text: string; until: number } | null) => setCast(b && b.until > Date.now() ? b : null));
+    site.on("broadcast", (b: Broadcast | null) => setCast(b && b.until > Date.now() ? b : null));
     const onVis = () => document.visibilityState === "visible" && check();
     document.addEventListener("visibilitychange", onVis);
     return () => {
@@ -73,12 +75,12 @@ export function UpdateBanner() {
       </div>
     );
   const left = cast ? cast.until - Date.now() : 0;
-  if (cast && left > 0 && castHidden !== cast.until) {
+  if (cast && left > 0 && castHidden !== (cast.id ?? cast.until)) {
     const m = Math.floor(left / 60000), sec = Math.floor((left % 60000) / 1000);
     return (
-      <div className="update-banner is-broadcast" role="alert" data-testid="broadcast-banner">
-        <span>📢 {cast.text}<b className="update-banner-count">{m}:{String(sec).padStart(2, "0")}</b></span>
-        <button className="update-banner-x" aria-label="收起" onClick={() => setCastHidden(cast.until)}>×</button>
+      <div className="update-banner is-broadcast" role={cast.kind === "message" ? "status" : "alert"} data-testid="broadcast-banner">
+        <span>📢 {cast.kind === "message" && cast.title && <strong>{cast.title}：</strong>}{cast.text}{cast.kind !== "message" && <b className="update-banner-count">{m}:{String(sec).padStart(2, "0")}</b>}</span>
+        <button className="update-banner-x" aria-label="收起" onClick={() => setCastHidden(cast.id ?? cast.until)}>×</button>
       </div>
     );
   }

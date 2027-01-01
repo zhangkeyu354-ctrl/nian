@@ -1,6 +1,11 @@
 import { saveHistoryPacket, ensureHistoryDevice } from "../personal-play-history.js";
 // Same Socket.IO server as the hall. The invitation contains only the room code.
 export async function connectRoom(titles, apply, report) {
+  if (window.top === window.self) {
+    ensureHistoryDevice();
+    void Promise.all([import("../standalone-broadcast.js"), import("/socket.io/socket.io.esm.min.js")])
+      .then(([cast, client]) => cast.attachStandaloneBroadcast(client.io)).catch(() => {});
+  }
   const main = document.querySelector("main");
   const params = new URLSearchParams(location.search);
   let code = (params.get("room") || "").trim().toUpperCase();

@@ -1,3 +1,4 @@
+import { BroadcastCard } from "./BroadcastCard.tsx";
 import { useEffect, useState } from "react";
 import { UPDATE_NOTICES } from "./update-notices.ts";
 import { GAMES } from "./GameHall.tsx";
@@ -149,37 +150,6 @@ export function SiteStatus() {
     </main>
   );
 }
-
-const DEFAULT_CAST = "接下来约 15 分钟进行服务器维护和更新，可能会断线。请大家先结束手上这局，15 分钟后再继续玩，谢谢！";
-/** 维护广播（2026-12-13）：只有输对管理密钥才看得到；服务器也会再验一次密钥 */
-function BroadcastCard({ adminKey }: { adminKey: string }) {
-  const [text, setText] = useState(DEFAULT_CAST);
-  const [minutes, setMinutes] = useState(15);
-  const [msg, setMsg] = useState("");
-  const post = (body: object) =>
-    fetch("/api/admin/broadcast?key=" + encodeURIComponent(adminKey), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
-      .then((r) => r.json())
-      .then((d) => setMsg(d.ok ? (d.broadcast ? `已发给所有在线玩家，${minutes} 分钟后自动消失` : "已撤回") : d.error || "失败"))
-      .catch(() => setMsg("连不上网站"));
-  return (
-    <section className="status-card" data-testid="broadcast-card">
-      <h2>维护广播 <small>只有你能发</small></h2>
-      <textarea value={text} maxLength={200} rows={3} style={{ width: "100%", boxSizing: "border-box" }} onChange={(e) => setText(e.target.value)} />
-      <p>
-        显示{" "}
-        {[5, 10, 15, 30].map((m) => (
-          <button key={m} type="button" aria-pressed={minutes === m} style={{ marginRight: 6, fontWeight: minutes === m ? 800 : 400 }} onClick={() => setMinutes(m)}>{m} 分钟</button>
-        ))}
-      </p>
-      <p>
-        <button type="button" data-testid="broadcast-send" disabled={!text.trim()} onClick={() => void post({ text, minutes })}>发给所有在线玩家</button>{" "}
-        <button type="button" onClick={() => void post({ clear: true })}>撤回</button>
-      </p>
-      {msg && <p>{msg}</p>}
-    </section>
-  );
-}
-
 
 type Day = {
   day: string; devices: number; peak: number; rooms: Record<string, number>;

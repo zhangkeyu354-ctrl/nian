@@ -142,7 +142,7 @@ dialog::backdrop{background:#020c14b8}dialog[open]{animation:arrive .22s ease-ou
  <p>14、15、16、26 关可以选限时：分完任务由船长开始计时，时间到了还没完成就算失败。</p>
  <h3>看懂任务图</h3><p>一排小格是整局的每一墩：橙色要赢，叉不能赢，点随意。柱子比的是赢墩数，橙色是你。划掉的牌不能收。点任务看完整说明和现在的进度。</p>
  <p>规则依据英文规则书和航海日志。任务条件和难度取自第三方整理的对照表，不是官方确认，发现不对请告诉我们。</p>
-</dialog><aside hidden id="status"></aside><script src="/browser-compat.js?v=d14ff5e9"></script><script src="/socket.io/socket.io.js"></script><script src="/deep-sea-art.js"></script><script src="/deep-sea-tasks.js"></script><script>
+</dialog><aside hidden id="status"></aside><script src="/browser-compat.js?v=d14ff5e9"></script><script src="/socket.io/socket.io.js"></script><script type="module">if (window.top === window.self && window.io && !new URLSearchParams(location.search).has("offline")) import("/standalone-broadcast.js").then(m => m.attachStandaloneBroadcast(window.io)).catch(() => {});</script><script src="/deep-sea-art.js"></script><script src="/deep-sea-tasks.js"></script><script>
 const Q = new URLSearchParams(location.search), $ = (s, r = document) => r.querySelector(s), ui = $('#ui'), CALM = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 const names=['小满','阿岚','老周','南星','阿遥'];
