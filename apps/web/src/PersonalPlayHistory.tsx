@@ -1,9 +1,10 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
+import { lazy,Suspense, Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { TapButton } from "./TapButton.tsx";
 import { haptic } from "./feel/index.ts";
 import { getAccount, subscribeAccount, accountHistory, accountPending } from "./account.ts";
 import { readAccountMatches, formatPlayTime, readMatchHistory, summarizeMatches, type MatchRecord } from "./personal-play-history.ts";
 
+const ReceiptArchive=lazy(()=>import("./rt/ReceiptArchive.tsx").then(m=>({default:m.ReceiptArchive})));
 type GameInfo = { id: string; title: string };
 const STATUS: Record<MatchRecord["status"], string> = {
   active: "进行中", finished: "已完成", interrupted: "未确认结束",
@@ -108,6 +109,7 @@ export function PersonalPlayHistory({ games, cover }: { games: GameInfo[]; cover
         {results.length > limit && <TapButton className="personal-history-more tap" onClick={() => {haptic("tap");setLimit(n => n + 20);}}>查看更多对局（剩余 {results.length-limit} 条）<span aria-hidden="true" className="history-chevron"/></TapButton>}
       </div>}
     </> : <div className="personal-history-empty"><span aria-hidden="true">◷</span><b>你的游玩故事，从下一局开始</b><p>完成或参加一局线上游戏后，会在这里自动留下记录。</p></div>}
+    <Suspense fallback={null}><ReceiptArchive/></Suspense>
     <p className="personal-history-note">记录从本功能启用后开始。同一浏览器重连不会重复记局；等待开局、断开连接及牌桌连续 10 分钟无操作不计时。时间为估算，不代表持续操作时长。独立离线/本地同屏模式不计入。{account?"本账号跨设备同步，主动合并的旧记录为估算；旧版统计无法补齐逐局时间。":"换设备或清除浏览器数据不会同步，旧版统计无法补齐逐局时间。"}</p>
   </section>;
 }

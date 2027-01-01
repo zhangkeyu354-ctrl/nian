@@ -1,6 +1,7 @@
 import { invalidRoomInvitation } from "./room-entry-intent.ts";
 import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
+import { ReceiptMount } from "./rt/ReceiptMount.tsx";
 import { UpdateBanner } from "./UpdateBanner.tsx";
 import { installAssetFallback } from "./asset-fallback.ts";
 import { initializeAccount, accountPending, subscribeAccount } from "./account.ts";
@@ -238,6 +239,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
 installSiteSound();
 function mountSite(){if (!resumeIfDropped()) { watchRoom(); createRoot(document.getElementById("root")!).render(
   <CrashGuard>
+  <ReceiptMount />
   <FeelToastHost />
   <UpdateBanner />
   <SettingsProvider>

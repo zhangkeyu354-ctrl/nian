@@ -151,3 +151,28 @@ it("轮数校验、预设与其他胜利模式互不干扰", () => {
   for(const rounds of [1,999])expect(table(2,0,{rounds}).views[0]!.rounds).toBe(rounds);
   for(const end of ["goal","knock"])expect(table(2,0,{end,rounds:200,len:"normal"}).views[0]!.rounds).toBe(65);
 });
+
+describe("大富翁最终战报（#6105）",()=>{
+ for(const end of ["round","goal","knock"])for(const team of [false,true])it(end+" / "+(team?"组队":"个人")+"：只向终局的本桌玩家提供可重复读取的最终记录",()=>{
+  const t=table(2,team?2:0,{end,team,rounds:1});
+  const token=t.P[0].token, f=t.room.file;
+  expect(t.room.snap(token).settlement).toBeUndefined();
+  const state=f.state!;
+  // Table-flow is covered by live-play tests above. Here pin the boundary and test each UI ruleset.
+  state.over=true;state.players[1].cash+=23;state.players[1].stat.rent=77;
+  state.goals=[1];state.awards=[{p:1,name:"收租达人",text:"本局称号"}];
+  const result=t.room.snap(token).settlement!;
+  expect(result.mode).toBe({round:"比总资产",goal:"抢先达标",knock:"破产出局"}[end]);expect(result.team).toBe(team);
+  expect(result.rows.map(p=>p.seat)).toEqual(leader(state));
+  expect(result.rows.find(p=>p.seat===1)).toMatchObject({name:"玩家1",rent:77,done:true,awards:["收租达人"]});
+  expect(t.room.snap().settlement).toBeUndefined();expect(t.room.snap("invalid").settlement).toBeUndefined();
+  expect(t.room.snap(t.P[1].token).settlement).toEqual(result);expect(t.room.snap(token).settlement?.id).toBe(result.id);
+  expect(JSON.stringify(result)).not.toContain(token);
+  t.act(0,{type:"REMATCH"});expect(t.room.snap(token).settlement).toBeUndefined();expect(result.rows).toHaveLength(team?4:2);
+  // Miss the result, return only after the host reset and process was restarted.
+  const restored=new RichRoom(structuredClone(f),t.room.dir);
+  expect(restored.snap(t.P[1].token,true)).toMatchObject({settlementSeat:1,settlement:{id:result.id}});
+  expect(restored.snap(undefined,true).settlement).toBeUndefined();
+  const newSeat=restored.claim("后来的人");expect(restored.snap(newSeat.token,true).settlement).toBeUndefined();
+ });
+});
