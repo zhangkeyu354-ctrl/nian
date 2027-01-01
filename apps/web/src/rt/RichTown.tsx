@@ -1,5 +1,6 @@
 import { hasRoomInvitation, invitedRoomCode } from "../room-entry-intent.ts";
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import { reviewLatest } from "./receipt-store.ts";
 import {LOOKS,MAPS,ROLE,RULES,ROUNDS,SHORT,startingWorth,targetOf,teamCount,teamSeats} from "../../../../packages/rich-town/src/index.ts";
 import {MAX_RICH_ROUNDS,type RichAction,type RichFull,type RichSettings,type RichSnapshot} from "../../../../packages/shared/src/rich-town-protocol.ts";
 import type {Board} from "../../../../packages/rich-town/trial/main.ts";
@@ -165,7 +166,7 @@ export function RichTown(credentials:{code?:string;token?:string}={}){
    full(f:RichFull,now){
     if(opened.current===f.epoch){board.full(f);return}
     opened.current=f.epoch;
-    board.open({play:(rev,a)=>api.current.play(rev,a),mini:v=>api.current.mini(v),ack:(rev,wake)=>api.current.ack(rev,wake),resync:()=>void api.current.sync(),menu:()=>setMenu(true),again:()=>void api.current.act({type:"REMATCH"}),canAgain:()=>{const x=snap.current;return !!x&&!x.party&&x.mySeat!==null&&x.players[x.mySeat]?.id===x.hostId}},now,f)
+    board.open({report:()=>reviewLatest(now.code),play:(rev,a)=>api.current.play(rev,a),mini:v=>api.current.mini(v),ack:(rev,wake)=>api.current.ack(rev,wake),resync:()=>void api.current.sync(),menu:()=>setMenu(true),again:()=>void api.current.act({type:"REMATCH"}),canAgain:()=>{const x=snap.current;return !!x&&!x.party&&x.mySeat!==null&&x.players[x.mySeat]?.id===x.hostId}},now,f)
    },
    step(q){if(opened.current===q.epoch)board.step(q);else void api.current.sync()},table(q){if(opened.current===q.epoch)board.table(q)}
   };

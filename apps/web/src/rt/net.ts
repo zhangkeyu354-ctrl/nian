@@ -1,3 +1,4 @@
+import { receiveReceipt } from "./receipt-store.ts";
 import { bindTokenReclaim } from "../TokenRoomLifecycle.tsx";
 import { useEffect, useRef, useState } from "react";
 import { roomSyncGuard } from "../room-sync-guard.ts";
@@ -55,6 +56,7 @@ export function useRichRoom(credentials: { code?: string; token?: string } | und
       return;
     // 开了新的一局：整局的样子要另外要一次
     if (s.playing && latest.current && (latest.current.gameEpoch !== s.gameEpoch || !latest.current.playing)) queueMicrotask(() => void sync());
+    if(s.settlement && s.mySeat!==null) receiveReceipt(s.settlement, s.settlementSeat ?? s.mySeat, s.code);
     latest.current = s;
     offset.current = s.serverNow - Date.now();
     setSnapshot(s);

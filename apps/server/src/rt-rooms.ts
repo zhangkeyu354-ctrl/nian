@@ -1,5 +1,6 @@
 import { cutName } from "./name.ts";
-import {randomBytes,randomInt} from "node:crypto";
+import {richReceipt,type RichReceipt} from "../../../packages/rich-town/src/receipt.ts";
+import {createHash,randomBytes,randomInt} from "node:crypto";
 import {mkdirSync,readdirSync,readFileSync,renameSync,rmSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import type {Server,Socket} from "socket.io";
@@ -12,7 +13,7 @@ import type {PartyGameSeat} from "./reclaim.ts";
 
 const MAX=8;
 type Seat={id:string;token:string;name:string;ready:boolean;disconnectedAt:number|null;bot?:true;/** 自己选的队 */team?:number;/** 自己选的人物 */look?:number}
-type Saved={schema:1;code:string;version:number;gameEpoch:number;rev:number;party:boolean;hostId?:string;players:Seat[];settings:RichSettings;state:State|null;table:Table|null;seq:Record<string,number>;updatedAt:number}
+type Saved={lastReport?:{epoch:number;seatIds:string[];value:RichReceipt};schema:1;code:string;version:number;gameEpoch:number;rev:number;party:boolean;hostId?:string;players:Seat[];settings:RichSettings;state:State|null;table:Table|null;seq:Record<string,number>;updatedAt:number}
 /** 各种等待，毫秒。站长要改节奏只改这里。 */
 export const RICH_PACE={bot:450,...RICH_LIMIT,offline:25_000,lag:20_000,show:2_300,intro:5_000,/** 被代走过的人，小游戏自动开始后还留几秒给他碰一下屏幕 */nap:15_000};
 const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -60,7 +61,7 @@ export class RichRoom{
   f.players.splice(index,1);delete f.seq[id];
   if(f.hostId===id)f.hostId=(f.players.find(x=>!x.bot)??f.players[0])?.id;
  }
- private closeGame(){const f=this.file;f.state=null;f.table=null;f.gameEpoch++;for(const x of f.players)x.ready=!!x.bot}
+ private closeGame(){const f=this.file;if(f.state?.over)this.captureReport();f.state=null;f.table=null;f.gameEpoch++;for(const x of f.players)x.ready=!!x.bot}
  preparePartyKick(seat:PartyGameSeat,awardsRecorded:boolean){
   ensure(this.file.party&&seat.code===this.code&&this.me(seat.token)?.id===seat.playerId,"房间座位已变化");
   const s=this.file.state;
@@ -91,9 +92,18 @@ export class RichRoom{
    return {playerId:p.id,token:p.token}
   })
  }
- snap(token?:string):RichSnapshot{
+ // One finished game only, bounded per room. The seat roster is server-only: a new
+ // guest or a reused seat index must never receive somebody else's old result.
+ private captureReport(){
+  const f=this.file;if(!f.state?.over||f.lastReport?.epoch===f.gameEpoch)return;
+  const seatIds=f.players.map(p=>p.id),id=createHash("sha256").update(JSON.stringify([this.code,f.gameEpoch,seatIds])).digest("hex").slice(0,24);
+  f.lastReport={epoch:f.gameEpoch,seatIds,value:richReceipt(f.state,f.players.map(p=>p.name),id)!};
+ }
+ snap(token?:string,reconnect=false):RichSnapshot{
   const f=this.file,me=this.me(token),seat=me?f.players.indexOf(me):-1;
-  return {code:this.code,version:f.version,gameEpoch:f.gameEpoch,party:f.party,hostId:f.hostId??null,mySeat:seat>=0?seat:null,serverNow:Date.now(),
+  if(me&&f.state?.over)this.captureReport();
+  const report=me&&(f.state?.over||reconnect)?f.lastReport:undefined,oldSeat=me?report?.seatIds.indexOf(me.id)??-1:-1;
+  return {...(report&&oldSeat>=0?{settlement:report.value,settlementSeat:oldSeat}:{}),code:this.code,version:f.version,gameEpoch:f.gameEpoch,party:f.party,hostId:f.hostId??null,mySeat:seat>=0?seat:null,serverNow:Date.now(),
    players:f.players.map((p,i)=>({id:p.id,name:p.name,seat:i,ready:p.ready||!!p.bot,connected:this.live(p),...(p.bot?{bot:true}:{}),...(p.team!==undefined?{team:p.team}:{}),...(p.look!==undefined?{look:p.look}:{}),...(!p.bot&&this.sleepy.has(p.id)?{away:true}:{}),...(this.missed.has(p.id)?{missed:this.missed.get(p.id)}:{})})),
    settings:f.settings,playing:!!f.state,over:!!f.state?.over,...(me?{nextSeq:f.seq[me.id]!+1}:{})}
  }
@@ -180,7 +190,7 @@ export class RichRoom{
   if(s.pend?.k!=="mini")f.table=null;
   f.rev++;f.version++;f.updatedAt=Date.now();this.dirty=true;this.onStep(before,s,s.ev,!turned&&(!s.ev.length||SIDE.has(x.a)));
   if(turned){this.stepAt=this.bornAt=Date.now();this.readyAt=0;this.openAt=0;this.shown=0;this.picks={};this.pendRev=f.rev}
-  if(s.over){this.save();this.onSeats()}else if(Date.now()-this.saved>2000)this.save();
+  if(s.over){this.captureReport();this.save();this.onSeats()}else if(Date.now()-this.saved>2000)this.save();
   return null
  }
  private woke(p:Seat){const a=this.sleepy.delete(p.id),b=this.missed.delete(p.id);if(a||b)this.onSeats()}
@@ -404,7 +414,7 @@ export function attachRichTown(io:Server,dir:string,opts:{idleMs:number;maxRooms
    catch(e){const r=s.data.rtRoom as RichRoom|undefined;ack({ok:false,error:e instanceof Error?e.message:"操作失败",...(r?{snapshot:r.snap(credential(r,s.data.rtToken)?.token)}:{})})}
   });
   listen(E.create,()=>({code:create().code}));
-  listen(E.join,req=>{const r=find(req.code),p=credential(r,req.token);ensure(req.token===undefined||p,"入座凭证已失效，请回原房号接回座位");connect(r,p);broadcast(r);return {snapshot:r.snap(p?.token),full:r.full(p?r.file.players.indexOf(p):-1)}});
+  listen(E.join,req=>{const r=find(req.code),p=credential(r,req.token);ensure(req.token===undefined||p,"入座凭证已失效，请回原房号接回座位");connect(r,p);broadcast(r);return {snapshot:r.snap(p?.token,true),full:r.full(p?r.file.players.indexOf(p):-1)}});
   listen(E.claim,req=>{
    const r=find(req.code);ensure(!(s.data.rtRoom===r&&r.me(s.data.rtToken)),"已经入座");
    const name=typeof req.name==="string"?cutName(req.name, 16):"";
