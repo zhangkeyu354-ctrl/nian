@@ -8,7 +8,7 @@ export function Sheet({ title, close, children }: { title: string; /** 不给就
 export function Confirm({ title, text, yes, no, ok }: { title: string; text: string; yes: string; no: () => void; ok: () => void }) {
   return <Sheet title={title} close={no}><p>{text}</p><div className="bw-two"><button type="button" className="bw-btn" onClick={no}>先不</button><button type="button" className="bw-btn main" onClick={ok}>{yes}</button></div></Sheet>;
 }
-/** 标题字只带了界面用的字，名字里的字多半没有，单独用系统字，免得一半一半 */
+/** 标题字只带了界面用的字，名字里的字多半没有。标题里的名字一律做成名牌 */
 export function Named({ text, names }: { text: string; names: string[] }) {
   const list = [...new Set(names)].filter(n => n && n !== "你").sort((a, b) => b.length - a.length); if (!list.length) return <>{text}</>;
   return <>{text.split(new RegExp(`(${list.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`)).map((x, i) => i % 2 ? <span key={i} className="bw-nm">{x}</span> : x)}</>;

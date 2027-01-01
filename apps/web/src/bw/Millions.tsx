@@ -9,7 +9,7 @@ import { rejectFeedback } from "../feel/index.ts";
 import { Card, gang, images, scene, skill } from "./Face.tsx";
 import { BG } from "./colors.ts";
 import { createRoom, seatKey, useBwRoom, type BwNet } from "./net.ts";
-import { Confirm, Named, Sheet } from "./parts.tsx";
+import { calm, Confirm, Named, Sheet } from "./parts.tsx";
 import { Rules } from "./Rules.tsx";
 import { buzz, canBuzz, cue, isMuted, primeAudio, setBuzz, setMuted, warmAudio } from "./sfx.ts";
 import { Rain } from "./Show.tsx";
@@ -68,10 +68,12 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: BwSnapshot; me:
 /** 收工：赢家站在钱堆上 */
 function Finale({ snap, me, host, party, go, busy }: { snap: BwSnapshot; me: number; host: boolean; party: boolean; go: (a: BwAction) => Promise<boolean>; busy: boolean }) {
   const v = snap.view!, { winners } = v.over!, who = namer(snap, me), rank = v.cash.map((_, p) => p).sort((a, b) => Number(winners.includes(b)) - Number(winners.includes(a)) || v.cash[b] - v.cash[a]), lead = host || !snap.players.find(p => p.host)?.online;
-  useEffect(() => { cue("over"); }, []);
-  return <section className="bw-finale" data-testid="bw-finale" data-many={v.n > 6 || undefined}><Rain/><div className="bw-winners"><i className="bw-rays" aria-hidden="true"/>{winners.map(p => <img key={p} src={gang(p)} alt=""/>)}<span aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <img key={i} src="/assets/bw/wad.webp" alt="" style={{ left: `${[6, 30, 54, 76, 17, 42, 66, 30, 54][i]}%`, bottom: [0, 0, 0, 0, 18, 18, 18, 36, 36][i], animationDelay: `${i * .07}s` }}/>)}</span></div>
+  // 从最后一名往上揭，赢家压轴
+  const lost = rank.length - winners.length, gap = Math.min(520, 2800 / Math.max(1, lost)), last = calm() ? 0 : 500 + lost * gap + 650;
+  useEffect(() => { if (last) for (let i = 0; i < lost; i++) cue("card", 500 + i * gap); cue("over", last); const t = setTimeout(() => buzz([40, 60, 120]), last); return () => clearTimeout(t); }, []);
+  return <section className="bw-finale" data-testid="bw-finale" data-many={v.n > 6 || undefined} style={{ "--last": last + "ms" } as CSSProperties}><Rain n={22} sides/><div className="bw-winners"><i className="bw-rays" aria-hidden="true"/>{winners.map(p => <img key={p} src={gang(p)} alt=""/>)}<span aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <img key={i} src="/assets/bw/wad.webp" alt="" style={{ left: `${[6, 30, 54, 76, 17, 42, 66, 30, 54][i]}%`, bottom: [0, 0, 0, 0, 18, 18, 18, 36, 36][i], animationDelay: `${i * .07}s` }}/>)}</span></div>
     <h2><Named text={winners.map(who).join("、") + "赢了"} names={winners.map(who)}/></h2><p>{why(v)}</p>
-    <ol>{rank.map((p, i) => <li key={p} style={{ "--i": i } as CSSProperties} data-me={p === me || undefined} data-win={winners.includes(p) || undefined}><img src={gang(p)} alt=""/><b>{who(p)}</b><span>{v.cash[p]}M</span></li>)}</ol>
+    <ol>{rank.map((p, i) => <li key={p} style={{ "--at": (winners.includes(p) ? last + 150 : 500 + (rank.length - 1 - i) * gap) + "ms" } as CSSProperties} data-me={p === me || undefined} data-win={winners.includes(p) || undefined}><img src={gang(p)} alt=""/><b>{who(p)}</b><span>{v.cash[p]}M</span></li>)}</ol>
     {!party && (lead && me >= 0 ? <div className="bw-row"><button type="button" className="bw-btn main" data-testid="bw-again" disabled={busy} onClick={() => { cue("tap"); void go({ type: "START" }); }}>再来一局</button><button type="button" className="bw-btn" data-testid="bw-lobby" disabled={busy} onClick={() => { cue("tap"); void go({ type: "LOBBY" }); }}>换版本、换人</button></div> : <p role="status">等房主再开一局</p>)}
   </section>;
 }
