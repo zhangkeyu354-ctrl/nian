@@ -14,5 +14,5 @@ for a, b in cuts:
     for s, w, f in F:
         if s + w > a and s < b: list_.append(f"file '{(d / f).resolve()}'\nduration {min(s + w, b) - max(s, a):.4f}")
     au.append(mix[int(a * SR):int(b * SR)])
-open('/tmp/cut.txt', 'w').write('\n'.join(list_ + [list_[-1].split('\n')[0]])); a = np.concatenate(au); open('/tmp/cut.pcm', 'wb').write((np.tanh(a) * 32000).astype('<i2').tobytes())
-subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', '/tmp/cut.txt', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '/tmp/cut.pcm', '-vf', 'fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p', '-c:v', 'libx264', '-crf', '21', '-preset', 'fast', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', out], check=True)
+open('/tmp/cut.txt', 'w').write('\n'.join(list_ + [list_[-1].split('\n')[0]])); a = np.concatenate(au); open('/tmp/cut.pcm', 'wb').write((np.tanh(np.append(a, np.zeros(int(SR * 1.5)))) * 32000).astype('<i2').tobytes())
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', '/tmp/cut.txt', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '/tmp/cut.pcm', '-vf', 'fps=30,tpad=stop_mode=clone:stop_duration=1.5,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p', '-c:v', 'libx264', '-crf', '21', '-preset', 'fast', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', out], check=True)
