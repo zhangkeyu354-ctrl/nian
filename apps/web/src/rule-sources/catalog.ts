@@ -97,6 +97,14 @@ export const catalog: Catalog = {
     {section:"base",name:"深海任务",kind:"physical",note:"合作方提供的英文规则书第 3–22 页及航海日志第 8、10、15、16、18、21 页。",sources:[]},
     {section:"house",name:"本站开放范围",kind:"site",note:"航海日志 32 关和自由练习都能玩，派对从第 1 关开始，再开一局就接着打。96 种任务的文字与难度依据网友整理的资料，与规则书、日志或实物冲突时以后者为准。双人由船长操作托诺娅，规则书没写清双人怎么求救换牌，暂不开放。",sources:[]},
   ],
+  sky: [
+    { section: "base", name: "基本流程 · 2 人", kind: "official", note: "讨论、掷骰、轮流放骰子、仪表盘每个位置的作用、降落条件和失败条件，照出版社英文规则书。插图是本站自己做的，说明文字是本站自己写的。", sources: [{ title: "Sky Team · 英文规则书", url: "https://www.scorpionmasque.com/sites/scorpionmasque.com/files/st_rules01_en_06jun2023.pdf", locator: "全文" }] },
+    { section: "variant", name: "基础盒 21 条航线", kind: "official", note: "燃油、漏油、风、冰面、实习生、限时和能力牌，照出版社的飞行日志，每条航线逐格对过。", sources: [{ title: "Sky Team · 英文飞行日志", url: "https://www.scorpionmasque.com/sites/scorpionmasque.com/files/st_rules02_en_06jun2023.pdf", locator: "全文" }] },
+    { section: "variant", name: "湍流扩展", kind: "official", note: "低能见度、颠簸、警报、通讯中断和引擎停机，照扩展规则书。", sources: [{ title: "Sky Team: Turbulence · 英文规则书", url: "https://www.scorpionmasque.com/sites/scorpionmasque.com/files/st-ex_rules_en_21aug2024.pdf", locator: "全文" }] },
+    { section: "variant", name: "重飞和明信片航线", kind: "official", note: "航线照出版社的可打印文件。明信片航线里有几条官方文件没有逐格写清，参考了网友整理的数据，出处在下面。", sources: [{ title: "Sky Team · 可打印航线", url: "https://www.scorpionmasque.com/Skyteam/documents/ST_Print%26Play_EN.pdf", locator: "全文" }, { title: "sky-team-flight-bag（CC BY-SA 4.0，jackyko1991）", url: "https://github.com/jackyko1991/sky-team-flight-bag", locator: "航线数据" }] },
+    { section: "house", name: "网上加的地方", kind: "site", note: "掷骰前的商量换成几句短话，掷完就不能发。放下骰子前会先告诉你结果，马上会输的走法会提醒。每一步有时间，可以关掉。掉线后由电脑代飞，回来接着玩。", sources: [] },
+    { section: "house", name: "规则书没写清的地方", kind: "site", note: "同一颗骰子既触发天气又触发同步时，先算天气。湍流扩展的南极航线只有 6 只企鹅可放。燃油用到 0 还能飞，再少才输。", sources: [] },
+  ],
   ed: [
     { section: "base", name: "基本流程和自然之星 · 1–4 人", kind: "official", note: "放牌、河、宝石、复苏、爱心、圆片和胜负，照英文规则书第四版。", sources: [{ title: "Eternal Decks 英文规则书第四版", url: "https://drive.google.com/file/d/1y6KHGb29apmAuTZL5P1xxDg3jdSlEylW/view", locator: "第 4–27 页" }] },
     { section: "variant", name: "幽灵镇、迷宫、守门人、静默、龙", kind: "official", note: "六章各自的目标、难度和进阶玩法，照规则书后半本。每副牌的数字和颜色照规则书上的图逐张对过。", sources: [{ title: "Eternal Decks 英文规则书第四版", url: "https://drive.google.com/file/d/1y6KHGb29apmAuTZL5P1xxDg3jdSlEylW/view", locator: "第 30–54 页" }] },

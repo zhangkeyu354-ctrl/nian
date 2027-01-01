@@ -37,6 +37,8 @@ const day1 = played(3); console.log("第一天", day1); check("第一天真的�
 const bbSave = (() => { const c = "BB2024"; saveStoreBeside(join(root, "bb-rooms")).write("bb", "bb:OLD1:1", { mission: 4, cleared: [1, 2, 3], tries: { 1: 1, 2: 2, 3: 1, 4: 1 } }, { title: "接下来：第 4 关", detail: "拆成过 3 关" }, [{ device: deviceKey(ids[0]), name: "阿明" }, { device: deviceKey(ids[1]), name: "小雨" }], c); return c; })();
 /** 永恒牌：上次这两个人过了两章的入门，正要打迷宫 */
 const edSave = (() => { const c = "ED2026"; saveStoreBeside(join(root, "ed-rooms")).write("ed", "ed:OLD1:1", { stage: "C", level: "beginner", cleared: ["A:beginner", "B:beginner"], tries: { "A:beginner": 2, "B:beginner": 1, "C:beginner": 1 }, best: {} }, { title: "接下来：迷宫（入门）", detail: "过了 2 关" }, [{ device: deviceKey(ids[0]), name: "阿明" }, { device: deviceKey(ids[1]), name: "小雨" }], c); return c; })();
+/** 天合小队：上次这两个人飞成过两条航线，正要飞伦敦 */
+const skySave = (() => { const c = "SKY226"; saveStoreBeside(join(root, "sky-rooms")).write("sky", "sky:OLD1:1", { id: "LHR-green", perks: [], cleared: ["YUL-green", "HND-green"], tries: { "YUL-green": 2, "HND-green": 1 } }, { title: "接下来：伦敦希思罗（入门）", detail: "飞成 2 条航线" }, [{ device: deviceKey(ids[0]), name: "阿明" }, { device: deviceKey(ids[1]), name: "小雨" }], c); return c; })();
 
 const env = { ...process.env, PORT: String(PORT), HOST: "127.0.0.1", DBD_DATA_DIR: join(root, "rooms") };
 const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
@@ -89,6 +91,9 @@ try {
   await k.getByTestId("saved-game-load").click(); await k.getByTestId("save-note").waitFor(); check("永恒牌：接着打，章节和存档码都对", await k.getByTestId("save-code").innerText() === edSave && (await k.locator(".ed-ticket").innerText()).includes("迷宫")); await shot(k, "11-永恒牌-读档以后");
   await k.getByTestId("ed-stage").click(); check("永恒牌：打过的章节有记号", (await k.getByTestId("ed-stage-A").innerText()).includes("过了 1")); await shot(k, "12-永恒牌-选章"); await k.getByRole("button", { name: "关闭" }).click();
   await k.getByTestId("ed-start").click(); await k.locator(".ed-table").waitFor(); check("永恒牌：接着打能开局", true);
+  // 天合小队：普通房接着飞
+  const q = await phone(ids[1], { width: 360, height: 640 }); await q.goto(BASE + "/?game=sky"); await q.locator(".sky-form input").first().fill("雨"); await q.getByRole("button", { name: "开一桌" }).click(); await q.getByTestId("saved-game").waitFor(); await q.waitForTimeout(400); await shot(q, "13-天合小队-准备页"); check("天合小队：360 宽没有横向溢出", await fits(q));
+  await q.getByTestId("saved-game-load").click(); await q.getByTestId("save-note").waitFor(); check("天合小队：接着飞，航线和存档码都对", await q.getByTestId("save-code").innerText() === skySave && (await q.getByTestId("sky-route").innerText()).includes("伦敦")); await shot(q, "14-天合小队-读档以后"); await q.getByTestId("sky-add-bot").first().click(); await q.getByTestId("sky-start").click(); await q.locator(".sky-table").waitFor(); check("天合小队：接着飞能开局", true);
   check("页面没有报错", !errors.length); if (errors.length) console.log(errors);
 } catch (e) { console.error(e); bad.push("中途停下"); } finally { await browser.close(); const gone = new Promise(r => srv.once("exit", r)); srv.kill(); await gone; rmSync(root, { recursive: true, force: true }); }
 console.log(bad.length ? "没通过：" + bad.join("；") : "全部通过"); process.exit(bad.length ? 1 : 0);

@@ -176,7 +176,7 @@ export async function openTable(browser: Browser, base: string, game: string, { 
     }
     await wait(1000);
     // “直接开打”是轮数选项，正则也会命中它。骷髅王只点开船按钮。
-    const start = game === "sk" ? host.getByTestId("sk-start") : host.locator(' [data-testid="lc-start"], [data-testid="uc-start"], [data-testid="xb-start"], [data-testid="fn-start"]').or(
+    const start = game === "sk" ? host.getByTestId("sk-start") : host.locator(' [data-testid="lc-start"], [data-testid="uc-start"], [data-testid="xb-start"], [data-testid="fn-start"], [data-testid="sky-start"]').or(
       host.getByRole("button", { name: /^\W*(开始|开门营业|出发|发牌|起航|开局|发身份|进入游戏|开船|开吃|下地干活|上岛|发出密信|开打)/ })
     ).first();
     return await quiet(start.click({ timeout: 3500 }));
