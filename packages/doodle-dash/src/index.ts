@@ -9,8 +9,9 @@
  * - 违规（画了字母/数字）：任一玩家发起，其他玩家过半确认后换一张新卡重来本轮，猜词者与积分不变。
  * - 防卡死：绘画 150 秒后若还没停，服务器自动叫停；持骰者 8 秒不掷骰，服务器替他连续掷。
  */
-import { CARDS, autoMatch, type WordCard } from "./words.ts";
-export { CARDS, normalize, autoMatch } from "./words.ts";
+import { CARDS, autoMatch, wordPackCardIds, type WordPack, type WordCard } from "./words.ts";
+export { CARDS, normalize, autoMatch, wordPackCardIds, isWordPack } from "./words.ts";
+export type { WordPack } from "./words.ts";
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 7;
@@ -161,7 +162,7 @@ export const cardKey = (id: number) => {
   for (const c of CARDS[id].words.map((w) => w.forms[0]).join("|")) h = (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0;
   return "dd:" + h.toString(36); // 不透露词本身，猜词者看到也没用
 };
-export function createDD(names: string[], opts: { seed: number; family?: boolean; first?: number; avoid?: number[] }, now = 0): DDState {
+export function createDD(names: string[], opts: { seed: number; family?: boolean; wordPack?: WordPack; first?: number; avoid?: number[] }, now = 0): DDState {
   const n = names.length;
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) fail("人数须为 3–7");
   const s = {
@@ -173,7 +174,7 @@ export function createDD(names: string[], opts: { seed: number; family?: boolean
     scores: names.map(() => 0),
     version: 0,
   } as unknown as DDState;
-  const shuffled = shuffle(s, CARDS.map((c) => c.id));
+  const shuffled = shuffle(s, wordPackCardIds(opts.wordPack ?? "classic"));
   const avoid = new Set(opts.avoid ?? []);
   // 同一房间前几局用过的卡排到最后，尽量不重复
   const ids = [...shuffled.filter((id) => !avoid.has(id)), ...shuffled.filter((id) => avoid.has(id))];

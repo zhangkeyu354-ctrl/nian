@@ -43,7 +43,7 @@ export function useDDRoom(credentials?: { code?: string; token?: string }) {
     // 连点掷骰时还有请求在路上，别让较旧的序号覆盖本地已用掉的序号
     const prev = latest.current;
     if (inflight.current > 0 && prev?.code === s.code && (prev.nextSeq ?? 0) > (s.nextSeq ?? 0)) s = { ...s, nextSeq: prev.nextSeq };
-    if (prev?.code === s.code && (prev.count !== s.count || prev.family !== s.family) && s.mySeat && s.mySeat !== s.hostId && s.players.some(p => p.id === s.mySeat && p.ready)) {
+    if (prev?.code === s.code && (prev.count !== s.count || prev.family !== s.family || (prev.wordPack ?? "classic") !== (s.wordPack ?? "classic")) && s.mySeat && s.mySeat !== s.hostId && s.players.some(p => p.id === s.mySeat && p.ready)) {
       setSettingNotice("房主改了设置，你仍保持已准备");
       if (noticeTimer.current) clearTimeout(noticeTimer.current);
       noticeTimer.current = window.setTimeout(() => setSettingNotice(""), 5000);
