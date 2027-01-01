@@ -51,6 +51,20 @@ const enter = async (p: Page) => { await p.goto(base + "/?game=sky"); await p.ge
 /** 谁坐机长由存档里的 crew 说了算 */
 const seat = (c: string, name: string): number => { const f = file(c) as (File & { players: { id: string; name: string }[] }) | null, id = f?.players.find(x => x.name === name)?.id; return f?.crew?.indexOf(id ?? "") ?? -1; };
 const jobs: Record<string, () => Promise<void>> = {
+  async invite() {
+    const a = await open("邀请失败");
+    await a.goto(base + "/?game=sky&room=ZZZZ");
+    const alert = a.getByRole("alert");
+    await alert.waitFor();
+    if (await a.getByRole("button", { name: "开一桌" }).count() || await a.getByText("去开新的一桌").count()) throw Error("邀请失败时仍能新开房");
+    await alert.getByRole("button", { name: "重试" }).click();
+    await alert.getByRole("link", { name: "返回大厅" }).waitFor();
+    await shot(a, "邀请失败");
+    await alert.getByRole("link", { name: "返回大厅" }).click();
+    await a.waitForURL(base + "/");
+    results.push("无效邀请可重试或回大厅");
+    await a.context().close();
+  },
   async normal() {
     const a = await open("房主"), b = await open("朋友", 360, 640, "小葵"), c = await enter(a); await b.goto(base + "/?game=sky&room=" + c); await b.waitForTimeout(500); await shot(b, "进房小屏"); await check(b, "进房小屏"); await b.getByRole("button", { name: "坐下" }).click(); await a.getByText("小葵").first().waitFor(); await a.waitForTimeout(300);
     for (const [p, t] of [[a, "候场-房主"], [b, "候场-朋友"]] as const) { await shot(p, t); await check(p, t); } await a.getByTestId("sky-start").click(); for (const p of [a, b]) await p.locator(".sky-table").waitFor(); const me = seat(c, "阿满");

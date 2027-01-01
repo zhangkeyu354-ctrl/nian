@@ -195,7 +195,7 @@ export class SkyRooms {
   saves?: SaveStore;
   onPartyHostChanged?: (room: SkyRoom) => void;
   private intents = new Map<string, { code: string; at: number }>();
-  constructor(readonly directory: string, readonly now: () => number = Date.now, readonly maxRooms = 300, readonly idleMs = 6 * 60 * 60 * 1000, private readonly protectedRoom: (code: string) => boolean = () => false) {
+  constructor(readonly directory: string, readonly now: () => number = Date.now, readonly maxRooms = Infinity, readonly idleMs = 24 * 60 * 60 * 1000, private readonly protectedRoom: (code: string) => boolean = () => false) {
     mkdirSync(directory, { recursive: true });
     for (const file of readdirSync(directory)) {
       if (!file.endsWith(".json") || !CODE.test(file.slice(0, -5))) continue;
@@ -217,11 +217,7 @@ export class SkyRooms {
     const intent = typeof requestId === "string" && /^[a-f0-9]{32}$/.test(requestId) ? requestId : null, old = intent && this.intents.get(intent);
     if (old && this.get(old.code)) return this.get(old.code)!;
     if (this.rooms.size >= this.maxRooms) this.prune();
-    if (this.rooms.size >= this.maxRooms) {
-      // 还是满：腾出没人连着、10 分钟没动过的旧房（最久没动的先走）。
-      const now = this.now(), idle = [...this.rooms.values()].filter(r => !r.connections.size && now - r.file.updatedAt >= 600_000 && !this.protectedRoom(r.code)).sort((a, b) => a.file.updatedAt - b.file.updatedAt);
-      for (const r of idle) { if (this.rooms.size < this.maxRooms) break; this.drop(r.code); }
-    }
+    // An emergency cap rejects only new rooms; never evict recoverable rooms early.
     if (this.rooms.size >= this.maxRooms) fail("房间已满，请稍后再试");
     let code: string; do code = Array.from({ length: 4 }, () => CHARS[randomInt(CHARS.length)]).join(""); while (this.rooms.has(code));
     const now = this.now(), room = new SkyRoom({ schema: 1, code, createdAt: now, updatedAt: now, version: 0, hostId: null, players: [], state: null, settings: { ...SKY_DEFAULT }, match: 0, cleared: [], tries: {}, log: [], says: [] }, this.directory, this.now);

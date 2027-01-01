@@ -25,6 +25,28 @@ function offline(names = ["甲", "乙"], bots = 0, settings: Partial<SkySettings
   return { store, dir, room, ids, state, wait, play, now: () => now };
 }
 describe("天合小队房间", () => {
+  it("默认无限桌数；紧急上限不提前淘汰离线对局，重启仍能恢复", () => {
+    const dir = folder(); let now = 1_000_000;
+    expect(new SkyRooms(folder()).maxRooms).toBe(Infinity);
+    expect(new SkyRooms(folder()).idleMs).toBe(24 * 60 * 60 * 1000);
+    const store = new SkyRooms(dir, () => now, 1);
+    const made = store.createParty(["甲", "乙"], 0), room = store.get(made.code)!;
+    room.partyHostId = made.seats[0].playerId;
+    for (const player of made.seats) room.connections.set(player.playerId, 1);
+    room.command(made.seats[0].playerId, { type: "START" }, true);
+    room.connections.clear();
+    const before = JSON.parse(JSON.stringify(room.file.state));
+    now += 11 * 60 * 1000;
+    expect(() => store.create()).toThrow();
+    expect(store.get(made.code)?.file.state).toEqual(before);
+    const restored = new SkyRooms(dir, () => now, 1);
+    expect(restored.get(made.code)?.file.state).toEqual(before);
+    expect(restored.get(made.code)?.me(made.seats[0].token)?.id).toBe(made.seats[0].playerId);
+    now += 24 * 60 * 60 * 1000;
+    restored.prune();
+    expect(restored.get(made.code)).toBeUndefined();
+    expect(restored.create()).toBeTruthy();
+  });
   it.each([[2, 0], [1, 1]])("%i 个真人加 %i 个电脑，从头打到底", { timeout: 30_000 }, (h, b) => { const f = offline(["甲", "乙"].slice(0, h), b); f.play(); const r = skyTeamParty(f.store).result!(f.room.code)!; expect(r.finished).toBe(true); expect(r.ranking).toHaveLength(2); expect(f.room.phase).toBe("over"); expect(f.room.file.tries["YUL-green"]).toBe(1); });
   it("快照和演出里看不到同伴的点数", () => {
     const f = offline(); const [a, b] = f.ids(); f.room.command(a, { type: "READY" }, true); f.room.command(b, { type: "READY" }, true); const p = f.room.file.players.find(x => x.id === a)!, s = f.room.snapshot(p, 0); expect(s.view!.hands[0].every(d => d.v > 0)).toBe(true); expect(s.view!.hands[1].map(d => d.v)).toEqual([0, 0, 0, 0]); for (const x of s.film!) for (const d of x.d.hands?.[1] ?? []) expect(d.v).toBe(0);
