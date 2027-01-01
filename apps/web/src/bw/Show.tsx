@@ -15,7 +15,7 @@ function Prop({ role, v }: { role: Role; v: View }) {
     case "driver": return <><i className="road"/><img className="car" src={A + "target-car.webp"} alt=""/><i className="speed"/></>;
     case "acrobat": return <><i className="rope"/>{wads(3)}</>;
     case "brute": return <><svg className="burst" viewBox="-100 -100 200 200"><polygon points={Array.from({ length: 24 }, (_, i) => { const a = i * Math.PI / 12, r = i % 2 ? 58 : 96; return `${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`; }).join(" ")}/></svg><img className="fist" src={art("brute")} alt=""/></>;
-    case "mentalist": return <><svg className="spiral" viewBox="-100 -100 200 200"><path d={"M0 0" + Array.from({ length: 150 }, (_, i) => { const a = i * .25, r = i * .66; return `L${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`; }).join("")}/></svg><i className="watch"/>{c.at !== undefined && <span className="victim"><img src={gang(v.slots[c.at].who)} alt=""/></span>}{c.at !== undefined && wads(2)}</>;
+    case "mentalist": return <><svg className="spiral" viewBox="-100 -100 200 200"><path d={"M0 0" + Array.from({ length: 150 }, (_, i) => { const a = i * .25, r = i * .66; return `L${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`; }).join("")}/></svg><i className="watch"/>{c.at !== undefined && <span className="victim"><img src={gang(v.slots[c.at].who, true)} alt=""/></span>}{c.at !== undefined && wads(2)}</>;
     case "tech": return <><svg className="dial" viewBox="-100 -100 200 200"><circle r="92"/><circle r="66"/>{Array.from({ length: 24 }, (_, i) => <path key={i} d="M0 -88V-72" transform={`rotate(${i * 15})`}/>)}<path d="M0 0V-58"/></svg></>;
     case "snitch": return <><i className="beam a"/><i className="beam b"/></>;
     case "brain": case "mastermind": return <><i className="grid"/><svg className="route" viewBox="0 0 300 200"><path d="M20 180 C60 90 120 170 150 100 S240 90 275 25"/><path d="M262 20l26 10m-8 -20l-10 28"/></svg></>;
@@ -31,7 +31,7 @@ export function Show({ v, line, sub, names, step }: { v: View; line: string; sub
   }, [step]);
   return <div className="bw-act" data-kind={kind} data-role={c.role} data-count={who.length} data-testid="bw-act" aria-hidden="true" style={{ "--c": COLOR[c.role], "--total": CALL[c.kind] + "ms" } as CSSProperties}>
     <i className="slab"/>{kind === "act" ? <div className="prop"><Prop role={c.role} v={v}/></div> : <i className="crash"/>}
-    <div className="heroes">{who.map((p, i) => <span key={p} style={{ "--i": i, "--s": who.length < 2 ? 0 : i / (who.length - 1) * 2 - 1, "--n": who.length } as CSSProperties}><img src={gang(p)} alt=""/></span>)}</div>
+    <div className="heroes">{who.map((p, i) => <span key={p} style={{ "--i": i, "--s": who.length < 2 ? 0 : i / (who.length - 1) * 2 - 1, "--n": who.length } as CSSProperties}><img src={gang(p, kind !== "act")} alt=""/></span>)}</div>
     {shot && <span className="aim"><img src={art(shot)} alt=""/><i/></span>}{kind === "named" && <i className="aimed"/>}
     <div className="words"><b><Named text={line} names={names}/></b>{sub && <small>{sub}</small>}</div>
     {kind !== "act" && <em className="out">{kind === "clash" ? "撞了" : "出局"}</em>}
