@@ -25,7 +25,7 @@ export function tell(v: View, who: Who, me: number): [string, string?] {
       if (c.kind === "named") return [`${name}被点名了`, `${names}出局${c.role === "brute" ? e === "new" ? "，照样拿 2M" : "，拿回入场金" : ""}`];
       if (c.named) { const hit = v.slots.flatMap((x, i) => x.fate === "named" && x.role === c.named ? [i] : []); return [`点掉${role(c.named)}`, e === "old" ? "这个身份最后才亮" : hit.length ? `${list(v, who, hit)}出局${c.named === "brute" ? "，照样拿 2M" : ""}` : "没有人是这个身份"]; }
       switch (c.role) {
-        case "acrobat": return [`${names}是杂技师`, `先拿走 ${got}M`]; case "brute": return [`${names}是打手`, e === "new" ? `拿走 ${got}M，不分赃` : c.threat ? "拿到一张威吓卡" : "威吓卡发完了"];
+        case "acrobat": return [`${names}是杂技师`, `先拿走 ${got}M`]; case "brute": return [`${names}是打手`, e === "new" ? `先拿走 ${got}M` : c.threat ? "拿到一张威吓卡" : "威吓卡发完了"];
         case "mentalist": return [`${names}是精神师`, c.at === undefined ? "没有人能偷" : `从${who(v.slots[c.at].who)}那里偷了 ${got}M`]; case "brain": return [`${names}是军师`, `赃款加 ${targetOf(e, v.target).face}M`];
         case "driver": return [`${names}是司机`, e === "new" ? `收车费 ${got}M` : "分赃时每份收 1M"]; case "crook": return [`${names}是骗子`, "分赃时找打手要 2M"]; case "mastermind": return [`${names}是策划`, "战利品加 2M"]; default: return [`${names}是${name}`];
       }

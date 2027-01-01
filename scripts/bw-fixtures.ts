@@ -18,6 +18,9 @@ export const LOOKS: Record<string, () => Look> = {
   候场4: () => ({ s: null, n: 4 }), 候场旧版8: () => ({ s: null, n: 8, settings: { edition: "old", fresh: true } }),
   片头6: () => ({ s: start("new", 6, "crown"), n: 6, left: 60_000 }), 挑身份3: () => ({ s: skip(start("new", 3, "violin")), n: 3 }), 挑身份9: () => ({ s: skip(start("new", 9, "watch")), n: 9 }), 挑身份旧4: () => ({ s: skip(start("old", 4, "rural")), n: 4 }),
   报身份6: () => { let s = skip(start("new", 6, "egg")); PICKS[6].forEach((roles, p) => { s = go(s, p, { type: "CHOOSE", roles }); }); s = skip(s); s.saying = 5; s.slots.forEach(x => { if (x.who) x.said = x.role; }); return { s, n: 6 }; },
+  // 几个人一起出钱；没人出钱但有两个人和我说同一个身份
+  合伙9: () => { const s = busy(talk("new", 9, "stardust")); s.slots[0].bids = s.slots[0].bids.map((_, p) => [2, 3, 8].includes(p) ? p : 0); return { s, n: 9 }; },
+  撞名4: () => { const s = talk("new", 4, "car"); for (const i of [1, 2, 3]) s.slots[i].said = s.slots[0].role; return { s, n: 4 }; },
   谈判3: () => ({ s: busy(talk("new", 3, "violin")), n: 3 }), 谈判4: () => ({ s: busy(talk("new", 4, "car")), n: 4 }), 谈判9: () => ({ s: busy(talk("new", 9, "stardust")), n: 9 }), 谈判旧8: () => { const s = busy(talk("old", 8, "vegas")); s.threats[0] = 2; return { s, n: 8 }; },
   表决6: () => { const s = talk("new", 6, "venice"); return { s: go(s, s.leader, { type: "VOTE" }), n: 6 }; },
   点名旧5: () => { const s = until(talk("old", 5, "royal"), x => x.phase === "name"); s.slots[3].who = 0; s.slots[0].who = 3; return { s, n: 5 }; }, 偷钱6: () => { const s = talk("new", 6, "mint"); s.slots[4].fate = "quit"; return { s: until(s, x => x.phase === "steal", "driver"), n: 6 }; },
