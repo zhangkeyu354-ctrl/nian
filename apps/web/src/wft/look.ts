@@ -27,7 +27,7 @@ export function paint(map: THREE.Texture, u: Uni, rim: number) {
     s.fragmentShader = "uniform float uGlow,uRim,uK;uniform vec3 uRimC;\n" + s.fragmentShader.replace("#include <emissivemap_fragment>", `
       vec3 wb=texture2D(map,vMapUv).rgb;float wl=smoothstep(.5,.62,wb.g)*smoothstep(.72,.9,wb.r)*(1.-smoothstep(.36,.5,wb.b));
       totalEmissiveRadiance+=wb*vec3(1.,.78,.5)*wl*uGlow*1.9;
-      float re=1.-abs(dot(normalize(normal),normalize(vViewPosition)));totalEmissiveRadiance+=(uRimC*.9+wb*.5)*pow(re,2.2)*uRim*uK;`);
+      float re=1.-abs(dot(normalize(normal),normalize(vViewPosition)));totalEmissiveRadiance+=(uRimC*.9+wb*.5)*pow(re,2.2)*uRim*uK+wb*uRim*uK*.16;`);
   };
   m.customProgramCacheKey = () => "wft"; return m;
 }

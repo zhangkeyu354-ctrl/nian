@@ -1,4 +1,4 @@
-@font-face{font-family:WFT;src:url(/assets/wft/xw.woff2) format("woff2");font-display:swap}
+@font-face{font-family:WFT;src:url(/assets/wft/ns.woff2) format("woff2");font-display:swap}
 @font-face{font-family:WFTn;src:url(/assets/wft/gg.woff2) format("woff2");font-display:swap}
 .wft-table{--panel:#15143fd6;--line:#a58fe04d;--text:#f2eeff;--soft:#c3bdea;--gold:#ffd476;--deep:#0e0d2e;--disp:WFT,"Noto Serif SC","Songti SC",serif;--num:WFTn,WFT,serif;position:relative;width:100%;height:var(--app-h,100dvh);overflow:hidden;background:#171a4e;color:var(--text);font:500 13px/1.4 "PingFang SC","Noto Sans SC",sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .wft-table *{box-sizing:border-box}.wft-table button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;touch-action:manipulation}.wft-table button:disabled{cursor:default}.wft-table button:focus-visible{outline:2px solid #fff;outline-offset:2px}
