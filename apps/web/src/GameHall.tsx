@@ -69,8 +69,8 @@ export const PLAYER_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 /** 1人玩法：独立单人规则（可含专用自动对手），与普通多人规则的人机补位分开。
  * 新游戏若支持一人开局，请核验实际模式后登记；仅支持掉线托管不算人机补位。
  */
-export const NATIVE_SOLO_GAMES = ["ed", "clever", "fn", "sp", "mi", "ag", "gh", "nm", "ca", "hm"];
-export const BOT_SOLO_GAMES = ["wft", "bw", "moa", "gd", "sky", "ct", "mb", "mt", "mq", "mz", "rose", "dy", "hg", "tg", "bb", "pq", "tt", "wl", "gc", "fv", "lv", "ab", "aw", "rt", "lc", "az", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "itb", "fl", "hd", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
+export const NATIVE_SOLO_GAMES = ["wft", "ed", "clever", "fn", "sp", "mi", "ag", "gh", "nm", "ca", "hm"];
+export const BOT_SOLO_GAMES = ["bw", "moa", "gd", "sky", "ct", "mb", "mt", "mq", "mz", "rose", "dy", "hg", "tg", "bb", "pq", "tt", "wl", "gc", "fv", "lv", "ab", "aw", "rt", "lc", "az", "pkm", "ek", "ll", "cr", "scout", "sd", "gm", "un", "cb", "lt", "wm", "itb", "fl", "hd", "tw", "dd", "nn", "ps", "tc", "ww", "ba", "ma", "sk", "du", "bf", "ta", "kb", "rk", "rr", "dbd"];
 export const SOLO_GAMES = [...NATIVE_SOLO_GAMES, ...BOT_SOLO_GAMES];
 export function soloKind(id: string): "native" | "bots" | null {
   return NATIVE_SOLO_GAMES.includes(id) ? "native" : BOT_SOLO_GAMES.includes(id) ? "bots" : null;
