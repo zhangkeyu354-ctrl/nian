@@ -49,6 +49,7 @@ export type LCLobbyAction =
   | { type: "REMOVE_BOT"; playerId: string }
   | { type: "KICK"; playerId: string }
   | { type: "SET_RULES"; rules: Partial<LCRules> }
+  | { type: "REOPEN"; match: number }
   | { type: "START" };
 /** version = 客户端看到的 snapshot.version，防止重复点击和旧画面操作 */
 export type LCClientCommand = { version: number } & (

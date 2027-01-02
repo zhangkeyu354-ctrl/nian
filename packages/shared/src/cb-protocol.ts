@@ -55,6 +55,7 @@ export type CBLobbyAction =
   | { type: "REMOVE_BOT"; playerId: string }
   | { type: "KICK"; playerId: string }
   | { type: "SET_RULES"; rules: Partial<CBRules> }
+  | { type: "REOPEN"; match: number }
   | { type: "START" }
   | { type: "TAKEOVER"; seat: number }
   | { type: "VOTE_KICK"; seat: number }

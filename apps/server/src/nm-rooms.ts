@@ -1,5 +1,5 @@
 import { cutName } from "./name.ts";
-import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
+import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -190,6 +190,17 @@ export class NMRoom {
       if (t === "REMOVE_BOT" && !this.file.players.some((p) => p.playerId === action.playerId && p.bot)) fail("BAD_ACTION");
       if (action.playerId === me.playerId) fail("BAD_ACTION");
       this.file.players = this.file.players.filter((p) => p.playerId !== action.playerId);
+    } else if (t === "REOPEN") {
+      // Only a completed match can go back to its original room for the next match.
+      if (!over || action.match !== this.file.match) fail("REOPEN_STALE");
+      this.file.stage = "lobby";
+      this.file.lineup = [];
+      this.file.commands = [];
+      this.file.vote = null;
+      this.file.kicked = [];
+      this.state = null;
+      this.showUntil = 0;
+      this.file.hostId = this.hostId();
     } else if (t === "START") {
       validateOptions(this.file.players.length, this.file.variant, this.file.end);
       const ids = this.file.players.map((p) => p.playerId);
@@ -370,6 +381,8 @@ export class NMRoomStore {
 export function nmErrorText(e: unknown): { error: string; code: string } {
   const code = e instanceof Error ? e.message : "ERROR";
   const map: Record<string, string> = {
+    REOPEN_STALE: "只能在整场结束后回房间调整设置。",
+    PARTY_REOPEN: "请使用派对房的「同一批人再来」。",
     NO_ROOM: "房间不存在，请检查房间号。",
     NOT_SEATED: "请先加入房间。",
     ROOM_FULL: `房间已满（最多 ${NM_MAX_PLAYERS} 人）。`,
@@ -515,6 +528,7 @@ export function attachSixNimmt(io: Server, dataDir: string, opts: { maxRooms: nu
     }));
     socket.on(NM_EVENTS.lobby, guarded((req: { code: string; token: string; action: NMLobbyAction }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
+      if (req.action?.type === "REOPEN" && partyOwnsRoom(io, "nm", room.code)) fail("PARTY_REOPEN");
       room.lobby(req.token, req.action);
       store.save(room);
       schedule(room);

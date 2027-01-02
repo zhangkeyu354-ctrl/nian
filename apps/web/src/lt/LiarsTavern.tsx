@@ -773,14 +773,18 @@ function Final({ net, snap, log, party }: { net: Net; snap: LTRoomSnapshot; log:
       </div>
       {!party && <div className="lt-dock">
         {me?.host ? (
-          <button className="lt-btn lt-primary" data-testid="lt-again" disabled={restarting} onClick={async () => {
+          <><button className="lt-btn lt-primary" data-testid="lt-reopen" disabled={restarting || !net.connected} onClick={async () => {
+            setRestarting(true);
+            try { const error = await net.lobby({ type: "REOPEN", match: snap.match }); if (error) toast(error, "warn"); }
+            finally { setRestarting(false); }
+          }}>回房间改设置</button><button className="lt-btn" data-testid="lt-again" disabled={restarting || !net.connected} onClick={async () => {
             setRestarting(true);
             feel("submit");
             try {
               const error = await net.lobby({ type: "START" });
               if (error) toast(error, "warn");
             } finally { setRestarting(false); }
-          }}>再来一局</button>
+          }}>沿用设置再来</button></>
         ) : (
           <button className="lt-btn lt-primary" disabled>等房主开下一局…</button>
         )}

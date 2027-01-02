@@ -68,7 +68,7 @@ function KBRoomView({ code, token }: { code: string; token?: string }) {
       ) : snap.stage === "lobby" || !snap.view ? (
         <Lobby net={net} snap={snap} />
       ) : (
-        <Game net={net} snap={snap} />
+        <Game net={net} snap={snap} party={!!token} />
       )}
     </div>
     </TokenRoomLifecycle>
@@ -266,7 +266,7 @@ function useNow(now: () => number) {
   return now();
 }
 
-function Game({ net, snap }: { net: Net; snap: KBRoomSnapshot }) {
+function Game({ net, snap, party }: { net: Net; snap: KBRoomSnapshot; party: boolean }) {
   const v = snap.view!;
   const seat = v.you;
   const myTurn = v.phase === "PLAY" && v.turn === seat;
@@ -452,7 +452,7 @@ function Game({ net, snap }: { net: Net; snap: KBRoomSnapshot }) {
     else setAfkTarget(null);
   };
 
-  if (v.phase === "FINISHED" && showFinal) return <Final snap={snap} net={net} />;
+  if (v.phase === "FINISHED" && showFinal) return <Final snap={snap} net={net} party={party} />;
 
   return (
     <div className={"kb-game" + (myTurn ? " my-turn" : "")} data-testid="kb-game">
@@ -727,7 +727,9 @@ function Pond({ pond, sel, target, onPick, fx, hover }: { pond: number[]; sel: n
   );
 }
 
-function Final({ snap, net }: { snap: KBRoomSnapshot; net: Net }) {
+function Final({ snap, net, party }: { snap: KBRoomSnapshot; net: Net; party: boolean }) {
+  const [restarting, setRestarting] = useState(false);
+  const [restartError, setRestartError] = useState("");
   const v = snap.view!;
   const team = v.options.mode === "team";
   const me = snap.players.find((p) => p.playerId === snap.mySeat);
@@ -764,10 +766,11 @@ function Final({ snap, net }: { snap: KBRoomSnapshot; net: Net }) {
           </li>
         ))}
       </ol>
+      {restartError && <p role="alert" className="kb-note">{restartError}</p>}
       {titles.length > 0 && <ul className="kb-titles">{titles.map((t) => <li key={t}>{t}</li>)}</ul>}
       <div className="kb-dock">
         {me?.host ? (
-          <button className="kb-btn kb-primary" data-testid="kb-again" onClick={() => net.lobby({ type: "START" })}>再来一局</button>
+          <>{!party && <button className="kb-btn kb-primary" data-testid="kb-reopen" disabled={restarting || !net.connected} onClick={async () => { setRestarting(true); try { setRestartError((await net.lobby({ type: "REOPEN", round: snap.round })) ?? ""); } finally { setRestarting(false); } }}>回房间改设置</button>}<button className={"kb-btn" + (party ? " kb-primary" : "")} data-testid="kb-again" disabled={restarting || !net.connected} onClick={async () => { setRestarting(true); try { setRestartError((await net.lobby({ type: "START" })) ?? ""); } finally { setRestarting(false); } }}>{party ? "再来一局" : "沿用设置再来"}</button></>
         ) : (
           <button className="kb-btn kb-primary" disabled>等房主开下一局…</button>
         )}

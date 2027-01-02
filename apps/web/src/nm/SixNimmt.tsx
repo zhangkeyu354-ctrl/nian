@@ -937,6 +937,7 @@ function Final({ net, snap, log, party }: { net: Net; snap: NMRoomSnapshot; log:
   const v = snap.view!;
   const me = snap.players.find((p) => p.playerId === snap.mySeat);
   const [logOpen, setLogOpen] = useState(false);
+  const [restarting, setRestarting] = useState(false);
   const c = v.coop;
   const won = c ? !!c.result?.win : v.winners.includes(v.me);
   const rows = useMemo(() => v.players.map((p, i) => ({ ...p, i })).sort((a, b) => a.total - b.total), [v]);
@@ -988,7 +989,7 @@ function Final({ net, snap, log, party }: { net: Net; snap: NMRoomSnapshot; log:
       </div>
       <div className="nm-dock">
         {me?.host ? (
-          <button className="nm-btn nm-primary" data-testid="nm-again" onClick={() => { feel("submit"); void net.lobby({ type: "START" }); }}>再来一局</button>
+          <>{!party && <button className="nm-btn nm-primary" data-testid="nm-reopen" disabled={restarting || !net.connected} onClick={async () => { setRestarting(true); try { const err = await net.lobby({ type: "REOPEN", match: snap.match }); if (err) toast(err, "warn"); } finally { setRestarting(false); } }}>回房间改设置</button>}<button className={"nm-btn" + (party ? " nm-primary" : "")} data-testid="nm-again" disabled={restarting || !net.connected} onClick={async () => { setRestarting(true); feel("submit"); try { const err = await net.lobby({ type: "START" }); if (err) toast(err, "warn"); } finally { setRestarting(false); } }}>{party ? "再来一局" : "沿用设置再来"}</button></>
         ) : (
           <button className="nm-btn nm-primary" disabled>等房主开下一局…</button>
         )}

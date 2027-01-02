@@ -186,3 +186,20 @@
 
 /* 刚打完那几秒，舞台占满手机，放真相字幕时再收回去 */
 @media (max-width: 899px) and (orientation: portrait) { .fc-app .fc-finale[data-show] > .fc-stage { height: auto; flex: 1; margin-bottom: 9px; } .fc-finale[data-show] > .fc-end { display: none; } .fc-finale[data-show] .fc-ship { width: 84cqw; margin-left: -42cqw; } }
+
+/* 桌面牌局：优先保证记词与底部操作栏留在可视区域。
+   矮窗口宁可让舞台缩小、词表内滚动，也不把「说过的话」挤出屏幕。
+   900–1100px 的超矮横屏保留原来的折叠笔记布局。 */
+@media (min-width: 1101px), (min-width: 900px) and (min-height: 561px) {
+  .fc-table {
+    --stage: min(calc(var(--app-h, 100dvh) * .5), max(120px, calc(var(--app-h, 100dvh) - 72px - 365px)));
+  }
+  .fc-table > .fc-dock { min-height: 0; min-width: 0; }
+  .fc-table > .fc-dock > header, .fc-table > .fc-dock > footer { flex: 0 0 auto; }
+  .fc-table > .fc-dock > .fc-words {
+    flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden;
+    grid-auto-rows: minmax(36px, 1fr); padding: 2px;
+  }
+  .fc-table > .fc-dock > .fc-words > .fc-word { min-width: 0; }
+  .fc-table > .fc-dock > footer > .fc-btn { min-width: 0; white-space: normal; }
+}

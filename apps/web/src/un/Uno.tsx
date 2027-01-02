@@ -298,7 +298,7 @@ function RoundSheet({ net, snap, party }: { net: Net; snap: UNRoomSnapshot; part
             {v.players[me]?.ready ? `等其他人…（${v.players.filter((p) => p.ready).length}/${v.players.length}）` : "下一局"}
           </button>
         : host
-          ? <button className="un-btn un-primary" data-testid="un-again" onClick={() => void net.lobby({ type: "START" })}>再来一场</button>
+          ? <>{!party && <button className="un-btn un-primary" data-testid="un-reopen" disabled={readyBusy || !net.connected} onClick={async () => { setReadyBusy(true); try { const err = await net.lobby({ type: "REOPEN", match: snap.match }); if (err) toast(err, "warn"); } finally { setReadyBusy(false); } }}>回房间改设置</button>}<button className={"un-btn" + (party ? " un-primary" : "")} data-testid="un-again" disabled={readyBusy || !net.connected} onClick={async () => { setReadyBusy(true); try { const err = await net.lobby({ type: "START" }); if (err) toast(err, "warn"); } finally { setReadyBusy(false); } }}>{party ? "再来一场" : "沿用设置再来"}</button></>
           : <p className="un-wait">等房主再开一场…</p>}
       </div>
       {done && !party && <a className="un-btn un-ghost" href="/">回大厅</a>}
