@@ -199,8 +199,8 @@ def wizard(name):
     return k
 def isle(sh, name, seed):
     k = Kit(name, seed); r = k.r; grass = mat('#7fa650', .06, .14); rock = mat('#a58e78', .1, .14, 4)
-    k.lathe([(0, -.005), (.98, -.005), (1.08, -.03), (1.12, -.09), (1.05, -.16)], grass, 28, wob=.02)
-    k.lathe([(1.07, -.12), (1.0, -.34), (.78, -.66), (.5, -.95), (.2, -1.25), (0, -1.35)], rock, 11, smooth=False, wob=.07)
+    k.lathe([(0, -.005), (.93, -.005), (1.0, -.03), (1.03, -.09), (.97, -.16)], grass, 28, wob=.02)
+    k.lathe([(.99, -.12), (.93, -.34), (.78, -.66), (.5, -.95), (.2, -1.25), (0, -1.35)], rock, 11, smooth=False, wob=.07)
     for j in range(9): a = r.random() * 2 * pi; k.ball(.16 + .12 * r.random(), (.86 * math.cos(a), .86 * math.sin(a), -.32 - .3 * r.random()), rock, (1, 1, .8), 1, .3, smooth=False)
     # 站位的石盘
     k.lathe([(0, .03), (.80, .03), (.845, .015), (.86, -.02)], mat('#cdbd9f', 0, .12), 28)
@@ -211,7 +211,7 @@ def isle(sh, name, seed):
         F = Matrix.Translation((0, 0, .046)) @ Matrix.Rotation(-pi / 2, 4, 'X'); k.poly(shield_pts(.42, .84), .02, mat('#e0ac4b', 0, .08), F, .01); k.poly(shield_pts(.36, .72), .03, mat('#2f2544', 0, .08), F, .008); k.poly(raven_pts(.33), .044, mat('#f4cf74', 0, .06), F, .005)
     else: k.lathe([(.38, .045), (.39, .055), (.43, .055), (.44, .045)], mat('#b09a72', 0, .1), 24); 
     for j in range(16):
-        a = r.random() * 2 * pi; q = 1.0 + .05 * r.random()
+        a = r.random() * 2 * pi; q = .93 + .045 * r.random()
         if abs(math.sin(a)) < .45: continue
         t = r.random(); x, y = q * math.cos(a), q * math.sin(a)
         if t < .6: k.ball(.045 + .03 * r.random(), (x, y, .02), mat(r.choice(['#6b9444', '#93b85c']), .1, .1), (1, 1, 1.1), 1, .25)
@@ -229,25 +229,48 @@ def pine(k, x, y, s, c='#3f7a55'):
     k.lathe([(.05 * s, 0), (.04 * s, .3 * s)], mat('#7a5238', .05, .1), 7, (x, y, 0))
     for i in range(4): z = .2 * s + i * .24 * s; rr = (.40 - .085 * i) * s; k.lathe([(rr * .5, z + .02 * s), (rr, z), (rr * .8, z + .08 * s), (rr * .12, z + .38 * s), (0, z + .40 * s)], mat(c, .1, .14), 9, (x, y, 0), smooth=False, wob=.06)
 def center():
-    """圈子中间的小岛：水潭、松树、小屋和路牌，直径约 5"""
-    k = Kit('center', 71); r = k.r; rock = mat('#a58e78', .1, .14, 2)
-    k.lathe([(0, 0), (2.3, 0), (2.5, -.05), (2.56, -.16), (2.42, -.28)], mat('#86ad55', .05, .16, 2.4), 40, wob=.05); k.lathe([(2.46, -.2), (2.2, -.7), (1.6, -1.3), (.9, -1.9), (.3, -2.4), (0, -2.5)], rock, 15, smooth=False, wob=.08)
-    for j in range(16): a = r.random() * 6.28; k.ball(.25 + .22 * r.random(), (2.1 * math.cos(a), 2.1 * math.sin(a), -.5 - .5 * r.random()), rock, sub=1, noisy=.3, smooth=False)
-    k.lathe([(0, .02), (.78, .02), (.82, .0)], mat('#57b7c9', 0, .16, 3), 26, (.35, -.55, 0), (1.25, .8), wob=.05)
-    for j in range(18): a = 6.28 * j / 18; k.ball(.09 + .05 * r.random(), (.35 + 1.04 * math.cos(a), -.55 + .68 * math.sin(a), .01), mat('#b9ab98', .12, .1), (1, 1, .7), 1, .25, smooth=False)
-    for x, y, s in ((-1.5, .9, 1.3), (-1.0, 1.35, 1.6), (-.35, 1.6, 1.2), (1.5, .95, 1.5), (1.05, 1.45, 1.15), (-1.9, .2, .9), (1.95, .25, .95), (-1.6, -1.1, .8)): pine(k, x, y, s, r.choice(['#3f7a55', '#4c8a55', '#35705c']))
-    # 小屋
-    M = Matrix.Translation((-.75, .15, 0)) @ Rz(.35); k.box((.72, .6, .5), (0, 0, .25), m=mat('#efdcb6', .03, .1), bevel=.03, M=M)
-    for s in (-1, 1): k.box((.56, .78, .06), (s * .23, 0, .66), (0, s * .78, 0), mat('#b5523f', .05, .12, 12), .02, M=M)
-    k.box((.13, .13, .4), (.2, .12, .85), m=mat('#8a7468', .05, .12), bevel=.02, M=M); k.poly([(-.08, 0), (.08, 0), (.08, .24), (0, .3), (-.08, .24)], .03, mat('#6b3d2a', 0, .1), M @ Matrix.Translation((-.12, -.3, 0)), 0); k.poly([(-.07, 0), (.07, 0), (.07, .13), (-.07, .13)], .03, mat('#ffe08a', 0, 0), M @ Matrix.Translation((.17, -.3, .2)), 0)
-    for j in range(9): k.box((.2, .15, .03), (-.55 + .16 * j, -.42 - .13 * j, .012), (0, 0, r.random()), mat('#d8c8a8', .1, .1), .02) if j < 2 else None
-    for j in range(46):
-        a = r.random() * 6.28; q = .9 + 1.35 * r.random(); x, y = q * math.cos(a), q * math.sin(a)
-        if ((x - .35) / 1.2) ** 2 + ((y + .55) / .85) ** 2 < 1: continue
-        k.ball(.04, (x, y, .03), mat(r.choice(['#f4f0e4', '#f2b8c6', '#f5cf5e', '#6b9444', '#93b85c']), .08, 0), sub=1)
+    """圈子中间的施法台：一圈立石、中间的石台，旁边小屋、水潭和几棵松树。直径约 3.6"""
+    k = Kit('center', 71); r = k.r; rock = mat('#a58e78', .1, .14, 2); stone = mat('#8d8798', .1, .14)
+    k.lathe([(0, 0), (1.62, 0), (1.76, -.05), (1.8, -.15), (1.7, -.26)], mat('#86ad55', .05, .16, 2.4), 36, wob=.05); k.lathe([(1.74, -.2), (1.55, -.6), (1.1, -1.1), (.6, -1.6), (.2, -2.0), (0, -2.1)], rock, 13, smooth=False, wob=.08)
+    for j in range(12): a = r.random() * 6.28; k.ball(.2 + .16 * r.random(), (1.46 * math.cos(a), 1.46 * math.sin(a), -.42 - .4 * r.random()), rock, sub=1, noisy=.3, smooth=False)
+    for rr, z, c in ((.84, .05, '#7d7690'), (.72, .11, '#968fa8')): k.lathe([(0, z), (rr, z), (rr + .03, z - .02), (rr + .03, z - .09)], mat(c, .03, .12), 32)
+    for j in range(16): k.box((.24, .12, .03), (0, -.60, .115), m=mat('#a9a2ba', .1, .1), bevel=.012, M=Rz(6.283 * j / 16))
+    k.lathe([(.44, .112), (.45, .125), (.49, .125), (.50, .112)], mat('#e6b450', 0, .06), 32)
+    for j in range(7):
+        a = 6.283 * (j + .5) / 7; h = .34 + .16 * r.random()
+        if abs(math.sin(a - .0) + 1) < .12: continue
+        k.box((.17, .13, h), (0, -1.02, h / 2), (.04 * (r.random() - .5), .08 * (r.random() - .5), 0), stone, .035, M=Rz(a), taper=.72)
+    k.lathe([(0, .018), (.40, .018), (.43, 0)], mat('#4fa9c4', 0, .1, 3), 24, (1.16, -.62, 0), (.8, .62), wob=.05)
+    for j in range(13): a = 6.28 * j / 13; k.ball(.055 + .03 * r.random(), (1.16 + .37 * math.cos(a), -.62 + .29 * math.sin(a), .01), mat('#b9ab98', .12, .1), (1, 1, .7), 1, .25, smooth=False)
+    for x, y, s in ((-1.25, .55, .9), (-.95, .98, 1.1), (-.45, 1.25, .85), (.95, .95, 1.0), (1.32, .45, .7), (-1.42, .05, .6)): pine(k, x, y, s, r.choice(['#3f7a55', '#4c8a55', '#35705c']))
+    M = Matrix.Translation((-1.12, -.62, 0)) @ Rz(.5) @ Matrix.Scale(.72, 4); k.box((.62, .52, .46), (0, 0, .23), m=mat('#efdcb6', .03, .1), bevel=.03, M=M)
+    for s in (-1, 1): k.box((.5, .68, .06), (s * .2, 0, .60), (0, s * .78, 0), mat('#b5523f', .05, .12, 12), .02, M=M)
+    k.box((.12, .12, .36), (.18, .1, .78), m=mat('#8a7468', .05, .12), bevel=.02, M=M); k.poly([(-.08, 0), (.08, 0), (.08, .22), (0, .28), (-.08, .22)], .03, mat('#6b3d2a', 0, .1), M @ Matrix.Translation((-.12, -.26, 0)), 0); k.poly([(-.07, 0), (.07, 0), (.07, .13), (-.07, .13)], .03, mat('#ffe08a', 0, 0), M @ Matrix.Translation((.15, -.26, .18)), 0)
+    for j in range(26):
+        a = r.random() * 6.28; q = 1.1 + .5 * r.random(); x, y = q * math.cos(a), q * math.sin(a)
+        if ((x - 1.16) / .48) ** 2 + ((y + .62) / .4) ** 2 < 1: continue
+        k.ball(.032, (x, y, .025), mat(r.choice(['#f4f0e4', '#f2b8c6', '#f5cf5e', '#6b9444', '#93b85c']), .08, 0), sub=1)
     return k
-A = {'center': center, **T, 'keep': castle, **{w: (lambda w=w: wizard(w)) for w in WZ}, 'isle': lambda: isle(False, 'isle', 51), 'isles': lambda: isle(True, 'isles', 52), 'bridge': bridge}
-PX = {'keep': 768, 'center': 768, 'bridge': 128, 'isle': 384, 'isles': 384, **{w: 256 for w in WZ}}
+def boot():
+    """塔走路时伸出来的脚：条纹袜子和尖头靴。原点在脚底，朝 +z 走"""
+    k = Kit('boot', 83); L = mat('#6b3f2a', .05, .14); Y = mat('#e6b450', 0, .08)
+    for j in range(6): k.lathe([(.105, .2 + j * .09), (.115, .245 + j * .09), (.105, .29 + j * .09)], mat('#f4ead2' if j % 2 else '#c8473f', .02, .1), 12)
+    k.lathe([(.15, .1), (.165, .2), (.17, .27), (.13, .29)], L, 12); k.lathe([(.165, .25), (.19, .27), (.165, .31)], Y, 12)
+    k.ball(.17, (0, -.1, .09), L, (.85, 1.5, .55), 2); k.ball(.07, (0, -.36, .15), L, (.8, 1.1, .9), 2); k.ball(.04, (0, -.42, .21), Y, sub=1); k.box((.27, .5, .05), (0, -.09, .02), m=mat('#3d2319', .05, .1), bevel=.02)
+    return k
+def raven():
+    """渡鸦的身子；翅膀另做，好让它扇"""
+    k = Kit('raven', 81); b = mat('#2d2a45', .05, .12); k.ball(.16, (0, 0, .2), b, (.85, 1.5, .9), 2); k.ball(.115, (0, -.2, .31), b, sub=2); k.lathe([(.05, 0), (.03, .08), (0, .15)], mat('#e6a640', 0, .05), 7, M=Matrix.Translation((0, -.29, .31)) @ Matrix.Rotation(1.75, 4, 'X'))
+    for s in (-1, 1): k.ball(.03, (s * .07, -.28, .35), mat('#ffe08a', 0, 0), sub=1); k.ball(.015, (s * .078, -.302, .353), mat('#1b1526', 0, 0), sub=1); k.tube([(s * .06, 0, .1), (s * .06, -.02, 0)], .012, mat('#e6a640', 0, .05), 5)
+    for j in (-1, 0, 1): k.box((.07, .26, .02), (j * .05, .32, .19), (.25, 0, -j * .22), b, .01)
+    return k
+def wing():
+    k = Kit('wing', 82); b = mat('#2d2a45', .08, .12)   # 朝 +x 伸出去
+    k.ball(.1, (.1, 0, 0), b, (1.5, .9, .28), 2)
+    for j in range(5): L = .34 - .045 * j; k.box((L, .075, .016), (.16 + L / 2 - .02 * j, -.05 + .055 * j, -.004 * j), (0, 0, -.12 - .16 * j), b, .008, taper=.9)
+    return k
+A = {'center': center, 'raven': raven, 'wing': wing, 'boot': boot, **T, 'keep': castle, **{w: (lambda w=w: wizard(w)) for w in WZ}, 'isle': lambda: isle(False, 'isle', 51), 'isles': lambda: isle(True, 'isles', 52), 'bridge': bridge}
+PX = {'keep': 768, 'center': 640, 'raven': 128, 'wing': 64, 'boot': 128, 'bridge': 128, 'isle': 384, 'isles': 384, **{w: 256 for w in WZ}}
 if __name__ == '__main__':
     try: geo = pickle.load(open(out + '/geo.pkl', 'rb'))
     except Exception: geo = {}

@@ -1,82 +1,186 @@
 import * as THREE from "three";
-import { cloudTexture, glowTexture, LOOKS, ringTexture, skyDome, starTexture, type Look } from "./look.ts";
+import { isAt, seen, top, type Board } from "../../../../packages/wandering-towers/src/board.ts";
+import { arrowTexture, beamTexture, circleTexture, cloudTexture, glowTexture, num, paint, puffTexture, ringTexture, skyDome, starTexture, tone, type Uni } from "./look.ts";
+import { Clock, ease, Sparks } from "./fx.ts";
 import { loadModels } from "./models.ts";
 
-export const TALL = 1.2, LAYER = TALL, DECK = .82 * TALL, GROUND = .05;
-export interface Piece { id: number; tint: number; s: number; l: number }
-export interface Layout { n: number; spaces: { t: number[] }[]; pieces: Piece[]; keep: number }
-type Obj = THREE.Object3D;
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+export const TALL = 1.2, LAYER = TALL, DECK = .82 * TALL, GROUND = .05, BIG = 1.36;
+export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+/** 六色巫师的颜色，光效和界面共用 */
+export const TINT = ["#e8524c", "#3f8ae8", "#ffc23d", "#4cc466", "#ab69ec", "#ff9cc4"];
+type Obj = THREE.Object3D; type Group = THREE.Group;
+/** 能点的东西：一座塔的一层，或者一个巫师，或者一整格 */
+export type Spot = { k: "w"; w: number } | { k: "t"; s: number; c: number } | { k: "s"; s: number };
+export const spotKey = (a: Spot) => a.k === "w" ? "w" + a.w : a.k === "t" ? `t${a.s}.${a.c}` : "s" + a.s;
+/** 画质档：2 全开，1 少一些粒子和清晰度，0 省电（没有实时影子、云少） */
+export type Tier = 0 | 1 | 2;
 
-/** 立体牌桌。只管把局面画出来和演动作，不管规则。 */
+/** 立体牌桌。只管摆局面和给出动作用的零件，不管规则。 */
 export class Stage {
-  readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(24, 1, 1, 200);
-  readonly world = new THREE.Group(); spots: THREE.Vector3[] = []; towers = new Map<number, THREE.Group>(); wizards = new Map<number, THREE.Group>(); keep!: THREE.Group;
-  private geo!: Record<string, THREE.BufferGeometry>; private tex: Record<string, THREE.Texture> = {}; private mats: Record<string, THREE.Material> = {};
-  private clouds: { o: THREE.Sprite; v: number; y: number }[] = []; private lids: { o: Obj; at: number }[] = []; private sets = new THREE.Group(); private t0 = performance.now(); private raf = 0; look: Look;
-  glowT = glowTexture(); starT = starTexture(); ringT = ringTexture(); private sun!: THREE.DirectionalLight;
-  constructor(readonly canvas: HTMLCanvasElement, look: keyof typeof LOOKS, readonly base: string) {
-    this.look = LOOKS[look]; const l = this.look;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.renderer.toneMapping = l.ink ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = l.exposure;
-    this.scene.add(skyDome(l), this.world); this.scene.fog = new THREE.Fog(l.fog, l.near, l.far); this.world.add(this.sets);
-    this.scene.add(new THREE.HemisphereLight(l.fill, l.ground, l.fillPower)); const sun = this.sun = new THREE.DirectionalLight(l.sun, l.sunPower); sun.position.set(...l.sunFrom).multiplyScalar(1.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const c = sun.shadow.camera; c.left = c.bottom = -11; c.right = c.top = 11; c.near = 4; c.far = 46; sun.shadow.radius = 4; sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; this.scene.add(sun, sun.target);
+  readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(24, 1, 1, 240); readonly clock = new Clock(); readonly world = new THREE.Group();
+  spots: THREE.Vector3[] = []; extent = { x: 7, z: 7 }; board!: Board; tints: number[] = [];
+  towers = new Map<number, Group>(); wizards = new Map<number, Group>(); keep!: Group; hag: Group | null = null; raven: Group | null = null;
+  private geo!: Record<string, THREE.BufferGeometry>; private mats: Record<string, THREE.Material> = {}; private uni: Uni = { glow: { value: 0 }, rim: { value: 0 }, rimC: { value: new THREE.Color("#9fb4ff") } }; private sky = skyDome(); private hemi = new THREE.HemisphereLight(); private sun = new THREE.DirectionalLight(); private lamp = new THREE.PointLight("#ffab4a", 0, 9, 1.6);
+  private clouds: { o: THREE.Sprite; v: number; y: number; low: boolean }[] = []; private stars: THREE.Sprite[] = []; private lids: { o: Obj; at: number }[] = []; private sets = new THREE.Group(); private halos: { m: THREE.SpriteMaterial | THREE.MeshBasicMaterial; k: number; seed: number }[] = []; private raf = 0; private last = 0;
+  readonly glowT = glowTexture(); readonly starT = starTexture(); readonly ringT = ringTexture(); readonly circleT = circleTexture(); readonly beamT = beamTexture(); private arrowT = arrowTexture(); readonly fx = new Sparks(this.starT, this.glowT, puffTexture());
+  night = 0; tier: Tier = 2; private slow = 0; private seenMs = 0; private count = 0; onTier?: (t: Tier) => void; /** 画面上的尺寸 */ w = 1; h = 1;
+  constructor(readonly canvas: HTMLCanvasElement, readonly base = "/assets/wft/") {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: "high-performance" }); const r = this.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping;
+    this.scene.add(this.sky, this.world, this.hemi, this.sun, this.sun.target, this.fx.group); this.scene.fog = new THREE.Fog("#000", 1, 2); this.world.add(this.sets, this.lamp);
+    const sun = this.sun, c = sun.shadow.camera; sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); c.left = c.bottom = -12; c.right = c.top = 12; c.near = 4; c.far = 50; sun.shadow.radius = 3.5; sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
   }
   async load() {
     this.geo = await loadModels(this.base + "models.bin"); const tl = new THREE.TextureLoader();
-    await Promise.all(Object.keys(this.geo).map(async k => { const t = await tl.loadAsync(this.base + k + ".webp"); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.tex[k] = t; this.mats[k] = this.look.ink ? this.toon(t) : new THREE.MeshStandardMaterial({ map: t, roughness: .78, metalness: 0, color: this.look.tint }); }));
+    await Promise.all(Object.keys(this.geo).map(async k => { const t = await tl.loadAsync(this.base + k + ".webp"); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = this.mats[k] = paint(t, this.uni, /^w\d/.test(k) ? 1 : /^(t|keep|raven|wing|boot)/.test(k) ? .45 : .1); if (/^w\d/.test(k)) Object.assign(m, { stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp }); }));
+    this.sky_(0);
   }
-  private toon(map: THREE.Texture) { const g = new THREE.DataTexture(new Uint8Array([150, 150, 150, 255, 215, 215, 215, 255, 255, 255, 255, 255]), 3, 1); g.needsUpdate = true; g.minFilter = g.magFilter = THREE.NearestFilter; return new THREE.MeshToonMaterial({ map, gradientMap: g }); }
-  private hull?: THREE.ShaderMaterial;
-  mesh(name: string, shadow = true) {
-    const o = new THREE.Mesh(this.geo[name], this.mats[name]); o.castShadow = shadow; o.receiveShadow = true;
-    if (this.look.ink) { this.hull ??= new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { c: { value: new THREE.Color(this.look.ink) } }, vertexShader: "void main(){vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);p.xyz+=n*.022;p.z-=.02;gl_Position=projectionMatrix*p;}", fragmentShader: "uniform vec3 c;void main(){gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}" }); o.add(new THREE.Mesh(this.geo[name], this.hull)); }
-    return o;
+  /** 天色往前走 */
+  private sky_(t: number) {
+    this.night = t; const u = (this.sky.material as THREE.ShaderMaterial).uniforms; tone.top(t, u.a.value); tone.mid(t, u.b.value); tone.low(t, u.c.value); const f = this.scene.fog as THREE.Fog; tone.fog(t, f.color);
+    tone.sun(t, this.sun.color); this.sun.intensity = num("sunPower", t); this.sun.position.set(-7 + 11 * t, 12, 7 - 2 * t).multiplyScalar(1.7); tone.fill(t, this.hemi.color); tone.under(t, this.hemi.groundColor); this.hemi.intensity = num("fillPower", t); this.renderer.toneMappingExposure = num("exposure", t);
+    const g = this.uni.glow.value = num("glow", t); this.uni.rim.value = num("rim", t); this.lamp.intensity = 26 * g; for (const c of this.clouds) (c.low ? tone.cloudLow : tone.cloud)(t, c.o.material.color); for (const s of this.stars) { s.visible = t > .25; s.material.opacity = Math.max(0, t - .25) * 1.3 * s.userData.o; } for (const [k, m] of Object.entries(this.mats)) (/^(isle|center|bridge)/.test(k) ? tone.land : /^w\d/.test(k) ? () => (m as THREE.MeshLambertMaterial).color.set("#fff") : tone.body)(t, (m as THREE.MeshLambertMaterial).color);
   }
+  dim(to: number, ms = 2500) { const from = this.night; if (Math.abs(to - from) < .004) return; if (!ms) this.sky_(to); else void this.clock.tw(ms, k => this.sky_(from + (to - from) * k)); }
+  mesh(name: string, shadow = true) { const o = new THREE.Mesh(this.geo[name], this.mats[name]); o.castShadow = shadow; o.receiveShadow = true; return o; }
   sprite(t: THREE.Texture, color: string, size: number, o = 1, add = true) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, color, opacity: o, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, fog: !add })); s.scale.setScalar(size); return s; }
-  /** 一座塔：模型、会转的眼珠、窗里的光 */
+  /** 平躺在地上的贴片：光斑、圈、魔法阵 */
+  flat(t: THREE.Texture, color: string, size: number, o = 1) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, color, opacity: o, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.rotation.x = -Math.PI / 2; m.scale.setScalar(size); m.renderOrder = 3; return m; }
+  private halo(o: THREE.Sprite | THREE.Mesh, k: number) { this.halos.push({ m: o.material as THREE.SpriteMaterial, k, seed: Math.random() * 9 }); return o; }
+  /** 一座塔：模型、会转的眼珠、窗里的光、平时藏着的两只脚 */
   tower(i: number) {
-    const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.scale.y = TALL; body.add(this.mesh("t" + i)); g.userData.body = body; const eyes: Obj[] = [];
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.scale.y = TALL; body.add(this.mesh("t" + i)); const eyes: Obj[] = [];
     for (const s of [-1, 1]) {
       const a = s * .36, e = new THREE.Group(); e.position.set(Math.sin(a) * .962, .548, Math.cos(a) * .962); e.rotation.y = a;
       const ball = new THREE.Mesh(new THREE.CircleGeometry(.058, 20).scale(.92, 1.25, 1), new THREE.MeshBasicMaterial({ color: "#2b1a1d" })); ball.position.z = .006; const shine = new THREE.Mesh(new THREE.CircleGeometry(.018, 10), new THREE.MeshBasicMaterial({ color: "#fff" })); shine.position.set(.02, .032, .004); ball.add(shine); e.add(ball);
-      if (this.look.glow) { const q = this.sprite(this.glowT, "#ffb648", 1.0, .62 * this.look.glow); q.position.z = .08; e.add(q); } body.add(e); eyes.push(ball); this.lids.push({ o: ball, at: 1000 + Math.random() * 5000 });
+      const q = this.sprite(this.glowT, "#ffa63c", 1.15); q.position.z = .12; this.halo(q, .6); e.add(q); body.add(e); eyes.push(ball); this.lids.push({ o: ball, at: 1000 + Math.random() * 5000 });
     }
-    g.userData.eyes = eyes; return g;
+    const pool = this.flat(this.glowT, "#ff9a3c", 2.5); pool.position.set(0, .03, 1.0); pool.scale.set(2.6, 1.9, 1); this.halo(pool, .95); g.add(pool);
+    const legs = [-1, 1].map(s => { const l = new THREE.Group(), m = this.mesh("boot"); m.scale.setScalar(1.75); m.position.y = -.84; const hip = new THREE.Group(); hip.add(m); l.add(hip); l.position.set(s * .4, .24, .58); l.visible = false; g.add(l); return l; });
+    Object.assign(g.userData, { body, eyes, legs, pool, id: i }); return g;
   }
-  wizard(tint: number) { const g = new THREE.Group(), m = this.mesh("w" + tint); m.scale.setScalar(1.16); g.add(m); g.userData.body = m; return g; }
-  /** 围成一圈的落脚点：竖屏拉高，横屏拉宽，每格间距一样 */
+  /** 巫师：被前面的东西挡住时，透过去能看到一个同色的影子 */
+  wizard(tint: number) {
+    const g = new THREE.Group(), m = this.mesh("w" + tint); m.renderOrder = 1; g.add(m); g.scale.setScalar(BIG);
+    const x = new THREE.Mesh(this.geo["w" + tint], new THREE.MeshBasicMaterial({ color: TINT[tint], transparent: true, opacity: .62, depthWrite: false, depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp, fog: false })); x.renderOrder = 2; g.add(x); Object.assign(g.userData, { body: m, ghost: x, tint }); return g;
+  }
+  private castle() {
+    const k = new THREE.Group(), b = new THREE.Group(); k.add(b); b.add(this.mesh("keep")); const q = this.sprite(this.glowT, "#ffb14a", 2.6); q.position.set(0, .5, .8); this.halo(q, .85); b.add(q); const pool = this.flat(this.glowT, "#ff9a3c", 3.4); pool.position.set(0, .03, 1.1); this.halo(pool, .8); k.add(pool);
+    const top = this.sprite(this.glowT, "#ffc46a", 1.1); top.position.set(0, 1.65, .3); this.halo(top, .6); b.add(top); Object.assign(k.userData, { body: b, door: q }); return k;
+  }
+  /** 演出时先收起透影，免得到处是影子 */
+  xray(on: boolean) { for (const g of this.wizards.values()) g.userData.ghost.visible = on; }
+  /** 渡鸦，翅膀能扇。搬城堡的也是它们 */
+  crow(size = 1) { const g = new THREE.Group(), b = this.mesh("raven"), w = [1, -1].map(s => { const p = new THREE.Group(), m = this.mesh("wing", false); p.add(m); p.scale.x = s; p.position.set(s * .1, .27, .02); g.add(p); return p; }); g.add(b); g.scale.setScalar(size); g.userData = { flap: (t: number) => { w[0].rotation.z = .2 + Math.sin(t) * .8; w[1].rotation.z = -w[0].rotation.z; }, fold: () => { w[0].rotation.set(0, -1.25, -.5); w[1].rotation.set(0, 1.25, .5); } }; return g; }
+  /** 围成一圈的落脚点：竖屏拉高，横屏拉宽；一里一外错开，圈子更紧、塔画得更大 */
   place(n: number, aspect: number) {
-    const k = Math.max(.72, Math.min(1.5, aspect)), b = k < 1 ? 1 + (1 - k) * 1.9 : 1, a = k < 1 ? 1 : 1 + (k - 1) * .62, pts: THREE.Vector3[] = [], m = 720; let len = 0; const acc = [0]; const at = (t: number) => { const c = Math.cos(t), s = Math.sin(t), p = .82; return V(-Math.sign(s) * Math.abs(s) ** p * a, 0, Math.sign(c) * Math.abs(c) ** p * b); };
+    const k = Math.max(.68, Math.min(1.7, aspect)), b = k < 1 ? 1 + (1 - k) * 2.7 : 1, a = k < 1 ? 1 : 1 + (k - 1) * .75, pts: THREE.Vector3[] = [], m = 720; let len = 0; const acc = [0]; const at = (t: number) => { const c = Math.cos(t), s = Math.sin(t), p = .74; return V(-Math.sign(s) * Math.abs(s) ** p * a, 0, Math.sign(c) * Math.abs(c) ** p * b); };
     for (let i = 1; i <= m; i++) acc.push(len += at(i / m * 2 * Math.PI).distanceTo(at((i - 1) / m * 2 * Math.PI)));
-    const R = n * 2.42 / len; for (let i = 0; i < n; i++) { const want = (i / n) * len; let j = acc.findIndex(x => x >= want); if (j < 0) j = m; pts.push(at(j / m * 2 * Math.PI).multiplyScalar(R)); }
+    const GAP = 2.2, zig = .36, R = n * Math.sqrt(GAP ** 2 - (zig * 2) ** 2) / len;
+    for (let i = 0; i < n; i++) { const want = ((i + .5) / n) * len; let j = acc.findIndex(x => x >= want); if (j < 0) j = m; const t = j / m * 2 * Math.PI, p = at(t), q = at(t + .01).sub(at(t - .01)).normalize(); pts.push(p.multiplyScalar(R).add(V(q.z, 0, -q.x).multiplyScalar(i % 2 ? zig : -zig))); }
     this.spots = pts; this.sets.clear(); const sh = new Set([0, 4, 8, 12]);
-    pts.forEach((p, i) => { const o = this.mesh(sh.has(i) ? "isles" : "isle"); o.position.copy(p); this.sets.add(o); const q = pts[(i + 1) % n], d = q.clone().sub(p), br = this.mesh("bridge"); br.position.copy(p).add(q).multiplyScalar(.5); br.rotation.y = -Math.atan2(d.z, d.x); br.scale.set(d.length() - 1.96, 1, 1); this.sets.add(br); });
-    const mid = this.mesh("center"); mid.position.y = -1.15; mid.scale.set(Math.min(1.1, .42 * R * a), .9, Math.min(1.35, .42 * R * b)); this.sets.add(mid); this.extent = { x: R * a + 1.15, z: R * b + 1.15 }; this.weather();
+    pts.forEach((p, i) => { const o = this.mesh(sh.has(i) && n === 16 ? "isles" : "isle"); o.position.copy(p); this.sets.add(o); const q = pts[(i + 1) % n], d = q.clone().sub(p), br = this.mesh("bridge"); br.position.copy(p).add(q).multiplyScalar(.5); br.rotation.y = -Math.atan2(d.z, d.x); br.scale.set(Math.max(.3, d.length() - 1.84), 1, 1); this.sets.add(br); });
+    const ex = Math.max(...pts.map(p => Math.abs(p.x))), ez = Math.max(...pts.map(p => Math.abs(p.z))); this.extent = { x: ex + 1.02, z: ez + 1.02 };
+    // 中间的施法台占满空当的一多半，施法、进城的光都落在这里
+    const fit = Math.min(1.25, Math.max(.8, (ex - 1.75) / 1.8)), fz = Math.min(1.85, Math.max(.8, (ez - 2) / 1.8)), mid = this.mesh("center"); mid.position.y = -.5; mid.scale.set(fit, Math.min(fit, fz), Math.min(fz, fit * 1.3)); this.sets.add(mid); this.heart = V(0, -.5 + .14, 0); this.heartR = fit * .9; const pond = this.sprite(this.starT, "#cfe2ff", .5); pond.position.set(1.16 * fit, -.42, .62 * Math.min(fz, fit * 1.3)); this.halo(pond, .9); this.sets.add(pond); this.weather();
   }
-  extent = { x: 7, z: 7 };
+  heart = V(); heartR = 1;
   private weather() {
-    for (const c of this.clouds) this.world.remove(c.o); this.clouds = []; const l = this.look, tx = [1, 2, 3, 4].map(cloudTexture), { x, z } = this.extent; let s = 5; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
-    for (let i = 0; i < 46; i++) { const a = r() * 6.28, d = .15 + r() * 1.25, low = i % 3 > 0, o = this.sprite(tx[i % 4], low ? l.cloudLow : l.cloud, 7 + r() * 7, (.34 + r() * .4) * l.mist, false); const y = -3.2 - r() * 4 - (low ? 1.6 : 0); o.position.set(Math.cos(a) * d * (x + 5), y, Math.sin(a) * d * (z + 5)); o.renderOrder = -2; this.world.add(o); this.clouds.push({ o, v: .05 + r() * .12, y }); }
-    if (l.stars) for (let i = 0; i < 90; i++) { const o = this.sprite(this.starT, i % 5 ? "#dfe6ff" : "#ffe3a8", .12 + r() ** 3 * .5, .35 + r() * .6); o.position.set((r() - .5) * 36, -9 - r() * 3, (r() - .5) * 44); o.renderOrder = -3; this.world.add(o); this.clouds.push({ o, v: 0, y: 0 }); }
+    for (const c of [...this.clouds.map(c => c.o), ...this.stars]) this.world.remove(c); this.clouds = []; this.stars = []; const tx = [1, 2, 3, 4].map(cloudTexture), { x, z } = this.extent; let s = 5; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i < (this.tier ? 42 : 18); i++) { const a = r() * 6.28, d = .15 + r() * 1.25, low = i % 3 > 0, o = this.sprite(tx[i % 4], "#fff", 7 + r() * 7, .3 + r() * .36, false); const y = -3.6 - r() * 4 - (low ? 1.6 : 0); o.position.set(Math.cos(a) * d * (x + 5), y, Math.sin(a) * d * (z + 5)); o.renderOrder = -2; this.world.add(o); this.clouds.push({ o, v: .05 + r() * .12, y, low }); }
+    for (let i = 0; i < (this.tier ? 80 : 34); i++) { const o = this.sprite(this.starT, i % 5 ? "#dfe6ff" : "#ffe3a8", .14 + r() ** 3 * .6, .5); o.position.set((r() - .5) * 38, -9 - r() * 3, (r() - .5) * 48); o.renderOrder = -3; o.userData.o = .35 + r() * .6; this.world.add(o); this.stars.push(o); }
+    this.sky_(this.night);
   }
   /** 一格上站几个人时各站哪里 */
-  seat(k: number, n: number) { if (n === 1) return V(0, 0, .12); const q = n === 2 ? .3 : n === 3 ? .38 : .5, a = Math.PI / 2 + (n === 2 ? 0 : n % 2 ? 0 : Math.PI / n) + k * 2 * Math.PI / n + (n === 2 ? Math.PI / 2 : 0); return V(Math.cos(a) * q, 0, Math.sin(a) * q * .92); }
-  height(s: number, l: number) { return l ? GROUND + (l - 1) * LAYER + DECK : GROUND; }
-  set(b: Layout) {
-    for (const g of [...this.towers.values(), ...this.wizards.values()]) this.world.remove(g); this.towers.clear(); this.wizards.clear(); this.lids = []; if (this.keep) this.world.remove(this.keep);
-    b.spaces.forEach((x, s) => x.t.forEach((t, i) => { const g = this.tower(t); g.position.copy(this.spots[s]).setY(GROUND + i * LAYER); g.rotation.y = this.face(s); this.world.add(g); this.towers.set(t, g); }));
-    const by = new Map<string, Piece[]>(); for (const p of b.pieces) { const k = p.s + ":" + p.l; by.set(k, [...by.get(k) ?? [], p]); }
-    for (const list of by.values()) list.forEach((p, i) => { const g = this.wizard(p.tint); g.position.copy(this.spots[p.s]).add(this.seat(i, list.length)).setY(this.height(p.s, p.l)); g.rotation.y = this.face(p.s) * .6 + (i % 3 - 1) * .25; this.world.add(g); this.wizards.set(p.id, g); });
-    const k = this.keep = new THREE.Group(); k.add(this.mesh("keep")); if (this.look.glow) { const q = this.sprite(this.glowT, "#ffb14a", 2.4, .8 * this.look.glow); q.position.set(0, .45, .75); k.add(q); } k.position.copy(this.spots[b.keep]).setY(this.height(b.keep, b.spaces[b.keep].t.length)); k.rotation.y = this.face(b.keep) * .6; this.world.add(k);
+  seat(k: number, n: number) { if (n === 1) return V(0, 0, .16); const q = n === 2 ? .36 : n === 3 ? .42 : .55, a = Math.PI / 2 + (n === 2 ? Math.PI / 2 : n % 2 ? 0 : Math.PI / n) + k * 2 * Math.PI / n; return V(Math.cos(a) * q, 0, Math.sin(a) * q * .92); }
+  height(l: number) { return l ? GROUND + (l - 1) * LAYER + DECK : GROUND; }
+  face(s: number) { const p = this.spots[s]; return -p.x / this.extent.x * .42; }
+  /** 这格顶上（塔顶或地面）的位置 */
+  deck(s: number, l = top(this.board, s)) { return this.spots[s].clone().setY(this.height(l)); }
+  /** 巫师该站在哪 */
+  stand(w: number, b = this.board) { const p = b.wiz[w]; if (!isAt(p)) return null; const list = b.wiz.flatMap((q, i) => isAt(q) && q.s === p.s && q.l === p.l ? [i] : []), i = list.indexOf(w); return this.deck(p.s, p.l).add(this.seat(i, list.length)); }
+  private turnOf(w: number) { const p = this.board.wiz[w]; return isAt(p) ? this.face(p.s) * .6 + (w % 3 - 1) * .22 : 0; }
+  /** 把局面直接摆好；ms 大于 0 时挪动的东西滑过去，补上演出没顾到的差别 */
+  sync(b: Board, tints: number[], ms = 0) {
+    this.board = b; this.tints = tints; const put = (g: Obj, to: THREE.Vector3, ry: number) => { const at = g.position.clone(), a = g.rotation.y; if (!ms || at.distanceTo(to) < .01) { g.position.copy(to); g.rotation.set(0, ry, 0); } else void this.clock.tw(ms, k => { g.position.lerpVectors(at, to, k); g.rotation.y = a + (ry - a) * k; }, ease.out); };
+    b.towers.forEach((l, s) => l.forEach((t, i) => { let g = this.towers.get(t); const to = this.spots[s].clone().setY(GROUND + i * LAYER); if (!g) { g = this.tower(t); g.position.copy(to); this.world.add(g); this.towers.set(t, g); } put(g, to, this.face(s)); this.rest(g, i); }));
+    b.wiz.forEach((p, w) => { let g = this.wizards.get(w); const up = isAt(p) && !!seen(b, w); if (!up) { if (g) g.visible = false; return; } const to = this.stand(w)!; if (!g) { g = this.wizard(tints[w]); g.position.copy(to); this.world.add(g); this.wizards.set(w, g); } if (!g.visible) { g.visible = true; g.position.copy(to); } put(g, to, this.turnOf(w)); const n = b.wiz.filter((q, i) => isAt(q) && q.s === p.s && seen(b, i)).length; g.scale.setScalar(n > 4 ? BIG * .84 : BIG); });
+    if (!this.keep) { this.keep = this.castle(); this.keep.position.copy(this.deck(b.keep)); this.world.add(this.keep); } put(this.keep, this.deck(b.keep), this.face(b.keep) * .6); this.shade();
   }
-  private face(s: number) { const p = this.spots[s]; return -p.x / this.extent.x * .42; }
-  size(w: number, h: number, pad = { top: 0, bottom: 0 }, dpr = Math.min(2, devicePixelRatio)) {
-    this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); const c = this.camera; c.aspect = w / h; const free = h - pad.top - pad.bottom, e = this.extent, up = 46 * Math.PI / 180;
+  /** 塔收起脚，回到平常的样子 */
+  rest(g: Group, i: number) { const u = g.userData; for (const l of u.legs) l.visible = false; u.body.scale.set(1, TALL, 1); u.body.rotation.set(0, 0, 0); u.body.position.set(0, 0, 0); u.pool.visible = i === 0; }
+  private shade() { this.lamp.position.copy(this.keep.position).add(V(0, .8, 1.3)); this.renderer.shadowMap.needsUpdate = true; }
+
+  // ———— 镜头 ————
+  private base_ = { at: V(0, .7, .25), d: 30 }; private cam = { at: V(0, .7, .25), d: 30 }; private goal = { at: V(0, .7, .25), d: 30 }; private pad = { top: 0, bottom: 0 }; private jolt = 0; private user: { at: THREE.Vector3; d: number } | null = null; private up = 48 * Math.PI / 180;
+  size(w: number, h: number, pad = { top: 0, bottom: 0 }, dpr = Math.min(this.tier === 2 ? 2 : this.tier ? 1.5 : 1.15, devicePixelRatio)) {
+    this.w = w; this.h = h; this.pad = pad; this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.fx.scale.value = h * dpr / (2 * Math.tan(12 * Math.PI / 180)); const c = this.camera; c.aspect = w / h; c.updateProjectionMatrix(); const free = h - pad.top - pad.bottom, e = this.extent;
     // 找到刚好装下整圈（含叠高的塔）的距离
-    c.setViewOffset(w, h, 0, (pad.bottom - pad.top) / 2, w, h); let lo = 12, hi = 90; for (let i = 0; i < 18; i++) { const d = (lo + hi) / 2, at = V(0, .7, .25); c.position.set(0, Math.sin(up) * d, Math.cos(up) * d).add(at); c.lookAt(at); c.updateMatrixWorld(); c.updateProjectionMatrix(); let ok = true; c.clearViewOffset(); for (const [x, y, z] of [[-e.x, 0, 0], [e.x, 0, 0], [-e.x * .9, 1, e.z * .5], [e.x * .9, 1, e.z * .5], [-e.x * .6, 3.1, -e.z], [e.x * .6, 3.1, -e.z], [0, -.5, e.z]]) { const p = V(x, y, z).project(c); if (Math.abs(p.x) > .985 || Math.abs(p.y) > free / h) ok = false; } if (ok) hi = d; else lo = d; }
-    c.setViewOffset(w, h, 0, (pad.bottom - pad.top) / 2, w, h); c.updateProjectionMatrix(); const f = this.scene.fog as THREE.Fog; f.near = hi + 1; f.far = hi + this.look.far;
+    c.clearViewOffset(); let lo = 12, hi = 90; const pts = this.spots.flatMap(p => [[p.x - 1, 0, p.z], [p.x + 1, 0, p.z], [p.x, p.z < 0 ? 2.5 : 1.6, p.z], [p.x, -.2, p.z + .9]]).concat([[0, -.5, e.z]]); for (let i = 0; i < 18; i++) { const d = (lo + hi) / 2; this.aim(this.base_.at, d); let ok = true; for (const [x, y, z] of pts) { const p = V(x, y, z).project(c); if (Math.abs(p.x) > .99 || Math.abs(p.y) > free / h) { ok = false; break; } } if (ok) hi = d; else lo = d; }
+    this.base_.d = hi; if (!this.user) this.goal = { at: this.base_.at.clone(), d: hi }; this.cam = { at: this.goal.at.clone(), d: this.goal.d }; c.setViewOffset(w, h, 0, (pad.bottom - pad.top) / 2, w, h); this.look();
   }
-  frame(now: number) { const t = now - this.t0; for (const c of this.clouds) if (c.v) c.o.position.x += Math.sin(t / 9000 + c.y) * .0016; for (const q of this.lids) { const k = (t + q.at) % 5200; q.o.scale.y = k < 130 ? Math.max(.08, Math.abs(k - 65) / 65) : 1; } this.renderer.render(this.scene, this.camera); }
-  run() { const go = (n: number) => { this.raf = requestAnimationFrame(go); this.frame(n); }; this.raf = requestAnimationFrame(go); }
-  stop() { cancelAnimationFrame(this.raf); this.renderer.dispose(); }
+  private aim(at: THREE.Vector3, d: number) { const c = this.camera; c.position.set(0, Math.sin(this.up) * d, Math.cos(this.up) * d).add(at); c.lookAt(at); c.updateMatrixWorld(); }
+  private look() { const { at, d } = this.cam, q = this.jolt; this.aim(q ? at.clone().add(V(Math.sin(this.clock.now / 17) * q, Math.cos(this.clock.now / 13) * q, 0)) : at, d); const f = this.scene.fog as THREE.Fog; f.near = this.base_.d + 1 + at.y; f.far = f.near + 25; }
+  /** 镜头凑到某处；k 是放大几倍。不给地点就回到全景（玩家自己拉近过就回到那里） */
+  focus(p?: THREE.Vector3, k = 1.5) { const b = this.user ?? this.base_; if (!p) { this.goal = { at: b.at.clone(), d: b.d }; return; } this.goal = { at: p.clone(), d: this.base_.d / k }; }
+  /** 玩家自己拉近、拖动 */
+  get zoomed() { return !!this.user; }
+  zoom(k: number, px?: number, py?: number) { const u = this.user ?? { at: this.base_.at.clone(), d: this.base_.d }, d = Math.max(this.base_.d / 2.6, Math.min(this.base_.d, u.d / k)); if (px !== undefined && py !== undefined) { const g = this.ground(px, py); if (g) u.at.lerp(g, 1 - d / u.d); } this.user = d >= this.base_.d * .97 ? null : { at: u.at, d }; this.hold(); this.focus(); }
+  pan(dx: number, dy: number) { if (!this.user) return; const s = 2 * Math.tan(12 * Math.PI / 180) * this.user.d / this.h; this.user.at.x -= dx * s; this.user.at.z -= dy * s / Math.sin(this.up); this.hold(); this.focus(); this.cam.at.copy(this.user.at); }
+  near(p: THREE.Vector3, k: number) { this.user = { at: p.clone(), d: this.base_.d / k }; this.hold(); this.focus(); }
+  far() { this.user = null; this.focus(); }
+  private hold() { const u = this.user; if (u) { u.at.x = Math.max(-this.extent.x, Math.min(this.extent.x, u.at.x)); u.at.z = Math.max(-this.extent.z, Math.min(this.extent.z, u.at.z)); } }
+  shake(k: number) { if (this.calm) return; this.jolt = Math.max(this.jolt, k); } calm = false;
+  /** 屏幕上的点落在地面哪里 */
+  ground(x: number, y: number, h = .4) { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x / this.w * 2 - 1, 1 - y / this.h * 2), this.camera); return r.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), -h), V()); }
+  /** 某处在屏幕上的位置 */
+  screen(p: THREE.Vector3) { const q = p.clone().project(this.camera); return { x: (q.x + 1) / 2 * this.w, y: (1 - q.y) / 2 * this.h }; }
+
+  // ———— 选塔、选人 ————
+  private marks = new THREE.Group(); private shown: { spot: Spot; o: Obj }[] = []; private ghosts = new THREE.Group(); private rims = new Map<string, THREE.MeshBasicMaterial>();
+  spotAt(a: Spot) { return a.k === "w" ? this.stand(a.w)!.add(V(0, .75 * BIG, 0)) : a.k === "t" ? this.spots[a.s].clone().setY(GROUND + a.c * LAYER + .5 * LAYER) : this.deck(a.s).add(V(0, .3, 0)); }
+  /** 能点的东西亮起来。pick 是已经选中的 */
+  mark(list: Spot[], pick?: Spot | null) {
+    this.marks.clear(); this.shown = []; if (!this.marks.parent) this.world.add(this.marks, this.ghosts); const pk = pick ? spotKey(pick) : "";
+    for (const a of list) {
+      const on = spotKey(a) === pk, color = on ? "#fff1a8" : "#ffc94a", dim = !!pick && !on; let o: Obj = this.marks;
+      if (a.k === "t") { const t = this.board.towers[a.s][a.c], g = this.towers.get(t)!, m = new THREE.Mesh(this.geo["t" + t], this.rim_(on ? .5 : dim ? 0 : .2)); m.position.copy(g.position); m.rotation.copy(g.rotation); m.scale.y = TALL; m.renderOrder = 2; this.marks.add(m); o = m; if (!a.c || on) { const r = this.flat(this.ringT, color, 2.75, dim ? .2 : 1); r.position.copy(g.position).add(V(0, .05, 0)); this.marks.add(r); } }
+      else if (a.k === "w") { const p = this.stand(a.w)!, r = this.flat(this.ringT, color, 1.15 * BIG * .8, dim ? .25 : 1); r.position.copy(p).add(V(0, .03, 0));this.marks.add(r); o = r; }
+      else { const r = this.flat(this.ringT, color, 2.1, dim ? .25 : 1); r.position.copy(this.deck(a.s)).add(V(0, .03, 0)); this.marks.add(r); o = r; }
+      const last = a.k !== "t" || !list.some(x => x.k === "t" && x.s === a.s && x.c > a.c); if (last && !dim) { const s = this.sprite(this.arrowT, "#fff", a.k === "w" ? .62 : .8, 1, false); s.material.depthTest = false; s.material.fog = false; s.material.toneMapped = false; s.renderOrder = 8; s.position.copy(a.k === "t" ? this.deck(a.s).add(V(0, seenAt(this.board, a.s) ? 1.95 : .75, 0)) : a.k === "w" ? this.stand(a.w)!.add(V(0, 1.16 * BIG + .3, 0)) : this.deck(a.s).add(V(0, .8, 0))); s.userData.y = s.position.y; s.userData.bob = true; this.marks.add(s); }
+      this.shown.push({ spot: a, o });
+    }
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+  /** 能选的塔罩一层会呼吸的金光 */
+  private rim_(o: number) { const k = String(o), m = this.rims.get(k) ?? new THREE.MeshBasicMaterial({ color: "#ffb84a", transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, depthFunc: THREE.LessEqualDepth, fog: false }); m.userData.o = o; this.rims.set(k, m); return m; }
+  /** 点在屏幕上哪个候选上。挨得近时巫师优先 */
+  hit(x: number, y: number): Spot | null {
+    let best: Spot | null = null, far = 1; const unit = this.h / (2 * Math.tan(12 * Math.PI / 180));
+    for (const { spot } of this.shown) { const p = this.spotAt(spot), q = this.screen(p), r = unit / this.camera.position.distanceTo(p), rx = Math.max(22, r * (spot.k === "w" ? .52 : 1.05)), ry = Math.max(22, r * (spot.k === "w" ? .85 : spot.k === "t" ? .62 : .8)), d = Math.hypot((x - q.x) / rx, (y - q.y) / ry) * (spot.k === "w" ? .8 : 1); if (d < far) { far = d; best = spot; } } return best;
+  }
+  /** 走法预告：脚印一路点过去，落点一个圈 */
+  preview(path: number[] | null, color = "#ffe08a", enter = false) {
+    this.ghosts.clear(); if (!path) return; if (!this.ghosts.parent) this.world.add(this.ghosts);
+    path.forEach((s, i) => { const end = i === path.length - 1, p = this.deck(s).add(V(0, .05, 0)); if (s === this.board.keep && !end) p.copy(this.around(s)); if (end) { const r = this.flat(this.ringT, color, enter ? 2.9 : 2.3, 1); r.position.copy(p); (r.material as THREE.MeshBasicMaterial).depthTest = false; r.userData.spin = .8; this.ghosts.add(r); const s2 = this.flat(this.glowT, color, 2.6, .5); s2.position.copy(p); this.ghosts.add(s2); } else { const q = this.sprite(this.starT, color, .5); q.position.copy(p).add(V(0, .25, 0)); q.material.depthTest = false; q.renderOrder = 7; q.userData.bob = true; q.userData.y = q.position.y; q.userData.lag = i; this.ghosts.add(q); } });
+  }
+  /** 路过城堡时从外侧绕过去 */
+  around(s: number) { const p = this.spots[s], out = p.clone().setY(0).normalize(); return p.clone().add(out.multiplyScalar(1.55)).setY(.5); }
+
+  // ———— 一帧 ————
+  private quality(ms: number) {
+    if (ms > 250) return; this.seenMs += ms; this.count++; if (this.seenMs < 2500) return; const avg = this.seenMs / this.count; this.seenMs = this.count = 0; this.slow = avg > 34 ? this.slow + 1 : 0; if (this.slow >= 2 && this.tier) { this.slow = 0; this.setTier((this.tier - 1) as Tier); this.onTier?.(this.tier); }
+  }
+  setTier(t: Tier) { if (t === this.tier) return; this.tier = t; this.renderer.shadowMap.enabled = this.sun.castShadow = t > 0; this.fx.rate = [.35, .6, 1][t]; for (const m of Object.values(this.mats)) m.needsUpdate = true; if (this.spots.length) { this.weather(); this.size(this.w, this.h, this.pad); } }
+  auto = true;
+  frame(ms: number) {
+    const c = this.clock, t = c.now; c.step(ms); this.fx.step(ms / 1000); if (this.auto && c.busy) this.quality(ms);
+    for (const q of this.clouds) q.o.position.x += Math.sin(t / 9000 + q.y) * .0016; for (const q of this.lids) { const k = (t + q.at) % 5200; if (!q.o.userData.held) q.o.scale.y = k < 130 ? Math.max(.08, Math.abs(k - 65) / 65) : 1; }
+    const g = this.uni.glow.value; for (const q of this.halos) q.m.opacity = q.k * g * (.88 + .12 * Math.sin(t / 380 + q.seed) * Math.sin(t / 170 + q.seed * 3));
+    for (const o of [...this.marks.children, ...this.ghosts.children]) { const u = o.userData; if (u.bob) o.position.y = u.y + Math.sin(t / 190 + (u.lag ?? 0) * -.7) * .09; if (u.spin) { const k = 1 + Math.sin(t / 220) * .05; o.scale.setScalar(2.3 * k); } } for (const m of this.rims.values()) m.opacity = m.userData.o * (.75 + .45 * Math.sin(t / 210));
+    const k = 1 - Math.exp(-ms / 190); this.cam.at.lerp(this.goal.at, k); this.cam.d += (this.goal.d - this.cam.d) * k; this.jolt *= Math.exp(-ms / 90); if (this.jolt < .004) this.jolt = 0; this.look(); if (c.busy || this.renderer.shadowMap.needsUpdate) this.shade(); this.renderer.shadowMap.autoUpdate = c.busy; this.renderer.render(this.scene, this.camera);
+  }
+  run() { const go = (n: number) => { this.raf = requestAnimationFrame(go); const ms = n - this.last; // 没有动作时隔一帧画一次，省电
+      if (!this.clock.busy && !this.fx.busy && ms < (this.tier ? 30 : 60)) return; this.last = n; if (document.hidden) return; this.frame(Math.min(ms, 100)); }; this.last = performance.now(); this.raf = requestAnimationFrame(go); }
+  stop() { cancelAnimationFrame(this.raf); this.clock.flush(); this.renderer.dispose(); this.renderer.forceContextLoss(); }
 }
+const seenAt = (b: Board, s: number) => b.wiz.some((_, w) => seen(b, w)?.s === s) || b.keep === s;
