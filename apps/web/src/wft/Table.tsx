@@ -7,9 +7,10 @@ import { Show, type Hud } from "./show.ts";
 import { A, Card, cardName, Cost, Die, SpellCard } from "./cards.tsx";
 import { PHRASES, type Line } from "../../../../packages/wandering-towers/src/protocol.ts";
 import { Over } from "./Over.tsx";
+import { FlatBoard } from "./FlatBoard.tsx";
 import { cue } from "./sfx.ts";
 
-export interface TableProps { view: View; me: number; names: string[]; tints: number[]; /** 送出一步，成了返回 true */ act: (m: Move) => Promise<boolean>; rate?: number; tier?: Tier; /** 这一步还剩多久（毫秒），演出还要多久 */ wait?: { left: number; total: number; hold: number } | null; chat?: Line[]; off?: boolean[]; /** 结算页最下面那排按钮 */ again?: ReactNode; /** 镜头少动 */ still?: boolean; onIdle?: () => void; expose?: (s: Stage, show: Show) => void; menu?: () => void }
+export interface TableProps { view: View; me: number; names: string[]; tints: number[]; /** 送出一步，成了返回 true */ act: (m: Move) => Promise<boolean>; rate?: number; tier?: Tier; preferFlat?: boolean; /** 这一步还剩多久（毫秒），演出还要多久 */ wait?: { left: number; total: number; hold: number } | null; chat?: Line[]; off?: boolean[]; /** 结算页最下面那排按钮 */ again?: ReactNode; /** 镜头少动 */ still?: boolean; onIdle?: () => void; expose?: (s: Stage, show: Show) => void; menu?: () => void }
 type Sel = { k: "card"; card: number; mod?: Mod } | { k: "spell"; id: SpellId; plume?: boolean } | { k: "push" } | { k: "book"; plume?: boolean } | { k: "dump" } | { k: "plume" } | { k: "walk" } | null;
 type Extra = { go?: Go; also?: Go; rider?: number; bird?: boolean };
 const goSpot = (g: Go): Spot => g.kind === "w" ? { k: "w", w: g.w } : { k: "t", s: g.s, c: g.c };
@@ -31,22 +32,70 @@ function Clock({ wait, k }: { wait: { left: number; total: number; hold: number 
   const end = useRef(0), [left, set] = useState(wait.left); useEffect(() => { end.current = performance.now() + wait.left; let was = 99; const t = setInterval(() => { const q = Math.max(0, end.current - performance.now()); set(q); const n = Math.ceil(q / 1000); if (n <= 5 && n > 0 && n !== was) cue("tick"); was = n; }, 200); return () => clearInterval(t); }, [k, wait.left]);
   const q = Math.min(1, left / wait.total), n = Math.ceil(Math.min(left, wait.total) / 1000); return <span className="wft-time" data-hot={n <= 10 || undefined} aria-label={`还有 ${n} 秒`}><i style={{ transform: `scaleX(${q})` }}/><em>{n}</em></span>;
 }
-export function Table({ view: v, me: seat, names, tints, act, rate = 1, tier = 2, wait, chat, off: away, again, still = false, onIdle, expose, menu }: TableProps) {
+export function Table({ view: v, me: seat, names, tints, act, rate = 1, tier = 2, preferFlat = false, wait, chat, off: away, again, still = false, onIdle, expose, menu }: TableProps) {
   // 旁观的人按第一个座位看桌面，但是什么都不能点
   const me = Math.max(0, seat), watch = seat < 0;
-  const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), st = useRef<Stage | null>(null), show = useRef<Show | null>(null), [ready, setReady] = useState(false), [hud, setHud] = useState<Hud | null>(null), [sel, setSel] = useState<Sel>(null), [ex, setEx] = useState<Extra>({}), [args, setArgs] = useState<Args>({}), [busy, setBusy] = useState(false), [near, setNear] = useState(false), ctx = useRef({ names, tints }); ctx.current = { names, tints };
+  const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), st = useRef<Stage | null>(null), show = useRef<Show | null>(null), [ready, setReady] = useState(false), [animatedHud, setHud] = useState<Hud | null>(null), [flat, setFlat] = useState(preferFlat), [sel, setSel] = useState<Sel>(null), [ex, setEx] = useState<Extra>({}), [args, setArgs] = useState<Args>({}), [busy, setBusy] = useState(false), [near, setNear] = useState(false), ctx = useRef({ names, tints }); ctx.current = { names, tints };
   const tintOf = (seat: number) => tints[alone(v.mode) ? 0 : seat] ?? seat;
+
+  const previousPref = useRef(preferFlat), flatReason = useRef<string | undefined>(preferFlat ? "preference" : undefined);
+  useEffect(() => {
+    if (previousPref.current === preferFlat) return;
+    previousPref.current = preferFlat; flatReason.current = preferFlat ? "preference" : undefined;
+    if (!preferFlat) { setReady(false); setHud(null); }
+    setNear(false); setFlat(preferFlat);
+  }, [preferFlat]);
 
   // ———— 立体桌面 ————
   useEffect(() => {
-    let dead = false; const s = new Stage(cv.current!); try { s.lite = localStorage.getItem("wft-lite") === "1"; } catch { /* 无痕模式 */ } s.tier = s.lite ? 0 : tier; s.own = watch ? -1 : tintOf(me); s.still = still; s.renderer.shadowMap.enabled = s.tier > 0; s.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    void s.load().then(() => {
-      if (dead) return; st.current = s; const size = () => { const r = box.current!.getBoundingClientRect(), big = r.width > r.height, pad = big ? r.height < 480 ? { top: 34, bottom: 112 } : { top: 62, bottom: 180 } : { top: 66, bottom: 234 }, q = (r.width - (big ? 250 : 0)) / (r.height - pad.top - pad.bottom); if (!s.spots.length) s.place(v.board.n, big ? q * 1.0 : q); s.size(r.width, r.height, pad); };
-      size(); const sh = show.current = new Show(s, v, me, () => ctx.current.names, x => ctx.current.tints[x] ?? x, setHud, rate); s.run(); expose?.(s, sh); setReady(true); addEventListener("resize", size); off.push(() => removeEventListener("resize", size));
-    }); const off: (() => void)[] = []; return () => { dead = true; for (const f of off) f(); s.stop(); st.current = show.current = null; };
-  }, []);
-  useEffect(() => { if (ready && show.current) { show.current.push(v); void show.current.done().then(() => onIdle?.()); } }, [v, ready]);
-  const quiet = ready && !!hud && !hud.busy && hud.seq === v.seq, mineNow = quiet && !watch && v.turn === me && (v.step === "turn" || v.step === "dice" || v.step === "nudge"), asked = quiet && !watch && v.step === "ask" && !!v.ask?.who.includes(me) && !v.ask.said.includes(me);
+    if (flat) return;
+    const canvas = cv.current!;
+    let active = true, scene: Stage | null = null, needsResize: (() => void) | null = null;
+    const fallback = (reason: string) => { if (active) { active = false; flatReason.current = reason; st.current = show.current = null; setNear(false); setFlat(true); } };
+    const lost = (event: Event) => { event.preventDefault(); fallback("context-lost"); };
+    const deadline = window.setTimeout(() => fallback("timeout"), 10000), abort = new AbortController();
+    canvas.addEventListener("webglcontextlost", lost);
+    void (async () => {
+      let phase = "webgl-init";
+      try {
+        const s = scene = new Stage(canvas);
+        // 某些驱动会给 WebGL2 context，却无法链接场景着色器；Three 此时不抛异常。
+        s.renderer.debug.onShaderError = () => fallback("shader");
+        try { s.lite = localStorage.getItem("wft-lite") === "1"; } catch { /* 无痕模式 */ }
+        s.tier = s.lite ? 0 : tier; s.own = watch ? -1 : tintOf(me); s.still = still;
+        s.renderer.shadowMap.enabled = s.tier > 0; s.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        phase = "assets"; await s.load(abort.signal);
+        if (!active) return;
+        phase = "scene-init"; st.current = s;
+        const size = () => {
+          if (!active || !box.current) return;
+          const r = box.current.getBoundingClientRect(), big = r.width > r.height;
+          const pad = big ? r.height < 480 ? { top: 34, bottom: 112 } : { top: 62, bottom: 180 } : { top: 66, bottom: 234 };
+          const q = Math.max(1, r.width - (big ? 250 : 0)) / Math.max(1, r.height - pad.top - pad.bottom);
+          if (!s.spots.length) s.place(v.board.n, q);
+          s.size(Math.max(1, r.width), Math.max(1, r.height), pad);
+        };
+        size();
+        const sh = show.current = new Show(s, v, me, () => ctx.current.names, x => ctx.current.tints[x] ?? x,
+          h => { if (active) setHud(h); }, rate);
+        s.run(() => fallback("draw")); expose?.(s, sh); setReady(true); clearTimeout(deadline);
+        needsResize = size; addEventListener("resize", size);
+      } catch { fallback(phase); }
+    })();
+    return () => {
+      active = false; clearTimeout(deadline); canvas.removeEventListener("webglcontextlost", lost);
+      if (needsResize) removeEventListener("resize", needsResize);
+      abort.abort(); scene?.stop(); st.current = show.current = null;
+    };
+  }, [flat]);
+  useEffect(() => {
+    if (flat) { onIdle?.(); return; }
+    if (ready && show.current) { show.current.push(v); void show.current.done().then(() => onIdle?.()); }
+  }, [v, ready, flat]);
+  // 平面桌面直接采用服务器给当前座位的公开视图，不等三维动画，不另存一套游戏状态。
+  const hud: Hud | null = flat ? { turn: v.turn, plumes: v.plumes, end: v.step === "over", done: v.step === "over",
+    pots: v.pots, home: v.pots.map((_, i) => home(v.board, i)), card: null, flash: null, busy: false, seq: v.seq } : animatedHud;
+  const quiet = (flat || ready) && !!hud && !hud.busy && hud.seq === v.seq, mineNow = quiet && !watch && v.turn === me && (v.step === "turn" || v.step === "dice" || v.step === "nudge"), asked = quiet && !watch && v.step === "ask" && !!v.ask?.who.includes(me) && !v.ask.said.includes(me);
   useEffect(() => { setSel(null); setEx({}); setArgs({}); }, [v.seq]);
   useEffect(() => { const s = st.current; if (s) { s.still = still; if (still) s.focus(); } }, [still, ready]);
   useEffect(() => { if (asked) { cue("ask"); navigator.vibrate?.(30); } }, [asked]);
@@ -122,13 +171,16 @@ export function Table({ view: v, me: seat, names, tints, act, rate = 1, tier = 2
   const inn = (i: number) => { const all = b.own.filter(o => o === i).length, n = h?.home[i] ?? home(b, i); return <span className="wft-in" data-many={all > 6 || undefined} aria-label={`进城 ${n} / ${all}`}>{Array.from({ length: all }, (_, k) => <svg key={k} viewBox="0 0 14 16" data-on={k < n || undefined} style={{ "--c": TINT[tintOf(i)] } as CSSProperties}><path d="M1 13.6Q7 11 13 13.6 12.4 15.6 7 15.6T1 13.6ZM3.2 11.6Q5 7 5.6 1.2L8.6 .4 7.9 3Q9 8 10.8 11.6 7 10.4 3.2 11.6Z"/></svg>)}</span>; };
   const quill = (i: number) => { const n = h?.plumes[i] ?? 0; return v.board.raven !== null && n > 0 ? <span className="wft-plumes" aria-label={`${n} 根羽毛`}>{Array.from({ length: n }, (_, k) => <i key={k}/>)}</span> : null; };
   const talk = (i: number) => { const x = said.find(y => y.seat === i); return x ? <q key={x.id}>{PHRASES[x.n]}</q> : null; }, tick = wait && v.step !== "over" ? <Clock wait={wait} k={`${v.seq}.${v.step}`}/> : null, nowSeats = v.step === "ask" ? v.ask!.who.filter(i => !v.ask!.said.includes(i)) : [v.turn], solo = alone(v.mode);
-  return <div className="wft-table" ref={box} data-night={hud ? undefined : ""} data-ready={ready || undefined} data-step={v.step} data-mine={mineNow || undefined} data-busy={hud?.busy || undefined} data-end={hud?.end || undefined}>
-    <canvas ref={cv} className="wft-cv" onPointerDown={down} onPointerMove={move} onPointerUp={upp} onPointerCancel={e => ptr.current.delete(e.pointerId)} onWheel={e => { const s = st.current; if (s) { const r = cv.current!.getBoundingClientRect(); s.zoom(e.deltaY < 0 ? 1.15 : .87, e.clientX - r.left, e.clientY - r.top); setNear(s.zoomed); } }}/>
+  return <div className="wft-table" ref={box} data-night={hud ? undefined : ""} data-render={flat ? "flat" : ready ? "3d" : "loading"} data-flat-reason={flat ? flatReason.current : undefined} data-ready={flat || ready || undefined} data-step={v.step} data-seq={v.seq} data-mine={mineNow || undefined} data-busy={hud?.busy || undefined} data-end={hud?.end || undefined}>
+    <canvas key={flat ? "flat" : "3d"} ref={cv} className="wft-cv" onPointerDown={down} onPointerMove={move} onPointerUp={upp} onPointerCancel={e => ptr.current.delete(e.pointerId)} onWheel={e => { const s = st.current; if (s) { const r = cv.current!.getBoundingClientRect(); s.zoom(e.deltaY < 0 ? 1.15 : .87, e.clientX - r.left, e.clientY - r.top); setNear(s.zoomed); } }}/>
     <div className="wft-vig" aria-hidden="true"/>
+    {flat ? <FlatBoard board={b} names={names} tintOf={tintOf} spots={spots} picked={picked} landing={plan?.r.to ?? null}/>
+      : !ready && <div className="wft-board-loading" role="status"><b>正在铺设立体棋盘…</b><small>不用等，也可以直接用平面棋盘出牌。</small>
+        <button type="button" className="wft-btn" onClick={() => { flatReason.current = "manual"; setFlat(true); }}>使用平面棋盘</button></div>}
     <div className="wft-top" data-many={rivals.length > 3 || undefined} style={{ "--n": rivals.length } as CSSProperties}>{rivals.map(i => <div className="wft-pl" key={i} data-wft-seat={i} data-off={away?.[i] || undefined} data-now={h?.turn === i || undefined} style={{ "--c": TINT[tintOf(i)] } as CSSProperties}><img className="w" src={`${A}i-w${tintOf(i)}.webp`} alt=""/><b>{names[i]}{!watch && mate(v, me) === i && <small>搭档</small>}</b>{!solo && inn(i)}{pots(i)}{quill(i)}{talk(i)}{!h?.busy && !(nowSeats.includes(me) && !watch) && nowSeats.includes(i) && tick}</div>)}</div>
     {shownCard && <div className="wft-shown" key={shownCard.id} data-mine={shownCard.seat === me || undefined} style={{ "--c": TINT[tintOf(shownCard.seat)] } as CSSProperties}>{shownCard.card !== undefined ? <Card card={shownCard.card} tint={tintOf(shownCard.seat)}/> : <SpellCard id={shownCard.spell!} tint={tintOf(shownCard.seat)}/>}<span>{who(shownCard.seat)}</span></div>}
     {flash && <div className="wft-flash" key={flash.id} data-tone={flash.tone} data-big={flash.big || undefined}><span>{flash.text}</span></div>}
-    {solo || v.left < 12 ? <div className="wft-left">牌堆<b>{v.left}</b></div> : null}<div className="wft-side"><button type="button" className="wft-eye" aria-pressed={near} onClick={() => { const s = st.current; if (!s) return; cue("tap"); if (near) { s.far(); setNear(false); } else { const w = b.wiz.findIndex((p, i) => b.own[i] === side && p !== "in" && !!seen(b, i)); s.near(w >= 0 ? s.stand(w)! : s.deck(b.keep), 1.7); setNear(true); } }}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M7.5 10.5h6"/>{!near && <path d="M10.5 7.5v6"/>}</svg>{near ? "全景" : "凑近"}</button>{menu && <button type="button" className="wft-eye" onClick={menu}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>菜单</button>}</div>
+    {solo || v.left < 12 ? <div className="wft-left">牌堆<b>{v.left}</b></div> : null}<div className="wft-side">{ready && !flat && <button type="button" className="wft-eye" aria-pressed={near} onClick={() => { const s = st.current; if (!s) return; cue("tap"); if (near) { s.far(); setNear(false); } else { const w = b.wiz.findIndex((p, i) => b.own[i] === side && p !== "in" && !!seen(b, i)); s.near(w >= 0 ? s.stand(w)! : s.deck(b.keep), 1.7); setNear(true); } }}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M7.5 10.5h6"/>{!near && <path d="M10.5 7.5v6"/>}</svg>{near ? "全景" : "凑近"}</button>}{menu && <button type="button" className="wft-eye" onClick={menu}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>菜单</button>}</div>
     <div className="wft-low">
       {line && v.step !== "over" && <div className="wft-say" role="status"><div><b>{line}</b>{sub && <small>{sub}</small>}{(mineNow || asked) && tick}</div>{(btn.length > 0 || mods.length > 0) && <p>{mods.map(m => <button type="button" key={m} className="wft-btn mod" disabled={busy} aria-pressed={mod === m} onClick={() => { cue("tap"); setEx({}); setSel({ k: "card", card: card!, ...(mod === m ? {} : { mod: m }) }); }}>{spell(m).name}<Cost n={spell(m).cost} tint={tintOf(me)}/></button>)}{btn.map(x => <button type="button" key={x.t} className={"wft-btn" + (x.main ? " main" : "")} data-testid={x.id ? "wft-" + x.id : undefined} aria-pressed={x.on} disabled={busy} onClick={x.go}>{x.t}</button>)}</p>}</div>}
       <div className="wft-tray" hidden={watch}><div className="wft-hand" role="group" aria-label="手牌">{v.hand.map(c => <button type="button" key={c} data-testid="wft-card" aria-label={cardName(c)} aria-pressed={sel?.k === "card" && sel.card === c} disabled={!(mineNow && v.step === "turn" && v.acts || ask?.kind === "trade") || busy} onClick={() => choose(sel?.k === "card" && sel.card === c ? null : { k: "card", card: c })}><Card card={c} tint={tintOf(me)}/></button>)}{dice !== null && <span className="wft-die-on"><Die n={v.cur!.roll ?? undefined}/></span>}</div>

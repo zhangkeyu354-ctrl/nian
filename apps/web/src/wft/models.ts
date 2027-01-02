@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 /** 读 scripts/wandering-towers/kit.py 写出的模型包：长度 + JSON 说明 + 整数坐标。 */
-export async function loadModels(url: string): Promise<Record<string, THREE.BufferGeometry>> {
-  const r = await fetch(url); if (!r.ok) throw Error("模型没有下载下来");
+export async function loadModels(url: string, signal?: AbortSignal): Promise<Record<string, THREE.BufferGeometry>> {
+  const r = await fetch(url, { signal }); if (!r.ok) throw Error("模型没有下载下来");
   const buf = await r.arrayBuffer(), n = new DataView(buf).getUint32(0, true), base = 4 + n;
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as Record<string, { n: number; r: number; p: number; o: number; u: number; i: number; c: number }>;
   const out: Record<string, THREE.BufferGeometry> = {};

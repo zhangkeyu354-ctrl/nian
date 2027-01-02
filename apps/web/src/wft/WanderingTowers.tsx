@@ -83,15 +83,16 @@ function Lobby({ snap, me, host, party, net, go, busy }: { snap: WftSnapshot; me
     {man && <Sheet title={short(man.name)} close={() => setWho(null)}>{man.bot || !man.online ? <><p>{man.bot ? "这是电脑。有朋友要来，就先请它走。" : "这个人现在不在线。移走以后，想玩要重新进房间坐下。"}</p><button type="button" className="wft-btn main" disabled={busy} onClick={() => { void go({ type: man.bot ? "REMOVE_BOT" : "KICK_OFFLINE", target: man.id }); setWho(null); }}>请{short(man.name)}离开</button></> : <><p>把房主给{short(man.name)}以后，选项和开局都由对方来定。</p><button type="button" className="wft-btn main" disabled={busy} onClick={() => { void go({ type: "TRANSFER_HOST", target: man.id }); setWho(null); }}>把房主给{short(man.name)}</button></>}</Sheet>}
   </section>;
 }
-function Menu({ code, party, close, say, rules, still, setStill }: { code: string; party: boolean; close: () => void; say: ((n: number) => void) | null; rules: () => void; still: boolean; setStill: (v: boolean) => void }) {
+function Menu({ code, party, close, say, rules, still, setStill, flat, setFlat }: { flat: boolean; setFlat: (v: boolean) => void; code: string; party: boolean; close: () => void; say: ((n: number) => void) | null; rules: () => void; still: boolean; setStill: (v: boolean) => void }) {
   const [mute, set] = useState(isMuted());
   return <Sheet title="菜单" close={close}><div className="wft-two"><button type="button" className="wft-btn" onClick={rules}>规则</button><button type="button" className="wft-btn" aria-pressed={!mute} onClick={() => { setMuted(!mute); set(!mute); if (mute) cue("turn"); }}>{mute ? "音效关" : "音效开"}</button>{!party && <a className="wft-btn" href="/">离开，回大厅</a>}</div>
+    <button type="button" className="wft-tog" data-testid="wft-flat-pref" aria-pressed={flat} onClick={() => { cue("tap"); setFlat(!flat); close(); }}><i/><b>优先平面棋盘</b><small>棋盘空白或卡顿时开启，不退出本局</small></button>
     <button type="button" className="wft-tog" data-testid="wft-still" aria-pressed={still} onClick={() => { cue("tap"); setStill(!still); }}><i/><b>镜头少动</b><small>一直看全景，不自动凑近</small></button>
     {!party && <p>房号 {code}。离开以后 45 秒由电脑代打，回来能接着玩。</p>}
     {say && <><h3>说句话</h3><div className="wft-talk">{PHRASES.map((x, n) => <button type="button" className="wft-btn" key={x} onClick={() => say(n)}>{x}</button>)}</div></>}</Sheet>;
 }
 function Room({ code, token }: { code: string; token?: string }) {
-  const net = useWftRoom(code, token), root = useRef<HTMLElement>(null), snap = net.snap, party = !!token, [busy, setBusy] = useState(false), lock = useRef(false), [back, setBack] = useState(getNickname() || ""), [menu, setMenu] = useState<"" | "menu" | "rules">(""), [still, setStill] = useState(() => keep("wft-still"));
+  const net = useWftRoom(code, token), root = useRef<HTMLElement>(null), snap = net.snap, party = !!token, [busy, setBusy] = useState(false), lock = useRef(false), [back, setBack] = useState(getNickname() || ""), [menu, setMenu] = useState<"" | "menu" | "rules">(""), [still, setStill] = useState(() => keep("wft-still")), [flat, setFlat] = useState(() => keep("wft-flat"));
   const me = snap?.players.findIndex(p => p.id === snap.mySeat) ?? -1, host = !!snap?.players[me]?.host, s = snap?.view, empty = !!snap && !s && me < 0 && !party && net.online, over = s?.step === "over";
   useEffect(() => { const mine = getNickname(); if (empty && mine && sitNow(code)) void net.claim(mine).then(err => { if (err) rejectFeedback(err); }); }, [empty]);
   const go = async (a: WftAction) => {
@@ -106,9 +107,9 @@ function Room({ code, token }: { code: string; token?: string }) {
     <Shell code={code} party={party} root={root} stage={!s ? "lobby" : over ? "over" : "play"} bar={!s}>
       {snap && !net.online && <p className="wft-offline" role="status">网络断了，正在重连<button type="button" onClick={() => void net.retry()}>重试</button></p>}
       {net.error && <p className="wft-error" role="alert">{net.error}{!snap && <a href="/?game=wft">去开新的一桌</a>}</p>}
-      {!snap ? !net.error && <p className="wft-loading" role="status">正在找座位…</p> : !s ? <Lobby snap={snap} me={me} host={host} party={party} net={net} go={go} busy={busy || !net.online}/> : <Table key={code + snap.match} view={s} me={me} names={names} tints={tints} act={(m: Move) => go({ ...m, at: s.seq })} rate={RATE[snap.settings.pace]} wait={snap.wait} chat={snap.chat} off={snap.players.map(p => !p.online || !!p.auto)} still={still} again={again} menu={() => { cue("tap"); setMenu("menu"); }}/>}
+      {!snap ? !net.error && <p className="wft-loading" role="status">正在找座位…</p> : !s ? <Lobby snap={snap} me={me} host={host} party={party} net={net} go={go} busy={busy || !net.online}/> : <Table key={code + snap.match} preferFlat={flat} view={s} me={me} names={names} tints={tints} act={(m: Move) => go({ ...m, at: s.seq })} rate={RATE[snap.settings.pace]} wait={snap.wait} chat={snap.chat} off={snap.players.map(p => !p.online || !!p.auto)} still={still} again={again} menu={() => { cue("tap"); setMenu("menu"); }}/>}
       {s && me < 0 && !party && <form className="wft-return" onSubmit={e => { e.preventDefault(); if (back.trim()) void net.claim(back.trim()).then(err => { if (err) rejectFeedback(err); }); }}><span>你在旁观</span><input value={back} maxLength={NICKNAME_MAX} aria-label="接回座位的昵称" onChange={e => setBack(e.target.value)}/><button className="wft-btn" disabled={!back.trim()}>接回座位</button></form>}
-      {menu === "menu" && s && <Menu code={code} party={party} close={() => setMenu("")} rules={() => setMenu("rules")} still={still} setStill={v => { keep("wft-still", v); setStill(v); }} say={me >= 0 && !over ? n => { void go({ type: "SAY", n }); setMenu(""); } : null}/>}
+      {menu === "menu" && s && <Menu code={code} party={party} close={() => setMenu("")} rules={() => setMenu("rules")} still={still} flat={flat} setFlat={v => { keep("wft-flat", v); setFlat(v); }} setStill={v => { keep("wft-still", v); setStill(v); }} say={me >= 0 && !over ? n => { void go({ type: "SAY", n }); setMenu(""); } : null}/>}
       {menu === "rules" && <Rules close={() => setMenu("")}/>}
       <div id="wft-room-actions" data-open={open || undefined}/>
     </Shell></TokenRoomLifecycle>;
