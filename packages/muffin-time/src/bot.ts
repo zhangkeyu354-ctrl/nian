@@ -1,5 +1,5 @@
 import { CARDS, COLORS, type Def } from "./cards.ts";
-import { SELF, whyNeed, type Move, type Params, type Rnd, type State, type View } from "./engine.ts";
+import { blocked, playable, SELF, whyNeed, type Move, type Params, type Rnd, type State, type View } from "./engine.ts";
 
 /** 电脑玩家只看自己看得到的那一份 */
 const def = (c: number): Def => CARDS[c];
@@ -70,7 +70,12 @@ export function think(v: View, me: number, r: Rnd): Move | null {
 /** 电脑想的办法万一行不通，换一个保底的走法；倒计时到点也用它 */
 export function safe(s: State, v: View, me: number): Move | null {
   const a = v.ask, hand = s.hands[me]; if (!v.waiting.includes(me)) return null;
-  if (!a) return s.did ? { type: "END" } : { type: "DRAW" };
+  if (!a) {
+    if (s.did) return { type: "END" };
+    // 被「出来玩」逼着出牌的人到点了，不能直接摸牌，替他打一张打得出去的
+    if (s.must[me] && s.acts > 0 && !blocked(s, me)) for (const c of hand) if (playable(s, me, c)) for (let i = 0; i < 12; i++) { const x = aim(v, me, c, n => (i * 7 + 3) % n); if (x && !whyNeed(s, me, c, x)) return { type: "PLAY", c, ...x }; }
+    return { type: "DRAW" };
+  }
   switch (a.k) {
     case "window": return { type: "PASS" }; case "drop": return { type: "ANS", cs: worst(hand, a.need[me]) };
     case "pick": { if (a.f === "sentence") return { type: "ANS", v: 1 }; if (a.f !== "aim") return { type: "ANS", cs: a.cards.slice(0, a.min) }; for (let i = 0; i < 30; i++) { const x = aim(v, me, a.cards[0], n => (i * 7 + 3) % n); if (x && !whyNeed(s, me, a.cards[0], x)) return { type: "ANS", ...x }; } return null; }
