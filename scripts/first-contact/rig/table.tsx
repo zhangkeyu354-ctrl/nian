@@ -25,5 +25,5 @@ function arm() {
 }
 const go = (p: number, m: Move) => { try { put(advance(S, p, m, rand)); return true; } catch (e) { console.log("拒绝", String(e)); return false; } };
 Object.assign(globalThis, { S: () => S, cell: (x: string) => S.items.indexOf(ITEMS.findIndex(y => y.name === x)), word: W, __do: go });
-function App() { const [, set] = useState(0); useEffect(() => { draw = () => set(x => x + 1); arm(); document.title = "ready"; }, []); return <div className="fc-app" onPointerDown={primeAudio}><Table view={viewFor(S, me)} names={names.slice(0, n)} left={rules.clock ? rules.clock * 1000 : null} act={m => go(me, m)}/></div>; }
+function App() { const [, set] = useState(0); useEffect(() => { draw = () => set(x => x + 1); if (film) Object.assign(globalThis, { __arm: arm }); else arm(); document.title = "ready"; }, []); return <div className="fc-app" onPointerDown={primeAudio}><Table view={viewFor(S, me)} names={names.slice(0, n)} left={rules.clock ? rules.clock * 1000 : null} act={m => go(me, m)}/></div>; }
 createRoot(document.getElementById("root")!).render(<App/>);

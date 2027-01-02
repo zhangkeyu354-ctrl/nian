@@ -13,6 +13,6 @@ export type Time = "day" | "dusk" | "night";
 const TIMES: Time[] = ["day", "dusk", "night"];
 /** 小舞台的布景：天、金字塔、前面的沙地三层，中间夹着演员 */
 export const Scene = memo(function Scene({ time, children, over }: { time: Time; children?: ReactNode; over?: ReactNode }) {
-  const at = TIMES.indexOf(time), layer = (n: string) => TIMES.map((t, i) => i <= at + 1 && <img key={t} className={n} src={`${A}${n}_${t}.webp`} alt="" data-on={i === at || undefined}/>);
+  const at = TIMES.indexOf(time), layer = (n: string) => TIMES.map((t, i) => i <= at + 1 && <img key={t} className={n} src={`${A}${n}_${t}.webp`} alt="" data-on={(n === "back" ? i <= at : i === at) || undefined}/>);
   return <div className="fc-set">{layer("back")}{layer("mid")}{children}{layer("front")}{over}</div>;
 });
