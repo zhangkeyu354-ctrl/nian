@@ -121,7 +121,7 @@ function afterReveal(s: State) {
 /** 笔记里写对了几个：一个词下面只写了一个、而且写对了才算 */
 export const right = (s: Pick<State, "tongue">, notes: Notes) => notes.filter((g, w) => g.length === 1 && g[0] === s.tongue[w]).length;
 function end(s: State, why: Over["why"]) {
-  const best = Math.max(...s.humans.map(i => s.points[i])), top = s.humans.filter(i => s.points[i] === best);
+  const best = Math.max(...s.humans.map(i => s.points[i])), top = best > 0 ? s.humans.filter(i => s.points[i] === best) : []; // 一件都没送对，就没有人赢
   const score = null, aliens = s.aliens.filter(i => collected(s, (s.roles[i] as { color: Color }).color) >= s.need);
   s.over = { why, winners: [], aliens, humans: top, score };
   if (top.length > 1 && s.rules.tie === "notes" && !(s.coop && s.rules.coop === "five")) { s.tied = top; go(s, "tidy"); return; }
@@ -130,7 +130,7 @@ function end(s: State, why: Over["why"]) {
 function finish(s: State) {
   const o = s.over!;
   if (s.tied.length) { o.score = s.humans.map(i => right(s, s.notes[i])); const best = Math.max(...s.tied.map(i => right(s, s.notes[i]))); o.humans = s.tied.filter(i => right(s, s.notes[i]) === best); }
-  // 两人局同进同退；三人局地球人之间照样比高低
+  // 两人局同进同退；三人局外星人没收齐，也不取消地球人之间的名次（规则书把两边分开算）
   if (s.humans.length === 1 && s.coop) o.humans = o.aliens.length ? s.humans : [];
   o.winners = [...o.aliens, ...o.humans]; go(s, "over");
 }

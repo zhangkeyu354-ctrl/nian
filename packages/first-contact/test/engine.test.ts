@@ -48,6 +48,10 @@ describe("两三个人", () => {
   it("集齐八件的同时红筹不够：按开关算成败，东西照收", () => {
     for (const clash of ["fail", "win"] as const) { let s = begin(3, { clash, tie: "share" }); while (s.phase !== "say") s = t(s); const g = all(s, "G"); s.taken = s.taken.map((_, i) => g.slice(1).includes(i) ? "g" : null); s.chips = 0; s = give(s, g[0], all(s, "K")[0]); expect(collected(s, "g")).toBe(8); expect(t(s).over!.why).toBe(clash === "fail" ? "chips" : "goal"); }
   });
+  it("三人局没收齐：谁送对得多照样比，都没送对就没有人赢", () => {
+    const s = begin(3, { tie: "share" }); let z = structuredClone(s); while (!z.over) z = t(z); expect(z.over!.winners).toEqual([]); expect(z.phase).toBe("over");
+    let q = structuredClone(s); q.points[q.humans[1]] = 2; while (!q.over) q = t(q); expect(q.over!.aliens).toEqual([]); expect(q.over!.winners).toEqual([q.humans[1]]);
+  });
   it("最后一枚交出去，这一轮还能送", () => { let s = begin(2); s.chips = 1; s = toGive(s); expect(s.chips).toBe(0); expect(s.phase).toBe("give"); });
 });
 /** 电脑打完一局，顺便查每个人每一步收到的东西 */

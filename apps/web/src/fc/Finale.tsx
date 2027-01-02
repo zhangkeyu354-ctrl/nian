@@ -39,9 +39,10 @@ export function Finale({ view: v, names, children }: { view: View; names: string
   const play = (i: number) => { cue("tap"); setAuto(false); setList([{ line: lines[i], joke: false, i }]); setAt(0); }, all1 = () => { cue("tap"); setList(lines.map((line, i) => ({ line, i, joke: false }))); setAuto(true); setAt(0); };
   /** 点舞台就往下走 */ const hurry = () => { if (at < 0 ? auto && list1.length : auto) { if (at + 1 < list1.length) setAt(at + 1); else { setAuto(false); setAt(-1); } } };
   const win = (p: number) => o.winners.includes(p), ranked = v.roles.map((_, p) => p).sort((a, b) => Number(win(b)) - Number(win(a)) || Number(v.roles[a].side === "human") - Number(v.roles[b].side === "human") || v.points[b] - v.points[a]);
-  const title = o.winners.length ? `${list(o.winners.map(nm))}赢了` : o.why === "chips" ? "机会用完了，飞船飞走了" : "飞船飞走了", heroes = o.winners.length ? [...o.winners].sort((a, b) => Number(v.roles[a].side === "human") - Number(v.roles[b].side === "human")) : ranked, crowd = ranked.filter(p => !heroes.includes(p));
+  /* 外星人没收齐，大家就没过关；地球人谁送对最多另外说 */ const top = !good && o.humans.length > 0 && o.winners.length > 0 ? `${list(o.humans.map(nm))}送对最多` : "";
+  const title = good ? `${list(o.winners.map(nm))}赢了` : o.why === "chips" ? "机会用完了，飞船飞走了" : "飞船飞走了", heroes = good ? [...o.winners].sort((a, b) => Number(v.roles[a].side === "human") - Number(v.roles[b].side === "human")) : ranked, crowd = ranked.filter(p => !heroes.includes(p));
   const learned = (h: number) => v.notes ? v.notes[h].filter((g, w) => g.length === 1 && g[0] === v.tongue![w]).length : 0;
-  const body = (p: number, lag: number, big: boolean) => { const r = v.roles[p]; return r.side === "alien" ? <Alien c={r.color} mood={win(p) ? "win" : "no"} spot="hero" lag={lag}/> : <Human who={humanFace(v, p)} mood={win(p) ? 1 : big || lag % 400 ? 2 : 0}/>; };
+  const body = (p: number, lag: number, big: boolean) => { const r = v.roles[p]; return r.side === "alien" ? <Alien c={r.color} mood={win(p) ? "win" : "no"} spot="hero" lag={lag}/> : <Human who={humanFace(v, p)} mood={good && win(p) ? 1 : big || lag % 400 ? 2 : 0}/>; };
   const g = line && gave(line);
   return <section className="fc-finale" data-testid="fc-finale" data-good={good || undefined} data-show={at < 0 && auto || undefined}>
     <div className="fc-stage" onClick={hurry} data-big data-time={good ? "night" : "dusk"} data-phase={line ? "truth" : "over"}>
@@ -56,8 +57,8 @@ export function Finale({ view: v, names, children }: { view: View; names: string
     </div>
     <div className="fc-end">
       <h2>{title}</h2>
-      <p>{good ? `${list(o.aliens.map(a => alien(v, a)))}收齐了 ${v.need} 件` : `要收 ${v.need} 件，只收到 ${v.taken.filter(Boolean).length} 件`}{o.score && v.tied.length > 1 ? `。分数一样，${list(o.humans.map(nm))}的笔记对得多` : ""}</p>
-      <ol className="fc-rank">{ranked.map(p => { const r = v.roles[p]; return <li key={p} data-win={win(p) || undefined}>{r.side === "alien" ? <img src={`${A}face_${r.color}.webp`} alt=""/> : <Human who={humanFace(v, p)} mood={win(p) ? 1 : 0}/>}<b>{nm(p)}</b><span>{r.side === "alien" ? `收到 ${v.taken.filter(t => t === r.color).length} 件` : `${v.points[p]} 分，记对 ${learned(p)} 个词`}</span></li>; })}</ol>
+      <p>{good ? `${list(o.aliens.map(a => alien(v, a)))}收齐了 ${v.need} 件` : `要收 ${v.need} 件，只收到 ${v.taken.filter(Boolean).length} 件`}{top && `。地球人里，${top}`}{o.score && v.tied.length > 1 ? `。分数一样，${list(o.humans.map(nm))}的笔记对得多` : ""}</p>
+      <ol className="fc-rank">{ranked.map(p => { const r = v.roles[p]; return <li key={p} data-win={good && win(p) || undefined}>{r.side === "alien" ? <img src={`${A}face_${r.color}.webp`} alt=""/> : <Human who={humanFace(v, p)} mood={good && win(p) ? 1 : 0}/>}<b>{nm(p)}</b><span>{r.side === "alien" ? `收到 ${v.taken.filter(t => t === r.color).length} 件` : `${v.points[p]} 分，记对 ${learned(p)} 个词`}</span></li>; })}</ol>
       {lines.length > 0 && <><h3>真相字幕<button type="button" className="fc-link" onClick={all1}>从头放一遍</button></h3>
       <ul className="fc-truth">{lines.map((e, i) => { const y = gave(e); return <li key={i}><button type="button" aria-pressed={now?.i === i && at >= 0} onClick={() => play(i)}><small>第 {e.round} 轮，{alien(v, e.who)}{jokes.some(x => x.i === i) && <mark>好笑</mark>}</small>
         <span>{e.signs.map((s, k) => { const w = word(s, e.heard[k]), right = ok(e, k) && e.heard[k].length === 1; return <i key={k}><Glyph id={s.glyph} not={s.not}/><u>{right ? <b>{w}</b> : <>{w ? <s>{w}</s> : <small>没听懂</small>}<b>{truth(s)}</b></>}</u></i>; })}</span>
