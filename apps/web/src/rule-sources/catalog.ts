@@ -107,7 +107,7 @@ export const catalog: Catalog = {
   wft: [
     { section: "base", name: "竞争和组队 · 2–6 人", kind: "official", note: "90 张移动牌、九座塔、进城、装药水、8 个基础法术、大师玩法、两人一队，照德国出版社的英文规则书和答疑核对。画面和文字都是本站自己做的。", sources: [{ title: "ABACUSSPIELE · 英文规则书", url: "https://abacusspiele.de/wp-content/uploads/2023/11/WandelndeTuerme_Regel_EN__Korr210623_low.pdf", locator: "第 2–7 页" }, { title: "ABACUSSPIELE · 官方答疑", url: "https://abacusspiele.de/wp-content/uploads/2022/07/WandelndeTuerme_FAQ_EN.pdf", locator: "第 1–2 页" }] },
     { section: "variant", name: "单人和合作", kind: "official", note: "整副牌用完之前全员进城，可以带药水和 3 个法术，也可以不带。", sources: [{ title: "ABACUSSPIELE · 单人和合作规则", url: "https://abacusspiele.de/wp-content/uploads/2022/07/WandelndeTuerme_SoloGame_EN.pdf", locator: "全文" }] },
-    { section: "variant", name: "奇妙魔塔和几套小法术", kind: "official", note: "喷泉、蛛网、女巫、渡鸦、魔法塔，还有迷你法术包、两个赠品和波兰第二包，一共 29 个法术，开房时各自打开。2026 年的第二扩展还没有公开规则，没有做。", sources: [] },
+    { section: "variant", name: "奇妙魔塔和几套小法术", kind: "official", note: "喷泉、蛛网、女巫、渡鸦、魔法塔，还有迷你法术包、两个赠品和波兰第二包，一共 29 个法术，开房时各自打开。2026 年的第二扩展还没有公开规则，没有做。", sources: [{ title: "ABACUSSPIELE · The Magic Tower 英文规则书", url: "https://abacusspiele.de/wp-content/uploads/2025/08/WT_TheMagicTower_Rules_EN.pdf", locator: "全文" }, { title: "Capstone Games · 迷你法术包规则", url: "https://capstone-games.com/cdn/shop/files/Spell_Packs_Rulebook_75mmx225mm_JR03_CMYK.pdf?v=12145310115623808938", locator: "全文" }, { title: "Rebel · 第二包规则（波兰文）", url: "https://files.rebel.pl/files/instrukcje/Instrukcja_Wedrujace-wieze-Zestaw-2.pdf", locator: "全文" }] },
     { section: "house", name: "规则书没写清的地方", kind: "site", note: "第二张牌能不能弃掉、替别人送人进城算不算结束回合、两个人一起进城城堡挪几次、骰子掷一颗还是两颗，各版写法不同，由房主选。组队时满瓶合着用、猜错会看到那一层底下是谁、打满 60 轮按进度算，是本站定的。", sources: [] },
   ],
   moa: [
