@@ -95,3 +95,27 @@
 @media (min-aspect-ratio:1/1){.wft-app>.wft-mask .wft-sheet{max-width:720px}.wft-entry{flex-direction:row;align-items:center;padding:0 24px}.wft-poster{flex:1.5;height:min(80%,48vw)}.wft-entry .wft-form{flex:1}}
 @media (min-aspect-ratio:1/1) and (max-height:480px){.wft-app #wft-room-actions[data-open]{position:absolute;z-index:82;left:96px;right:auto;top:10px;bottom:auto;padding:0}.wft-app:has(.wft-table) #wft-room-actions[data-open]{left:0;right:0;top:12px;bottom:auto}.wft-app:has(#wft-room-actions[data-open]>*):has(.wft-table):has(.wft-mask) .wft-body{padding-bottom:0}.wft-lobby footer .wft-btn{min-height:42px;font-size:17px;margin:0!important}.wft-lobby footer{padding:6px 16px;display:flex;gap:10px;align-items:center}.wft-lobby footer p{flex:1;padding:6px}}
 @media (min-aspect-ratio:1/1) and (min-height:481px) and (max-width:1180px){.wft-top{zoom:.7}.wft-low{grid-template-columns:212px minmax(0,1fr) 236px}.wft-tray{zoom:.78;gap:16px}.wft-me{padding-left:66px}.wft-me .w{width:56px}}
+/* 3D 资源慢、缺失或设备失去 WebGL 时仍可在同一局行动。 */
+.wft-board-loading{position:absolute;z-index:1;top:36%;left:50%;width:max-content;max-width:88%;transform:translateX(-50%);display:grid;justify-items:center;gap:10px;border:1px solid var(--line);border-radius:18px;background:#171638ed;padding:17px 22px;text-align:center}
+.wft-board-loading b,.wft-flat-title b{font:700 18px/1.3 var(--disp);color:var(--gold)}.wft-board-loading small,.wft-flat-title small{color:var(--soft);font-size:12px}
+.wft-table[data-render=flat]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:radial-gradient(ellipse at 40% 0,#38315a,#171634 80%)}
+.wft-table[data-render=flat] .wft-cv,.wft-table[data-render=flat] .wft-vig{display:none}
+.wft-table[data-render=flat] .wft-top{grid-row:1;position:relative;inset:auto;margin:6px 61px 0 8px;width:auto;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px}
+.wft-table[data-render=flat] .wft-top:empty{min-height:45px}
+.wft-table[data-render=flat] .wft-side{top:7px;right:7px}
+.wft-table[data-render=flat] .wft-low{grid-row:3;position:relative;inset:auto}
+.wft-flat{grid-row:2;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;margin:5px 8px;padding:0 3px 8px}
+.wft-flat-title{position:sticky;z-index:1;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 4px;background:#23203b}
+.wft-flat ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:5px;list-style:none;margin:0;padding:0}
+.wft-flat li{min-width:0;border:1px solid #70649480;border-radius:10px;padding:5px;background:linear-gradient(155deg,#433857d6,#26233f);align-self:stretch}
+.wft-flat li[data-destination]{outline:2px solid var(--gold);outline-offset:-2px}
+.wft-flat-cell,.wft-flat-stack{display:flex;gap:3px;align-items:center;flex-wrap:wrap}.wft-flat-cell{min-height:26px}.wft-flat-cell small{font-size:11px;color:#e8d7c0}.wft-flat-stack:not(:empty){margin-top:3px}
+.wft-table .wft-piece{display:inline-flex;align-items:center;max-width:100%;word-break:break-word;min-height:17px;padding:1px 4px;border-radius:4px;background:#12142c6b;line-height:1.2;font-size:12px;border-left:2px solid var(--token,#8b75a6)}
+.wft-table .wft-piece[data-kind=s]{font:700 16px/1.1 var(--num);color:var(--gold);border:0;background:transparent}
+.wft-table button.wft-piece{min-width:32px;min-height:34px;justify-content:center;color:#fff3cc;background:#5b4629;border:1px solid #dcba70;font-weight:650}
+.wft-table button.wft-piece[aria-pressed=true]{background:#ffdc89;color:#29213a}
+@media(min-width:660px){.wft-flat ol{grid-template-columns:repeat(8,minmax(0,1fr))}.wft-flat{margin-inline:15px}}
+@media(max-aspect-ratio:1/1){.wft-table[data-render=flat] .wft-pl{padding-left:5px}.wft-table[data-render=flat] .wft-pl .w{display:none}}
+.wft-flat{display:flex;flex-direction:column}.wft-flat-title{flex:none}
+.wft-flat ol{flex:1;align-content:stretch}.wft-flat li{background:radial-gradient(ellipse at 12% 4%,#5d467044,transparent 68%),linear-gradient(150deg,#3b3455,#26233f)}
+.wft-piece img:not([hidden]){width:16px;height:20px;object-fit:contain}.wft-piece span{min-width:0}

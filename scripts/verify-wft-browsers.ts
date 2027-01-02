@@ -49,7 +49,7 @@ async function play(pages: [Page, string][], where: string, mid?: () => Promise<
   const t0 = Date.now(), still = pages.map(() => ({ at: Date.now(), key: "" })); let n = 0, step = 0;
   while (true) {
     for (const [i, [p, tag]] of pages.entries()) {
-      const s = await at(p); if (s.over) { if (i === pages.length - 1) return true; continue; } if (Date.now() - t0 > SECONDS * 1000) { results.push(`${where} 点了 ${n} 下，${SECONDS} 秒内没打完`); await shot(p, tag + "没打完"); return false; }
+      const s = await at(p); if (s.over) { if (i === pages.length - 1) return true; continue; } if (Date.now() - t0 > SECONDS * 1000) { const fail = `${where} 点了 ${n} 下，${SECONDS} 秒内没打完`; results.push(fail); errors.add(fail); await shot(p, tag + "没打完"); return false; }
       if (s.say.includes("等你决定")) errors.add(`${where} 轮到自己决定却没有按钮`); if (s.key !== still[i].key) still[i] = { at: Date.now(), key: s.key }; if (Date.now() - still[i].at > 60_000) { errors.add(`${where} 卡住：${s.step} ${s.say}`); await shot(p, tag + "卡住"); return false; }
       const mine = await p.locator(".wft-say .wft-btn:enabled, .wft-hand button:enabled").count() > 0, k = `${tag}${s.step}-${s.say.split("\n")[0].replace(/[^\p{L}\d]/gu, "").slice(0, 10)}`; if (s.quiet && s.step && mine && !taken.has(k) && taken.size < 160) { await p.waitForTimeout(450); await shot(p, k); await check(p, k); }
       if (!s.quiet || !mine) continue; n++; try { seen.add(await turn(p, n)); } catch (e) { const now = await at(p); if (now.key === s.key) errors.add(`${where} 点不出来 ${s.step} ${s.say}：${String(e).split("\n").slice(0, 3).join(" ").slice(0, 400)}`); }

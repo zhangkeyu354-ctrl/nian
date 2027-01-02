@@ -420,3 +420,61 @@
 
 /* 候场底栏四个按钮时，字都排成一行 */
 .hd-dock:has(> :nth-child(4)) > * { flex: 1 1 auto; padding: 0 4px; font-size: 15px; letter-spacing: 0; white-space: nowrap; }
+
+/* 宽屏是一整间舞厅：舞池和玩家在左，回合提示、手牌和操作在右。
+   手机竖屏及矮横屏沿用上方独立布局，菜单和秘密信息仍是原来的弹层。 */
+@media (min-width: 960px) and (min-height: 501px) {
+  .hd-app {
+    width: 100%;
+    max-width: none;
+    padding-inline: max(32px, calc((100% - 680px) / 2));
+    background:
+      radial-gradient(ellipse at 50% 34%, #fff7e9 4%, transparent 76%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'%3E%3Cpath d='M0 32a32 32 0 0 1 64 0M6 32a26 26 0 0 1 52 0M32 32 14 9m18 23V0m0 32L50 9' fill='none' stroke='%23b89264' stroke-opacity='.14'/%3E%3C/svg%3E"),
+      linear-gradient(125deg, #ecdbc5, #f6eada 50%, #e9d4c0);
+  }
+  .hd-game {
+    padding: clamp(18px, 3vh, 38px) max(28px, calc((100% - 1330px) / 2));
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    grid-template-areas: "bar bar" "players turn" "floor hand";
+    gap: 16px clamp(16px, 2vw, 32px);
+    align-content: center;
+    align-items: start;
+  }
+  .party-game-frame > .hd-game { min-height: 100%; }
+  .hd-game:has(> .hd-afk-vote) {
+    grid-template-areas: "bar bar" "vote vote" "players turn" "floor hand";
+  }
+  .hd-game > .hd-afk-vote { grid-area: vote; margin: 0; }
+  .hd-game > .hd-topbar {
+    grid-area: bar;
+    padding: 12px 18px;
+    border-block: 1px solid #b68d5e65;
+    background: #fffaf287;
+  }
+  .hd-game > .hd-ring { grid-area: players; min-width: 0; padding: 16px 6px 0; }
+  .hd-game > .hd-floor {
+    grid-area: floor;
+    min-height: clamp(290px, 47vh, 510px);
+    align-self: stretch;
+  }
+  .hd-game > .hd-floor::before {
+    content: ""; position: absolute; inset: 9px; border: 1px solid #fff0cead;
+    border-radius: 21px; pointer-events: none;
+  }
+  .hd-game > .hd-status { grid-area: turn; position: static; align-self: end; }
+  .hd-game > .hd-bottom {
+    grid-area: hand;
+    position: relative; min-width: 0;
+    align-self: stretch; grid-template-rows: 1fr auto;
+    border-radius: 22px;
+    box-shadow: 0 0 0 1px var(--line), 0 10px 24px #50301e1a;
+  }
+  .hd-game .hd-tray { display: grid; grid-template-rows: auto 1fr; margin: 0; border-radius: 22px 22px 0 0; }
+  .hd-game .hd-actbar { margin: 0; border-radius: 0 0 22px 22px; }
+  .hd-game .hd-tray-head { border-bottom: 1px solid var(--line); padding-bottom: 9px; }
+  .hd-game .hd-hand { align-items: center; column-gap: 2px; padding-block: 24px 22px; }
+  .hd-game .hd-hand .hd-card { --w: clamp(68px, 6.8vw, 100px); }
+  .hd-game .hd-hand:is(.n5, .n6) .hd-card { --w: clamp(45px, 5vw, 77px); }
+}

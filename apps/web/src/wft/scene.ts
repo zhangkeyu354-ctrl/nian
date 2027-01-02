@@ -29,10 +29,10 @@ export class Stage {
     this.scene.add(this.sky, this.world, this.hemi, this.sun, this.sun.target, this.fx.group); this.scene.fog = new THREE.Fog("#000", 1, 2); this.world.add(this.sets, this.lamp);
     const sun = this.sun, c = sun.shadow.camera; sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); c.left = c.bottom = -12; c.right = c.top = 12; c.near = 4; c.far = 50; sun.shadow.radius = 3.5; sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
   }
-  async load() {
-    this.geo = await loadModels(this.base + "models.bin"); const tl = new THREE.TextureLoader();
-    await Promise.all(Object.keys(this.geo).map(async k => { const t = await tl.loadAsync(this.base + k + ".webp"); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = this.mats[k] = paint(t, this.uni, /^w\d/.test(k) ? 1 : /^(t|keep|raven|wing|boot)/.test(k) ? .45 : .1); if (/^w\d/.test(k)) Object.assign(m, { stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp }); }));
-    this.sky_(0);
+  async load(signal?: AbortSignal) {
+    this.geo = await loadModels(this.base + "models.bin", signal); const tl = new THREE.TextureLoader();
+    await Promise.all(Object.keys(this.geo).map(async k => { const t = await tl.loadAsync(this.base + k + ".webp"); if (signal?.aborted) { t.dispose(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = this.mats[k] = paint(t, this.uni, /^w\d/.test(k) ? 1 : /^(t|keep|raven|wing|boot)/.test(k) ? .45 : .1); if (/^w\d/.test(k)) Object.assign(m, { stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp }); }));
+    if (!signal?.aborted) this.sky_(0);
   }
   /** 天色往前走 */
   private sky_(t: number) {
@@ -226,8 +226,8 @@ export class Stage {
     for (const o of [...this.marks.children, ...this.ghosts.children]) { const u = o.userData; if (u.bob) o.position.y = u.y + Math.sin(t / 190 + (u.lag ?? 0) * -.7) * .09; if (u.spin) { const k = 1 + Math.sin(t / 220) * .05; o.scale.setScalar(2.3 * k); } } for (const m of this.rims.values()) m.opacity = m.userData.o * (.75 + .45 * Math.sin(t / 210));
     if (this.wide && t > this.wide) this.focus(); const k = 1 - Math.exp(-ms / 260); this.cam.at.lerp(this.goal.at, k); this.cam.d += (this.goal.d - this.cam.d) * k; this.jolt *= Math.exp(-ms / 90); if (this.jolt < .004) this.jolt = 0; this.look(); if (c.busy || this.renderer.shadowMap.needsUpdate) this.shade(); this.renderer.shadowMap.autoUpdate = c.busy; if (this.lite && t - this.drew < 1200 && t > this.drew) return; this.drew = t; this.renderer.render(this.scene, this.camera);
   }
-  run() { const go = (n: number) => { this.raf = requestAnimationFrame(go); const ms = n - this.last; // 没有动作时隔一帧画一次，省电
-      if (!this.clock.busy && !this.fx.busy && ms < (this.tier ? 30 : 60)) return; this.last = n; if (document.hidden) return; this.frame(Math.min(ms, 100)); }; this.last = performance.now(); this.raf = requestAnimationFrame(go); }
+  run(onFailure?: () => void) { const go = (n: number) => { this.raf = requestAnimationFrame(go); const ms = n - this.last; // 没有动作时隔一帧画一次，省电
+      if (!this.clock.busy && !this.fx.busy && ms < (this.tier ? 30 : 60)) return; this.last = n; if (document.hidden) return; try { this.frame(Math.min(ms, 100)); } catch (error) { cancelAnimationFrame(this.raf); if (onFailure) onFailure(); else throw error; } }; this.last = performance.now(); this.raf = requestAnimationFrame(go); }
   stop() { cancelAnimationFrame(this.raf); this.clock.flush(); this.renderer.dispose(); this.renderer.forceContextLoss(); }
 }
 const seenAt = (b: Board, s: number) => b.wiz.some((_, w) => seen(b, w)?.s === s) || b.keep === s;

@@ -347,7 +347,7 @@ function Leaf({
   clue,
   active,
   onClick,
-  hasClue,
+  editable,
   editing,
   draft,
   onDraft,
@@ -357,22 +357,32 @@ function Leaf({
   clue: string;
   active: boolean;
   onClick?: () => void;
-  hasClue: boolean;
+  editable: boolean;
   editing?: boolean;
   draft?: string;
   onDraft?: (value: string) => void;
   onCommit?: () => void;
 }) {
   const zone = BOARD_GEOMETRY.writing[index];
+  // Each strip has 42 board-width units after padding. Size for the writing
+  // width even on the two rotated leaves, not the current viewport width.
+  const length = Math.max(1, Array.from(editing ? draft ?? "" : clue).length);
+  const clueSize = Math.max(4.4, Math.min(6.4, 40 / length));
   return (
     <div
       className={"sc-leaf leaf-" + index + (active ? " active" : "")}
-      style={{ left: `${zone.left / 10}%`, top: `${zone.top / 10}%`, width: `${zone.width / 10}%`, height: `${zone.height / 10}%`, "--sc-writing-width": `${BOARD_GEOMETRY.writing[0].width / BOARD_GEOMETRY.writing[0].height * 100}%`, "--sc-writing-height": `${BOARD_GEOMETRY.writing[0].height / BOARD_GEOMETRY.writing[0].width * 100}%` } as CSSProperties}
+      style={{ "--sc-clue-size": `${clueSize}cqw`, left: `${zone.left / 10}%`, top: `${zone.top / 10}%`, width: `${zone.width / 10}%`, height: `${zone.height / 10}%`, "--sc-writing-width": `${BOARD_GEOMETRY.writing[0].width / BOARD_GEOMETRY.writing[0].height * 100}%`, "--sc-writing-height": `${BOARD_GEOMETRY.writing[0].height / BOARD_GEOMETRY.writing[0].width * 100}%` } as CSSProperties}
     >
       {editing ? <input autoFocus maxLength={8} value={draft ?? ""} onChange={(e) => onDraft?.(e.target.value)} onCompositionStart={(e) => { e.currentTarget.dataset.ime = "1"; }} onCompositionEnd={(e) => { e.currentTarget.dataset.ime = ""; }} onFocus={(e) => e.currentTarget.scrollIntoView({ block: "center", behavior: "smooth" })} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.dataset.ime !== "1" && e.keyCode !== 229) e.currentTarget.blur(); }} onBlur={onCommit} aria-label={`第 ${index + 1} 片叶子的提示词`} />
-        : <button className={hasClue ? "written" : "empty"} disabled={!onClick} onClick={onClick}>{hasClue ? clue : <><small>✎</small><em>写提示词</em></>}</button>}
+        : <button type="button" className={clue ? "written" : "empty"} disabled={!onClick || (!editable && !clue)} onClick={onClick}
+            aria-label={`第 ${index + 1} 片叶子，${editable ? "编辑提示词" : "查看完整提示词"}${clue ? `：${clue}` : ""}`}
+            aria-expanded={editable || !clue ? undefined : active}
+          >{clue || (editable ? <><small>✎</small><em>写提示词</em></> : "暂无提示词")}</button>}
     </div>
   );
+}
+function visibleClues(v: SCView) {
+  return v.phase === "CLUE" ? v.own?.clues : v.clues;
 }
 function BoardView({
   v,
@@ -387,6 +397,7 @@ function BoardView({
   actorColor,
   activeLeaf,
   ghost,
+  canWriteClues,
   editingLeaf,
   draft,
   onDraft,
@@ -404,12 +415,14 @@ function BoardView({
   actorColor?: string;
   activeLeaf?: number | null;
   ghost?: (Placement | null)[] | null;
+  canWriteClues: boolean;
   editingLeaf?: number | null;
   draft?: string;
   onDraft?: (value: string) => void;
   onCommit?: () => void;
 }) {
   const own = v.own;
+  const clues = visibleClues(v);
   const outerDirections = [[0, 3], [0, 1], [2, 3], [2, 1]];
   const leafSlots = [[0, 1], [1, 3], [2, 3], [0, 2]];
   return (
@@ -426,11 +439,11 @@ function BoardView({
         <Leaf
           key={i}
           index={i}
-          clue={(v.phase === "CLUE" ? own?.clues : v.clues)?.[i] ?? ""}
+          clue={clues?.[i] ?? ""}
           active={activeLeaf === i}
-          hasClue={!!(v.phase === "CLUE" ? own?.clues : v.clues)?.[i]}
+          editable={canWriteClues}
           onClick={onLeaf ? () => onLeaf(i) : undefined}
-          editing={v.phase === "CLUE" && editingLeaf === i}
+          editing={canWriteClues && editingLeaf === i}
           draft={draft}
           onDraft={onDraft}
           onCommit={onCommit}
@@ -581,6 +594,9 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
   };
   const shown = preview ? { ...v, placements: preview } : v;
   const canSolve = v.phase === "SOLVE" && !owner;
+  const canWriteClues = v.phase === "CLUE" && !v.done[mine] && !v.skipped[mine];
+  const readingClue = !canWriteClues && activeLeaf !== null ? visibleClues(v)?.[activeLeaf] : null;
+  useEffect(() => { setActiveLeaf(null); setLeaf(null); }, [v.phase, v.round, canWriteClues]);
   const commitClue = () => {
     if (leaf === null || !draft.trim()) return;
     void room.act({ type: "CLUE", leaf, text: draft }).then((ok) => { if (ok) { setLeaf(null); setActiveLeaf(null); } });
@@ -742,6 +758,7 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
             selected={selected}
             activeLeaf={activeLeaf}
             ghost={ghost}
+            canWriteClues={canWriteClues}
             editingLeaf={leaf}
             draft={draft}
             onDraft={setDraft}
@@ -761,13 +778,13 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
                   ][v.lastActor]
             }
             onLeaf={
-              v.phase === "CLUE" && !v.done[mine] && !v.skipped[mine]
+              canWriteClues
                 ? (i) => {
                     setActiveLeaf(i);
                     setLeaf(i);
                     setDraft(v.own?.clues[i] ?? "");
                   }
-                : v.phase === "SOLVE" ? (i) => setActiveLeaf(i) : undefined
+                : (i) => setActiveLeaf(current => current === i ? null : i)
             }
             onCard={
               v.phase === "CLUE" && !v.done[mine] && !v.skipped[mine]
@@ -796,15 +813,17 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
             }
             onDrop={canSolve ? (i, token) => place(i, token) : undefined}
           />
-          {activeLeaf !== null && v.phase === "SOLVE" && <p className="sc-pair-guide">第 {activeLeaf + 1} 片叶子：{(() => {
-            const slots = [[0, 1], [1, 3], [2, 3], [0, 2]][activeLeaf];
-            return slots.map((slot) => {
-              const p = shown.placements[slot];
-              const card = shown.answer?.[slot] ?? (p && shown.candidates.find((candidate) => candidate.token === p.token));
-              const rotation = shown.answer?.[slot]?.rotation ?? p?.rotation ?? 0;
-              return card ? card.words[(activeLeaf - rotation + 4) % 4] : "待放卡";
-            }).join(" + ");
-          })()}</p>}
+          {activeLeaf !== null && readingClue && <p className="sc-pair-guide" role="status">
+            <span>第 {activeLeaf + 1} 片叶子：</span><strong>{readingClue}</strong>
+            {v.phase === "SOLVE" && <small>{(() => {
+              const slots = [[0, 1], [1, 3], [2, 3], [0, 2]][activeLeaf];
+              return slots.map((slot) => {
+                const p = shown.placements[slot];
+                const card = p && shown.candidates.find((candidate) => candidate.token === p.token);
+                return card && p ? card.words[(activeLeaf - p.rotation + 4) % 4] : "待放卡";
+              }).join(" + ");
+            })()}</small>}
+          </p>}
           {v.phase === "SOLVE" && (
             <div className="sc-candidates">
               <h2>候选卡 {v.attempt === 2 ? "· 第二次机会" : ""}</h2>
@@ -845,7 +864,7 @@ function Game({ room, s, v }: { room: Room; s: SCSnapshot; v: SCView }) {
                   ))}
               </div>
               {canSolve && (
-                <p>点候选卡再点卡位，或拖动卡牌。点已放好的卡可旋转。</p>
+                <p>点叶片看完整提示词。点候选卡再点卡位，或拖动卡牌；点已放好的卡可旋转。</p>
               )}
             </div>
           )}
