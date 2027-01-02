@@ -30,7 +30,7 @@ export function Results({ net, snap, me, faces, party, host }: { net: Net; snap:
       {msg && <p className="lc-error" role="alert">{msg}</p>}
       {!party && <div className="lc-foot">
         <a className="lc-btn" href="/">回大厅</a>
-        {host ? <button type="button" className="lc-btn gold" data-testid="lc-again" disabled={busy} onClick={async () => { setBusy(true); setMsg((await net.lobby({ type: "START" })) ?? ""); setBusy(false); }}>再来一场</button> : <p>等房主再开一场</p>}
+        {host ? <><button type="button" className="lc-btn gold" data-testid="lc-reopen" disabled={busy || !net.connected} onClick={async () => { setBusy(true); try { setMsg((await net.lobby({ type: "REOPEN", match: snap.match })) ?? ""); } finally { setBusy(false); } }}>回房间改设置</button><button type="button" className="lc-btn" data-testid="lc-again" disabled={busy || !net.connected} onClick={async () => { setBusy(true); try { setMsg((await net.lobby({ type: "START" })) ?? ""); } finally { setBusy(false); } }}>沿用设置再来</button></> : <p>等房主再开一场</p>}
       </div>}
     </div>
   );

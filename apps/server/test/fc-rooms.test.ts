@@ -20,6 +20,23 @@ function seated(n = 4) {
 function table(set: object = {}) { const t = seated(); for (const i of [0, 1]) t.go(i, { type: "WISH", side: "alien" }); for (const i of [2, 3]) t.go(i, { type: "WISH", side: "human" }); t.go(0, { type: "SETTINGS", settings: { zero: false, aliens: 2, ...set } }); t.go(0, { type: "START" }); t.tick(3400); expect(t.state().phase).toBe("teach"); return t; }
 
 describe("第一类接触房间", () => {
+  it("整局结束后返回同一房间，保留玩家、身份意向，并允许房主调整下一局设置", () => {
+    const t = table();
+    const code = t.room.code, match = t.room.file.match;
+    const players = structuredClone(t.room.file.players);
+    expect(() => t.go(0, { type: "LOBBY" })).toThrow();
+    t.state().phase = "over";
+    expect(() => t.go(1, { type: "LOBBY" })).toThrow();
+    t.go(0, { type: "LOBBY" });
+    expect(t.room.file.state).toBeNull();
+    expect(t.room.file.players).toEqual(players);
+    expect(t.room.file.match).toBe(match);
+    expect(t.room.code).toBe(code);
+    t.go(0, { type: "SETTINGS", settings: { clock: 150 } });
+    expect(t.room.file.settings.clock).toBe(150);
+    t.go(0, { type: "START" });
+    expect(t.room.file.match).toBe(match + 1);
+  });
   it("人不够不能开，只有房主能改，开局后不能换边，想当哪边就当哪边", () => {
     const one = seated(1); expect(() => one.go(0, { type: "START" })).toThrow("还差 1 个人"); const t = table(); expect(t.state().aliens.slice().sort()).toEqual([0, 1]); expect(() => t.go(1, { type: "SETTINGS", settings: { hard: true } })).toThrow(); expect(() => t.go(2, { type: "WISH", side: "alien" })).toThrow();
   });

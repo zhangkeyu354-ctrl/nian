@@ -1,5 +1,5 @@
 import { cutName } from "./name.ts";
-import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
+import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -250,6 +250,16 @@ export class KBRoom {
       this.file.players = this.file.players.filter((p) => p.playerId !== action.playerId);
       delete chosen[action.playerId];
       for (const [id, x] of Object.entries(chosen)) if (x >= this.file.players.length) delete chosen[id];
+    } else if (t === "REOPEN") {
+      // Only a completed match can go back to its original room for the next match.
+      if (!over || action.round !== this.file.round) fail("REOPEN_STALE");
+      this.file.stage = "lobby";
+      this.file.lineup = [];
+      this.file.commands = [];
+      this.file.vote = null;
+      this.file.kicked = [];
+      this.state = null;
+      this.file.hostId = this.hostId();
     } else if (t === "START") {
       if (this.file.stage === "game" && !over) fail("ALREADY_STARTED");
       const n = this.file.players.length;
@@ -408,6 +418,8 @@ export class KBRoomStore {
 export function kbErrorText(e: unknown): { error: string; code: string } {
   const code = e instanceof Error ? e.message : "ERROR";
   const map: Record<string, string> = {
+    REOPEN_STALE: "只能在整场结束后回房间调整设置。",
+    PARTY_REOPEN: "请使用派对房的「同一批人再来」。",
     NO_ROOM: "房间不存在，请检查房间号。",
     NOT_SEATED: "请先加入房间。",
     ROOM_FULL: `房间已满（最多 ${MAX_PLAYERS} 人）。`,
@@ -554,6 +566,7 @@ export function attachKariba(io: Server, dataDir: string, opts: { maxRooms: numb
     }));
     socket.on(KB_EVENTS.lobby, guarded((req: { code: string; token: string; action: KBLobbyAction }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
+      if (req.action?.type === "REOPEN" && partyOwnsRoom(io, "kb", room.code)) fail("PARTY_REOPEN");
       room.lobby(req.token, req.action);
       store.save(room);
       schedule(room);

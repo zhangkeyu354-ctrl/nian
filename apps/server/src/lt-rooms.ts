@@ -198,6 +198,18 @@ export class LTRoom {
       if (t === "REMOVE_BOT" && !this.file.players.some((p) => p.playerId === action.playerId && p.bot)) fail("BAD_ACTION");
       if (action.playerId === me.playerId) fail("BAD_ACTION");
       this.file.players = this.file.players.filter((p) => p.playerId !== action.playerId);
+    } else if (t === "REOPEN") {
+      // Only a completed match can go back to its original room for the next match.
+      if (!over || action.match !== this.file.match) fail("REOPEN_STALE");
+      if (this.file.partyManaged) fail("PARTY_REOPEN");
+      this.file.stage = "lobby";
+      delete this.file.deadlineHold;
+      this.file.lineup = [];
+      this.file.commands = [];
+      this.file.vote = null;
+      this.file.kicked = [];
+      this.state = null;
+      this.file.hostId = this.hostId();
     } else if (t === "START") {
       if (over && this.file.partyManaged) fail("PARTY_RESTART");
       validatePlayers(this.file.players.length);
@@ -364,6 +376,8 @@ export class LTRoomStore {
 export function ltErrorText(e: unknown): { error: string; code: string } {
   const code = e instanceof Error ? e.message : "ERROR";
   const map: Record<string, string> = {
+    REOPEN_STALE: "只能在整场结束后回房间调整设置。",
+    PARTY_REOPEN: "请使用派对房的「同一批人再来」。",
     NO_ROOM: "房间不存在，请检查房间号。",
     NOT_SEATED: "请先加入房间。",
     ROOM_FULL: `房间已满（最多 ${LT_MAX_PLAYERS} 人）。`,
@@ -511,6 +525,7 @@ export function attachLiarsTavern(io: Server, dataDir: string, opts: { maxRooms:
     }));
     socket.on(LT_EVENTS.lobby, guarded((req: { code: string; token: string; action: LTLobbyAction }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
+      if (req.action?.type === "REOPEN" && partyOwnsRoom(io, "lt", room.code)) fail("PARTY_REOPEN");
       room.lobby(req.token, req.action);
       store.save(room);
       schedule(room);

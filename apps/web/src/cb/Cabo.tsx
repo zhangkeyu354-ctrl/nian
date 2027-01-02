@@ -1025,7 +1025,7 @@ function Final({ net, snap, party, me }: { net: Net; snap: CBRoomSnapshot; party
       <div className="cb-final-tools" />
       <div className="cb-dock">
         {host
-          ? <button className="cb-btn cb-primary" data-testid="cb-again" disabled={releasing} onClick={() => { feel("submit"); void net.lobby({ type: "START" }); }}>再来一场</button>
+          ? <div className="cb-dock-row">{!party && <button className="cb-btn cb-primary" data-testid="cb-reopen" disabled={releasing || !net.connected} onClick={async () => { setReleasing(true); try { const err = await net.lobby({ type: "REOPEN", match: snap.match }); if (err) toast(err, "warn"); } finally { setReleasing(false); } }}>回房间改设置</button>}<button className={"cb-btn" + (party ? " cb-primary" : "")} data-testid="cb-again" disabled={releasing || !net.connected} onClick={async () => { setReleasing(true); feel("submit"); try { const err = await net.lobby({ type: "START" }); if (err) toast(err, "warn"); } finally { setReleasing(false); } }}>{party ? "再来一场" : "沿用设置再来"}</button></div>
           : <button className="cb-btn cb-primary" disabled>等房主开下一场…</button>}
       </div>
     </div></>

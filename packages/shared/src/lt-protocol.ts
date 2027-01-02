@@ -58,6 +58,7 @@ export type LTLobbyAction =
   | { type: "ADD_BOT" }
   | { type: "REMOVE_BOT"; playerId: string }
   | { type: "KICK"; playerId: string }
+  | { type: "REOPEN"; match: number }
   | { type: "START" }
   | { type: "TAKEOVER"; seat: number }
   | { type: "VOTE_KICK"; seat: number }

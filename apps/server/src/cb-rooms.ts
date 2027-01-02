@@ -1,5 +1,5 @@
 import { cutName } from "./name.ts";
-import { tokenRoomLifecycle } from "./token-room-lifecycle.ts";
+import { partyOwnsRoom, tokenRoomLifecycle } from "./token-room-lifecycle.ts";
 import { randomBytes, randomInt } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -207,6 +207,17 @@ export class CBRoom {
       if (r.rounds !== undefined && r.rounds !== 0 && r.rounds !== 4) fail("BAD_ACTION");
       if (r.penalty !== undefined && ![5, 10, 20, 25].includes(r.penalty)) fail("BAD_ACTION");
       this.file.rules = normalizeRules({ ...this.file.rules, ...r });
+    } else if (t === "REOPEN") {
+      // Only a completed match can go back to its original room for the next match.
+      if (!over || action.match !== this.file.match) fail("REOPEN_STALE");
+      this.file.stage = "lobby";
+      this.file.lineup = [];
+      this.file.commands = [];
+      this.file.vote = null;
+      this.file.formerKicked = [...new Set([...(this.file.formerKicked ?? []), ...(this.file.kicked ?? [])])].slice(-40);
+      this.file.kicked = [];
+      this.state = null;
+      this.file.hostId = this.hostId();
     } else if (t === "START") {
       const n = this.file.players.length;
       if (n < MIN_PLAYERS || n > MAX_PLAYERS) fail("CB_COUNT");
@@ -385,6 +396,8 @@ export class CBRoomStore {
 export function cbErrorText(e: unknown): { error: string; code: string } {
   const code = e instanceof Error ? e.message : "ERROR";
   const map: Record<string, string> = {
+    REOPEN_STALE: "只能在整场结束后回房间调整设置。",
+    PARTY_REOPEN: "请使用派对房的「同一批人再来」。",
     NO_ROOM: "房间不存在，请检查房间号。",
     NOT_SEATED: "请先加入房间。",
     ROOM_FULL: `房间已满（最多 ${CB_MAX_PLAYERS} 人）。`,
@@ -530,6 +543,7 @@ export function attachCabo(io: Server, dataDir: string, opts: { maxRooms: number
     }));
     socket.on(CB_EVENTS.lobby, guarded((req: { code: string; token: string; action: CBLobbyAction }) => {
       const room = find(req?.code) ?? fail("NO_ROOM");
+      if (req.action?.type === "REOPEN" && partyOwnsRoom(io, "cb", room.code)) fail("PARTY_REOPEN");
       room.lobby(req.token, req.action);
       store.save(room);
       schedule(room);

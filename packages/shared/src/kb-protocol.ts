@@ -55,6 +55,7 @@ export type KBLobbyAction =
   | { type: "SIT"; seat: number }
   | { type: "STAND" }
   | { type: "SHUFFLE" }
+  | { type: "REOPEN"; round: number }
   | { type: "START" }
   | { type: "TAKEOVER"; seat: number }
   | { type: "VOTE_KICK"; seat: number }
