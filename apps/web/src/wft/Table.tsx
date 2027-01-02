@@ -41,7 +41,7 @@ export function Table({ view: v, me: seat, names, tints, act, rate = 1, tier = 2
   useEffect(() => {
     let dead = false; const s = new Stage(cv.current!); try { s.lite = localStorage.getItem("wft-lite") === "1"; } catch { /* 无痕模式 */ } s.tier = s.lite ? 0 : tier; s.own = watch ? -1 : tintOf(me); s.still = still; s.renderer.shadowMap.enabled = s.tier > 0; s.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     void s.load().then(() => {
-      if (dead) return; st.current = s; const size = () => { const r = box.current!.getBoundingClientRect(), big = r.width > r.height, pad = big ? r.height < 480 ? { top: 8, bottom: 96 } : { top: 16, bottom: 212 } : { top: 66, bottom: 234 }, q = (r.width - (big ? 250 : 0)) / (r.height - pad.top - pad.bottom); if (!s.spots.length) s.place(v.board.n, big ? q * 1.0 : q); s.size(r.width, r.height, pad); };
+      if (dead) return; st.current = s; const size = () => { const r = box.current!.getBoundingClientRect(), big = r.width > r.height, pad = big ? r.height < 480 ? { top: 8, bottom: 112 } : { top: 16, bottom: 212 } : { top: 66, bottom: 234 }, q = (r.width - (big ? 250 : 0)) / (r.height - pad.top - pad.bottom); if (!s.spots.length) s.place(v.board.n, big ? q * 1.0 : q); s.size(r.width, r.height, pad); };
       size(); const sh = show.current = new Show(s, v, me, () => ctx.current.names, x => ctx.current.tints[x] ?? x, setHud, rate); s.run(); expose?.(s, sh); setReady(true); addEventListener("resize", size); off.push(() => removeEventListener("resize", size));
     }); const off: (() => void)[] = []; return () => { dead = true; for (const f of off) f(); s.stop(); st.current = show.current = null; };
   }, []);
@@ -74,7 +74,7 @@ export function Table({ view: v, me: seat, names, tints, act, rate = 1, tier = 2
   }, [ex, args, sel, v, asked]);
   useEffect(() => {
     const s = st.current; if (!s || !quiet) return; /* 自动测试用：现在能点的地方在屏幕哪里 */ Object.assign(cv.current!, { spots: () => spots.map(x => s.screen(s.spotAt(x[0]))) }); s.mark(spots.map(x => x[0]), picked); s.preview(plan ? plan.r.path : null, TINT[tintOf(me)], !!plan?.r.enter);
-    if (near) return; if (plan) s.fit([...plan.r.path.flatMap(x => s.column(x)), ...s.column(plan.go.kind === "w" ? seen(b, plan.go.w)!.s : plan.go.s)], 1.5); else if (spots.length && sel) s.fit(spots.flatMap(x => { const q = s.spotAt(x[0]); return [q.clone().setX(q.x - .9), q.clone().setX(q.x + .9), q.clone().setY(q.y + 1)]; }), 1.45); else if (v.step !== "over") s.relax();
+    if (near) return; if (plan) s.fit([...plan.r.path.flatMap(x => s.column(x)), ...s.column(plan.go.kind === "w" ? seen(b, plan.go.w)!.s : plan.go.s)], 1.5); else if (spots.length && sel) s.fit(spots.flatMap(x => { const q = s.spotAt(x[0]); return [q.clone().setX(q.x - .9), q.clone().setX(q.x + .9), q.clone().setY(q.y + 1.45), q.clone().setY(.3).setZ(q.z + .6)]; }), 1.45); else if (v.step !== "over") s.relax();
   }, [spots, picked && spotKey(picked), plan, quiet]);
 
   // ———— 手指：点、拖、两指拉近 ————
