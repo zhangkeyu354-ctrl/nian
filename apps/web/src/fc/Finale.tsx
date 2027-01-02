@@ -15,13 +15,14 @@ export function Finale({ view: v, names, children }: { view: View; names: string
   const [at, setAt] = useState(-1), [auto, setAuto] = useState(true), [flip, setFlip] = useState(false), line = lines[at];
   useEffect(() => { if (good) { cue("yes"); cue("hooray", 500); cue("land", 1500); o.aliens.forEach((a, i) => voice(color(v, a), 3, 700 + i * 300)); buzz([40, 60, 120]); } else { cue("no"); v.aliens.forEach(a => voice(color(v, a), 4, 500)); } }, []);
   useEffect(() => { if (!auto || !lines.length) return; const t = setTimeout(() => { if (at + 1 < lines.length) setAt(at + 1); else { setAuto(false); setAt(-1); } }, at < 0 ? SHOW : EACH); return () => clearTimeout(t); }, [at, auto]);
+  /** 庆祝占满屏幕的时候点一下就往下 */ const hurry = () => { if (at < 0 && auto && lines.length) setAt(0); };
   useEffect(() => { setFlip(false); if (!line) return; line.signs.forEach((_, i) => voice(color(v, line.who), 1, 100 + i * 260)); cue("write", 120); const t = setTimeout(() => { setFlip(true); cue("learn"); }, 1700); return () => clearTimeout(t); }, [at]);
   const real = (s: Sign) => (s.not ? "不是" : "") + WORDS[v.tongue!.indexOf(s.glyph)], mine = (s: Sign) => meaning({ ...v, tongue: null }, s), play = (i: number) => { cue("tap"); setAuto(false); setAt(i); };
   const all = v.roles.map((_, p) => p).sort((a, b) => Number(o.winners.includes(b)) - Number(o.winners.includes(a)) || Number(v.roles[a].side === "human") - Number(v.roles[b].side === "human") || v.points[b] - v.points[a]);
   const title = o.winners.length ? `${list(o.winners.map(nm))}赢了` : o.why === "chips" ? "红筹用完了，飞船飞走了" : "飞船飞走了", heads = o.humans.length ? o.humans : [];
   const learned = v.notes ? v.humans.map(h => ({ h, n: v.notes![h].filter((g, w) => g.length === 1 && g[0] === v.tongue![w]).length })).sort((a, b) => b.n - a.n) : [], got = line?.gifts.filter(g => g.hit) ?? [];
-  return <section className="fc-finale" data-testid="fc-finale" data-good={good || undefined}>
-    <div className="fc-stage" data-big data-time={good ? "night" : "dusk"} data-phase={line ? "give" : "over"}>
+  return <section className="fc-finale" data-testid="fc-finale" data-good={good || undefined} data-show={at < 0 && auto || undefined}>
+    <div className="fc-stage" onClick={hurry} data-big data-time={good ? "night" : "dusk"} data-phase={line ? "give" : "over"}>
       <Scene time={good ? "night" : "dusk"} over={!line && heads.length > 0 ? <div className="fc-gifts"><div className="fc-bench"/>{heads.map((h, i) => <div key={h} className="fc-gift" data-hit="true" style={{ "--i": i, "--dx": heads.length === 1 ? -1.05 : (heads.length - 1) / 2 - i } as CSSProperties}><Human who={humanFace(v, h)} mood={1}/><em>{nm(h)}</em></div>)}</div> : undefined}>
         <div className="fc-ship" data-away={!good || undefined}><i style={{ backgroundImage: `url(${A}ufo.webp)` }}/><span/></div>
         {line ? <Alien key={line.who} c={color(v, line.who)} mood={flip ? "love" : "talk"} spot="main" hold={flip && got[0] ? v.items[got[0].cell] : null}/>
