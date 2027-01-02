@@ -161,7 +161,8 @@ export function advance(old: State, who: number, m: Move | null, _rand?: () => n
   }
   return s;
 }
-function ask(s: State, word: number) { s.log.push({ kind: "zero", round: 0, who: s.humans[s.turn], word, glyph: s.tongue[word] }); go(s, "answer"); }
+/** 当面问来的字是明说的，替每个地球人记好 */
+function ask(s: State, word: number) { for (const h of s.humans) { const c = s.notes[h][word]; if (!c.includes(s.tongue[word])) s.notes[h][word] = [s.tongue[word]]; } s.log.push({ kind: "zero", round: 0, who: s.humans[s.turn], word, glyph: s.tongue[word] }); go(s, "answer"); }
 function timeout(s: State) {
   switch (s.phase) {
     case "deal": if (s.rules.zero) go(s, "zero"); else startRound(s); break;
