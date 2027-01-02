@@ -53,6 +53,12 @@ export const catalog: Catalog = {
     { section: "house", name: "参考目标", kind: "site", note: "商量时点「参考」给出的六个数，是本站按概率算的，不是官方攻略，照着放也不保证过关。", sources: [] },
     { section: "house", name: "自动重发", kind: "site", note: "少数几关光看牌背就知道不可能完成，网上会直接重新发牌。", sources: [] },
   ],
+  fc: [
+    { section: "base", name: "4–7 人", kind: "official", note: "照 Cosmodrome Games 2018 年的英文规则书。词、需求图和语言表照实物照片核对过，物品、星文和画面都是本站重画的。", sources: [{ title: "Cosmodrome Games · First Contact 英文规则书", url: "https://cs.uwaterloo.ca/~dtompkin/archive/dtlib/base/First%20Contact.pdf", locator: "全文" }] },
+    { section: "base", name: "2–3 人", kind: "official", note: "默认照后来的 9 次机会找 8 件；早期的 10 次机会找 5 件也能选。", sources: [{ title: "First Contact 德文规则书", url: "https://berndwinkler.de/pdfs/FirstContact-Spielanleitung.pdf", locator: "第 6 页起" }] },
+    { section: "house", name: "说明书没写清的", kind: "site", note: "各国说明书有出入的几条做成开房选项，默认值是本站定的。", sources: [] },
+    { section: "house", name: "网上怎么记、怎么看", kind: "site", note: "当面问来的字自动记好。一个词最多记三个字。字幕照自己的笔记翻，结束后放真正的意思。画面和声音是本站原创。", sources: [] },
+  ],
   bw: [
     { section: "base", name: "2024 新版 · 3–9 人", kind: "official", note: "5 轮、先到 50M，照 Grail Games 英文规则书。十个目标的数值来自实物牌面照片，其中「威尼斯赌场」「玛丽·安托瓦内特怀表」照中文版牌面。", sources: [{ title: "Grail Games · Millions of Dollars 英文规则书", url: "https://www.grailgames.games/s/RulesRole-S_MoD_EN.pdf", locator: "全文" }] },
     { section: "base", name: "2016 旧版 · 3–8 人", kind: "official", note: "8 轮、先到 20M，照 Matagot 英文规则书。十个地点里，「拉斯维加斯赌场」「乡村银行」的数值来自实战视频里念的牌面，没见到清晰照片。", sources: [{ title: "Matagot · Millions of Dollars 英文规则书", url: "https://ilo307.com/public/pdf/MT-MILLIONS-002_RULES_EN.pdf", locator: "全文" }, { title: "No Rolls Barred 实战视频", url: "https://www.youtube.com/watch?v=RWChk1oqBFU", locator: "20:53、31:52、49:59" }] },

@@ -89,6 +89,7 @@ const Clever = lazy(() => import("./clever/Clever.tsx").then(m => ({ default: m.
 const Collect = lazy(() => import("./dy/Collect.tsx").then(m => ({ default: m.Collect })));
 const Cubirds = lazy(() => import("./fn/Cubirds.tsx").then(m => ({ default: m.Cubirds })));
 const Mascarade = lazy(() => import("./mq/Mascarade.tsx").then(m => ({ default: m.Mascarade })));
+const FirstContact = lazy(() => import("./fc/FirstContact.tsx").then(m => ({ default: m.FirstContact })));
 const Millions = lazy(() => import("./bw/Millions.tsx").then(m => ({ default: m.Millions })));
 const WanderingTowers = lazy(() => import("./wft/WanderingTowers.tsx").then(m => ({ default: m.WanderingTowers })));
 const ModernArt = lazy(() => import("./moa/ModernArt.tsx").then(m => ({ default: m.ModernArt })));
@@ -180,6 +181,7 @@ function renderPartyGame(game: string, credentials: { code: string; token: strin
     case "dy": return <Collect {...credentials} />;
     case "fn": return <Cubirds {...credentials} />;
     case "mq": return <Mascarade {...credentials} />;
+    case "fc": return <FirstContact {...credentials} />;
     case "bw": return <Millions {...credentials} />;
     case "wft": return <WanderingTowers {...credentials} />;
     case "moa": return <ModernArt {...credentials} />;
@@ -334,6 +336,8 @@ function mountSite(){if (!resumeIfDropped()) { watchRoom(); createRoot(document.
       <Suspense fallback={null}><Woodland /></Suspense>
     ) : q.get("game") === "mq" ? (
       <Suspense fallback={null}><Mascarade /></Suspense>
+    ) : q.get("game") === "fc" ? (
+      <Suspense fallback={null}><FirstContact /></Suspense>
     ) : q.get("game") === "bw" ? (
       <Suspense fallback={null}><Millions /></Suspense>
     ) : q.get("game") === "wft" ? (

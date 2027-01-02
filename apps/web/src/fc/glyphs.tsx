@@ -1,0 +1,6 @@
+/** 本站自己画的 25 个星文，都能一两笔写完。画在 40×40 里 */
+const G = ["M7 29Q20 1 33 29", "M20 7a13 13 0 1 0 .1 0M20 19v2", "M20 6V34M9 12Q20 27 31 12", "M8 10Q22 10 20 20T32 30", "M9 31V16a11 9 0 0 1 22 0", "M8 20H32M14 10V30M26 10V30", "M31 9Q9 8 10 21T31 31", "M10 8L30 20L10 32", "M12 32V20a8 8 0 1 1 16 0M20 20V33", "M20 34V18M20 18Q8 18 8 7M20 18Q32 18 32 7", "M8 14Q14 6 20 14T32 14M8 27Q14 19 20 27T32 27", "M20 6L33 31H7Z", "M9 9H31L9 31H31", "M15 20a5 5 0 1 0 10 0a5 5 0 1 0-10 0M20 5V10M20 30V35M5 20H10M30 20H35", "M9 8V24a7 7 0 0 0 14 0V14a5 5 0 0 1 9 0V33", "M8 33L32 7M12 9v8M28 23v8", "M30 8A14 14 0 1 0 30 32M24 20H33", "M7 24H33M12 24a8 10 0 0 1 16 0M20 24V34", "M20 7V33M20 7L9 18M20 33L31 22", "M8 8Q20 18 32 8M8 32Q20 22 32 32", "M12 8a5 5 0 1 0 .1 0M28 22a5 5 0 1 0 .1 0M28 8L12 32", "M9 32V9H31V22H19", "M20 32C4 24 8 8 20 16C32 8 36 24 20 32", "M8 12H32M12 12Q12 31 20 31T28 12", "M33 14Q27 6 19 9T14 22T26 26T22 17"];
+/** write 是一笔一笔写出来 */
+export function Glyph({ id, not, write, delay = 0 }: { id: number; not?: boolean; write?: boolean; delay?: number }) {
+  return <svg className="fc-g" data-write={write || undefined} viewBox="0 0 40 40" aria-hidden="true" style={{ "--d": delay + "ms" } as React.CSSProperties}><path pathLength={100} d={G[id]}/>{not && <path className="not" pathLength={100} d="M4 2.5H36"/>}</svg>;
+}

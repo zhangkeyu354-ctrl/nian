@@ -92,6 +92,11 @@ export async function openTable(browser: Browser, base: string, game: string, { 
     const started = await press(); await wait(2500);
     return { game, host, guests, errors, started, before: "", at: "", press };
   }
+  if (game === "fc") { // 两个人就能开，第一步是飞船降临
+    const press = async () => { await quiet(host.locator('[data-testid="fc-start"]:not([disabled])').click({ timeout: 8000 })); return await quiet(guests[0].locator(".fc-table").waitFor({ timeout: 10_000 })); };
+    const started = await press(); await wait(3500);
+    return { game, host, guests, errors, started, before: "", at: "", press };
+  }
   if (game === "bw") { // 先放片头，再各自挑身份。两个人不够开局，房主先加一个电脑
     const press = async () => {
       for (const p of [...guests, host]) await quiet(p.getByRole("button", { name: "我看懂了" }).first().click({ timeout: 800 }));
