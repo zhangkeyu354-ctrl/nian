@@ -2,6 +2,7 @@
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import clay, numpy as np; from clay import *
 from PIL import Image, ImageFilter; from scipy import ndimage as nd
+from draw import P,S,E
 from relief import mask, dome, noise, lin as l3, hexs
 RES=420
 PAL=dict(COL); PAL.update(O='#b06c3c',D='#6f4229',K='#322b38')
@@ -46,9 +47,9 @@ def ground(path,col):
     """铺满的泥地，四边能接上"""
     n=RES; u=n/100; H=noise(n,n,u*9,5)*.9+noise(n,n,u*3,6)*.22+6; C=np.zeros((n,n,3))+l3(hexs(col)); sheet(H,C,np.ones((n,n),bool),640,path,.94,False,.35)
 if __name__=='__main__':
-    from items import ITEMS
+    from items import ITEMS; from items2 import ITEMS2; from items3 import ITEMS3; ITEMS=ITEMS+ITEMS2+ITEMS3
     out=os.path.abspath(sys.argv[1]); a,n=int(sys.argv[2]),int(sys.argv[3]); os.makedirs(out,exist_ok=True); want=sys.argv[4].split(',') if len(sys.argv)>4 else None
     J=[(f'i{i:02d}',nm,lambda p,i=i,fn=fn: item(fn(),p,i+1)) for i,(nm,fn) in enumerate(ITEMS)]+[(f't{k}',f't{k}',lambda p,k=k: tile(p,k)) for k in range(3)]
-    J+=[('slab','slab',lambda p: tile(p,11,300,'#2b2f66')),('slab2','slab2',lambda p: tile(p,15,300,'#2b2f66')),('ground','ground',lambda p: ground(p,'#eaa764')),('paper','paper',lambda p: ground(p,'#f6e0b8'))]
+    J+=[('bench','bench',lambda p: item([P('D',"1,30 99,30 99,62 1,62",3),P('O',"0,26 100,26 100,44 0,44",4),S('D',"6,35 44,35",1),S('D',"52,37 92,37",1),P('A',"2,47 98,47 98,60 2,60",2)]+[E('G',x,53.5,2.4) for x in (8,29,50,71,92)],p,77,1400)),('slab','slab',lambda p: tile(p,11,300,'#2b2f66')),('slab2','slab2',lambda p: tile(p,15,300,'#2b2f66')),('ground','ground',lambda p: ground(p,'#eaa764')),('paper','paper',lambda p: ground(p,'#f6e0b8'))]
     for q,(k,nm,fn) in enumerate([j for j in J if not want or j[1] in want]):
         if q%n==a: clay.SEED=q; fn(f'{out}/{k}.png')

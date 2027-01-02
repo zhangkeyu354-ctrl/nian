@@ -15,11 +15,12 @@ o=Image.new('RGBA',(200*3,230*4))
 for i in range(4):
     for m in range(3): o.paste(L(f'h{i}{m}').resize((200,230),Image.LANCZOS),(m*200,i*230))
 save(o,'people')
-for f in glob.glob(S+'i[0-9][0-9].png'): save(Image.open(f).resize((240,240),Image.LANCZOS),os.path.basename(f)[:-4],82)
+for f in glob.glob(S+'i[0-9]*.png'): save(Image.open(f).resize((240,240),Image.LANCZOS),os.path.basename(f)[:-4],82)
 for n in ('t0','t1','t2','slab','slab2','lid'): save(L('lid_0' if n=='lid' else n).resize((240,240),Image.LANCZOS),n,80)
 for n in ('ground','paper'): L(n).convert('RGB').save(D+n+'.webp',quality=70,method=6)
 for t in ('day','dusk','night'):
     L('back_'+t).convert('RGB').resize((1000,750),Image.LANCZOS).save(D+f'back_{t}.webp',quality=76,method=6)
     for l in('mid','front'): im=L(f'{l}_{t}').resize((1000,750),Image.LANCZOS); im=im.crop((0,350 if l=='mid' else 500,1000,750)); save(im,f'{l}_{t}',76)
+b=L('bench'); save(b.crop(b.getbbox()).resize((1000,200),Image.LANCZOS),'bench',80)
 o=Image.new('RGBA',(560,288*2)); [o.paste(L(f'ufo_{i}').resize((560,288),Image.LANCZOS),(0,288*i)) for i in(0,1)]; save(o,'ufo')
 print(sum(os.path.getsize(f) for f in glob.glob(D+'*'))//1024,'KB')

@@ -1,7 +1,8 @@
+import type React from "react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { COLORS, ITEMS, WORDS, type Color } from "../../../../packages/first-contact/src/data.ts";
 import { type Move, type Sign, type View } from "../../../../packages/first-contact/src/engine.ts";
-import { REVEAL } from "../../../../packages/first-contact/src/pace.ts";
+import { answerOf, learnOf, revealOf } from "../../../../packages/first-contact/src/pace.ts";
 import { Glyph } from "./glyphs.tsx";
 import { A, Alien, face, Human, pic, Scene, type Mood, type Time } from "./Stage.tsx";
 import { buzz, cue, voice } from "./sfx.ts";
@@ -14,7 +15,6 @@ function useBeat(key: string, marks: number[]) {
   useEffect(() => { set({ key, n: 0 }); const ts = list ? list.split(",").map((t, i) => setTimeout(() => set({ key, n: i + 1 }), +t)) : []; return () => ts.forEach(clearTimeout); }, [key, list]);
   return b.key === key ? b.n : 0;
 }
-const OPEN = (i: number) => REVEAL.hold + i * REVEAL.each;
 /** 说一个字要多久 */
 const SIGN_MS = 560;
 
@@ -27,8 +27,8 @@ function Slab({ v, s, i, write, faces, pick, held }: { v: View; s: Sign; i: numb
 export function Table({ view: real, names, left, act, offline }: TableProps) {
   // 揭开之前，分数、天色、盖章都先按没揭开的样子放着，不提前漏底
   const gifts = real.phase === "reveal" ? real.gifts : [], order = gifts.map((_, i) => i).sort((a, b) => rank(a) - rank(b) || a - b); function rank(i: number) { const g = gifts[i]; return g.hit ? 2 : real.paid && real.goal?.[g.cell] === "K" ? 1 : 0; }
-  const giveMs = 700 + real.signs.length * SIGN_MS, marks = real.phase === "learn" ? [2600] : real.phase === "answer" ? [2000] : real.phase === "give" && !real.tries ? [giveMs] : real.phase === "deal" ? [900, 1700] : real.phase === "reveal" ? [...gifts.map((_, i) => OPEN(i)), OPEN(gifts.length)] : [];
-  const beat = useBeat(real.step + real.phase, marks), now = real.phase === "reveal" ? beat - 1 : -1, v = useMemo(() => { const shut = order.slice(now + 1).map(i => gifts[i]).filter(g => g.hit); if (!shut.length) return real; const cells = new Set(shut.map(g => g.cell)); order.slice(0, now + 1).forEach(i => cells.delete(gifts[i].cell)); return { ...real, taken: real.taken.map((t, c) => cells.has(c) ? null : t), points: real.points.map((n, p) => n - shut.filter(g => g.who === p).length) }; }, [real, now]);
+  const beatOf = revealOf(real), OPEN = (i: number) => beatOf.hold + i * beatOf.each, giveMs = 700 + real.signs.length * SIGN_MS, marks = real.phase === "learn" ? [learnOf(real).big] : real.phase === "answer" ? [answerOf(real).big] : real.phase === "give" && !real.tries ? [giveMs] : real.phase === "deal" ? [900, 1700] : real.phase === "reveal" ? [...gifts.map((_, i) => OPEN(i)), OPEN(gifts.length)] : [];
+  const [skip, setSkip] = useState(""), at = real.step + real.phase, skipped = skip === at, beat0 = useBeat(at, marks), beat = skipped ? marks.length : beat0, now = real.phase === "reveal" ? beat - 1 : -1, v = useMemo(() => { const shut = order.slice(now + 1).map(i => gifts[i]).filter(g => g.hit); if (!shut.length) return real; const cells = new Set(shut.map(g => g.cell)); order.slice(0, now + 1).forEach(i => cells.delete(gifts[i].cell)); return { ...real, taken: real.taken.map((t, c) => cells.has(c) ? null : t), points: real.points.map((n, p) => n - shut.filter(g => g.who === p).length) }; }, [real, now]);
   const me = v.me, human = v.side === "human", isAlien = v.side === "alien", key = v.step + v.phase, wait = useMemo(() => actorsOf(v), [v]), mine = wait.includes(me);
   const [cells, setCells] = useState<number[]>([]), [say, setSay] = useState<{ word: number; not?: boolean }[]>([]), [target, setTarget] = useState<number | null>(null), [want, setWant] = useState<number | null>(null), [held, setHeld] = useState<number | null>(null), [edit, setEdit] = useState<number | null>(null), [book, setBook] = useState<boolean | null>(null), [past, setPast] = useState(false), [busy, setBusy] = useState(false);
   const last = v.log.at(-1), who = v.phase === "say" || v.phase === "give" || v.phase === "reveal" ? v.aliens[v.turn] : -1, asker = ["zero", "answer", "teach", "reply", "learn"].includes(v.phase) ? v.humans[v.turn] : -1;
@@ -36,7 +36,7 @@ export function Table({ view: real, names, left, act, offline }: TableProps) {
   const big = v.phase === "deal" || v.phase === "reveal" || (v.phase === "learn" || v.phase === "answer" || v.phase === "give" && !v.tries) && beat === 0;
   const cur: typeof gifts[number] | undefined = gifts[order[now]], landed = v.phase === "reveal" && beat > gifts.length;
 
-  useEffect(() => { setCells([]); setBusy(false); setBook(null); if (v.phase !== "give") setEdit(null); if (v.phase === "teach") { setHeld(null); if (mine) setWant(null); } if (v.phase === "say") { setSay([]); setTarget(null); } }, [key]);
+  useEffect(() => { setCells([]); setBusy(false); setBook(null); if (v.phase !== "give") setEdit(null); if (v.phase === "teach" && mine) setWant(null); if (v.phase === "say") { setSay([]); setTarget(null); } }, [key]);
   // 新听到的字自动拿在手里，点一个词就记下
   useEffect(() => { if (human && v.phase === "learn" && last?.kind === "teach" && last.replies[0] && !v.mine!.some(g => g.includes(last.replies[0].sign.glyph))) setHeld(last.replies[0].sign.glyph); }, [key]);
   // 声音
@@ -91,7 +91,7 @@ export function Table({ view: real, names, left, act, offline }: TableProps) {
     }
   })();
   const stage = <section className="fc-stage" data-big={big || undefined} data-time={time} data-phase={v.phase} aria-live="polite">
-    <Scene time={time} over={gifts.length > 0 && <div className="fc-gifts" style={{ "--n": gifts.length } as CSSProperties}>{gifts.map((g, i) => { const open = order.indexOf(i) <= now; return <div key={i} className="fc-gift" data-open={open || undefined} data-hit={open ? String(g.hit) : undefined} data-danger={open && !g.hit && !!v.paid || undefined} style={{ "--i": i, "--dx": (gifts.length - 1) / 2 - i } as CSSProperties}><Human who={humanFace(v, g.who)} mood={!open ? 0 : g.hit ? 1 : 2}/><img className="thing" src={pic(v.items[g.cell])} alt=""/><img className="lid" src={A + "lid.webp"} alt=""/>{open && g.hit && <b className="plus">+1</b>}<em>{nm(g.who)}</em></div>; })}</div>}>
+    <Scene time={time} over={gifts.length > 0 && <div className="fc-gifts" style={{ "--n": gifts.length } as CSSProperties}><div className="fc-bench"/>{gifts.map((g, i) => { const open = order.indexOf(i) <= now; return <div key={i} className="fc-gift" data-open={open || undefined} data-hit={open ? String(g.hit) : undefined} data-danger={open && !g.hit && !!v.paid || undefined} style={{ "--i": i, "--dx": (gifts.length - 1) / 2 - i } as CSSProperties}><Human who={humanFace(v, g.who)} mood={!open ? 0 : g.hit ? 1 : 2}/><img className="thing" src={pic(v.items[g.cell])} alt=""/><img className="lid" src={A + "lid.webp"} alt=""/>{open && g.hit && <b className="plus">+1</b>}<em>{nm(g.who)}</em></div>; })}</div>}>
       <img className="fc-ufo" src={A + "ufo.webp"} alt="" hidden/><div className="fc-ship" data-in={v.phase === "deal" || undefined}><i style={{ backgroundImage: `url(${A}ufo.webp)` }}/><span/></div>
       {v.aliens.map((a, i) => <Alien key={a} c={color(v, a)} mood={mood(a)} spot={slabs.length && !big && a === lone ? "aside" : spot(a)} lag={i * 210} hold={held1 && a === who ? v.items[held1.cell] : null}/>)}
       {asker >= 0 && !(v.phase === "learn" && beat) && <Human who={humanFace(v, asker)} className="asker" mood={v.phase === "learn" || v.phase === "answer" ? 1 : 0}/>}
@@ -104,7 +104,7 @@ export function Table({ view: real, names, left, act, offline }: TableProps) {
   /* ---------- 二十五件东西 ---------- */
   const sel = v.phase === "reply" || v.phase === "learn" && beat === 0 ? v.cells : cells;
   const grid = <section className="fc-grid" aria-label="二十五件东西" data-pick={mine && ["teach", "give", "say"].includes(v.phase) || undefined}>{v.items.map((it, c) => {
-    const t = v.taken[c], g = v.goal?.[c], own = isAlien && wants(v, me, c), other = isAlien && !t && g && g !== "K" && !own && !v.coop ? g.toLowerCase() as Color : null;
+    const t = v.taken[c], g = v.goal?.[c], own = isAlien && wants(v, me, c), other = isAlien && !t && g && g !== "K" && !own && !v.coop && v.aliens.some(a => color(v, a) === g.toLowerCase()) ? g.toLowerCase() as Color : null;
     return <button type="button" key={c} className="fc-tile" data-testid={"fc-cell-" + c} disabled={!mine || !["teach", "give", "say"].includes(v.phase) || !can(c)} aria-pressed={sel.includes(c)} data-sel={sel.includes(c) || undefined} data-vote={v.vote === c && v.phase === "give" || undefined} data-own={own || undefined} data-target={target === c && !t || undefined} data-taken={t || undefined} onClick={() => onCell(c)} style={{ backgroundImage: `url(${A}t${(c * 7 + 2) % 3}.webp)` }}>
       <img src={pic(it)} alt="" draggable={false}/><b>{ITEMS[it].name}</b>{own && <i className="star" aria-label="你想要"/>}{other && <img className="mate" src={face(other)} alt="同伴想要"/>}{isAlien && v.coop && g === "K" && <i className="bad" aria-label="没人要"/>}{t && <img className="seal" src={face(t)} alt="已经收下"/>}</button>;
   })}</section>;
@@ -122,7 +122,9 @@ export function Table({ view: real, names, left, act, offline }: TableProps) {
     {edit !== null && v.mine && <div className="fc-edit"><span>“{WORDS[edit]}”下面记着</span>{v.mine[edit].map(g => <button type="button" key={g} className="fc-btn" onClick={() => { cue("tap"); void act({ type: "NOTE", word: edit, glyph: g, on: false }); if (v.mine![edit].length < 2) setEdit(null); }}><Glyph id={g}/>划掉</button>)}<button type="button" className="fc-link" onClick={() => setEdit(null)}>留着</button></div>}
     <footer><button type="button" className="fc-btn" data-testid="fc-past" onClick={() => { cue("tap"); setPast(true); }}>说过的话</button><button type="button" className="fc-btn short" onClick={() => setBook(!(book ?? false))}>{isAlien ? "语言表" : "笔记"}</button>{v.phase === "give" && mine && v.tries > 0 && <button type="button" className="fc-btn" onClick={() => void send({ type: "STOP" })}>不送了</button>}{action ?? <p className="fc-wait">{v.phase === "give" && v.vote !== null && v.vote >= 0 ? `你送的是${item(v, v.vote)}` : wait.length ? `等${list(wait.slice(0, 3).map(nm))}` : ""}</p>}</footer>
   </section>;
-  return <div className="fc-table" data-side={v.side ?? "watch"} data-phase={v.phase} data-time={time}>
+  // 舞台盖住桌面的时候，点哪儿都先收回来；点舞台算看完了
+  const look = (e: React.PointerEvent) => { if (!big || v.phase === "reveal" && beat > gifts.length) return; const on = (e.target as Element).closest(".fc-stage"); if (on) { setSkip(at); void act({ type: "READY" }); } else if (v.phase !== "reveal" && v.phase !== "deal") setSkip(at); };
+  return <div className="fc-table" onPointerDownCapture={look} data-side={v.side ?? "watch"} data-phase={v.phase} data-time={time}>
     <header className="fc-players">{[...v.aliens, ...[...v.humans].sort((a, b) => a - b)].map(p => { const r = v.roles[p], n = r.side === "alien" ? v.taken.filter(t => t === r.color).length : v.points[p]; return <div key={p} className="fc-p" data-me={p === me || undefined} data-wait={wait.includes(p) || undefined} data-off={offline?.[p] || undefined} data-c={r.side === "alien" ? r.color : undefined}>{r.side === "alien" ? <img src={face(r.color)} alt=""/> : <Human who={humanFace(v, p)}/>}<span>{nm(p)}</span>{r.side === "alien" ? v.need > 5 ? <b>{n}／{v.need}</b> : <u>{Array.from({ length: v.need }, (_, i) => <i key={i} data-on={i < n || undefined}/>)}</u> : <b key={n}>{n} 分</b>}</div>; })}{v.coop && <div className="fc-chips" aria-label={`还剩 ${v.chips} 枚红筹`}><b>{v.chips}</b><span>红筹</span></div>}</header>
     {stage}{grid}{dock}
     {past && <Past v={v} nm={nm} close={() => setPast(false)} pick={human ? g => { setHeld(g); setPast(false); cue("tap"); } : undefined}/>}

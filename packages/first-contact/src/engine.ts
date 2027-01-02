@@ -64,6 +64,8 @@ export function actors(s: State): number[] {
     default: return [];
   }
 }
+/** 演出的时候点一下表示看完了，服务器等在场的真人都看完就往下走 */
+export const SHOW: readonly Phase[] = ["deal", "answer", "learn", "reveal"];
 const sign = (s: State, word: number, not?: boolean): Sign => not ? { glyph: s.tongue[word], not: true } : { glyph: s.tongue[word] };
 const go = (s: State, phase: Phase) => { s.phase = phase; s.step++; s.ready.fill(false); };
 
@@ -81,7 +83,7 @@ function toSay(s: State, turn: number) {
 const payAtStart = (s: State) => s.rules.pay === "start" && s.rules.coop === "eight";
 function afterSay(s: State) {
   if (!s.coop && s.turn + 1 < s.aliens.length) { toSay(s, s.turn + 1); return; }
-  if (s.coop && !payAtStart(s)) s.chips--;
+  if (s.coop && !payAtStart(s)) { if (s.chips <= 0) { end(s, "chips"); return; } s.chips--; }
   startRound(s);
 }
 function reply(s: State) {
@@ -141,6 +143,7 @@ export function advance(old: State, who: number, m: Move | null, _rand?: () => n
     if (s.over) { if (!s.tied.includes(who) || s.ready[who]) fail("笔记已经交了"); if (m.on && s.rules.tidy === "erase") fail("现在只能划掉，不能新写"); }
     const cell = s.notes[who][m.word].filter(g => g !== m.glyph); if (m.on) { if (cell.length >= 3) fail("一个词最多记 3 个，先划掉一个"); cell.push(m.glyph); } s.notes[who][m.word] = cell; return s;
   }
+  if (m.type === "READY" && SHOW.includes(s.phase)) { s.ready[who] = true; return s; }
   const late = s.phase === "reply" && m.type === "REPLY" && s.aliens.includes(who);
   if (!late && !actors(s).includes(who)) fail("现在不用你操作");
   switch (m.type) {
