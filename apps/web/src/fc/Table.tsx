@@ -2,13 +2,13 @@ import type React from "react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { COLORS, ITEMS, WORDS, type Color } from "../../../../packages/first-contact/src/data.ts";
 import { type Move, type Sign, type View } from "../../../../packages/first-contact/src/engine.ts";
-import { answerOf, learnOf, revealOf } from "../../../../packages/first-contact/src/pace.ts";
+import { answerOf, learnOf, paceOf, revealOf } from "../../../../packages/first-contact/src/pace.ts";
 import { Glyph } from "./glyphs.tsx";
 import { A, Alien, face, Human, pic, Scene, type Mood, type Time } from "./Stage.tsx";
 import { buzz, cue, voice } from "./sfx.ts";
 import { alien, color, item, list, meaning } from "./words.ts";
 
-export type TableProps = { view: View; names: string[]; /** 这一步还剩多少毫秒 */ left: number | null; act: (m: Move) => Promise<boolean> | boolean; offline?: boolean[] };
+export type TableProps = { view: View; names: string[]; /** 这一步还剩多少毫秒 */ left: number | null; act: (m: Move) => Promise<boolean> | boolean; offline?: boolean[]; menu?: () => void };
 /** 这一步演到第几拍了。拍子写在 marks 里，单位毫秒 */
 function useBeat(key: string, marks: number[]) {
   const [b, set] = useState({ key, n: 0 }), list = marks.join();
@@ -24,13 +24,14 @@ function Slab({ v, s, i, write, faces, pick, held }: { v: View; s: Sign; i: numb
     <Glyph id={s.glyph} not={s.not} write={write} delay={write ? 120 + i * SIGN_MS : 0}/><span className="sub" key={m ?? "?"} data-known={m ? true : undefined}>{m ?? "？"}</span>{faces && <span className="by">{faces.map(c => <img key={c} src={face(c)} alt=""/>)}</span>}</button>;
 }
 
-export function Table({ view: real, names, left, act, offline }: TableProps) {
+export function Table({ view: real, names, left, act, offline, menu }: TableProps) {
   // 揭开之前，分数、天色、盖章都先按没揭开的样子放着，不提前漏底
   const gifts = real.phase === "reveal" ? real.gifts : [], order = gifts.map((_, i) => i).sort((a, b) => rank(a) - rank(b) || a - b); function rank(i: number) { const g = gifts[i]; return g.hit ? 2 : real.paid && real.goal?.[g.cell] === "K" ? 1 : 0; }
   const beatOf = revealOf(real), OPEN = (i: number) => beatOf.hold + i * beatOf.each, giveMs = 700 + real.signs.length * SIGN_MS, marks = real.phase === "learn" ? [learnOf(real).big] : real.phase === "answer" ? [answerOf(real).big] : real.phase === "give" && !real.tries ? [giveMs] : real.phase === "deal" ? [900, 1700] : real.phase === "reveal" ? [...gifts.map((_, i) => OPEN(i)), OPEN(gifts.length)] : [];
   const [skip, setSkip] = useState(""), at = real.step + real.phase, skipped = skip === at, beat0 = useBeat(at, marks), beat = skipped ? marks.length : beat0, now = real.phase === "reveal" ? beat - 1 : -1, v = useMemo(() => { const shut = order.slice(now + 1).map(i => gifts[i]).filter(g => g.hit); if (!shut.length) return real; const cells = new Set(shut.map(g => g.cell)); order.slice(0, now + 1).forEach(i => cells.delete(gifts[i].cell)); return { ...real, taken: real.taken.map((t, c) => cells.has(c) ? null : t), points: real.points.map((n, p) => n - shut.filter(g => g.who === p).length) }; }, [real, now]);
   const me = v.me, human = v.side === "human", isAlien = v.side === "alien", key = v.step + v.phase, wait = useMemo(() => actorsOf(v), [v]), mine = wait.includes(me);
   const [cells, setCells] = useState<number[]>([]), [say, setSay] = useState<{ word: number; not?: boolean }[]>([]), [target, setTarget] = useState<number | null>(null), [want, setWant] = useState<number | null>(null), [held, setHeld] = useState<number | null>(null), [edit, setEdit] = useState<number | null>(null), [book, setBook] = useState<boolean | null>(null), [past, setPast] = useState(false), [busy, setBusy] = useState(false);
+  const clock = useMemo(() => left === null ? null : { all: Math.max(left, paceOf(real, real.rules) ?? left), left }, [key]);
   const last = v.log.at(-1), who = v.phase === "say" || v.phase === "give" || v.phase === "reveal" ? v.aliens[v.turn] : -1, asker = ["zero", "answer", "teach", "reply", "learn"].includes(v.phase) ? v.humans[v.turn] : -1;
   // 舞台放大演一段，演完收回
   const big = v.phase === "deal" || v.phase === "reveal" || (v.phase === "learn" || v.phase === "answer" || v.phase === "give" && !v.tries) && beat === 0;
@@ -115,8 +116,8 @@ export function Table({ view: real, names, left, act, offline }: TableProps) {
   const words = <div className="fc-words" data-side={v.side ?? "watch"} data-held={held !== null || undefined}>{WORDS.map((w, i) => { const gs = v.tongue ? [v.tongue[i]] : v.mine?.[i] ?? [], mate = isAlien && v.picks ? v.aliens.filter(a => a !== me && v.picks![a] && v.picks![a]!.glyph === v.tongue![i]) : []; return <button type="button" key={w} className="fc-word" data-testid={"fc-word-" + i} data-on={sayOn.get(i) ?? (v.phase === "reply" && isAlien && v.picks?.[me]?.glyph === v.tongue?.[i] ? "yes" : undefined)} data-want={want === i || undefined} data-lit={gs.some(g => showing.has(g)) || undefined} data-many={gs.length > 1 || undefined} onClick={() => onWord(i)}><span>{w}</span><em>{gs.length ? gs.map(g => <Glyph key={g} id={g} not={sayOn.get(i) === "not"}/>) : <i/>}</em>{mate.map(a => <img key={a} src={face(color(v, a))} alt=""/>)}</button>; })}</div>;
   const btn = (text: string, on: boolean, f: () => void) => <button type="button" className="fc-btn main" data-testid="fc-go" disabled={!on || busy} onClick={f}>{text}</button>;
   const action = !mine ? null : v.phase === "zero" ? btn(want === null ? "先点一个词" : `问“${WORDS[want]}”怎么写`, want !== null, () => void send({ type: "ASK", word: want! })) : v.phase === "teach" ? btn(cells.length < lo ? `先挑${lo > 1 ? " " + lo + " " : ""}件东西` : `就问这${cells.length > 1 ? " " + cells.length + " " : ""}件`, cells.length >= lo, () => void send({ type: "TEACH", cells })) : v.phase === "say" ? btn(!say.length ? "先点一个字" : "说出去", say.length > 0, () => void send({ type: "SAY", words: say })) : v.phase === "give" ? btn(cells.length ? `送出${item(v, cells[0])}` : "先挑一件", cells.length === 1, () => void send({ type: "GIVE", cell: cells[0] })) : v.phase === "tidy" ? btn("笔记交上去", true, () => void send({ type: "READY" })) : null;
-  const dock = <section className="fc-dock" data-book={book === null ? "auto" : book ? "open" : "shut"} data-need={isAlien && mine || v.phase === "learn" || v.phase === "zero" && mine || held !== null || undefined}>
-    {left !== null && mine && <i className="fc-time" key={key} style={{ animationDuration: left + "ms" }}/>}
+  const dock = <section className="fc-dock" data-book={book === null ? "auto" : book ? "open" : "shut"} data-need={isAlien && mine && (v.phase !== "say" || target !== null) || v.phase === "learn" || v.phase === "zero" && mine || held !== null || undefined}>
+    {clock && mine && <i className="fc-time" key={key} style={{ animationDuration: clock.all + "ms", animationDelay: clock.left - clock.all + "ms" }}/>}
     <header><p>{tip}</p>{human && held === null && <small>听懂 {known}／25</small>}{held !== null && <button type="button" className="fc-link" onClick={() => setHeld(null)}>先不记</button>}</header>
     {words}
     {edit !== null && v.mine && <div className="fc-edit"><span>“{WORDS[edit]}”下面记着</span>{v.mine[edit].map(g => <button type="button" key={g} className="fc-btn" onClick={() => { cue("tap"); void act({ type: "NOTE", word: edit, glyph: g, on: false }); if (v.mine![edit].length < 2) setEdit(null); }}><Glyph id={g}/>划掉</button>)}<button type="button" className="fc-link" onClick={() => setEdit(null)}>留着</button></div>}
@@ -124,8 +125,8 @@ export function Table({ view: real, names, left, act, offline }: TableProps) {
   </section>;
   // 舞台盖住桌面的时候，点哪儿都先收回来；点舞台算看完了
   const look = (e: React.PointerEvent) => { if (!big || v.phase === "reveal" && beat > gifts.length) return; const on = (e.target as Element).closest(".fc-stage"); if (on) { setSkip(at); void act({ type: "READY" }); } else if (v.phase !== "reveal" && v.phase !== "deal") setSkip(at); };
-  return <div className="fc-table" onPointerDownCapture={look} data-side={v.side ?? "watch"} data-phase={v.phase} data-time={time}>
-    <header className="fc-players">{[...v.aliens, ...[...v.humans].sort((a, b) => a - b)].map(p => { const r = v.roles[p], n = r.side === "alien" ? v.taken.filter(t => t === r.color).length : v.points[p]; return <div key={p} className="fc-p" data-me={p === me || undefined} data-wait={wait.includes(p) || undefined} data-off={offline?.[p] || undefined} data-c={r.side === "alien" ? r.color : undefined}>{r.side === "alien" ? <img src={face(r.color)} alt=""/> : <Human who={humanFace(v, p)}/>}<span>{nm(p)}</span>{r.side === "alien" ? v.need > 5 ? <b>{n}／{v.need}</b> : <u>{Array.from({ length: v.need }, (_, i) => <i key={i} data-on={i < n || undefined}/>)}</u> : <b key={n}>{n} 分</b>}</div>; })}{v.coop && <div className="fc-chips" aria-label={`还剩 ${v.chips} 枚红筹`}><b>{v.chips}</b><span>红筹</span></div>}</header>
+  return <div className="fc-table" data-testid="fc-table" data-n={v.n} onPointerDownCapture={look} data-side={v.side ?? "watch"} data-phase={v.phase} data-time={time}>
+    <header className="fc-players">{[...v.aliens, ...[...v.humans].sort((a, b) => a - b)].map(p => { const r = v.roles[p], n = r.side === "alien" ? v.taken.filter(t => t === r.color).length : v.points[p]; return <div key={p} className="fc-p" data-me={p === me || undefined} data-wait={wait.includes(p) || undefined} data-off={offline?.[p] || undefined} data-c={r.side === "alien" ? r.color : undefined}>{r.side === "alien" ? <img src={face(r.color)} alt=""/> : <Human who={humanFace(v, p)}/>}<span>{nm(p)}</span>{r.side === "alien" ? v.need > 5 ? <b>{n}／{v.need}</b> : <u>{Array.from({ length: v.need }, (_, i) => <i key={i} data-on={i < n || undefined}/>)}</u> : <b key={n}>{n} 分</b>}</div>; })}{v.coop && <div className="fc-chips" aria-label={`还剩 ${v.chips} 枚红筹`}><b>{v.chips}</b><span>红筹</span></div>}{menu && <button type="button" className="fc-dots" aria-label="菜单" data-testid="fc-menu" onClick={menu}><i/><i/><i/></button>}</header>
     {stage}{grid}{dock}
     {past && <Past v={v} nm={nm} close={() => setPast(false)} pick={human ? g => { setHeld(g); setPast(false); cue("tap"); } : undefined}/>}
   </div>;

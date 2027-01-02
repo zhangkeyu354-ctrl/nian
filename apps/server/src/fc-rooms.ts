@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync
 import { join } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { DEFAULT, MAX, problem, settings, type Settings } from "../../../packages/first-contact/src/data.ts";
-import { actors, advance, collected, setup, viewFor, type Move, type State, type View, type Wish } from "../../../packages/first-contact/src/engine.ts";
+import { actors, advance, SHOW, collected, setup, viewFor, type Move, type State, type View, type Wish } from "../../../packages/first-contact/src/engine.ts";
 import { botMove, newMind, note, type Mind } from "../../../packages/first-contact/src/bot.ts";
 import { OFFLINE_MS, paceOf, type Phase } from "../../../packages/first-contact/src/pace.ts";
 import { FC_EVENTS, type FcAction, type FcSnapshot } from "../../../packages/first-contact/src/protocol.ts";
@@ -104,8 +104,10 @@ export class FcRoom {
 
       default:
         if (!s || over || seat < 0) fail("当前不能这样操作");
-                if (this.remaining() === 0 && action.type !== "NOTE") { this.tick(); fail("时间到了"); }
+        if (this.remaining() === 0 && action.type !== "NOTE") { this.tick(); fail("时间到了"); }
         this.step(seat, action);
+        // 演出时在场的真人都点过“看完了”，就不再等
+        if (action.type === "READY" && SHOW.includes(f.state!.phase) && f.players.every((p, i) => p.bot || !this.live(p) || f.state!.ready[i])) this.step(-1, null);
     }
     this.onChange(); return {};
   }
