@@ -1,0 +1,9 @@
+[{"q":"n=4&me=0&seed=11&names=%E4%BD%A0,%E5%B0%8F%E6%9E%97,%E9%98%BF%E5%8C%97,%E5%A4%A7%E6%A9%98&at={\"first\":1,\"roles\":\"hrhb\",\"order\":[3,1],\"put\":{\"猫\":\"R\",\"镰刀\":\"B\"}}"},
+{"wait":900},{"shot":"01"},{"wait":1200},{"shot":"02"},{"wait":1500},{"shot":"03"},
+{"word":"活的"},{"tap":"[data-testid=fc-go]"},{"wait":500},{"shot":"04"},{"wait":2100},
+{"wait":300},{"do":[2,{"type":"ASK","word":"金属"}]},{"wait":2700},{"shot":"05"},
+{"cell":"蝴蝶"},{"cell":"圣甲虫"},{"word":"会飞"},{"shot":"06"},{"tap":"[data-testid=fc-go]"},{"wait":900},{"shot":"07"},{"do":[1,{"type":"REPLY","word":"会飞"}]},{"wait":500},{"do":[3,{"type":"REPLY","word":"会飞"}]},
+{"wait":1100},{"shot":"08"},{"wait":1700},{"shot":"09"},{"word":"会飞"},{"wait":300},{"shot":"10"},{"wait":900},
+{"wait":300},{"do":[2,{"type":"TEACH","cells":["斧头","蛇","篝火"]}]},{"wait":1100},{"do":[1,{"type":"REPLY","word":"危险"}]},{"wait":500},{"do":[3,{"type":"REPLY","word":"尖的"}]},{"wait":1700},{"shot":"11"},{"wait":1100},{"word":"危险"},{"wait":1100},
+{"wait":900},{"shot":"12"},{"do":[3,{"type":"SAY","words":["金属","尖的","工具"]}]},{"wait":1500},{"shot":"13"},{"wait":1200},{"shot":"14"},{"cell":"斧头"},{"shot":"15"},{"tap":"[data-testid=fc-go]"},{"wait":400},{"do":[2,{"type":"GIVE","cell":"黄金"}]},{"wait":700},{"shot":"16"},{"wait":1100},{"shot":"17"},{"wait":1800},{"shot":"18"},{"wait":2200},
+{"wait":700},{"do":[1,{"type":"SAY","words":["活的","美丽","!会飞"]}]},{"wait":1900},{"shot":"19"},{"wait":900},{"shot":"20"},{"do":[2,{"type":"GIVE","cell":"长颈鹿"}]},{"cell":"猫"},{"tap":"[data-testid=fc-go]"},{"wait":1100},{"shot":"21"},{"wait":1100},{"shot":"22"},{"wait":900},{"shot":"23"},{"wait":900},{"shot":"24"},{"wait":1800},{"shot":"25"},{"wait":900}]

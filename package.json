@@ -111,6 +111,7 @@
     "verify:cr-browsers": "tsx scripts/verify-cr-browsers.mts",
     "verify:cr-input": "tsx scripts/verify-cr-input.mts",
     "verify:cr-duo": "tsx scripts/verify-cr-duo.mts",
+    "verify:fc-browsers": "tsx scripts/verify-fc-browsers.ts",
     "verify:bw-browsers": "tsx scripts/verify-bw-browsers.ts",
     "verify:bw-looks": "tsx scripts/verify-bw-looks.ts",
     "verify:bw-stuck": "tsx scripts/verify-bw-stuck.ts",
