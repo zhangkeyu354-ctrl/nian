@@ -73,6 +73,7 @@ import { markAlive, resumeSaves } from "./resume.ts";
 import { runEngineClose } from "./engine-close.ts";
 import { createServer } from "node:http";
 import { AssetCdn } from "./asset-cdn.ts";
+import { createSecurityObservation } from "./security-observation.ts";
 import { htmlAssetPolicy } from "./asset-policy.ts";
 import { assetManifest } from "../../../scripts/asset-fingerprint.mjs";
 import { attachClever } from "./clever.mjs";
@@ -243,19 +244,31 @@ const stats = createStats(process.env.STATUS_KEY || process.env.FEEDBACK_KEY, KE
 void stats.load();
 const entry = deployedEntryPolicy(PUBLIC_URL, process.env.DBD_BACKUP_ORIGINS, process.env.DBD_BACKUP_TRUST_VERIFIED_INGRESS);
 const routeProbe = createRouteProbe(PUBLIC_URL, entry);
+// 默认关闭：先在独立测试环境观察，CSP 不拦截合法网页资源。
+const securityObservation = createSecurityObservation({
+  enabled: process.env.DBD_SECURITY_OBSERVATION === "1",
+  trustedOrigins: [PUBLIC_URL, ...(entry.enabled ? (process.env.DBD_BACKUP_ORIGINS ?? "").split(",").map(s => s.trim()) : [])],
+  assetCdnBase: process.env.ASSET_CDN_BASE ?? "https://zhangkeyu354-ctrl.github.io/nian",
+  hstsTrial: process.env.DBD_HSTS_TRIAL === "1",
+});
 const accounts = (() => { try { return createAccounts(join(DATA, "../accounts.sqlite"), PUBLIC_URL, entry); } catch { console.warn("账号服务暂时不可用；游客功能不受影响"); return null; } })();
 // 不再把未过期存档数量当作正常玩家的开房门槛。仅管理员主动设置新的应急参数才限单游戏数量。
 const MAX_ROOMS = emergencyRoomCap(process.env.DBD_EMERGENCY_GAME_ROOM_CAP);
 const VERSION = (process.env.RENDER_GIT_COMMIT ?? "").slice(0, 7) || "local";
 
 export function lanAddresses() {
-  return Object.values(networkInterfaces())
-    .flat()
-    .filter(
-      (i): i is NonNullable<typeof i> =>
-        !!i && i.family === "IPv4" && !i.internal,
-    )
-    .map((i) => i.address);
+  try {
+    return Object.values(networkInterfaces())
+      .flat()
+      .filter(
+        (i): i is NonNullable<typeof i> =>
+          !!i && i.family === "IPv4" && !i.internal,
+      )
+      .map((i) => i.address);
+  } catch {
+    // Restricted containers can deny optional network-interface discovery.
+    return [];
+  }
 }
 
 const MIME: Record<string, string> = {
@@ -310,6 +323,8 @@ const http = createServer((req, res) => {
     res.end("bad request");
     return;
   }
+  securityObservation.attachResponse(res, url.pathname);
+  if (securityObservation.handleReport(req, res, url.pathname)) return;
   if (url.pathname === "/api/voice/ice" && req.method === "GET") {
     void serveIce(req, res);
     return;
@@ -371,6 +386,7 @@ const http = createServer((req, res) => {
         voiceRelay: relayStatus(),
         // 每款游戏的房间数（全部游戏）
         games: roomStats(),
+        securityObservation: securityObservation.snapshot(),
         traffic: { since: TRAFFIC.since, http: TRAFFIC.http, ws: Object.entries(TRAFFIC.ws).sort((a, b) => b[1][0] - a[1][0]).slice(0, 30) },
         assetCdn: { ok: !!assetCdn?.count, files: assetCdn?.count ?? 0, total: assetCdn?.total ?? 0, local: assetCdn?.local.slice(0, 12) ?? "", remote: assetCdn?.remote.slice(0, 12) ?? "", error: assetCdn?.error ?? assetCdnError },
         rooms: store.rooms.size,
@@ -646,6 +662,7 @@ const http = createServer((req, res) => {
   // 页面本身不让任何浏览器留副本：微信内置浏览器会无视 no-cache，一直显示旧页面（2026-11-21 用户遇到）。
   // index.html 只有几 KB，脚本和样式文件名带哈希，仍然长期缓存，不影响流量。
   if (file.endsWith(".html")) {
+    securityObservation.applyHtmlHeaders(res);
     if (!offline && file.endsWith("index.html") && req.method === "GET") stats.countOpen(req, res);
     res.setHeader("cache-control", "no-store, no-cache, must-revalidate, max-age=0");
     res.setHeader("pragma", "no-cache");
