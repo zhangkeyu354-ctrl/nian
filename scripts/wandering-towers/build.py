@@ -251,6 +251,23 @@ def center():
         if ((x - 1.16) / .48) ** 2 + ((y + .62) / .4) ** 2 < 1: continue
         k.ball(.032, (x, y, .025), mat(r.choice(['#f4f0e4', '#f2b8c6', '#f5cf5e', '#6b9444', '#93b85c']), .08, 0), sub=1)
     return k
+def hag():
+    """女巫：脸朝镜头仰着，绿脸大鼻子，歪帽子往后倒，拄扫帚"""
+    k = Kit('hag', 91); D = mat('#7a46a8', .08, .16); G = mat('#a9d862', .05, .12); H = mat('#5b3488', .06, .14); O = mat('#ff9a3c', .05, .1); W = mat('#e4dff0', .05, .1)
+    k.lathe([(0, 0), (.36, 0), (.38, .05), (.28, .28), (.2, .46), (.14, .52), (0, .54)], D, 18, wob=.06); k.lathe([(.37, .02), (.395, .06), (.365, .1)], O, 18); k.tube([(.14, -.15, .44), (0, -.22, .4), (-.14, -.15, .44)], .03, O, 8)
+    k.ball(.235, (0, -.1, .66), G, (1.05, .95, .95), 2); k.lathe([(.065, 0), (.045, .1), (.03, .17), (0, .22)], G, 10, M=Matrix.Translation((0, -.29, .68)) @ Matrix.Rotation(1.75, 4, 'X')); k.ball(.022, (.02, -.47, .69), mat('#6d9a34', 0, 0), sub=1)
+    for s in (-1, 1): k.ball(.06, (s * .095, -.285, .745), mat('#fff3b0', 0, 0), sub=2); k.ball(.028, (s * .088, -.338, .755), mat('#1b1526', 0, 0), sub=1); k.tube([(s * .17, 0, .44), (s * .3, -.16, .38), (s * .27, -.3, .42)], .06, D, 8); k.ball(.06, (s * .27, -.32, .43), G, sub=1); k.tube([(s * .2, -.04, .8), (s * .26, -.06, .62), (s * .24, -.04, .48)], .05, W, 7)
+    k.tube([(-.08, -.315, .575), (0, -.33, .555), (.09, -.31, .585)], .014, mat('#3d5a1c', 0, 0), 6)
+    M = Matrix.Translation((0, .1, .82)) @ Matrix.Rotation(-.55, 4, 'X')
+    k.lathe([(0, .0), (.3, -.01), (.33, .005), (.3, .03), (.19, .05), (.16, .2), (.1, .36), (0, .4)], H, 18, M=M, wob=.05); k.lathe([(.196, .05), (.2, .1), (.184, .12)], O, 18, M=M); k.tube([(0, .28, 1.13), (.05, .33, 1.24), (.17, .36, 1.26), (.24, .35, 1.18)], .055, H, 8)
+    k.tube([(.31, -.36, 0), (.29, -.33, .45), (.27, -.32, .98)], .024, mat('#a8703f', .06, .12), 6); k.lathe([(.03, .1), (.1, .0), (.14, -.12), (.05, -.15)], mat('#f0c05c', .1, .2, 8), 9, M=Matrix.Translation((.315, -.36, .16)))
+    return k
+def spring():
+    """会冒泡的喷泉：石盆里一座水柱"""
+    k = Kit('spring', 92); S = mat('#b4abd0', .07, .16); W = mat('#58c4ee', 0, .1, 3)
+    k.lathe([(.74, 0), (.80, .05), (.80, .2), (.74, .24), (.66, .2), (.64, .1)], S, 28); k.lathe([(0, .17), (.66, .17)], W, 24); k.lathe([(.15, .1), (.11, .3), (.16, .4), (.36, .46), (.38, .53)], S, 20); k.tube([(.37 * math.cos(6.2832 * j / 24), .37 * math.sin(6.2832 * j / 24), .55) for j in range(25)], .045, S, 8); k.lathe([(0, .56), (.34, .545)], W, 18); k.ball(.13, (0, 0, .6), mat('#c9f1ff', 0, .05), (1, 1, 1.25), 2)
+    for j in range(8): a = 6.283 * j / 8; k.ball(.06, (.77 * math.cos(a), .77 * math.sin(a), .25), mat('#e6b450', 0, .06), sub=1); k.ball(.035, (.24 * math.cos(a), .24 * math.sin(a), .55), mat('#d8f6ff', 0, 0), sub=1)
+    return k
 def boot():
     """塔走路时伸出来的脚：条纹袜子和尖头靴。原点在脚底，朝 +z 走"""
     k = Kit('boot', 83); L = mat('#6b3f2a', .05, .14); Y = mat('#e6b450', 0, .08)
@@ -269,8 +286,8 @@ def wing():
     k.ball(.1, (.1, 0, 0), b, (1.5, .9, .28), 2)
     for j in range(5): L = .34 - .045 * j; k.box((L, .075, .016), (.16 + L / 2 - .02 * j, -.05 + .055 * j, -.004 * j), (0, 0, -.12 - .16 * j), b, .008, taper=.9)
     return k
-A = {'center': center, 'raven': raven, 'wing': wing, 'boot': boot, **T, 'keep': castle, **{w: (lambda w=w: wizard(w)) for w in WZ}, 'isle': lambda: isle(False, 'isle', 51), 'isles': lambda: isle(True, 'isles', 52), 'bridge': bridge}
-PX = {'keep': 768, 'center': 640, 'raven': 128, 'wing': 64, 'boot': 128, 'bridge': 128, 'isle': 384, 'isles': 384, **{w: 256 for w in WZ}}
+A = {'center': center, 'raven': raven, 'wing': wing, 'boot': boot, 'hag': hag, 'spring': spring, **T, 'keep': castle, **{w: (lambda w=w: wizard(w)) for w in WZ}, 'isle': lambda: isle(False, 'isle', 51), 'isles': lambda: isle(True, 'isles', 52), 'bridge': bridge}
+PX = {'keep': 768, 'center': 640, 'raven': 128, 'wing': 64, 'boot': 128, 'hag': 256, 'spring': 256, 'bridge': 128, 'isle': 384, 'isles': 384, **{w: 256 for w in WZ}}
 if __name__ == '__main__':
     try: geo = pickle.load(open(out + '/geo.pkl', 'rb'))
     except Exception: geo = {}

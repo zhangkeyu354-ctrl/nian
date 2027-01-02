@@ -104,6 +104,12 @@ export const catalog: Catalog = {
     {section:"base",name:"深海任务",kind:"physical",note:"合作方提供的英文规则书第 3–22 页及航海日志第 8、10、15、16、18、21 页。",sources:[]},
     {section:"house",name:"本站开放范围",kind:"site",note:"航海日志 32 关和自由练习都能玩，派对从第 1 关开始，再开一局就接着打。96 种任务的文字与难度依据网友整理的资料，与规则书、日志或实物冲突时以后者为准。双人由船长操作托诺娅，规则书没写清双人怎么求救换牌，暂不开放。",sources:[]},
   ],
+  wft: [
+    { section: "base", name: "竞争和组队 · 2–6 人", kind: "official", note: "90 张移动牌、九座塔、进城、装药水、8 个基础法术、大师玩法、两人一队，照德国出版社的英文规则书和答疑核对。画面和文字都是本站自己做的。", sources: [{ title: "ABACUSSPIELE · 英文规则书", url: "https://abacusspiele.de/wp-content/uploads/2023/11/WandelndeTuerme_Regel_EN__Korr210623_low.pdf", locator: "第 2–7 页" }, { title: "ABACUSSPIELE · 官方答疑", url: "https://abacusspiele.de/wp-content/uploads/2022/07/WandelndeTuerme_FAQ_EN.pdf", locator: "第 1–2 页" }] },
+    { section: "variant", name: "单人和合作", kind: "official", note: "整副牌用完之前全员进城，可以带药水和 3 个法术，也可以不带。", sources: [{ title: "ABACUSSPIELE · 单人和合作规则", url: "https://abacusspiele.de/wp-content/uploads/2022/07/WandelndeTuerme_SoloGame_EN.pdf", locator: "全文" }] },
+    { section: "variant", name: "奇妙魔塔和几套小法术", kind: "official", note: "喷泉、蛛网、女巫、渡鸦、魔法塔，还有迷你法术包、两个赠品和波兰第二包，一共 29 个法术，开房时各自打开。2026 年的第二扩展还没有公开规则，没有做。", sources: [] },
+    { section: "house", name: "规则书没写清的地方", kind: "site", note: "第二张牌能不能弃掉、替别人送人进城算不算结束回合、两个人一起进城城堡挪几次、骰子掷一颗还是两颗，各版写法不同，由房主选。组队时满瓶合着用、猜错会看到那一层底下是谁、打满 60 轮按进度算，是本站定的。", sources: [] },
+  ],
   moa: [
     { section: "base", name: "拍卖版 · 3–5 人", kind: "official", note: "70 张画、五种拍卖、四季、发牌张数、第五幅收场、前三名加 30、20、10 万、累计价钱，照英文规则书核对。画家、画和文字都是本站自己做的。这是拍卖版，和后来 95 张的卡牌版是两款游戏。", sources: [{ title: "CMON · Modern Art 英文规则书", url: "https://www.cmon.com/wp-content/uploads/2023/06/MA_Rulebbok_Artbook_v18-low.pdf", locator: "第 2–5、28 页" }, { title: "Mayfair 波兰授权版规则", url: "https://repository.rebel.pl/files/instrukcje/ModernArt.pdf", locator: "第 4、7–8 页" }] },
     { section: "variant", name: "双拍分钱、最后一张", kind: "official", note: "两个人合卖双拍时归后配的人还是平分，所有人手牌打光的最后一张拍不拍，各版规则书写法不同，房主开局前选。", sources: [{ title: "CMON · Modern Art 英文规则书", url: "https://www.cmon.com/wp-content/uploads/2023/06/MA_Rulebbok_Artbook_v18-low.pdf", locator: "第 4、28 页" }, { title: "Fractal · 西班牙文规则书", url: "https://fractaljuegos.com/wp-content/uploads/2025/11/Arte-moderno.pdf", locator: "第 12 页" }] },

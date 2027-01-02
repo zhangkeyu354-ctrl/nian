@@ -46,6 +46,7 @@ export function humanFit(g: PartyPickerGame, n: number, hypothetical = false): F
 // Verified alternate names for titles without `en` in GameHall, from the site's
 // rule-sources/catalog.ts and splendor-pokemon package. Others use the existing catalogue.
 const names: Record<string, readonly string[]> = {
+ wft:["Wandering Towers","巫师飞塔","飞塔巫师","巫师","塔","药水","魔法","记忆"],
  moa:["Modern Art","现代艺术","拍卖","竞拍","画廊","画家","暗标","当代美术馆"],
  sky:["Sky Team","天空小队","天合小队","飞机","降落","机长","两人","合作","闯关"],
  ed:["Eternal Decks","永恒卡组","永恆牌","永恒牌组","合作","闯关","エターナルデックス"],

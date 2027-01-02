@@ -24,6 +24,29 @@ const clips = {
   flap: [20.412, 0.750],
   thud: [21.222, 1.012],
   turn: [22.294, 1.862],
+  dice: [24.216, 0.850],
+  clack: [25.126, 0.962],
+  cackle: [26.148, 1.862],
+  hagstep: [28.070, 0.240],
+  web: [28.370, 1.062],
+  feather: [29.492, 0.600],
+  ward: [30.152, 1.912],
+  sleep: [32.124, 1.000],
+  crack: [33.184, 1.312],
+  curse: [34.556, 1.912],
+  swap: [36.528, 1.812],
+  peek: [38.400, 0.620],
+  fizz: [39.080, 0.600],
+  lock: [39.740, 1.162],
+  unlock: [40.962, 1.312],
+  ask: [42.334, 1.312],
+  tick: [43.706, 0.100],
+  bell: [43.866, 3.312],
+  light: [47.238, 0.400],
+  beam: [47.698, 2.912],
+  boom: [50.670, 2.012],
+  win: [52.742, 5.512],
+  lose: [58.314, 2.912],
 } as const;
 type Clip = keyof typeof clips;
 export type Cue = Clip;
@@ -31,6 +54,8 @@ export type Cue = Clip;
 const mix: Record<Cue, [number, number]> = {
   tap: [.4, 50], card: [.5, 80], hup: [.45, 60], hop: [.5, 60], boing: [.55, 60], lift: [.75, 150], step: [.5, 70], gasp: [.5, 200], slam: [1, 150], set: [.7, 100], pop2: [.5, 60], pop: [.5, 50],
   drop: [.5, 150], fill: [.75, 120], glass: [.55, 60], cast: [.7, 250], zap: [.65, 150], gate: [.6, 250], leap: [.55, 200], home: [.85, 300], caw: [.5, 250], flap: [.5, 250], thud: [.8, 150], turn: [.5, 500],
+  dice: [.7, 300], clack: [.65, 200], cackle: [.6, 400], hagstep: [.5, 80], web: [.5, 120], feather: [.5, 90], ward: [.65, 300], sleep: [.5, 500], crack: [.65, 200], curse: [.55, 300], swap: [.65, 300], peek: [.55, 300], fizz: [.45, 300], lock: [.65, 300], unlock: [.6, 300],
+  ask: [.55, 800], tick: [.35, 400], bell: [.6, 1500], light: [.4, 60], beam: [.8, 800], boom: [.4, 120], win: [.85, 3000], lose: [.6, 2000],
 };
 
 const KEY = "wft-muted";

@@ -27,7 +27,7 @@ export function paint(map: THREE.Texture, u: Uni, rim: number) {
     s.fragmentShader = "uniform float uGlow,uRim,uK;uniform vec3 uRimC;\n" + s.fragmentShader.replace("#include <emissivemap_fragment>", `
       vec3 wb=texture2D(map,vMapUv).rgb;float wl=smoothstep(.5,.62,wb.g)*smoothstep(.72,.9,wb.r)*(1.-smoothstep(.36,.5,wb.b));
       totalEmissiveRadiance+=wb*vec3(1.,.78,.5)*wl*uGlow*1.9;
-      float re=1.-abs(dot(normalize(normal),normalize(vViewPosition)));totalEmissiveRadiance+=(uRimC*.9+wb*.5)*pow(re,2.2)*uRim*uK+wb*uRim*uK*.16;`);
+      float re=1.-abs(dot(normalize(normal),normalize(vViewPosition)));totalEmissiveRadiance+=(uRimC*.9+wb*.5)*pow(re,2.2)*uRim*uK+wb*uRim*uK*uK*.34;`);
   };
   m.customProgramCacheKey = () => "wft"; return m;
 }
@@ -58,3 +58,8 @@ export const circleTexture = () => canvas(512, c => {
 });
 /** 往上冒的光柱 */
 export const beamTexture = () => canvas(128, c => { const im = c.createImageData(128, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const u = x / 127, v = y / 127, s = .62 + .38 * Math.sin(u * 50.3) * Math.sin(u * 18.9 + 1), a = v ** 1.5 * s * (v > .97 ? (1 - v) / .03 : 1); im.data.set([255, 255, 255, a * 255], (y * 128 + x) * 4); } c.putImageData(im, 0, 0); });
+/** 蛛网：八根骨架、五圈下垂的丝、几滴露珠 */
+export const webTexture = (dark: boolean) => canvas(256, c => { c.translate(128, 128); if (dark) { const g = c.createRadialGradient(0, 0, 10, 0, 0, 122); g.addColorStop(0, "#1a0f33"); g.addColorStop(.85, "#0b0618e8"); g.addColorStop(1, "#0b061800"); c.fillStyle = g; c.fillRect(-128, -128, 256, 256); } c.strokeStyle = dark ? "#c08bff" : "#f1f4ff"; c.lineWidth = 2.6; c.lineCap = "round"; const n = 9, a = (i: number) => i * 2 * Math.PI / n + .2; for (let i = 0; i < n; i++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a(i)) * 120, Math.sin(a(i)) * 120); c.stroke(); } c.lineWidth = 2; for (const r of [20, 40, 62, 86, 110]) { c.beginPath(); for (let i = 0; i <= n; i++) { const p = [Math.cos(a(i)) * r, Math.sin(a(i)) * r], m = a(i) - Math.PI / n; if (!i) c.moveTo(p[0], p[1]); else c.quadraticCurveTo(Math.cos(m) * r * .78, Math.sin(m) * r * .78, p[0], p[1]); } c.stroke(); } c.fillStyle = "#fff"; for (let i = 0; i < 14; i++) { const r = 30 + i * 6.2, q = a(i * 4); c.beginPath(); c.arc(Math.cos(q) * r, Math.sin(q) * r, 2.6, 0, 7); c.fill(); } });
+export const lockTexture = () => canvas(128, c => { c.lineCap = "round"; c.strokeStyle = "#2a1650"; c.lineWidth = 20; c.beginPath(); c.arc(64, 50, 22, Math.PI, 0); c.lineTo(86, 66); c.moveTo(42, 50); c.lineTo(42, 66); c.stroke(); c.strokeStyle = "#ffe5a0"; c.lineWidth = 10; c.stroke(); c.fillStyle = "#2a1650"; c.beginPath(); c.roundRect(26, 56, 76, 62, 14); c.fill(); const g = c.createLinearGradient(0, 60, 0, 114); g.addColorStop(0, "#ffd777"); g.addColorStop(1, "#d98a2b"); c.fillStyle = g; c.beginPath(); c.roundRect(32, 62, 64, 50, 10); c.fill(); c.fillStyle = "#4a2547"; c.beginPath(); c.arc(64, 82, 8, 0, 7); c.fill(); c.fillRect(60, 84, 8, 17); });
+/** 骰子的一面 */
+export const dieTexture = (n: number) => canvas(128, c => { c.fillStyle = "#fff6df"; c.fillRect(0, 0, 128, 128); c.strokeStyle = "#e0ad52"; c.lineWidth = 9; c.strokeRect(4, 4, 120, 120); c.fillStyle = "#7c2f6e"; const P = [[], [[0, 0]], [[-1, -1], [1, 1]], [[-1, -1], [0, 0], [1, 1]], [[-1, -1], [1, 1], [-1, 1], [1, -1]], [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]], [[-1, -1], [1, 1], [-1, 1], [1, -1], [-1, 0], [1, 0]]][n]; for (const [x, y] of P) star(c, 64 + x * 30, 64 + y * 30, 17, .5, 5); });

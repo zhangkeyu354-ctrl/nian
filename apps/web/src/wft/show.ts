@@ -1,23 +1,23 @@
 import * as THREE from "three";
-import { haul, isAt, on, seen, top, type Board } from "../../../../packages/wandering-towers/src/board.ts";
+import { haul, isAt, on, seen, swapTops, top, type Board } from "../../../../packages/wandering-towers/src/board.ts";
 import type { Event, Pots, View } from "../../../../packages/wandering-towers/src/engine.ts";
 import { last } from "../../../../packages/wandering-towers/src/pace.ts";
-import { SPELLS, type SpellId } from "../../../../packages/wandering-towers/src/data.ts";
+import type { SpellId } from "../../../../packages/wandering-towers/src/data.ts";
 import { BIG, GROUND, LAYER, Stage, TALL, TINT, V } from "./scene.ts";
 import { ease } from "./fx.ts";
 import { cue } from "./sfx.ts";
 
 /** 界面上跟着演出一步步变的数字 */
-export interface Hud { turn: number; pots: Pots[]; home: number[]; /** 正亮在桌上的牌或法术 */ card: { id: number; seat: number; card?: number; spell?: SpellId } | null; /** 顶上一句话 */ flash: { id: number; text: string; tone: "mine" | "gold" | "bad" } | null; busy: boolean; /** 桌面已经演到哪个事件 */ seq: number }
+export interface Hud { turn: number; plumes: number[]; /** 终局开演了，界面收起来 */ end: boolean; /** 终局演完了，可以看结果 */ done: boolean; pots: Pots[]; home: number[]; /** 正亮在桌上的牌或法术 */ card: { id: number; seat: number; card?: number; spell?: SpellId } | null; /** 顶上一句话 */ flash: { id: number; text: string; tone: "mine" | "gold" | "bad"; big?: boolean } | null; busy: boolean; /** 桌面已经演到哪个事件 */ seq: number }
 type E<K extends Event["k"]> = Extract<Event, { k: K }>;
 export const potsEl = (side: number) => document.querySelector<HTMLElement>(`[data-wft-pots="${side}"]`);
 
 /** 把事件一件件演出来。演的时候自己留一份桌面，演完再对上服务器的。 */
 export class Show {
-  hud: Hud; private b: Board; private busy = false; private next: View | null = null; private seen = 0; private view: View; private idle: (() => void)[] = [];
-  constructor(readonly st: Stage, v: View, readonly me: number, readonly names: () => string[], readonly tint: (seat: number) => number, readonly paint: (h: Hud) => void, readonly rate = 1) { this.view = v; this.b = structuredClone(v.board); this.seen = v.seq; this.hud = this.fresh(v); st.sync(this.b, this.tints(v)); st.dim(this.dark(v), 0); paint(this.hud); }
+  hud: Hud; private actor: number; private b: Board; private busy = false; private next: View | null = null; private seen = 0; private view: View; private idle: (() => void)[] = [];
+  constructor(readonly st: Stage, v: View, readonly me: number, readonly names: () => string[], readonly tint: (seat: number) => number, readonly paint: (h: Hud) => void, readonly rate = 1) { this.view = v; this.actor = v.turn; this.b = structuredClone(v.board); this.seen = v.seq; this.hud = this.fresh(v); st.sync(this.b, this.tints(v)); st.dim(this.dark(v), 0); paint(this.hud); }
   private tints(v: View) { return v.board.own.map(o => this.tint(o)); }
-  private fresh(v: View): Hud { return { turn: v.turn, pots: structuredClone(v.pots), home: v.pots.map((_, i) => v.board.own.reduce((a, o, w) => a + +(o === i && v.board.wiz[w] === "in"), 0)), card: null, flash: null, busy: false, seq: v.seq }; }
+  private fresh(v: View): Hud { return { turn: v.turn, plumes: [...v.plumes], end: v.step === "over", done: v.step === "over", pots: structuredClone(v.pots), home: v.pots.map((_, i) => v.board.own.reduce((a, o, w) => a + +(o === i && v.board.wiz[w] === "in"), 0)), card: null, flash: null, busy: false, seq: v.seq }; }
   private put(x: Partial<Hud>) { this.hud = { ...this.hud, ...x }; this.paint(this.hud); }
   /** 天色：离获胜最近的那个人走到了几成 */
   private dark(v: View) { const b = v.board; return Math.min(1, .12 + .95 * Math.max(...v.pots.map((p, i) => { const all = b.own.filter(o => o === i).length, pots = p.full + p.spent + p.empty + p.hagEmpty + p.hagFull; return (b.own.reduce((a, o, w) => a + +(o === i && b.wiz[w] === "in"), 0) + pots - p.empty - p.hagEmpty) / Math.max(1, all + pots); })) ** .7); }
@@ -29,27 +29,111 @@ export class Show {
     this.busy = true; this.put({ busy: true }); const st = this.st; st.mark([]); st.preview(null); st.xray(false);
     while (this.next) {
       const v = this.next; this.next = null; const list = v.ev.filter(e => e.id > this.seen), long = list.reduce((a, e) => a + last(e), 0), lost = list.length && list[0].id > this.seen + 1 || long > 14_000 || document.hidden; this.seen = v.seq; this.view = v;
-      if (!lost) for (const e of list) { st.clock.rate = (this.next ? 1.6 : 1) / this.rate; try { await this.act(e); } catch (x) { console.error(x); break; } }
+      if (!lost) for (const e of list) { if (e.k === "turn") this.actor = e.seat; st.clock.rate = (this.next ? 1.6 : 1) * (this.actor === this.me ? 1 : 1.25) / this.rate; try { await this.act(e); } catch (x) { console.error(x); break; } }
       this.b = structuredClone(v.board); st.sync(this.b, this.tints(v), lost ? 0 : 220); st.dim(this.dark(v)); this.put({ ...this.fresh(v), card: this.hud.card, flash: this.hud.flash, busy: true });
     }
-    st.focus(); st.xray(true); st.clock.rate = 1; this.busy = false; this.put({ busy: false }); for (const f of this.idle.splice(0)) f();
+    if (this.view.step !== "over") st.relax(700); st.xray(true); st.clock.rate = 1; this.busy = false; this.put({ busy: false }); for (const f of this.idle.splice(0)) f();
   }
   private async act(e: Event) {
     switch (e.k) {
       case "turn": return this.turn(e as Event & { seat: number }); case "play": return this.play(e); case "wiz": return this.wiz(e); case "tower": return this.tower(e); case "keep": return this.keep(e); case "fill": return this.fill(e); case "cast": return this.cast(e);
-      default: { const k = this.st.clock; await k.wait(Math.min(300, last(e))); }
+      case "roll": return this.roll(e); case "hag": return this.witch(e); case "raven": return this.bird(e); case "feather": return this.feather(e); case "spill": return this.spill(e); case "swap": return this.swap(e); case "rise": return this.rise(e); case "peek": return this.peek(e);
+      case "place": case "fly": return this.carry(e); case "shut": case "open": case "flip": case "fizz": case "plume": return this.small(e); case "hands": case "traded": return this.cards(e.a, e.z, true); case "take": return this.cards(-1, e.seat, false); case "draw": cue("card"); return this.st.clock.wait(160);
+      case "dump": case "fold": cue("card"); this.flash(e.k === "dump" ? `${this.who(e.seat)}把整手牌换了` : `${this.who(e.seat)}弃掉一张牌`, "mine"); return this.st.clock.wait(last(e));
+      case "last": cue("bell"); this.flash("最后一轮", "gold"); this.st.dim(1, 1400); return this.st.clock.wait(last(e)); case "skip": case "skipped": return this.skipped(e); case "over": return this.finale();
     }
   }
   private who(seat: number) { return seat === this.me ? "你" : this.names()[seat] ?? ""; }
   private flash(text: string, tone: "mine" | "gold" | "bad") { this.put({ flash: { id: this.seen + Math.random(), text, tone } }); }
 
-  private async turn(e: { seat: number } & Event) { this.put({ turn: e.seat }); this.st.focus(); if (e.seat === this.me) { this.flash("轮到你了", "mine"); cue("turn"); } await this.st.clock.wait(last(e)); }
+  private async turn(e: { seat: number } & Event) { this.put({ turn: e.seat }); if (e.seat === this.me) { this.flash("轮到你了", "mine"); cue("turn"); } await this.st.clock.wait(last(e)); }
   private async play(e: E<"play">) { this.put({ card: { id: e.id, seat: e.seat, card: e.card } }); cue("card"); await this.st.clock.wait(last(e)); }
+
+  // ———— 其余事件 ————
+  /** 骰子滚上施法台，点数朝上停住 */
+  private async roll(e: E<"roll">) {
+    const { st } = this, c = st.clock, all = e.n2 === undefined ? [e.n] : [e.n, e.n2]; st.fit([V(-1.9, 0, 1.3), V(1.9, 2, -.5)], 1.6); cue("dice");
+    const ds = all.map((n, i) => { const g = st.die(n); st.world.add(g); return { g, x: all.length > 1 ? (i - .5) * 1.15 : 0, r: 2.5 + Math.random() * 2 }; }), y = st.heart.y + .46;
+    await c.tw(760, k => ds.forEach((d, i) => { const q = 1 - k, b = Math.abs(Math.cos(k * Math.PI * 2.5)) * q * 2.4; d.g.position.set(d.x - q * 3.4, y + b, q * (1.6 + i * .6)); d.g.rotation.set(q * 9 * (i ? -1 : 1), q * d.r + .32, q * 11); }), ease.out); cue("clack"); st.shake(.05); st.fx.burst({ at: st.heart.clone().add(V(0, .2, 0)), n: 12, color: ["#ffe9a8", "#fff"], speed: 2, life: .5, size: .26 }); this.ring(st.heart.clone().add(V(0, .05, 0)), "#ffd76a", 2.6, 420);
+    await c.wait(260); void c.tw(900, k => ds.forEach(d => d.g.scale.setScalar(k < .6 ? 1 : 1 - (k - .6) / .4 * .99)), ease.line).then(() => ds.forEach(d => st.world.remove(d.g)));
+  }
+  /** 女巫：从塔下钻出来，一步一跳，身后冒绿烟 */
+  private async witch(e: E<"hag">) {
+    const { st, b } = this, c = st.clock; if (!st.hag) { b.hag = { s: e.from, l: top(b, e.from) }; st.sync(b, st.tints); } const g = st.hag!; g.visible = true; st.fit([e.from, ...e.path].flatMap(s => st.column(s, .6)), 1.55); cue(e.out ? "cackle" : "hagstep"); let p = e.out ? st.nook(e.from, 1) : g.position.clone();
+    if (e.out) { st.fx.burst({ at: p, n: 20, color: ["#7fd14a", "#4b2a70"], kind: "dust", speed: 2, life: .8, size: .7, grav: -.8 }); await c.tw(260, k => { g.position.copy(p).setY(p.y - .9 * (1 - k)); g.scale.setScalar(1.25 * k); }, ease.back); }
+    const path = e.path.length > 6 ? e.path.slice(-6) : e.path; for (const s of path) { const z = s === b.keep ? st.around(s) : st.nook(s, 1), ry = Math.atan2(z.x - p.x, z.z - p.z); await c.tw(185, k => { g.position.lerpVectors(p, z, k); g.position.y += Math.sin(k * Math.PI) * .7; g.rotation.y += (ry * .8 - g.rotation.y) * .3; g.rotation.z = Math.sin(k * 6.283) * .14; }, ease.line); st.fx.burst({ at: z, n: 6, color: ["#8fe04e", "#5b3488"], kind: "dust", speed: 1, life: .7, size: .5, grav: -.9 }); p = z; } const to = e.path.at(-1) ?? e.from; b.hag = { s: to, l: top(b, to) }; if (this.web_(to, e.path)) cue("web"); if (e.path.length) this.ring(p, "#9cff5a", 2.4, 500); await c.wait(60);
+  }
+  private web_(to: number, path: number[]) { let hit = false; for (const s of path) { const w = this.st.web(s); if (w) { hit = true; void this.st.clock.tw(520, k => w.scale.setScalar(2.15 * (1 + Math.sin(k * 22) * .16 * (1 - k))), ease.line); } } void to; return hit; }
+  private async bird(e: E<"raven">) {
+    const { st, b } = this, c = st.clock, g = st.raven; if (!g) return; const to = e.path.at(-1) ?? e.from, a = g.position.clone(), z = st.nook(to, -1), hi = Math.max(a.y, z.y) + 1.9; b.raven = to; st.fit([...st.column(e.from, .6), ...st.column(to, 1)], 1.5); cue("caw"); const ry = Math.atan2(a.x - z.x, a.z - z.z);
+    await c.tw(Math.min(900, 380 + e.path.length * 110), k => { g.position.lerpVectors(a, z, k); g.position.y = (1 - k) ** 2 * a.y + 2 * k * (1 - k) * hi + k * k * z.y; g.rotation.y = ry; g.rotation.x = -.25 * Math.cos(k * Math.PI); g.userData.flap(c.now / 48); }, ease.both); g.rotation.x = 0; g.userData.fold(); st.fx.burst({ at: z, n: 5, color: "#8d82d8", kind: "dust", speed: 1, life: .6, size: .35 });
+  }
+  /** 掉下一根羽毛，飘到那个人的名牌上 */
+  private async feather(e: E<"feather">) { const p = [...this.hud.plumes]; cue("feather"); await this.toss("feather", this.st.screen(this.st.deck(e.s).add(V(0, .9, 0))), e.side, 420); p[e.side]++; this.put({ plumes: p }); }
+  private seat(i: number) { const q = document.querySelector<HTMLElement>(`[data-wft-seat="${i}"]`), h = q?.closest(".wft-table"); if (!q || !h) return null; const a = q.getBoundingClientRect(), r = h.getBoundingClientRect(); return { x: a.left - r.left + Math.min(a.width / 2, 120), y: a.top - r.top + a.height / 2 }; }
+  /** 一张小图从一处飞到一处 */
+  private async toss(kind: "feather" | "back" | "zz", a: { x: number; y: number } | null, to: number | { x: number; y: number }, ms: number, spin = 300) { const host = document.querySelector(".wft-table"), z = typeof to === "number" ? this.seat(to) : to; if (!host || !a || !z) return this.st.clock.wait(ms); const q = document.createElement("i"); q.className = "wft-fly " + kind; if (kind === "zz") q.textContent = "Z"; host.append(q); await this.st.clock.tw(ms, k => { const s = Math.sin(k * Math.PI); q.style.transform = `translate(${a.x + (z.x - a.x) * k + Math.sin(k * 9) * 14 * (1 - k)}px,${a.y + (z.y - a.y) * k - s * 60}px) translate(-50%,-50%) rotate(${k * spin}deg) scale(${.7 + s * .6})`; }, ease.both); q.remove(); }
+  private async cards(a: number, z: number, both: boolean) { const n = both ? 3 : 1, c = this.st.clock, mid = { x: this.st.w * .5, y: this.st.h * .4 }, from = a < 0 ? mid : this.seat(a); cue("card"); await Promise.all(Array.from({ length: n }, (_, i) => c.wait(i * 70).then(() => { cue("card"); return Promise.all([this.toss("back", from, z, 460), both ? this.toss("back", this.seat(z), a, 460, -300) : null]); }))); }
+  private async skipped(e: { k: string; seat: number; to?: number } & Event) { const to = e.to ?? e.seat; cue("sleep"); this.flash(e.k === "skip" ? `${this.who(to)}下回合要跳过` : `${this.who(to)}这回合睡过去了`, "bad"); const p = this.seat(to); for (let i = 0; i < 3; i++) void this.st.clock.wait(i * 130).then(() => this.toss("zz", p, { x: (p?.x ?? 0) + 30 + i * 14, y: (p?.y ?? 0) + (to === this.me ? -90 : 70) }, 620, 30)); await this.st.clock.wait(last(e)); }
+  /** 女巫的诅咒、打碎、羽毛挡下 */
+  private async spill(e: E<"spill">) {
+    const box = potsEl(e.side), c = this.st.clock, pots = structuredClone(this.hud.pots), p = pots[e.side], i = e.what === "new" ? 0 : Math.max(0, p.full + p.hagFull - 1), q = box?.children[i] as HTMLElement | undefined, host = box?.closest(".wft-table") as HTMLElement | null, mine = e.side === this.me;
+    if (e.what === "ward") { cue("ward"); this.flash(mine ? "羽毛挡住了女巫" : `${this.who(e.side)}用羽毛挡住了`, "gold"); const pl = [...this.hud.plumes]; pl[e.side]--; this.put({ plumes: pl }); await c.wait(last(e)); return; }
+    cue(e.what === "smash" ? "crack" : "curse"); this.flash(e.what === "smash" ? `${this.who(e.side)}的药水被打碎 1 瓶` : e.what === "new" ? `女巫塞给${this.who(e.side)} 1 个空瓶` : `女巫倒掉了${this.who(e.side)} 1 瓶药水`, "bad"); if (q && host) { const r = host.getBoundingClientRect(), a = q.getBoundingClientRect(), x = a.left - r.left + a.width / 2, y = a.top - r.top + a.height / 2; await c.tw(360, k => { q.style.transform = `rotate(${Math.sin(k * 30) * 16}deg) scale(${1 + k * .5})`; }, ease.line); q.style.transform = ""; this.pop(host, x, y, e.what === "smash" ? TINT[this.tint(e.side)] : "#9cff5a", 12); }
+    if (e.what === "new") p.hagEmpty++; else if (e.what === "flip") { if (p.full) { p.full--; p.empty++; } else { p.hagFull--; p.hagEmpty++; } } else if (p.full) { p.full--; p.spent++; } else p.hagFull--; this.put({ pots }); await c.wait(300);
+  }
+  /** 一格上面那一段（第 l 层以上）的塔和人，一起挪 */
+  private above(s: number, l: number) { const { st, b } = this, list: { g: THREE.Object3D; at: THREE.Vector3 }[] = []; b.towers[s].forEach((t, i) => { if (i >= l) { const g = st.towers.get(t)!; list.push({ g, at: g.position.clone() }); } }); b.wiz.forEach((p, w) => { if (isAt(p) && p.s === s && p.l > l && seen(b, w)) { const g = st.wizards.get(w); if (g) list.push({ g, at: g.position.clone() }); } }); if (b.keep === s && top(b, s) > l) list.push({ g: st.keep, at: st.keep.position.clone() }); return list; }
+  private async swap(e: E<"swap">) {
+    const { st, b } = this, c = st.clock, A = this.above(e.a, top(b, e.a) - 1), Z = this.above(e.z, top(b, e.z) - 1), pa = st.spots[e.a].clone().setY(GROUND + (top(b, e.a) - 1) * LAYER), pz = st.spots[e.z].clone().setY(GROUND + (top(b, e.z) - 1) * LAYER), d = pz.clone().sub(pa), side = V(-d.z, 0, d.x).normalize().multiplyScalar(1.5); st.fit([e.a, e.z].flatMap(s => st.column(s, 1.2)), 1.5); cue("swap");
+    const pose = (k: number) => { const h = Math.sin(k * Math.PI) * 2.1, q = Math.sin(k * Math.PI); for (const x of A) { x.g.position.copy(x.at).addScaledVector(d, k).addScaledVector(side, q); x.g.position.y += h; x.g.rotation.z = q * .12; } for (const x of Z) { x.g.position.copy(x.at).addScaledVector(d, -k).addScaledVector(side, -q); x.g.position.y += h * .8; x.g.rotation.z = -q * .12; } };
+    let n = 0; await c.tw(880, k => { pose(k); while (n < k * 10) { n++; for (const x of [A[0], Z[0]]) if (x) st.fx.burst({ at: x.g.position, n: 3, color: ["#ffe9a8", "#b9a2ff"], speed: 1, life: .6, size: .3, spread: .9 }); } }, ease.both); pose(1); swapTops(b, e.a, e.z); for (const s of [e.a, e.z]) st.fx.burst({ at: st.spots[s].clone().setY(.2), n: 10, color: "#e9d5c0", kind: "dust", speed: 2.4, flat: true, life: .5, size: .5, spread: .9 }); cue("slam"); st.shake(.09); await c.wait(160);
+  }
+  /** 掀起塔看一眼底下是谁 */
+  private async peek(e: E<"peek">) {
+    const { st, b } = this, c = st.clock, up = this.above(e.s, e.c), under = e.who.map((w, i) => { let g = st.wizards.get(w); if (!g) { g = st.wizard(st.tints[w]); st.world.add(g); st.wizards.set(w, g); } g.visible = false; g.position.copy(st.deck(e.s, e.c)).add(st.seat(i, e.who.length)); g.scale.set(BIG, BIG * .8, BIG); return g; }); st.fit(st.column(e.s, 1.8), 1.75); cue("peek");
+    const lift = (k: number) => up.forEach((x, i) => { x.g.position.copy(x.at).add(V(-.12 * k * (i + 1), 1.5 * k, -.15 * k)); x.g.rotation.z = .16 * k; }), lamp = st.sprite(st.glowT, "#ffe0a0", 2.6, 0); lamp.position.copy(st.deck(e.s, e.c)).add(V(0, .8, .9)); st.world.add(lamp); for (const g of under) g.visible = true; if (e.hag) { b.hag = { s: e.s, l: e.c }; }
+    await c.tw(380, k => { lift(k); lamp.material.opacity = k * .5; }, ease.out); cue(e.hit ? "pop2" : "fizz"); if (!e.hit) this.flash(e.who.length ? "底下没有自己人" : "底下是空的", "bad"); await c.tw(460, k => { lift(1); under.forEach((g, i) => { g.rotation.z = Math.sin(k * 20 + i) * .08; }); }, ease.line); if (e.hit) { this.lifted = { lift, under }; st.world.remove(lamp); return; } await c.tw(230, k => { lift(1 - k); lamp.material.opacity = (1 - k) * .5; }, ease.in); for (const g of under) { g.visible = false; g.rotation.z = 0; } st.world.remove(lamp); cue("thud"); st.shake(.06); await c.wait(80);
+  }
+  private lifted: { lift: (k: number) => void; under: THREE.Group[] } | null = null;
+  /** 解救：从掀开的塔下蹿出来，翻到最上面，或者直接进城 */
+  private async rise(e: E<"rise">) {
+    const { st, b } = this, c = st.clock, g = st.wizards.get(e.w)!, q = this.lifted; this.lifted = null; if (!g) return; g.visible = true; const a = g.position.clone(); cue("leap"); const out = a.clone().add(V(0, 0, 1.5));
+    await c.tw(240, k => { g.position.lerpVectors(a, out, k); g.position.y += Math.sin(k * Math.PI) * .5; }, ease.out); if (q) { void c.tw(200, k => q.lift(1 - k), ease.in).then(() => { cue("thud"); for (const x of q.under) { x.rotation.z = 0; if (x !== g) x.visible = false; } }); }
+    if (e.enter) { await this.home({ ...e, k: "wiz", from: e.s, path: [e.s], web: false, with: [] } as never, [g], [out], [e.w]); return; } b.wiz[e.w] = { s: e.s, l: top(b, e.s) }; const z = st.stand(e.w)!; let n = 0; await c.tw(420, k => { g.position.lerpVectors(out, z, k); g.position.y += Math.sin(k * Math.PI) * 1.7; g.rotation.x = k * 6.283; if (n < k * 9) { n++; st.fx.burst({ at: g.position, n: 3, color: ["#ffe9a8", TINT[g.userData.tint]], speed: .8, life: .6, size: .28 }); } }, ease.line); g.rotation.x = 0; g.scale.setScalar(BIG); cue("pop2"); this.ring(z, "#ffe9a8", 2.2, 400);
+  }
+  /** 飞上魔法塔，或者被请出城 */
+  private async carry(e: E<"fly"> | E<"place">) {
+    const { st, b } = this, c = st.clock, to = e.k === "fly" ? e.to : e.s; let g = st.wizards.get(e.w); if (!g) { g = st.wizard(st.tints[e.w]); st.world.add(g); st.wizards.set(e.w, g); } const w = g; w.visible = true; w.scale.setScalar(BIG); const a = e.k === "fly" ? w.position.clone() : st.keep.position.clone().add(V(0, .4, .9)); if (e.k === "place") { const home = [...this.hud.home]; home[b.own[e.w]]--; this.put({ home }); } b.wiz[e.w] = { s: to, l: top(b, to) }; const z = st.stand(e.w)!; st.fit([...st.column(to, .8), a.clone().add(V(-1, 0, .6)), a.clone().add(V(1, 1.9, 0))], 1.5); cue(e.k === "fly" ? "swap" : "boing"); let n = 0;
+    await c.tw(820, k => { w.position.lerpVectors(a, z, k); w.position.y += Math.sin(k * Math.PI) * (e.k === "fly" ? 2.6 : 1.6); w.rotation.z = e.k === "fly" ? -Math.sin(k * Math.PI) * .5 * Math.sign(z.x - a.x || 1) : 0; w.rotation.x = e.k === "fly" ? 0 : k * 12.56; while (n < k * 14) { n++; st.fx.burst({ at: w.position.clone().add(V(0, .3, 0)), n: 3, color: [TINT[w.userData.tint], "#ffe9a8"], speed: .6, life: .7, size: .3 }); } }, e.k === "fly" ? ease.both : ease.line); w.rotation.set(0, 0, 0); cue("hop"); this.ring(z, TINT[w.userData.tint], 2.2, 420); await c.wait(100);
+  }
+  private async small(e: Event) {
+    const { st, b } = this, c = st.clock; if (e.k === "shut" || e.k === "open") { b.shut = e.k === "shut"; cue(e.k === "shut" ? "lock" : "unlock"); st.fit(st.column(b.keep, .4), 1.7); st.sync(b, st.tints); this.flash(e.k === "shut" ? "城门锁上了" : "城门又开了", "gold"); st.fx.burst({ at: st.keep.position.clone().add(V(0, .7, 1.1)), n: 14, color: "#ffd76a", speed: 2, life: .6, size: .28 }); }
+    else if (e.k === "flip") { const w = st.web(e.s); cue("web"); st.fit(st.column(e.s, .5), 1.7); if (w) await c.tw(260, k => { w.scale.x = 2.15 * (1 - k) + .02; }, ease.in); b.black = b.black.includes(e.s) ? b.black.filter(x => x !== e.s) : [...b.black, e.s]; st.sync(b, st.tints); const q = st.web(e.s); if (q) await c.tw(260, k => { q.scale.x = .02 + 2.13 * k; }, ease.out); }
+    else if (e.k === "fizz") { cue("fizz"); st.fx.burst({ at: st.heart.clone().add(V(0, .4, 0)), n: 14, color: ["#8f88b8", "#6d6796"], kind: "dust", speed: 1.2, up: .8, life: .9, size: .8, grav: -.6 }); this.flash(e.why === "free" ? "没有能放的免费法术" : "路被挡住，走不动", "bad"); }
+    else if (e.k === "plume") { const p = [...this.hud.plumes], i = p.length === 1 ? 0 : e.seat; p[i] -= e.n; this.put({ plumes: p }); cue("feather"); for (let k = 0; k < e.n; k++) void c.wait(k * 90).then(() => this.toss("feather", this.seat(e.seat), st.screen(st.heart), 380)); } await c.wait(last(e));
+  }
+
+  /** 终局：灯一座座亮起来，渡鸦绕城，赢家的巫师全从城里跳出来，光柱冲天，满天烟花 */
+  private async finale() {
+    const { st, b } = this, c = st.clock, v = this.view, r = v.result!; c.rate = 1; st.still = false; this.put({ card: null, end: true }); const lone = v.mode === "solo" || v.mode === "coop"; if (!r.win.length) { cue("lose"); st.focus(); st.dim(1, 900); this.flash(lone ? "牌用完了" : "谁也没能完成", "bad"); await c.wait(2400); return; }
+    st.focus(); st.dim(1, 1200); cue("win"); await c.wait(300); const order = Array.from({ length: b.n }, (_, i) => (b.keep + i) % b.n).filter(s => b.towers[s].length); for (let i = 0; i < order.length; i++) { const p = st.spots[order[i]], q = st.flat(st.glowT, "#ffb04a", .1, .8); q.position.copy(p).add(V(0, .08, .9)); st.world.add(q); void c.tw(420, k => q.scale.setScalar(4.2 * k), ease.back); cue("light", 0, 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][i % 10] / 12)); st.fx.burst({ at: p.clone().setY(top(b, order[i]) * LAYER), n: 12, color: ["#ffe2a0", "#ffb84a"], speed: 2, up: 1.4, life: .8, size: .3 }); await c.wait(95); }
+    const sides = lone ? [0] : r.win, tint = TINT[this.tint(sides[0])], H = st.heart, R = st.heartR; st.fit([V(-R * 1.35, 0, R * 1.25), V(R * 1.35, 3.9, 0)], 1.75); cue("gate"); const circle = st.flat(st.circleT, tint, .1), core = st.flat(st.glowT, tint, .1, .45); circle.position.copy(H).add(V(0, .05, 0)); core.position.copy(circle.position); st.world.add(circle, core);
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.25, .9, 1, 40, 1, true), new THREE.MeshBasicMaterial({ map: st.beamT, color: tint, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); cone.position.copy(H); st.world.add(cone); void c.tw(600, k => { circle.scale.setScalar(R * 2.5 * k); core.scale.setScalar(R * 3.6 * k); }, ease.back);
+    // 赢家的巫师一个个从城里跳到台上
+    const team = b.own.flatMap((o, w) => sides.includes(o) ? [w] : []).slice(0, 12), from = st.keep.position.clone().add(V(0, .5, .8)), gs = team.map((w, i) => { const g = st.wizard(st.tints[w]); g.visible = false; st.world.add(g); const a = i / team.length * 6.283 + Math.PI / 2, lead = i === 0; return { g, to: lead ? H.clone().add(V(0, .08, .1)) : H.clone().add(V(Math.cos(a) * R * .82, .06, Math.sin(a) * R * .82)), lead }; }); for (const w of team) { const g = st.wizards.get(w); if (g) g.visible = false; }
+    for (const [i, x] of gs.entries()) { void c.wait(i * (team.length > 6 ? 70 : 130)).then(() => { x.g.visible = true; cue("hup", 0, 1 + i * .05); return c.tw(520, k => { x.g.position.lerpVectors(from, x.to, k); x.g.position.y += Math.sin(k * Math.PI) * 3; x.g.rotation.x = k * 6.283; x.g.scale.setScalar(BIG * (x.lead ? 1.25 : .9) * (.3 + .7 * k)); }, ease.line); }).then(() => { x.g.rotation.x = 0; cue("hop", 0, 1 + i * .05); st.fx.burst({ at: x.to, n: 10, color: [TINT[x.g.userData.tint], "#fff"], speed: 1.8, life: .6, size: .28 }); }); } await c.wait(700 + team.length * (team.length > 6 ? 70 : 130));
+    cue("beam"); st.shake(.12); void c.tw(700, k => { cone.scale.set(R * .95, 11 * k + .01, R * .95); cone.position.y = H.y + 5.5 * k; (cone.material as THREE.MeshBasicMaterial).opacity = .5 * Math.min(1, k * 2); }, ease.out); this.ring(H.clone().add(V(0, .08, 0)), tint, 9, 900); st.fx.burst({ at: H.clone().add(V(0, .5, 0)), n: 70, color: [tint, "#ffe9a8", "#fff"], speed: 6.5, up: 3.5, life: 1.2, size: .32, grav: 4.5 });
+    const crows = Array.from({ length: st.tier ? 7 : 3 }, (_, i) => { const g = st.crow(1.3); st.world.add(g); return { g, i }; }), t0 = c.now; this.flash(lone ? "全员到家" : sides.length > 1 && v.mode !== "team" ? "并列第一" : `${sides.map(i => this.who(i)).join("和")}赢了`, "gold"); this.put({ flash: { ...this.hud.flash!, big: true } });
+    const party = (k: number) => { const t = (c.now - t0) / 1000; circle.rotation.z = t * .9; cone.rotation.y = -t * 1.4; for (const x of gs) { const q = Math.abs(Math.sin(t * 5.2 + x.to.x * 2)); x.g.position.copy(x.to); x.g.position.y += q * (x.lead ? .5 : .28); x.g.rotation.y = x.lead ? t * 3.4 : Math.sin(t * 3 + x.to.x) * .5; const z = BIG * (x.lead ? 1.25 : .9); x.g.scale.set(z * (1 - q * .05), z * (1 + q * .08), z * (1 - q * .05)); } for (const x of crows) { const a = t * 1.9 + x.i / crows.length * 6.283, y = 1.6 + x.i * .22 + Math.min(1, k * 4) * 2.1; x.g.position.set(H.x + Math.cos(a) * (R * 1.9 + x.i * .1), y, H.z - 1.2 + Math.sin(a) * (R * 1.35)); x.g.rotation.y = -a + Math.PI; x.g.userData.flap(c.now / 60 + x.i); } };
+    const cols = [tint, "#ffd76a", "#ffffff", ...TINT], n = st.tier ? 20 : 9; for (let i = 0; i < n; i++) void this.rocket(V((Math.random() - .5) * st.extent.x * 1.5, 1.4 + Math.random() * 1.4, (Math.random() - .7) * st.extent.z * .8), cols[i % cols.length], i * 210 + Math.random() * 90);
+    await c.tw(4300, party, ease.line); this.put({ done: true }); void c.tw(90_000, party, ease.line); for (let i = 0; i < 70; i++) void this.rocket(V((Math.random() - .5) * st.extent.x * 1.4, 1.6 + Math.random() * 1.2, (Math.random() - .9) * st.extent.z * .7), cols[i % cols.length], 500 + i * 1250, i > 5);
+  }
 
   /** 一个东西踩到某格顶上：有人就踩着帽子过去 */
   private bump(s: number, skip: number[]) { const list = on(this.b, s).filter(w => !skip.includes(w)); for (const w of list) { const g = this.st.wizards.get(w); if (g) { const y = g.scale.x; void this.st.clock.tw(260, k => { const q = Math.sin(k * Math.PI); g.scale.set(y * (1 + q * .16), y * (1 - q * .34), y * (1 + q * .16)); }, ease.line); } } return list.length > 0; }
   private async wiz(e: E<"wiz">) {
-    const { st, b } = this, c = st.clock, go = [e.w, ...e.with], gs = go.map(w => st.wizards.get(w)!), tint = TINT[st.tints[e.w]], to = e.path.at(-1)!, mid = st.deck(e.from).lerp(st.deck(to), .5); st.focus(mid, e.path.length > 4 ? 1.35 : 1.7);
+    const { st, b } = this, c = st.clock, go = [e.w, ...e.with], gs = go.map(w => st.wizards.get(w)!), tint = TINT[st.tints[e.w]], to = e.path.at(-1)!; st.fit([...st.column(e.from), ...e.path.flatMap(x => st.column(x, .5))], 1.7);
     // 蹲一下再跳
     await c.tw(190, k => gs.forEach(g => { const q = Math.sin(k * Math.PI / 2) * .22; g.scale.set(BIG * (1 + q * .5), BIG * (1 - q), BIG * (1 + q * .5)); }), ease.out); cue("hup");
     const old = go.map(w => b.wiz[w]); let from = gs.map(g => g.position.clone());
@@ -59,13 +143,13 @@ export class Show {
       if (end) { for (const w of go) b.wiz[w] = { s, l: top(b, s) }; goal = go.map(w => st.stand(w)!); for (const w of on(b, s)) if (!go.includes(w)) { const g = st.wizards.get(w), a = g?.position.clone(), z = st.stand(w)!; if (g && a) void c.tw(220, k => g.position.lerpVectors(a, z, k)); } } else goal = gs.map((_, j) => base.clone().add(V(j * .35, 0, j * .1)));
       const up = .5 + Math.max(0, goal[0].y - from[0].y) * .35, dir = Math.atan2(goal[0].x - from[0].x, goal[0].z - from[0].z);
       await c.tw(250, k => gs.forEach((g, j) => { const q = Math.max(0, Math.min(1, k * 1.15 - j * .08)); g.position.lerpVectors(from[j], goal[j], q); g.position.y += Math.sin(q * Math.PI) * up; const s2 = Math.sin(q * Math.PI); g.scale.set(BIG * (1 - s2 * .1), BIG * (1 + s2 * .16), BIG * (1 - s2 * .1)); g.rotation.y += (Math.sin(dir) * .9 - g.rotation.y) * .25; g.rotation.x = .16 * Math.cos(q * Math.PI); }), ease.line);
-      if (!end && this.bump(s, go)) cue("boing", 0, 1 + i * .05); else cue("hop", 0, 1 + i * .06); st.fx.burst({ at: goal[0].clone().setY(goal[0].y + .05), n: end ? 9 : 5, color: "#f3e3cf", kind: "dust", speed: 1.1, flat: true, life: .4, size: .34, grav: -.3, drag: 4 }); st.fx.burst({ at: goal[0].clone().add(V(0, .3, 0)), n: 4, color: [tint, "#fff3c4"], speed: 1.3, life: .5, size: .22, grav: 2 }); from = goal;
+      if (b.webs.includes(s)) { this.web_(s, [s]); cue("web"); } if (!end && this.bump(s, go)) cue("boing", 0, 1 + i * .05); else cue("hop", 0, 1 + i * .06); st.fx.burst({ at: goal[0].clone().setY(goal[0].y + .05), n: end ? 9 : 5, color: "#f3e3cf", kind: "dust", speed: 1.1, flat: true, life: .4, size: .34, grav: -.3, drag: 4 }); st.fx.burst({ at: goal[0].clone().add(V(0, .3, 0)), n: 4, color: [tint, "#fff3c4"], speed: 1.3, life: .5, size: .22, grav: 2 }); from = goal;
     }
     void old; for (const g of gs) { const ry = g.rotation.y, home = st.face(to) * .6; void c.tw(260, k => { const q = (1 - k) * Math.sin(k * 12) * .18; g.scale.set(BIG * (1 + q), BIG * (1 - q), BIG * (1 + q)); g.rotation.x = 0; g.rotation.y = ry + (home - ry) * k; }, ease.line); } await c.wait(120);
   }
   /** 进城：大门透出光，巫师翻个跟头跳进去，满天烟花 */
   private async home(e: E<"wiz">, gs: THREE.Group[], from: THREE.Vector3[], go: number[]) {
-    const { st, b } = this, c = st.clock, K = st.keep, u = K.userData, door = K.position.clone().add(V(0, .42, .82)), tint = TINT[st.tints[e.w]]; st.focus(K.position.clone().add(V(0, .6, 0)), 2.25); cue("gate");
+    const { st, b } = this, c = st.clock, K = st.keep, u = K.userData, door = K.position.clone().add(V(0, .42, .82)), tint = TINT[st.tints[e.w]]; st.fit(st.column(b.keep, 1.3).concat(from), 2); cue("gate");
     const q = u.door as THREE.Sprite, beam = st.sprite(st.glowT, "#ffcf86", .1, .5); beam.position.copy(door).add(V(0, .1, .25)); st.world.add(beam); const pool = st.flat(st.glowT, "#ffb04a", .1, .5); pool.position.copy(K.position).add(V(0, .05, 1.3)); st.world.add(pool);
     await c.tw(330, k => { q.scale.setScalar(2.6 + k * .7); beam.scale.set(1.2 * k, 1.9 * k, 1); pool.scale.set(2.6 * k, 3.6 * k, 1); u.body.scale.set(1 + .05 * Math.sin(k * 9), 1 - .05 * Math.sin(k * 9), 1); });
     cue("leap"); const turn = gs.map(g => g.rotation.y); let n = 0;
@@ -75,11 +159,11 @@ export class Show {
     void c.tw(620, k => { const z = Math.exp(-4 * k) * Math.sin(k * 20) * .2; u.body.scale.set(1 + z, 1 - z, 1 + z); }, ease.line); void c.tw(900, k => { beam.material.opacity = .5 * (1 - k); (pool.material as THREE.MeshBasicMaterial).opacity = .5 * (1 - k); q.scale.setScalar(3.3 - .7 * k); }).then(() => st.world.remove(beam, pool));
     for (let i = 0; i < 3; i++) void this.rocket(K.position.clone().add(V((i - 1) * 1.25, 1.2, -.2)), [tint, "#ffd76a", TINT[(st.tints[e.w] + 2) % 6]][i], i * 170); await c.wait(740);
   }
-  private async rocket(at: THREE.Vector3, color: string, delay: number) { const { st } = this, c = st.clock; await c.wait(delay); const p = at.clone(); let n = 0; await c.tw(260, k => { p.y = at.y + k * 1.9; if (k > n / 7) { n++; st.fx.burst({ at: p, n: 2, color: "#ffe6ad", speed: .3, life: .35, size: .16, grav: 2 }); } }, ease.out); cue("pop", 0, .9 + Math.random() * .3); st.fx.burst({ at: p, n: 30, color: [color, color, "#fff"], speed: 4.4, up: .2, life: 1, size: .24, grav: 2.2, drag: 2.6, spread: .25 }); st.fx.burst({ at: p, n: 1, color, kind: "glow", speed: 0, life: .4, size: 2, grav: 0 }); }
+  private async rocket(at: THREE.Vector3, color: string, delay: number, mute = false) { const { st } = this, c = st.clock; await c.wait(delay); const p = at.clone(); let n = 0; await c.tw(260, k => { p.y = at.y + k * 1.9; if (k > n / 7) { n++; st.fx.burst({ at: p, n: 2, color: "#ffe6ad", speed: .3, life: .35, size: .16, grav: 2 }); } }, ease.out); if (!mute) cue("boom", 0, .9 + Math.random() * .3); st.fx.burst({ at: p, n: 30, color: [color, color, "#fff"], speed: 4.4, up: .2, life: 1, size: .24, grav: 2.2, drag: 2.6, spread: .25 }); st.fx.burst({ at: p, n: 1, color, kind: "glow", speed: 0, life: .4, size: 2, grav: 0 }); }
 
   /** 塔抬起来走路，可能盖住人 */
   private async tower(e: E<"tower">) {
-    const { st, b } = this, c = st.clock, to = e.path.at(-1)!, gs = e.ids.map(t => st.towers.get(t)!), ride = b.wiz.flatMap((p, w) => isAt(p) && p.s === e.s && p.l > e.c && seen(b, w) ? [{ w, l: p.l }] : []), keep = b.keep === e.s, far = st.deck(e.s).lerp(st.deck(to), .5).add(V(0, .5, -.3)); st.focus(far, e.path.length > 4 ? 1.3 : 1.62);
+    const { st, b } = this, c = st.clock, to = e.path.at(-1)!, gs = e.ids.map(t => st.towers.get(t)!), ride = b.wiz.flatMap((p, w) => isAt(p) && p.s === e.s && p.l > e.c && seen(b, w) ? [{ w, l: p.l }] : []), keep = b.keep === e.s; st.fit([...st.column(e.s, .6), ...e.path.flatMap(x => st.column(x, 1.1)), ...st.column(to, e.ids.length * LAYER + 1.2)], 1.62);
     const rides = ride.map(r => ({ g: st.wizards.get(r.w)!, off: st.stand(r.w)!.sub(st.deck(e.s, r.l)), tier: r.l - e.c })); if (keep) rides.push({ g: st.keep, off: V(), tier: e.ids.length }); haul(b, e.s, e.c, to); for (const r of e.rev) b.wiz[r.w] = { s: e.s, l: r.l };
     const base = V().copy(gs[0].position), foot = gs[0].userData.legs as THREE.Group[], low = e.c === 0, LEG = .6; for (const g of gs) for (const q of g.userData.eyes) { q.userData.held = true; q.scale.set(1.25, 1.35, 1); } gs[0].userData.pool.visible = false; let lean = 0, sq = 1, roll = 0;
     // 整摞一起动：越往上晃得越厉害
@@ -104,19 +188,25 @@ export class Show {
   }
   ring(at: THREE.Vector3, color: string, size: number, ms: number) { const { st } = this, r = st.flat(st.ringT, color, .4); r.position.copy(at); st.world.add(r); void st.clock.tw(ms, k => { r.scale.setScalar(.4 + size * k); (r.material as THREE.MeshBasicMaterial).opacity = 1 - k; }, ease.out).then(() => st.world.remove(r)); }
 
-  /** 药水装满：从盖住人的那座塔里冒出一团光，飞进自己的瓶子 */
+  /** 药水装满：塔底下挤出一股药水，顺着弧线冲进自己的瓶子，瓶子放大，一格格涨满 */
   private async fill(e: E<"fill">) {
-    const { st } = this, c = st.clock, tint = this.tint(e.side), color = e.hag ? "#b07cff" : TINT[tint], box = potsEl(e.side), pots = structuredClone(this.hud.pots), p = pots[e.side], slot = p.full + p.hagFull, to = box?.children[slot]?.getBoundingClientRect() ?? box?.getBoundingClientRect(), host = box?.closest(".wft-table") as HTMLElement | null;
-    const at = e.s === null ? st.heart.clone().add(V(0, 1, 0)) : st.deck(e.s).add(V(0, .2, .3)); st.fx.burst({ at, n: 16, color: [color, "#fff"], kind: "glow", speed: 1.6, up: 2, life: .6, size: .42, grav: 3 }); cue("drop");
-    if (to && host) { const r = host.getBoundingClientRect(), a = st.screen(at), x = to.left - r.left + to.width / 2, y = to.top - r.top + to.height / 2; await this.orb(host, a, { x, y }, color, 470); } else await c.wait(470);
-    if (e.hag) { p.hagEmpty--; p.hagFull++; } else { if (e.why === "spring" && !p.empty) p.spent--; else p.empty--; p.full++; } this.put({ pots }); cue("fill"); await c.wait(last(e) - 560);
+    const { st } = this, c = st.clock, tint = this.tint(e.side), color = e.hag ? "#b07cff" : TINT[tint], box = potsEl(e.side), pots = structuredClone(this.hud.pots), p = pots[e.side], slot = p.full + p.hagFull, to = box?.children[slot]?.getBoundingClientRect() ?? box?.getBoundingClientRect(), host = box?.closest(".wft-table") as HTMLElement | null, big = e.side === this.me || e.side === 0 && this.hud.pots.length === 1;
+    const at = e.s === null ? st.heart.clone().add(V(0, 1, 0)) : st.deck(e.s, Math.max(0, top(this.b, e.s) - 1)).add(V(0, .25, 1.05)); this.ring(at, color, 2.4, 420); st.fx.burst({ at, n: 22, color: [color, "#fff"], kind: "glow", speed: 2.2, up: 2.4, life: .6, size: .4, grav: 4 }); cue("drop");
+    if (e.hag) { p.hagEmpty--; p.hagFull++; } else { if (e.why === "spring" && !p.empty) p.spent--; else p.empty--; p.full++; }
+    if (to && host) {
+      const r = host.getBoundingClientRect(), a = st.screen(at), x = to.left - r.left + to.width / 2, y = to.top - r.top + to.height / 2, size = big ? 92 : 54, X = Math.max(size * .6, Math.min(r.width - size * .6, x)), Y = big ? y - 64 : y + 54, jar = document.createElement("div"); jar.className = "wft-jar"; jar.style.cssText = `--c:${color};width:${size}px;height:${size}px`; jar.innerHTML = `<img src="/assets/wft/pe.webp" alt=""><img class="in" src="/assets/wft/${e.hag ? "ph" : "p" + tint}.webp" alt="">`; host.append(jar); const liq = jar.lastElementChild as HTMLElement;
+      const put = (X1: number, Y1: number, k: number, tilt = 0) => { jar.style.transform = `translate(${X1}px,${Y1}px) translate(-50%,-50%) rotate(${tilt}deg) scale(${k})`; }; liq.style.clipPath = "inset(100% 0 0)"; void c.tw(220, k => put(x + (X - x) * k, y + (Y - y) * k, .25 + .75 * k), ease.back);
+      void c.wait(330).then(() => { cue("fill"); return c.tw(470, k => { liq.style.clipPath = `inset(${100 - k * 100}% 0 0)`; put(X, Y, 1 + Math.sin(k * 9) * .05, Math.sin(k * 22) * 7 * (1 - k)); }, ease.line); });
+      await this.stream(host, a, { x: X, y: Y - size * .42 }, color, 800); this.put({ pots }); this.pop(host, X, Y, color); await c.tw(200, k => put(X + (x - X) * k, Y + (y - Y) * k, 1 - .72 * k), ease.in); jar.remove();
+    } else { await c.wait(700); cue("fill"); this.put({ pots }); }
   }
-  /** 一团光拖着尾巴在界面上飞 */
-  private async orb(host: HTMLElement, a: { x: number; y: number }, z: { x: number; y: number }, color: string, ms: number) {
-    const els = Array.from({ length: st_(this.st.tier) }, (_, i) => { const q = document.createElement("i"); q.className = "wft-orb"; q.style.setProperty("--c", color); q.style.width = q.style.height = 26 - i * 2.4 + "px"; host.append(q); return q; }), cx = (a.x + z.x) / 2 + (z.x < a.x ? 70 : -70), cy = Math.min(a.y, z.y) - 90; const at = (t: number) => ({ x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * cx + t * t * z.x, y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * cy + t * t * z.y });
-    await this.st.clock.tw(ms, k => els.forEach((q, i) => { const t = Math.max(0, k - i * .035), p = at(t); q.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-50%)`; q.style.opacity = String((1 - i / els.length) * (i && k >= 1 ? 0 : 1)); }), ease.both); for (const q of els) q.remove();
+  /** 一股药水：一串光点前后相接 */
+  private async stream(host: HTMLElement, a: { x: number; y: number }, z: { x: number; y: number }, color: string, ms: number) {
+    const n = this.st.tier ? 18 : 8, els = Array.from({ length: n }, (_, i) => { const q = document.createElement("i"); q.className = "wft-orb"; q.style.setProperty("--c", color); q.style.width = q.style.height = 17 + (i * 7 % 5) * 3.4 + "px"; host.append(q); return q; }), cx = (a.x + z.x) / 2 + (z.x < a.x ? 80 : -80), cy = Math.min(a.y, z.y) - 110;
+    await this.st.clock.tw(ms, k => els.forEach((q, i) => { const t = ease.both(Math.max(0, Math.min(1, k * 2 - i / n))), u = 1 - t, w = Math.sin(t * Math.PI) * Math.sin(i * 2.4) * 11; q.style.transform = `translate(${u * u * a.x + 2 * t * u * cx + t * t * z.x + w}px,${u * u * a.y + 2 * t * u * cy + t * t * z.y + w * .6}px) translate(-50%,-50%)`; q.style.opacity = t <= 0 || t >= 1 ? "0" : "1"; }), ease.line); for (const q of els) q.remove();
   }
-
+  /** 界面上炸开一小圈光点 */
+  private pop(host: HTMLElement, x: number, y: number, color: string, n = 9) { const els = Array.from({ length: n }, () => { const q = document.createElement("i"); q.className = "wft-orb"; q.style.setProperty("--c", color); q.style.width = q.style.height = "13px"; host.append(q); return q; }); void this.st.clock.tw(420, k => els.forEach((q, i) => { const g = i / n * 6.283, d = k * 46; q.style.transform = `translate(${x + Math.cos(g) * d}px,${y + Math.sin(g) * d}px) translate(-50%,-50%) scale(${1 - k})`; }), ease.out).then(() => els.forEach(q => q.remove())); }
   /** 一瓶药水飞到石台上空，倒过来倒光 */
   private async bottle(host: HTMLElement, a: { x: number; y: number }, to: THREE.Vector3, tint: number, dx: number) {
     const q = document.createElement("img"); q.src = `/assets/wft/p${tint}.webp`; q.className = "wft-vial"; host.append(q); await this.st.clock.tw(400, k => { const z = this.st.screen(to), x = a.x + (z.x + dx - a.x) * k, y = a.y + (z.y - a.y) * k - Math.sin(k * Math.PI) * 70; q.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${k * 500 * Math.sign(dx)}deg) scale(${.7 + k * .9})`; }, ease.out); void this.st.clock.tw(200, k => { q.style.opacity = String(1 - k); }).then(() => q.remove());
@@ -124,7 +214,7 @@ export class Show {
 
   /** 城堡被四只渡鸦抬走 */
   private async keep(e: E<"keep">) {
-    const { st, b } = this, c = st.clock, K = st.keep, a = K.position.clone(), z = st.deck(e.to), mid = a.clone().lerp(z, .5); b.keep = e.to; st.focus(mid, 1.45); cue("caw"); const crows = [[-.8, .5], [.8, .5], [-.7, -.6], [.7, -.6]].map(([x, y]) => ({ g: st.crow(1.25), x, y })); for (const q of crows) st.world.add(q.g); let y = 0; const ry = K.rotation.y, rz = st.face(e.to) * .6, face = Math.atan2(a.x - z.x, a.z - z.z);
+    const { st, b } = this, c = st.clock, K = st.keep, a = K.position.clone(), z = st.deck(e.to); b.keep = e.to; st.fit([a, z].flatMap(p => [p.clone().add(V(-1.1, 0, .6)), p.clone().add(V(1.1, 2.9, 0))]), 1.5); cue("caw"); const crows = [[-.8, .5], [.8, .5], [-.7, -.6], [.7, -.6]].map(([x, y]) => ({ g: st.crow(1.25), x, y })); for (const q of crows) st.world.add(q.g); let y = 0; const ry = K.rotation.y, rz = st.face(e.to) * .6, face = Math.atan2(a.x - z.x, a.z - z.z);
     const pose = (k: number) => crows.forEach((q, i) => { q.g.position.set(K.position.x + q.x, K.position.y + 1.75 + (i % 2) * .15 + (1 - k) * 3, K.position.z + q.y + (1 - k) * (i - 1.5)); q.g.rotation.y = face; q.g.userData.flap(c.now / 42 + i); });
     await c.tw(260, pose, ease.out); cue("flap"); await c.tw(200, k => { y = k * .8; K.position.y = a.y + y; pose(1); K.rotation.z = Math.sin(k * 7) * .05; }); const path = Math.max(a.y, z.y) + 1;
     await c.tw(460, k => { K.position.lerpVectors(a, z, k); K.position.y = a.y + .8 + (z.y + .8 - a.y - .8) * k + Math.sin(k * Math.PI) * Math.max(.5, path - Math.max(a.y, z.y)); K.rotation.y = ry + (rz - ry) * k; K.rotation.z = Math.sin(k * Math.PI * 2) * .09; pose(1); }, ease.both); const h = K.position.clone();
@@ -134,7 +224,7 @@ export class Show {
 
   /** 施法：药水飞到中间的石台，魔法阵亮起来，一道光射向目标 */
   private async cast(e: E<"cast">) {
-    const { st, b } = this, c = st.clock, color = TINT[this.tint(e.seat)], host = potsEl(0)?.closest(".wft-table") as HTMLElement | null, x = e.args, aim = x.w !== undefined && isAt(b.wiz[x.w]) ? st.stand(x.w) : x.s !== undefined ? st.deck(x.s).add(V(0, .1, 0)) : null, R = st.heartR; this.put({ card: { id: e.id, seat: e.seat, spell: e.spell } }); st.focus(aim ? st.heart.clone().lerp(aim, .5) : st.heart.clone(), 1.5); cue("cast");
+    const { st, b } = this, c = st.clock, color = TINT[this.tint(e.seat)], host = potsEl(0)?.closest(".wft-table") as HTMLElement | null, x = e.args, aim = x.w !== undefined && isAt(b.wiz[x.w]) ? st.stand(x.w) : x.s !== undefined ? st.deck(x.s).add(V(0, .1, 0)) : null, R = st.heartR; this.put({ card: { id: e.id, seat: e.seat, spell: e.spell } }); st.fit([V(-R * 1.3, 0, R), V(R * 1.3, 2.6, 0), ...(aim ? [aim.clone().add(V(-1, 0, .6)), aim.clone().add(V(1, 1.9, 0))] : [])], 1.55); cue("cast");
     const circle = st.flat(st.circleT, color, .1), core = st.flat(st.glowT, color, .1, .8); circle.position.copy(st.heart).add(V(0, .04, 0)); core.position.copy(circle.position); st.world.add(circle, core);
     const cone = new THREE.Mesh(new THREE.CylinderGeometry(1, .78, 1, 40, 1, true), new THREE.MeshBasicMaterial({ map: st.beamT, color, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); cone.position.copy(circle.position); st.world.add(cone); const spin = c.now;
     void c.tw(1300, k => { const a = Math.min(1, k * 4.5), z = k > .72 ? 1 - (k - .72) / .28 : 1; circle.scale.setScalar(R * 2.1 * ease.back(a) * (1 + (1 - z) * .25)); circle.rotation.z = (c.now - spin) / 620; (circle.material as THREE.MeshBasicMaterial).opacity = z; core.scale.setScalar(R * 2.9 * a); (core.material as THREE.MeshBasicMaterial).opacity = z * .55; const h = Math.max(.01, Math.min(1, (k - .25) * 5)); cone.scale.set(R * .95, 3.6 * h, R * .95); cone.position.y = circle.position.y + 1.8 * h; cone.rotation.y = -k * 3; (cone.material as THREE.MeshBasicMaterial).opacity = k < .25 ? 0 : z * .95; }, ease.line).then(() => st.world.remove(circle, core, cone));
@@ -143,6 +233,4 @@ export class Show {
     await c.wait(560); cue("zap");
     if (aim) { const a = heart.clone(), z = aim.clone().add(V(0, .3, 0)); let n = 0; await c.tw(230, k => { const p = a.clone().lerp(z, k); p.y += Math.sin(k * Math.PI) * .9; while (n < k * 12) { n++; st.fx.burst({ at: p, n: 3, color: [color, "#fff"], speed: .5, life: .5, size: .34, grav: .5 }); } }, ease.in); this.ring(aim.clone().add(V(0, .06, 0)), color, 2.6, 520); const t = st.flat(st.circleT, color, .2); t.position.copy(aim).add(V(0, .05, 0)); st.world.add(t); void c.tw(900, k => { t.scale.setScalar(2.1 * Math.min(1, k * 5)); t.rotation.z = -k * 4; (t.material as THREE.MeshBasicMaterial).opacity = 1 - k; }, ease.line).then(() => st.world.remove(t)); st.fx.burst({ at: z, n: 14, color: [color, "#fff6cf"], speed: 1.8, up: 1, life: .7, size: .3 }); } else await c.wait(230); await c.wait(Math.max(0, last(e) - 790));
   }
-  title(e: E<"cast">) { return SPELLS[e.spell].name; }
 }
-const st_ = (t: number) => t ? 7 : 3;

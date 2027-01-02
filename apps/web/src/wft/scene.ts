@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { isAt, seen, top, type Board } from "../../../../packages/wandering-towers/src/board.ts";
-import { arrowTexture, beamTexture, circleTexture, cloudTexture, glowTexture, num, paint, puffTexture, ringTexture, skyDome, starTexture, tone, type Uni } from "./look.ts";
+import { isAt, on, seen, top, type Board } from "../../../../packages/wandering-towers/src/board.ts";
+import { arrowTexture, beamTexture, dieTexture, lockTexture, webTexture, circleTexture, cloudTexture, glowTexture, num, paint, puffTexture, ringTexture, skyDome, starTexture, tone, type Uni } from "./look.ts";
 import { Clock, ease, Sparks } from "./fx.ts";
 import { loadModels } from "./models.ts";
 
@@ -23,7 +23,7 @@ export class Stage {
   private geo!: Record<string, THREE.BufferGeometry>; private mats: Record<string, THREE.Material> = {}; private uni: Uni = { glow: { value: 0 }, rim: { value: 0 }, rimC: { value: new THREE.Color("#9fb4ff") } }; private sky = skyDome(); private hemi = new THREE.HemisphereLight(); private sun = new THREE.DirectionalLight(); private lamp = new THREE.PointLight("#ffab4a", 0, 9, 1.6);
   private clouds: { o: THREE.Sprite; v: number; y: number; low: boolean }[] = []; private stars: THREE.Sprite[] = []; private lids: { o: Obj; at: number }[] = []; private sets = new THREE.Group(); private halos: { m: THREE.SpriteMaterial | THREE.MeshBasicMaterial; k: number; seed: number }[] = []; private raf = 0; private last = 0;
   readonly glowT = glowTexture(); readonly starT = starTexture(); readonly ringT = ringTexture(); readonly circleT = circleTexture(); readonly beamT = beamTexture(); private arrowT = arrowTexture(); readonly fx = new Sparks(this.starT, this.glowT, puffTexture());
-  night = 0; tier: Tier = 2; private slow = 0; private seenMs = 0; private count = 0; onTier?: (t: Tier) => void; /** 画面上的尺寸 */ w = 1; h = 1;
+  /** 自己是什么颜色，这色的巫师更亮 */ own = -1; night = 0; tier: Tier = 2; private slow = 0; private seenMs = 0; private count = 0; onTier?: (t: Tier) => void; /** 画面上的尺寸 */ w = 1; h = 1;
   constructor(readonly canvas: HTMLCanvasElement, readonly base = "/assets/wft/") {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: "high-performance" }); const r = this.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping;
     this.scene.add(this.sky, this.world, this.hemi, this.sun, this.sun.target, this.fx.group); this.scene.fog = new THREE.Fog("#000", 1, 2); this.world.add(this.sets, this.lamp);
@@ -38,7 +38,7 @@ export class Stage {
   private sky_(t: number) {
     this.night = t; const u = (this.sky.material as THREE.ShaderMaterial).uniforms; tone.top(t, u.a.value); tone.mid(t, u.b.value); tone.low(t, u.c.value); const f = this.scene.fog as THREE.Fog; tone.fog(t, f.color);
     tone.sun(t, this.sun.color); this.sun.intensity = num("sunPower", t); this.sun.position.set(-7 + 11 * t, 12, 7 - 2 * t).multiplyScalar(1.7); tone.fill(t, this.hemi.color); tone.under(t, this.hemi.groundColor); this.hemi.intensity = num("fillPower", t); this.renderer.toneMappingExposure = num("exposure", t);
-    const g = this.uni.glow.value = num("glow", t); this.uni.rim.value = num("rim", t); this.lamp.intensity = 26 * g; for (const c of this.clouds) (c.low ? tone.cloudLow : tone.cloud)(t, c.o.material.color); for (const s of this.stars) { s.visible = t > .25; s.material.opacity = Math.max(0, t - .25) * 1.3 * s.userData.o; } for (const [k, m] of Object.entries(this.mats)) (/^(isle|center|bridge)/.test(k) ? tone.land : /^w\d/.test(k) ? () => (m as THREE.MeshLambertMaterial).color.set("#fff") : tone.body)(t, (m as THREE.MeshLambertMaterial).color);
+    const g = this.uni.glow.value = num("glow", t); this.uni.rim.value = num("rim", t); this.lamp.intensity = 11 * g; for (const c of this.clouds) (c.low ? tone.cloudLow : tone.cloud)(t, c.o.material.color); for (const s of this.stars) { s.visible = t > .25; s.material.opacity = Math.max(0, t - .25) * 1.3 * s.userData.o; } for (const [k, m] of Object.entries(this.mats)) (/^(isle|center|bridge)/.test(k) ? tone.land : /^w\d/.test(k) ? () => (m as THREE.MeshLambertMaterial).color.set("#fff") : tone.body)(t, (m as THREE.MeshLambertMaterial).color);
   }
   dim(to: number, ms = 2500) { const from = this.night; if (Math.abs(to - from) < .004) return; if (!ms) this.sky_(to); else void this.clock.tw(ms, k => this.sky_(from + (to - from) * k)); }
   mesh(name: string, shadow = true) { const o = new THREE.Mesh(this.geo[name], this.mats[name]); o.castShadow = shadow; o.receiveShadow = true; return o; }
@@ -61,16 +61,16 @@ export class Stage {
   /** 巫师：被前面的东西挡住时，透过去能看到一个同色的影子 */
   wizard(tint: number) {
     const g = new THREE.Group(), m = this.mesh("w" + tint); m.renderOrder = 1; g.add(m); g.scale.setScalar(BIG);
-    const x = new THREE.Mesh(this.geo["w" + tint], new THREE.MeshBasicMaterial({ color: TINT[tint], transparent: true, opacity: .62, depthWrite: false, depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp, fog: false })); x.renderOrder = 2; g.add(x); Object.assign(g.userData, { body: m, ghost: x, tint }); return g;
+    const x = new THREE.Mesh(this.geo["w" + tint], new THREE.MeshBasicMaterial({ color: TINT[tint], transparent: true, opacity: .62, depthWrite: false, depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp, fog: false })); x.renderOrder = 2; g.add(x); if (tint === this.own) { const q = this.flat(this.glowT, TINT[tint], 1.3, .75); q.position.y = .03; g.add(q); } Object.assign(g.userData, { body: m, ghost: x, tint }); return g;
   }
   private castle() {
-    const k = new THREE.Group(), b = new THREE.Group(); k.add(b); b.add(this.mesh("keep")); const q = this.sprite(this.glowT, "#ffb14a", 2.6); q.position.set(0, .5, .8); this.halo(q, .85); b.add(q); const pool = this.flat(this.glowT, "#ff9a3c", 3.4); pool.position.set(0, .03, 1.1); this.halo(pool, .8); k.add(pool);
+    const k = new THREE.Group(), b = new THREE.Group(); k.add(b); b.add(this.mesh("keep")); const q = this.sprite(this.glowT, "#ffb14a", 2.6); q.position.set(0, .5, .8); this.halo(q, .5); b.add(q); const pool = this.flat(this.glowT, "#ff9a3c", 3.4); pool.position.set(0, .03, 1.1); this.halo(pool, .5); k.add(pool);
     const top = this.sprite(this.glowT, "#ffc46a", 1.1); top.position.set(0, 1.65, .3); this.halo(top, .6); b.add(top); Object.assign(k.userData, { body: b, door: q }); return k;
   }
   /** 演出时先收起透影，免得到处是影子 */
   xray(on: boolean) { for (const g of this.wizards.values()) g.userData.ghost.visible = on; }
   /** 渡鸦，翅膀能扇。搬城堡的也是它们 */
-  crow(size = 1) { const g = new THREE.Group(), b = this.mesh("raven"), w = [1, -1].map(s => { const p = new THREE.Group(), m = this.mesh("wing", false); p.add(m); p.scale.x = s; p.position.set(s * .1, .27, .02); g.add(p); return p; }); g.add(b); g.scale.setScalar(size); g.userData = { flap: (t: number) => { w[0].rotation.z = .2 + Math.sin(t) * .8; w[1].rotation.z = -w[0].rotation.z; }, fold: () => { w[0].rotation.set(0, -1.25, -.5); w[1].rotation.set(0, 1.25, .5); } }; return g; }
+  crow(size = 1) { const g = new THREE.Group(), b = this.mesh("raven"), w = [1, -1].map(s => { const p = new THREE.Group(), m = this.mesh("wing", false); p.add(m); p.scale.x = s; p.position.set(s * .1, .27, .02); g.add(p); return p; }); g.add(b); g.scale.setScalar(size); g.userData = { flap: (t: number) => { w[0].rotation.z = .2 + Math.sin(t) * .8; w[1].rotation.z = -w[0].rotation.z; }, fold: () => { w[0].rotation.set(0, 1.2, -.3); w[1].rotation.set(0, -1.2, .3); } }; return g; }
   /** 围成一圈的落脚点：竖屏拉高，横屏拉宽；一里一外错开，圈子更紧、塔画得更大 */
   place(n: number, aspect: number) {
     const k = Math.max(.68, Math.min(1.7, aspect)), b = k < 1 ? 1 + (1 - k) * 2.7 : 1, a = k < 1 ? 1 : 1 + (k - 1) * .75, pts: THREE.Vector3[] = [], m = 720; let len = 0; const acc = [0]; const at = (t: number) => { const c = Math.cos(t), s = Math.sin(t), p = .74; return V(-Math.sign(s) * Math.abs(s) ** p * a, 0, Math.sign(c) * Math.abs(c) ** p * b); };
@@ -81,7 +81,7 @@ export class Stage {
     pts.forEach((p, i) => { const o = this.mesh(sh.has(i) && n === 16 ? "isles" : "isle"); o.position.copy(p); this.sets.add(o); const q = pts[(i + 1) % n], d = q.clone().sub(p), br = this.mesh("bridge"); br.position.copy(p).add(q).multiplyScalar(.5); br.rotation.y = -Math.atan2(d.z, d.x); br.scale.set(Math.max(.3, d.length() - 1.84), 1, 1); this.sets.add(br); });
     const ex = Math.max(...pts.map(p => Math.abs(p.x))), ez = Math.max(...pts.map(p => Math.abs(p.z))); this.extent = { x: ex + 1.02, z: ez + 1.02 };
     // 中间的施法台占满空当的一多半，施法、进城的光都落在这里
-    const fit = Math.min(1.25, Math.max(.8, (ex - 1.75) / 1.8)), fz = Math.min(1.85, Math.max(.8, (ez - 2) / 1.8)), mid = this.mesh("center"); mid.position.y = -.5; mid.scale.set(fit, Math.min(fit, fz), Math.min(fz, fit * 1.3)); this.sets.add(mid); this.heart = V(0, -.5 + .14, 0); this.heartR = fit * .9; const pond = this.sprite(this.starT, "#cfe2ff", .5); pond.position.set(1.16 * fit, -.42, .62 * Math.min(fz, fit * 1.3)); this.halo(pond, .9); this.sets.add(pond); this.weather();
+    const fit = Math.min(1.25, Math.max(.8, (ex - 1.75) / 1.8)), fz = Math.min(1.85, Math.max(.8, (ez - 2) / 1.8)), mid = this.mesh("center"); mid.position.y = -.5; mid.scale.set(fit, Math.min(fit, fz), Math.min(fz, fit * 1.3)); this.sets.add(mid); this.heart = V(0, -.5 + .14, 0); this.heartR = fit * .9; const pond = this.sprite(this.starT, "#cfe2ff", .5); pond.position.set(1.16 * fit, -.42, .62 * Math.min(fz, fit * 1.3)); this.halo(pond, .9); this.sets.add(pond); const win = this.sprite(this.glowT, "#ffb04a", 1.15), yard = this.flat(this.glowT, "#ff9a3c", 1.7); win.position.set(-1.0 * fit, -.2, .88 * Math.min(fz, fit * 1.3)); yard.position.set(-.95 * fit, -.45, 1.05 * Math.min(fz, fit * 1.3)); this.halo(win, .8); this.halo(yard, .6); this.sets.add(win, yard); this.weather();
   }
   heart = V(); heartR = 1;
   private weather() {
@@ -96,16 +96,32 @@ export class Stage {
   face(s: number) { const p = this.spots[s]; return -p.x / this.extent.x * .42; }
   /** 这格顶上（塔顶或地面）的位置 */
   deck(s: number, l = top(this.board, s)) { return this.spots[s].clone().setY(this.height(l)); }
+  /** 取景用：这格从地面到最高那顶帽子，左右各留一点 */
+  column(s: number, lift = 0) { const p = this.spots[s], y = this.height(top(this.board, s)) + (on(this.board, s).length ? 1.75 : .3) + (s === this.board.keep ? 2.1 : 0) + lift; return [V(p.x - 1, 0, p.z + .6), V(p.x + 1, 0, p.z + .6), V(p.x, y, p.z)]; }
   /** 巫师该站在哪 */
-  stand(w: number, b = this.board) { const p = b.wiz[w]; if (!isAt(p)) return null; const list = b.wiz.flatMap((q, i) => isAt(q) && q.s === p.s && q.l === p.l ? [i] : []), i = list.indexOf(w); return this.deck(p.s, p.l).add(this.seat(i, list.length)); }
+  stand(w: number, b = this.board) { const p = b.wiz[w]; if (!isAt(p)) return null; const list = b.wiz.flatMap((q, i) => isAt(q) && q.s === p.s && q.l === p.l ? [i] : []), i = list.indexOf(w); const wet = !p.l && b.springs.includes(p.s) && !b.webs.includes(p.s); if (wet) { const a = Math.PI / 2 + (i - (list.length - 1) / 2) * .62; return this.deck(p.s, 0).add(V(Math.cos(a) * .9, 0, Math.sin(a) * .9)); } return this.deck(p.s, p.l).add(this.seat(i, list.length)); }
   private turnOf(w: number) { const p = this.board.wiz[w]; return isAt(p) ? this.face(p.s) * .6 + (w % 3 - 1) * .22 : 0; }
   /** 把局面直接摆好；ms 大于 0 时挪动的东西滑过去，补上演出没顾到的差别 */
   sync(b: Board, tints: number[], ms = 0) {
     this.board = b; this.tints = tints; const put = (g: Obj, to: THREE.Vector3, ry: number) => { const at = g.position.clone(), a = g.rotation.y; if (!ms || at.distanceTo(to) < .01) { g.position.copy(to); g.rotation.set(0, ry, 0); } else void this.clock.tw(ms, k => { g.position.lerpVectors(at, to, k); g.rotation.y = a + (ry - a) * k; }, ease.out); };
     b.towers.forEach((l, s) => l.forEach((t, i) => { let g = this.towers.get(t); const to = this.spots[s].clone().setY(GROUND + i * LAYER); if (!g) { g = this.tower(t); g.position.copy(to); this.world.add(g); this.towers.set(t, g); } put(g, to, this.face(s)); this.rest(g, i); }));
     b.wiz.forEach((p, w) => { let g = this.wizards.get(w); const up = isAt(p) && !!seen(b, w); if (!up) { if (g) g.visible = false; return; } const to = this.stand(w)!; if (!g) { g = this.wizard(tints[w]); g.position.copy(to); this.world.add(g); this.wizards.set(w, g); } if (!g.visible) { g.visible = true; g.position.copy(to); } put(g, to, this.turnOf(w)); const n = b.wiz.filter((q, i) => isAt(q) && q.s === p.s && seen(b, i)).length; g.scale.setScalar(n > 4 ? BIG * .84 : BIG); });
+    this.dress(b); const h = isAt(b.hag) && b.hag.l === top(b, b.hag.s) ? b.hag.s : null; if (h !== null) { if (!this.hag) { this.hag = new THREE.Group(); this.hag.add(this.mesh("hag")); this.hag.scale.setScalar(1.25); const q = this.flat(this.glowT, "#9cff5a", 1.7, .6); q.position.y = .03; this.hag.add(q); this.world.add(this.hag); this.hag.position.copy(this.nook(h, 1)); } this.hag.visible = true; put(this.hag, this.nook(h, 1), this.face(h) - .35); } else if (this.hag) this.hag.visible = false;
+    if (b.raven !== null) { if (!this.raven) { this.raven = this.crow(1.7); this.world.add(this.raven); this.raven.position.copy(this.nook(b.raven, -1)); } this.raven.userData.fold(); put(this.raven, this.nook(b.raven, -1), this.face(b.raven) + .5); }
     if (!this.keep) { this.keep = this.castle(); this.keep.position.copy(this.deck(b.keep)); this.world.add(this.keep); } put(this.keep, this.deck(b.keep), this.face(b.keep) * .6); this.shade();
   }
+  /** 女巫、渡鸦站在格子的边上，不和巫师挤 */
+  nook(s: number, side: 1 | -1) { return this.deck(s).add(V(side * .72, 0, -.36)); }
+  private decor = new Map<string, Obj>(); private webT = [webTexture(false), webTexture(true)]; private lockS?: THREE.Sprite;
+  /** 喷泉、蛛网和城门上的锁 */
+  private dress(b: Board) {
+    const want = new Map<string, () => Obj>(); for (const s of b.springs) if (!b.webs.includes(s)) want.set("f" + s, () => { const o = new THREE.Group(), m = this.mesh("spring"); m.scale.setScalar(.82); o.add(m); const q = this.sprite(this.glowT, "#7fdcff", 1.5); q.position.y = .8; this.halo(q, .5); o.add(q); return o; }); for (const s of b.webs) { const d = +b.black.includes(s); want.set(`n${s}.${d}`, () => { const m = this.flat(this.webT[d], "#fff", 2.15, .95); (m.material as THREE.MeshBasicMaterial).blending = THREE.NormalBlending; return m; }); }
+    for (const [k, o] of this.decor) if (!want.has(k)) { this.world.remove(o); this.decor.delete(k); } for (const [k, f] of want) if (!this.decor.has(k)) { const o = f(), s = +k.slice(1).split(".")[0]; o.position.copy(this.spots[s]).setY(k[0] === "n" ? GROUND + .05 : GROUND); this.world.add(o); this.decor.set(k, o); }
+    if (!this.lockS) { this.lockS = this.sprite(lockTexture(), "#fff", .95, 1, false); this.lockS.material.toneMapped = false; this.lockS.renderOrder = 5; } this.lockS.visible = b.shut; if (this.keep && !this.lockS.parent) { this.lockS.position.set(0, .55, 1.15); this.keep.add(this.lockS); }
+  }
+  web(s: number) { return [...this.decor].find(([k]) => k.startsWith(`n${s}.`))?.[1] ?? null; }
+  /** 一颗骰子，n 朝上 */
+  die(n: number) { const f = [1, 6, 2, 5, 3, 4].map(i => new THREE.MeshLambertMaterial({ map: dieTexture(i), emissive: "#8a7f9c", emissiveMap: null, emissiveIntensity: .35 })), m = new THREE.Mesh(new THREE.BoxGeometry(.82, .82, .82), [f[2], f[3], f[0], f[1], f[4], f[5]]); m.castShadow = true; const up: Record<number, [number, number, number]> = { 1: [0, 0, 0], 6: [Math.PI, 0, 0], 2: [0, 0, Math.PI / 2], 5: [0, 0, -Math.PI / 2], 3: [-Math.PI / 2, 0, 0], 4: [Math.PI / 2, 0, 0] }; const g = new THREE.Group(); m.rotation.set(...up[n]); g.add(m); return g; }
   /** 塔收起脚，回到平常的样子 */
   rest(g: Group, i: number) { const u = g.userData; for (const l of u.legs) l.visible = false; u.body.scale.set(1, TALL, 1); u.body.rotation.set(0, 0, 0); u.body.position.set(0, 0, 0); u.pool.visible = i === 0; }
   private shade() { this.lamp.position.copy(this.keep.position).add(V(0, .8, 1.3)); this.renderer.shadowMap.needsUpdate = true; }
@@ -120,8 +136,20 @@ export class Stage {
   }
   private aim(at: THREE.Vector3, d: number) { const c = this.camera; c.position.set(0, Math.sin(this.up) * d, Math.cos(this.up) * d).add(at); c.lookAt(at); c.updateMatrixWorld(); }
   private look() { const { at, d } = this.cam, q = this.jolt; this.aim(q ? at.clone().add(V(Math.sin(this.clock.now / 17) * q, Math.cos(this.clock.now / 13) * q, 0)) : at, d); const f = this.scene.fog as THREE.Fog; f.near = this.base_.d + 1 + at.y; f.far = f.near + 25; }
-  /** 镜头凑到某处；k 是放大几倍。不给地点就回到全景（玩家自己拉近过就回到那里） */
-  focus(p?: THREE.Vector3, k = 1.5) { const b = this.user ?? this.base_; if (!p) { this.goal = { at: b.at.clone(), d: b.d }; return; } this.goal = { at: p.clone(), d: this.base_.d / k }; }
+  /** 镜头少动：一直用全景 */
+  still = false; private wide = 0;
+  /** 回到全景（玩家自己拉近过就回到那里） */
+  focus() { this.wide = 0; const b = this.user ?? this.base_; this.goal = { at: b.at.clone(), d: b.d }; }
+  /** 过一会儿没别的事再回全景，连着几步不来回拉 */
+  relax(ms = 1100) { if (!this.wide) this.wide = this.clock.now + ms; }
+  /** 凑近，直到这些点刚好都在顶栏、左栏和手牌围出来的空当里。已经看得清就不动 */
+  fit(ps: THREE.Vector3[], most = 1.6) {
+    this.wide = 0; if (this.still || this.user || !ps.length) return; const big = this.w > this.h, box = big ? { l: 262, r: this.w - 96, t: 26, b: this.h - this.pad.bottom + 6 } : { l: 14, r: this.w - 14, t: this.pad.top + 16, b: this.h - this.pad.bottom + 34 }, cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
+    const view = (at: THREE.Vector3, d: number) => { this.aim(at, d); let l = 1e9, r = -1e9, t = 1e9, b = -1e9; for (const p of ps) { const q = this.screen(p); l = Math.min(l, q.x); r = Math.max(r, q.x); t = Math.min(t, q.y); b = Math.max(b, q.y); } return { l, r, t, b, ok: l >= box.l && r <= box.r && t >= box.t && b <= box.b }; };
+    const now = this.goal.d < this.base_.d * .97 && view(this.goal.at, this.goal.d).ok; const mid = ps.reduce((a, p) => a.add(p), V()).divideScalar(ps.length).setY(.6); let best: { at: THREE.Vector3; d: number } | null = null;
+    for (let k = most; k >= 1 && !best; k -= .06) { const d = this.base_.d / k, at = mid.clone(), u = 2 * Math.tan(12 * Math.PI / 180) * d / this.h; for (let i = 0; i < 4; i++) { const q = view(at, d); at.x += ((q.l + q.r) / 2 - cx) * u; at.z += ((q.t + q.b) / 2 - cy) * u / Math.sin(this.up); } if (view(at, d).ok) best = { at, d }; }
+    this.look(); if (!best) return this.focus(); if (now && best.d > this.goal.d * .72) return; this.goal = best;
+  }
   /** 玩家自己拉近、拖动 */
   get zoomed() { return !!this.user; }
   zoom(k: number, px?: number, py?: number) { const u = this.user ?? { at: this.base_.at.clone(), d: this.base_.d }, d = Math.max(this.base_.d / 2.6, Math.min(this.base_.d, u.d / k)); if (px !== undefined && py !== undefined) { const g = this.ground(px, py); if (g) u.at.lerp(g, 1 - d / u.d); } this.user = d >= this.base_.d * .97 ? null : { at: u.at, d }; this.hold(); this.focus(); }
@@ -177,7 +205,7 @@ export class Stage {
     for (const q of this.clouds) q.o.position.x += Math.sin(t / 9000 + q.y) * .0016; for (const q of this.lids) { const k = (t + q.at) % 5200; if (!q.o.userData.held) q.o.scale.y = k < 130 ? Math.max(.08, Math.abs(k - 65) / 65) : 1; }
     const g = this.uni.glow.value; for (const q of this.halos) q.m.opacity = q.k * g * (.88 + .12 * Math.sin(t / 380 + q.seed) * Math.sin(t / 170 + q.seed * 3));
     for (const o of [...this.marks.children, ...this.ghosts.children]) { const u = o.userData; if (u.bob) o.position.y = u.y + Math.sin(t / 190 + (u.lag ?? 0) * -.7) * .09; if (u.spin) { const k = 1 + Math.sin(t / 220) * .05; o.scale.setScalar(2.3 * k); } } for (const m of this.rims.values()) m.opacity = m.userData.o * (.75 + .45 * Math.sin(t / 210));
-    const k = 1 - Math.exp(-ms / 190); this.cam.at.lerp(this.goal.at, k); this.cam.d += (this.goal.d - this.cam.d) * k; this.jolt *= Math.exp(-ms / 90); if (this.jolt < .004) this.jolt = 0; this.look(); if (c.busy || this.renderer.shadowMap.needsUpdate) this.shade(); this.renderer.shadowMap.autoUpdate = c.busy; this.renderer.render(this.scene, this.camera);
+    if (this.wide && t > this.wide) this.focus(); const k = 1 - Math.exp(-ms / 260); this.cam.at.lerp(this.goal.at, k); this.cam.d += (this.goal.d - this.cam.d) * k; this.jolt *= Math.exp(-ms / 90); if (this.jolt < .004) this.jolt = 0; this.look(); if (c.busy || this.renderer.shadowMap.needsUpdate) this.shade(); this.renderer.shadowMap.autoUpdate = c.busy; this.renderer.render(this.scene, this.camera);
   }
   run() { const go = (n: number) => { this.raf = requestAnimationFrame(go); const ms = n - this.last; // 没有动作时隔一帧画一次，省电
       if (!this.clock.busy && !this.fx.busy && ms < (this.tier ? 30 : 60)) return; this.last = n; if (document.hidden) return; this.frame(Math.min(ms, 100)); }; this.last = performance.now(); this.raf = requestAnimationFrame(go); }

@@ -5,7 +5,7 @@ export function last(e: Event): number {
   switch (e.k) {
     case "wiz": return 260 + e.path.length * STEP.wiz + (e.enter ? 1500 : 120) + (e.web ? 350 : 0);
     case "tower": return 420 + e.path.length * STEP.tower + 380 + (e.cov.length || e.hagCov ? 350 : 0) + (e.web ? 350 : 0);
-    case "keep": return 1250; case "fill": return 850; case "spill": return 900; case "cast": return 950; case "play": return 520; case "roll": return 1150; case "turn": return 260; case "hag": case "raven": return 420 + Math.min(6, e.path.length) * 200;
+    case "keep": return 1250; case "fill": return 1150; case "spill": return 900; case "cast": return 950; case "play": return 520; case "roll": return 1150; case "turn": return 260; case "hag": case "raven": return 420 + Math.min(6, e.path.length) * 200;
     case "feather": return 450; case "swap": return 1100; case "rise": return e.enter ? 1900 : 800; case "peek": return 1300; case "place": case "fly": return 1000; case "shut": case "open": case "flip": case "hands": case "traded": return 700; case "last": return 1500; case "skip": case "skipped": case "dump": case "take": return 600; case "draw": return 300; case "fizz": case "fold": case "plume": return 450; case "over": return 1200;
   }
 }

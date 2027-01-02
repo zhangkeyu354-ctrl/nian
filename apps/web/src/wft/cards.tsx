@@ -2,19 +2,19 @@ import { useId, type ReactNode } from "react";
 import { spell, typeOf, type SpellId } from "../../../../packages/wandering-towers/src/data.ts";
 
 export const A = "/assets/wft/";
-/** 牌号决定画哪座塔、哪位巫师，同样的牌看着也不一样 */
-const which = (card: number) => ({ t: card * 5 % 9, w: card * 7 % 6 });
+/** 牌号决定画哪座塔，同样的牌看着也不一样 */
+const which = (card: number) => card * 5 % 9;
 export const Die = ({ n, className = "" }: { n?: number | undefined; className?: string }) => { const P: Record<number, number[][]> = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, 1], [-1, 1], [1, -1]], 5: [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]], 6: [[-1, -1], [1, 1], [-1, 1], [1, -1], [-1, 0], [1, 0]] }; return <svg className={"wft-die " + className} viewBox="-12 -12 24 24" aria-hidden="true"><rect x="-10" y="-10" width="20" height="20" rx="4.6"/>{n ? P[n].map(([x, y], i) => <circle key={i} cx={x * 5} cy={y * 5} r="2"/>) : <text y="5.2" textAnchor="middle">?</text>}</svg>; };
 /** 四角的金花和双线边框 */
 const Frame = () => <svg className="wft-frame" viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true"><path d="M12 5H88Q89 12 95 13V137Q89 138 88 145H12Q11 138 5 137V13Q11 12 12 5Z"/><path className="in" d="M14 8H86Q88 14 92 16V134Q88 136 86 142H14Q12 136 8 134V16Q12 14 14 8Z"/></svg>;
 const pace = (v: number | "d", roll?: number) => v === "d" ? <Die n={roll}/> : <b>{roll ?? v}</b>;
 /** 一张移动牌：只走塔、只走人、二选一 */
-export function Card({ card, roll, roll2 }: { card: number; roll?: number | undefined; roll2?: number | undefined }) {
+export function Card({ card, roll, roll2, tint = 0 }: { card: number; /** 只能走自己的巫师，所以画自己的颜色 */ tint?: number; roll?: number | undefined; roll2?: number | undefined }) {
   const T = typeOf(card), w = which(card), both = T.t !== 0 && T.w !== 0, same = both && T.t === T.w;
   return <span className="wft-card" data-kind={both ? "both" : T.t !== 0 ? "t" : "w"}><Frame/>
-    {T.t !== 0 && <span className="half t"><img src={`${A}i-t${w.t}.webp`} alt="" draggable={false}/><i className="n">{pace(T.t, roll)}</i></span>}
+    {T.t !== 0 && <span className="half t"><img src={`${A}i-t${w}.webp`} alt="" draggable={false}/><i className="n">{pace(T.t, roll)}</i></span>}
     {both && <svg className="cut" viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true"><path d="M8 97 92 53"/></svg>}
-    {T.w !== 0 && <span className="half w"><img src={`${A}i-w${w.w}.webp`} alt="" draggable={false}/><i className="n">{pace(T.w, roll2 ?? roll)}</i></span>}
+    {T.w !== 0 && <span className="half w"><img src={`${A}i-w${tint}.webp`} alt="" draggable={false}/><i className="n">{pace(T.w, roll2 ?? roll)}</i></span>}
     <em>{both ? same ? "塔或人" : "塔 或 人" : T.t !== 0 ? "塔走" : "人走"}{T.rolls > 1 && <small>最多掷 {T.rolls} 次</small>}</em></span>;
 }
 export const cardName = (card: number) => { const T = typeOf(card), n = (v: number | "d") => v === "d" ? "骰子步数" : `${v} 步`; return T.t !== 0 && T.w !== 0 ? `塔走 ${n(T.t)}，或人走 ${n(T.w)}` : T.t !== 0 ? `塔走 ${n(T.t)}` : `人走 ${n(T.w)}`; };
