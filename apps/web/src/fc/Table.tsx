@@ -78,21 +78,22 @@ export function Table({ view: real, names, left, act, offline, menu }: TableProp
   const lone = who >= 0 ? who : v.aliens.length === 1 ? v.aliens[0] : -1, side = v.aliens.filter(a => a !== lone);
   const spot = (a: number) => a === lone ? "main" : lone >= 0 ? side.indexOf(a) ? "far-r" : "far-l" : ["l", "m", "r"][v.aliens.length === 2 ? v.aliens.indexOf(a) * 2 : v.aliens.indexOf(a)];
   const got = landed ? gifts[order.at(-1)!] : cur, held1 = got?.hit ? got : undefined;
+  const solo = v.aliens.length === 1, they = isAlien ? solo ? "你" : "你们" : solo ? "外星人" : "他们";
   const line = (() => {
     const last1 = gifts.filter(g => g.hit), one = [...new Set(last1.map(g => g.cell))];
     switch (v.phase) {
-      case "deal": return "飞船来了"; case "zero": return mine ? "先当面问一个词，他们会写给大家看" : `${nm(asker)}在想先问哪个词`; case "answer": return last?.kind === "zero" ? `“${WORDS[last.word]}”，他们这样写` : "";
-      case "teach": return mine ? "挑几件有共同点的东西，问他们怎么说" : `${nm(asker)}在挑东西提问`;
+      case "deal": return "飞船来了"; case "zero": return mine ? `先当面问一个词，${they}会写给大家看` : `${nm(asker)}在想先问哪个词`; case "answer": return last?.kind === "zero" ? `“${WORDS[last.word]}”，${they}这样写` : "";
+      case "teach": return mine ? `挑几件有共同点的东西，问${they}怎么说` : `${nm(asker)}在挑东西提问`;
       case "reply": return isAlien ? v.replied[me] ? "等同伴写好" : `${nm(asker)}指着这${v.cells.length > 1 ? "几" : ""}件东西，你觉得在问哪个词？` : `外星人在猜${asker === me ? "你" : nm(asker)}想问什么`;
-      case "learn": return replies.length ? replies.length > 1 ? "他们想的不一样，各写各的" : "他们写下了这个字" : "他们没看懂，没有回答";
-      case "say": return mine ? target === null ? "挑一件你想要的东西" : `用你们的字说出${item(v, target)}，别说得太明白` : `${speaker}在想怎么开口`;
-      case "give": return human ? v.vote !== null && v.vote >= 0 ? `等${list(wait.map(nm))}选好` : v.tries ? `不是这件。还能再送一次` : `${speaker}想要什么？挑一件送上去` : who === me ? "他们在猜你要什么" : `地球人在猜${speaker}要什么`;
+      case "learn": return replies.length ? replies.length > 1 ? `${they}想的不一样，各写各的` : `${they}写下了这个字` : `${they}没有回答`;
+      case "say": return mine ? target === null ? "挑一件你想要的东西" : `用${solo ? "你" : "你们"}的字说出${item(v, target)}，别说得太明白` : `${speaker}在想怎么开口`;
+      case "give": return human ? v.vote !== null && v.vote >= 0 ? `等${list(wait.map(nm))}选好` : v.tries ? `不是这件。还能再送一次` : `${speaker}想要什么？挑一件送上去` : who === me ? "地球人在猜你要什么" : `地球人在猜${speaker}要什么`;
       case "reveal": return landed ? one.length ? `${speaker}收下了${list(one.map(c => item(v, c)))}` : gifts.length ? v.paid ? `没人要这个，多扣 ${v.paid} 枚红筹` : `${speaker}都不要` : "这次没有人送" : !cur ? "一起揭开……" : cur.hit ? `${nm(cur.who)}送对了` : `${nm(cur.who)}送的${item(v, cur.cell)}，${speaker}不要`;
       case "tidy": return "分数一样，比谁的笔记对得多"; default: return "";
     }
   })();
   const stage = <section className="fc-stage" data-big={big || undefined} data-time={time} data-phase={v.phase} aria-live="polite">
-    <Scene time={time} over={gifts.length > 0 && <div className="fc-gifts" style={{ "--n": gifts.length } as CSSProperties}><div className="fc-bench"/>{gifts.map((g, i) => { const open = order.indexOf(i) <= now; return <div key={i} className="fc-gift" data-open={open || undefined} data-hit={open ? String(g.hit) : undefined} data-danger={open && !g.hit && !!v.paid || undefined} style={{ "--i": i, "--dx": (gifts.length - 1) / 2 - i } as CSSProperties}><Human who={humanFace(v, g.who)} mood={!open ? 0 : g.hit ? 1 : 2}/><img className="thing" src={pic(v.items[g.cell])} alt=""/><img className="lid" src={A + "lid.webp"} alt=""/>{open && g.hit && <b className="plus">+1</b>}<em>{nm(g.who)}</em></div>; })}</div>}>
+    <Scene time={time} over={gifts.length > 0 && <div className="fc-gifts" style={{ "--n": gifts.length } as CSSProperties}><div className="fc-bench"/>{gifts.map((g, i) => { const open = order.indexOf(i) <= now; return <div key={i} className="fc-gift" data-open={open || undefined} data-hit={open ? String(g.hit) : undefined} data-danger={open && !g.hit && !!v.paid || undefined} style={{ "--i": i, "--dx": gifts.length === 1 ? 1.15 : (gifts.length - 1) / 2 - i } as CSSProperties}><Human who={humanFace(v, g.who)} mood={!open ? 0 : g.hit ? 1 : 2}/><img className="thing" src={pic(v.items[g.cell])} alt=""/><img className="lid" src={A + "lid.webp"} alt=""/>{open && g.hit && <b className="plus">+1</b>}<em>{nm(g.who)}</em></div>; })}</div>}>
       <img className="fc-ufo" src={A + "ufo.webp"} alt="" hidden/><div className="fc-ship" data-in={v.phase === "deal" || undefined}><i style={{ backgroundImage: `url(${A}ufo.webp)` }}/><span/></div>
       {v.aliens.map((a, i) => <Alien key={a} c={color(v, a)} mood={mood(a)} spot={slabs.length && !big && a === lone ? "aside" : spot(a)} lag={i * 210} hold={held1 && a === who ? v.items[held1.cell] : null}/>)}
       {asker >= 0 && !(v.phase === "learn" && beat) && <Human who={humanFace(v, asker)} className="asker" mood={v.phase === "learn" || v.phase === "answer" ? 1 : 0}/>}
