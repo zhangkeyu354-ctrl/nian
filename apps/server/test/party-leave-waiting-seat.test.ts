@@ -23,6 +23,7 @@ import { attachDy } from "../src/dy-rooms.ts";
 import { attachFn } from "../src/fn-rooms.ts";
 import { attachHg } from "../src/hg-rooms.ts";
 import { attachMq } from "../src/mq-rooms.ts";
+import { attachBw } from "../src/bw-rooms.ts";
 import { guandanParty } from "../src/party-adapters/gd.ts";
 import { theGangParty } from "../src/party-adapters/tg.ts";
 import { attachMt } from "../src/mt-rooms.ts";
@@ -31,6 +32,7 @@ import { collectParty } from "../src/party-adapters/dy.ts";
 import { cubirdsParty } from "../src/party-adapters/fn.ts";
 import { halliGalliParty } from "../src/party-adapters/hg.ts";
 import { mascaradeParty } from "../src/party-adapters/mq.ts";
+import { millionsParty } from "../src/party-adapters/bw.ts";
 import { attachGc } from "../src/gc-rooms.ts";
 import { attachPq } from "../src/pq-rooms.ts";
 import { petiquetteParty } from "../src/party-adapters/pq.ts";
@@ -65,7 +67,7 @@ import { doodleDashParty } from "../src/party-adapters/dd.ts";
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { vi.useRealTimers(); for (const fn of cleanups.splice(0)) await fn(); });
-const games = ["ab", "aw", "ag", "cr", "gh", "mi", "tt", "gc", "wl", "bb", "ed", "tg", "gd", "mt", "dy", "fn", "hg", "mq", "pq", "lv", "ld", "scout", "ll", "cz", "gm", "fl", "fv", "ww", "dd"] as const;
+const games = ["ab", "aw", "ag", "cr", "gh", "mi", "tt", "gc", "wl", "bb", "ed", "tg", "gd", "mt", "dy", "fn", "hg", "mq", "bw", "pq", "lv", "ld", "scout", "ll", "cz", "gm", "fl", "fv", "ww", "dd"] as const;
 type Game = (typeof games)[number];
 const emit = (s: Socket, event: string, data: object) => s.timeout(3000).emitWithAck(event, data);
 
@@ -120,6 +122,7 @@ async function table(game: Game) {
       case "dy": return collectParty(attachDy(io, child, opts));
       case "fn": return cubirdsParty(attachFn(io, child, opts));
       case "mq": return mascaradeParty(attachMq(io, child, opts));
+      case "bw": return millionsParty(attachBw(io, child, opts));
       case "hg": return halliGalliParty(attachHg(io, child, opts));
       case "gc": return goodCopParty(attachGc(io, child, opts));
       case "lv": return lasVegasParty(attachLv(io, child, opts));
@@ -158,7 +161,7 @@ async function table(game: Game) {
     const view = async () => (await emit(socket, game + ":join", auth)).snapshot;
     const act = async (type: string) => {
       const s = await view();
-      const route = { ab: "act", aw: "act", ag: "act", cr: "act", gh: "act", mi: "act", tt: "act", gc: "act", wl: "act", bb: "act", ed: "act", tg: "act", gd: "act", mt: "act", dy: "act", fn: "act", hg: "act", mq: "act", pq: "act", lv: "act", ld: "act", ll: "act", scout: "action", cz: "lobby", gm: "lobby", fl: "action", fv: "action", ww: "action", dd: "action" };
+      const route = { ab: "act", aw: "act", ag: "act", cr: "act", gh: "act", mi: "act", tt: "act", gc: "act", wl: "act", bb: "act", ed: "act", tg: "act", gd: "act", mt: "act", dy: "act", fn: "act", hg: "act", mq: "act", bw: "act", pq: "act", lv: "act", ld: "act", ll: "act", scout: "action", cz: "lobby", gm: "lobby", fl: "action", fv: "action", ww: "action", dd: "action" };
       const scout = game === "scout" ? { epoch: s.gameEpoch, round: 0 } : {};
       return emit(socket, game + ":" + route[game], { ...auth, version: s.version, seq: s.nextSeq, ...scout, action: game === "ag" ? { t: type } : { type } });
     };
