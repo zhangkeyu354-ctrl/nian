@@ -1,0 +1,10 @@
+<!doctype html><meta name="viewport" content="width=device-width"><style>html,body{margin:0;height:100%;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
+<script type="module">
+import { Stage } from "../../../apps/web/src/wft/scene.ts";
+const q=new URLSearchParams(location.search), s=new Stage(document.getElementById("c"),q.get("look")||"dusk","/assets/wft/");
+await s.load(); const w=innerWidth,h=innerHeight; s.place(+(q.get("n")||16),w/(h-(+q.get("top")||0)-(+q.get("bot")||0)));
+const sp=Array.from({length:16},()=>({t:[]})); sp[1].t=[0];sp[3].t=[1,2];sp[5].t=[4];sp[6].t=[3,5,6];sp[9].t=[7];sp[12].t=[8];
+const P=(id,tint,s,l)=>({id,tint,s,l});
+s.set({n:16,spaces:sp,keep:12,pieces:[P(0,0,1,1),P(1,1,1,1),P(2,2,3,2),P(3,0,5,1),P(4,3,5,1),P(5,1,5,1),P(6,2,7,0),P(7,0,8,0),P(8,1,8,0),P(9,3,6,3),P(10,2,10,0),P(11,3,14,0),P(12,0,14,0),P(13,1,14,0),P(14,2,14,0),P(15,3,14,0),P(16,4,14,0)]});
+s.size(w,h,{top:+(q.get("top")||0),bottom:+(q.get("bot")||0)},2); s.frame(performance.now()+200); s.frame(performance.now()+300); window.S=s; document.title="ready";
+</script>

@@ -1,0 +1,9 @@
+<!doctype html><canvas id="c" width="10" height="10"></canvas><script type="module">
+import * as THREE from "three"; import { Stage } from "../../../apps/web/src/wft/scene.ts";
+// 把模型拍成小图标：牌面、头像、法术都用它
+const s=new Stage(document.getElementById("c"),"dusk","/assets/wft/"); await s.load(); window.shot=(kind,i,yaw=.35,up=.32,w=256,h=256)=>{
+  const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}); r.setSize(w,h); r.toneMapping=THREE.ACESFilmicToneMapping; r.toneMappingExposure=1.05; const sc=new THREE.Scene(); sc.add(new THREE.HemisphereLight("#e6ecff","#e0a890",1.9)); const l=new THREE.DirectionalLight("#ffe4bd",2.6); l.position.set(-3,5,4); sc.add(l);
+  s.look={...s.look,glow:0}; const o=kind=="t"?s.tower(i):kind=="w"?s.wizard(i):kind=="stack"?(()=>{const g=new THREE.Group();i.forEach((t,k)=>{const q=s.tower(t);q.position.y=k*1.2;q.rotation.y=(k%2-.5)*.25;g.add(q)});return g})():(()=>{const g=new THREE.Group();g.add(s.mesh(kind));return g})(); o.rotation.y+=yaw; sc.add(o); o.traverse(x=>{x.castShadow=false});
+  const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3()),cam=new THREE.PerspectiveCamera(18,w/h,.1,100); const pts=[];o.traverse(m=>{if(m.isMesh){const p=m.geometry.attributes.position;m.updateWorldMatrix(true,false);for(let k=0;k<p.count;k+=5)pts.push(new THREE.Vector3().fromBufferAttribute(p,k).applyMatrix4(m.matrixWorld))}}); let d=3; for(;;d+=.1){cam.position.set(0,Math.sin(up)*d,Math.cos(up)*d).add(c);cam.lookAt(c);cam.updateMatrixWorld();cam.updateProjectionMatrix();if(pts.every(p=>{const q=p.clone().project(cam);return Math.abs(q.x)<.97&&Math.abs(q.y)<.97}))break}
+  r.render(sc,cam); const u=r.domElement.toDataURL("image/webp",.88); r.dispose(); return u}; document.title="ready";
+</script>
