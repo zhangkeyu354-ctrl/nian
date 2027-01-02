@@ -144,7 +144,7 @@ export class Stage {
   relax(ms = 1100) { if (!this.wide) this.wide = this.clock.now + ms; }
   /** 凑近，直到这些点刚好都在顶栏、左栏和手牌围出来的空当里。已经看得清就不动 */
   fit(ps: THREE.Vector3[], most = 1.6) {
-    this.wide = 0; if (this.still || this.user || !ps.length) return; const big = this.w > this.h, box = big ? { l: 262, r: this.w - 96, t: 26, b: this.h - this.pad.bottom + 6 } : { l: 14, r: this.w - 14, t: this.pad.top + 16, b: this.h - this.pad.bottom + 34 }, cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
+    this.wide = 0; if (this.still || this.user || !ps.length) return; const big = this.w > this.h, box = big && this.h < 480 ? { l: 170, r: this.w - 24, t: 14, b: this.h - this.pad.bottom + 4 } : big ? { l: 262, r: this.w - 96, t: 26, b: this.h - this.pad.bottom + 6 } : { l: 14, r: this.w - 14, t: this.pad.top + 16, b: this.h - this.pad.bottom + 34 }, cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
     const view = (at: THREE.Vector3, d: number) => { this.aim(at, d); let l = 1e9, r = -1e9, t = 1e9, b = -1e9; for (const p of ps) { const q = this.screen(p); l = Math.min(l, q.x); r = Math.max(r, q.x); t = Math.min(t, q.y); b = Math.max(b, q.y); } return { l, r, t, b, ok: l >= box.l && r <= box.r && t >= box.t && b <= box.b }; };
     const now = this.goal.d < this.base_.d * .97 && view(this.goal.at, this.goal.d).ok; const mid = ps.reduce((a, p) => a.add(p), V()).divideScalar(ps.length).setY(.6); let best: { at: THREE.Vector3; d: number } | null = null;
     for (let k = most; k >= 1 && !best; k -= .06) { const d = this.base_.d / k, at = mid.clone(), u = 2 * Math.tan(12 * Math.PI / 180) * d / this.h; for (let i = 0; i < 4; i++) { const q = view(at, d); at.x += ((q.l + q.r) / 2 - cx) * u; at.z += ((q.t + q.b) / 2 - cy) * u / Math.sin(this.up); } if (view(at, d).ok) best = { at, d }; }
@@ -199,13 +199,13 @@ export class Stage {
     if (ms > 250) return; this.seenMs += ms; this.count++; if (this.seenMs < 2500) return; const avg = this.seenMs / this.count; this.seenMs = this.count = 0; this.slow = avg > 34 ? this.slow + 1 : 0; if (this.slow >= 2 && this.tier) { this.slow = 0; this.setTier((this.tier - 1) as Tier); this.onTier?.(this.tier); }
   }
   setTier(t: Tier) { if (t === this.tier) return; this.tier = t; this.renderer.shadowMap.enabled = this.sun.castShadow = t > 0; this.fx.rate = [.35, .6, 1][t]; for (const m of Object.values(this.mats)) m.needsUpdate = true; if (this.spots.length) { this.weather(); this.size(this.w, this.h, this.pad); } }
-  auto = true;
+  auto = true; /** 没有显卡的测试机上隔很久才画一张 */ lite = false; private drew = -1e9;
   frame(ms: number) {
     const c = this.clock, t = c.now; c.step(ms); this.fx.step(ms / 1000); if (this.auto && c.busy) this.quality(ms);
     for (const q of this.clouds) q.o.position.x += Math.sin(t / 9000 + q.y) * .0016; for (const q of this.lids) { const k = (t + q.at) % 5200; if (!q.o.userData.held) q.o.scale.y = k < 130 ? Math.max(.08, Math.abs(k - 65) / 65) : 1; }
     const g = this.uni.glow.value; for (const q of this.halos) q.m.opacity = q.k * g * (.88 + .12 * Math.sin(t / 380 + q.seed) * Math.sin(t / 170 + q.seed * 3));
     for (const o of [...this.marks.children, ...this.ghosts.children]) { const u = o.userData; if (u.bob) o.position.y = u.y + Math.sin(t / 190 + (u.lag ?? 0) * -.7) * .09; if (u.spin) { const k = 1 + Math.sin(t / 220) * .05; o.scale.setScalar(2.3 * k); } } for (const m of this.rims.values()) m.opacity = m.userData.o * (.75 + .45 * Math.sin(t / 210));
-    if (this.wide && t > this.wide) this.focus(); const k = 1 - Math.exp(-ms / 260); this.cam.at.lerp(this.goal.at, k); this.cam.d += (this.goal.d - this.cam.d) * k; this.jolt *= Math.exp(-ms / 90); if (this.jolt < .004) this.jolt = 0; this.look(); if (c.busy || this.renderer.shadowMap.needsUpdate) this.shade(); this.renderer.shadowMap.autoUpdate = c.busy; this.renderer.render(this.scene, this.camera);
+    if (this.wide && t > this.wide) this.focus(); const k = 1 - Math.exp(-ms / 260); this.cam.at.lerp(this.goal.at, k); this.cam.d += (this.goal.d - this.cam.d) * k; this.jolt *= Math.exp(-ms / 90); if (this.jolt < .004) this.jolt = 0; this.look(); if (c.busy || this.renderer.shadowMap.needsUpdate) this.shade(); this.renderer.shadowMap.autoUpdate = c.busy; if (this.lite && t - this.drew < 1200 && t > this.drew) return; this.drew = t; this.renderer.render(this.scene, this.camera);
   }
   run() { const go = (n: number) => { this.raf = requestAnimationFrame(go); const ms = n - this.last; // 没有动作时隔一帧画一次，省电
       if (!this.clock.busy && !this.fx.busy && ms < (this.tier ? 30 : 60)) return; this.last = n; if (document.hidden) return; this.frame(Math.min(ms, 100)); }; this.last = performance.now(); this.raf = requestAnimationFrame(go); }

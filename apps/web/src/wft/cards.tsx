@@ -17,7 +17,7 @@ export function Card({ card, roll, roll2, tint = 0 }: { card: number; /** 只能
     {T.w !== 0 && <span className="half w"><img src={`${A}i-w${tint}.webp`} alt="" draggable={false}/><i className="n">{pace(T.w, roll2 ?? roll)}</i></span>}
     <em>{both ? same ? "塔或人" : "塔 或 人" : T.t !== 0 ? "塔走" : "人走"}{T.rolls > 1 && <small>最多掷 {T.rolls} 次</small>}</em></span>;
 }
-export const cardName = (card: number) => { const T = typeOf(card), n = (v: number | "d") => v === "d" ? "骰子步数" : `${v} 步`; return T.t !== 0 && T.w !== 0 ? `塔走 ${n(T.t)}，或人走 ${n(T.w)}` : T.t !== 0 ? `塔走 ${n(T.t)}` : `人走 ${n(T.w)}`; };
+export const cardName = (card: number) => { const T = typeOf(card), n = (v: number | "d") => `${v} 步`; if (T.t === "d" || T.w === "d") return `掷骰子，${T.t && T.w ? "塔或人走" : T.t ? "塔走" : "人走"}`; return T.t !== 0 && T.w !== 0 ? `塔走 ${n(T.t)}，或人走 ${n(T.w)}` : T.t !== 0 ? `塔走 ${n(T.t)}` : `人走 ${n(T.w)}`; };
 
 // ———— 法术卡：夜空底，用桌上同一批塔和巫师拼出这个法术在做什么 ————
 const I = (n: string, x: number, y: number, s: number, o = 1, flip = false) => <image key={n + x + y} href={`${A}${n}.webp`} x={-s / 2} y={-s} width={s} height={s} opacity={o} transform={`translate(${x} ${y})${flip ? " scale(-1 1)" : ""}`}/>;
