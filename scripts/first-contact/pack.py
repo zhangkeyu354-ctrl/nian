@@ -17,7 +17,14 @@ for i in range(4):
 save(o,'people')
 for f in glob.glob(S+'i[0-9]*.png'): save(Image.open(f).resize((240,240),Image.LANCZOS),os.path.basename(f)[:-4],82)
 for n in ('t0','t1','t2','slab','slab2','lid'): save(L('lid_0' if n=='lid' else n).resize((240,240),Image.LANCZOS),n,80)
-for n in ('ground','paper'): L(n).convert('RGB').save(D+n+'.webp',quality=70,method=6)
+def seamless(im, k=.25):
+    """四边接得上：把多出来的一条和对面那条慢慢融在一起"""
+    import numpy as np
+    a=np.asarray(im.convert('RGB')).astype(float)
+    for ax in (0,1):
+        a=np.moveaxis(a,ax,0); n=len(a); m=int(n*k); t=np.linspace(0,1,m)[:,None,None]; t=t*t*(3-2*t); b=a[:n-m].copy(); b[:m]=a[:m]*t+a[n-m:]*(1-t); a=np.moveaxis(b,0,ax)
+    return Image.fromarray(a.clip(0,255).astype('uint8'))
+for n in ('ground','paper'): seamless(L(n)).save(D+n+'.webp',quality=70,method=6)
 for t in ('day','dusk','night'):
     L('back_'+t).convert('RGB').resize((1000,750),Image.LANCZOS).save(D+f'back_{t}.webp',quality=76,method=6)
     for l in('mid','front'): im=L(f'{l}_{t}').resize((1000,750),Image.LANCZOS); im=im.crop((0,350 if l=='mid' else 500,1000,750)); save(im,f'{l}_{t}',76)

@@ -1,4 +1,4 @@
-[{"q":"n=4&me=0&seed=11&names=%E4%BD%A0,%E5%B0%8F%E6%9E%97,%E9%98%BF%E5%8C%97,%E5%A4%A7%E6%A9%98&at={\"roles\":\"hrhb\",\"order\":[3,1],\"put\":{\"猫\":\"R\",\"镰刀\":\"B\"}}"},
+[{"q":"n=4&me=0&seed=11&names=%E4%BD%A0,%E5%B0%8F%E6%9E%97,%E9%98%BF%E5%8C%97,%E5%A4%A7%E6%A9%98&at={\"first\":1,\"roles\":\"hrhb\",\"order\":[3,1],\"put\":{\"猫\":\"R\",\"镰刀\":\"B\"}}"},
 {"wait":900},{"shot":"01"},{"wait":1200},{"shot":"02"},{"wait":1500},{"shot":"03"},
 {"word":"活的"},{"tap":"[data-testid=fc-go]"},{"wait":500},{"shot":"04"},{"wait":2100},
 {"wait":300},{"do":[2,{"type":"ASK","word":"金属"}]},{"wait":2700},{"shot":"05"},
