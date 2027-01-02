@@ -108,7 +108,7 @@ export class Stage {
     b.wiz.forEach((p, w) => { let g = this.wizards.get(w); const up = isAt(p) && !!seen(b, w); if (!up) { if (g) g.visible = false; return; } const to = this.stand(w)!; if (!g) { g = this.wizard(tints[w]); g.position.copy(to); this.world.add(g); this.wizards.set(w, g); } if (!g.visible) { g.visible = true; g.position.copy(to); } put(g, to, this.turnOf(w)); const n = b.wiz.filter((q, i) => isAt(q) && q.s === p.s && seen(b, i)).length; g.scale.setScalar(n > 4 ? BIG * .84 : BIG); });
     this.dress(b); const h = isAt(b.hag) && b.hag.l === top(b, b.hag.s) ? b.hag.s : null; if (h !== null) { if (!this.hag) { this.hag = new THREE.Group(); this.hag.add(this.mesh("hag")); this.hag.scale.setScalar(1.25); const q = this.flat(this.glowT, "#9cff5a", 1.7, .6); q.position.y = .03; this.hag.add(q); this.world.add(this.hag); this.hag.position.copy(this.nook(h, 1)); } this.hag.visible = true; put(this.hag, this.nook(h, 1), this.face(h) - .35); } else if (this.hag) this.hag.visible = false;
     if (b.raven !== null) { if (!this.raven) { this.raven = this.crow(1.7); this.world.add(this.raven); this.raven.position.copy(this.nook(b.raven, -1)); } this.raven.userData.fold(); put(this.raven, this.nook(b.raven, -1), this.face(b.raven) + .5); }
-    if (!this.keep) { this.keep = this.castle(); this.keep.position.copy(this.deck(b.keep)); this.world.add(this.keep); } put(this.keep, this.deck(b.keep), this.face(b.keep) * .6); this.shade();
+    if (!this.keep) { this.keep = this.castle(); this.keep.position.copy(this.deck(b.keep)); this.world.add(this.keep); } put(this.keep, this.deck(b.keep), this.face(b.keep) * .6); this.shade(); this.reframe();
   }
   /** 女巫、渡鸦站在格子的边上，不和巫师挤 */
   nook(s: number, side: 1 | -1) { return this.deck(s).add(V(side * .72, 0, -.36)); }
@@ -129,10 +129,25 @@ export class Stage {
   // ———— 镜头 ————
   private base_ = { at: V(0, .7, .25), d: 30 }; private cam = { at: V(0, .7, .25), d: 30 }; private goal = { at: V(0, .7, .25), d: 30 }; private pad = { top: 0, bottom: 0 }; private jolt = 0; private user: { at: THREE.Vector3; d: number } | null = null; private up = 48 * Math.PI / 180;
   size(w: number, h: number, pad = { top: 0, bottom: 0 }, dpr = Math.min(this.tier === 2 ? 2 : this.tier ? 1.5 : 1.15, devicePixelRatio)) {
-    this.w = w; this.h = h; this.pad = pad; this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.fx.scale.value = h * dpr / (2 * Math.tan(12 * Math.PI / 180)); const c = this.camera; c.aspect = w / h; c.updateProjectionMatrix(); const free = h - pad.top - pad.bottom, e = this.extent;
-    // 找到刚好装下整圈（含叠高的塔）的距离
-    c.clearViewOffset(); let lo = 12, hi = 90; const pts = this.spots.flatMap(p => [[p.x - 1, 0, p.z], [p.x + 1, 0, p.z], [p.x, p.z < 0 ? 3.5 : 1.6, p.z], [p.x, -.2, p.z + .9]]).concat([[0, -.5, e.z]]); for (let i = 0; i < 18; i++) { const d = (lo + hi) / 2; this.aim(this.base_.at, d); let ok = true; for (const [x, y, z] of pts) { const p = V(x, y, z).project(c); if (Math.abs(p.x) > .99 || Math.abs(p.y) > free / h) { ok = false; break; } } if (ok) hi = d; else lo = d; }
-    this.base_.d = hi; if (!this.user) this.goal = { at: this.base_.at.clone(), d: hi }; this.cam = { at: this.goal.at.clone(), d: this.goal.d }; c.setViewOffset(w, h, 0, (pad.bottom - pad.top) / 2, w, h); this.look();
+    this.w = w; this.h = h; this.pad = pad; this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.fx.scale.value = h * dpr / (2 * Math.tan(12 * Math.PI / 180)); const c = this.camera; c.aspect = w / h; c.updateProjectionMatrix();
+    c.setViewOffset(w, h, 0, (pad.bottom - pad.top) / 2, w, h); this.cam = { at: this.base_.at.clone(), d: 30 }; this.base_ = this.whole(); if (!this.user) this.goal = { at: this.base_.at.clone(), d: this.base_.d }; this.cam = { at: this.goal.at.clone(), d: this.goal.d }; this.look();
+  }
+  /** 刚好装下整圈的镜头：塔叠多高都算进去，塔顶的人和箭头不出屏 */
+  private whole() {
+    const big = this.w > this.h, box = { l: 4, r: this.w - 4, t: big ? 16 : this.pad.top + 8, b: this.h - this.pad.bottom }, towers = this.board?.towers, ps = this.spots.flatMap((p, s) => [V(p.x - 1, 0, p.z), V(p.x + 1, 0, p.z), V(p.x, Math.max(p.z < 0 ? 3.5 : 1.6, (towers?.[s]?.length ?? 0) * LAYER + 1.9), p.z), V(p.x, -.2, p.z + .9)]);
+    let lo = 12, hi = 120, best = { at: this.base_.at.clone(), d: hi };
+    for (let i = 0; i < 16; i++) {
+      const d = (lo + hi) / 2, at = V(0, .7, .25), u = 2 * Math.tan(12 * Math.PI / 180) * d / this.h; let ok = false;
+      for (let n = 0; n < 5; n++) { this.aim(at, d); let l = 1e9, r = -1e9, t = 1e9, b = -1e9; for (const p of ps) { const q = this.screen(p); l = Math.min(l, q.x); r = Math.max(r, q.x); t = Math.min(t, q.y); b = Math.max(b, q.y); } ok = l >= box.l && r <= box.r && t >= box.t && b <= box.b; at.x += ((l + r) / 2 - (box.l + box.r) / 2) * u * .9; if (ok && n) break; at.z += ((t + b) / 2 - (box.t + box.b) / 2) * u / Math.sin(this.up) * .9; }
+      if (ok) { hi = d; best = { at, d }; } else lo = d;
+    }
+    this.look(); return best;
+  }
+  private heights = "";
+  /** 塔变高变矮了，重新算全景；差一点点就不动 */
+  private reframe() {
+    const k = this.board.towers.map(l => l.length).join(); if (k === this.heights || !this.w) return; this.heights = k; const o = this.base_, n = this.whole(); if (Math.abs(n.d / o.d - 1) < .02 && n.at.distanceTo(o.at) < .15) return;
+    const home = !this.user && this.goal.d >= o.d * .97; this.base_ = n; if (home) this.goal = { at: n.at.clone(), d: n.d };
   }
   private aim(at: THREE.Vector3, d: number) { const c = this.camera; c.position.set(0, Math.sin(this.up) * d, Math.cos(this.up) * d).add(at); c.lookAt(at); c.updateMatrixWorld(); }
   private look() { const { at, d } = this.cam, q = this.jolt; this.aim(q ? at.clone().add(V(Math.sin(this.clock.now / 17) * q, Math.cos(this.clock.now / 13) * q, 0)) : at, d); const f = this.scene.fog as THREE.Fog; f.near = this.base_.d + 1 + at.y; f.far = f.near + 25; }
