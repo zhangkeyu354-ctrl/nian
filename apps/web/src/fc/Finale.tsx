@@ -57,7 +57,7 @@ export function Finale({ view: v, names, children }: { view: View; names: string
     </div>
     <div className="fc-end">
       <h2>{title}</h2>
-      <p>{good ? `${list(o.aliens.map(a => alien(v, a)))}收齐了 ${v.need} 件` : `要收 ${v.need} 件，只收到 ${v.taken.filter(Boolean).length} 件`}{top && `。地球人里，${top}`}{o.score && v.tied.length > 1 ? `。分数一样，${list(o.humans.map(nm))}的笔记对得多` : ""}</p>
+      <p>{good ? `${list(o.aliens.map(a => alien(v, a)))}收齐了 ${v.need} 件` : `要收 ${v.need} 件，只收到 ${v.taken.filter(Boolean).length} 件`}{o.score && v.tied.length > 1 ? `。${good ? "" : "地球人里，"}${list(v.tied.map(nm))}送对一样多，${o.humans.length === v.tied.length ? "笔记也对得一样多" : `${list(o.humans.map(nm))}的笔记对得多`}` : top && `。地球人里，${top}`}</p>
       <ol className="fc-rank">{ranked.map(p => { const r = v.roles[p]; return <li key={p} data-win={good && win(p) || undefined}>{r.side === "alien" ? <img src={`${A}face_${r.color}.webp`} alt=""/> : <Human who={humanFace(v, p)} mood={good && win(p) ? 1 : 0}/>}<b>{nm(p)}</b><span>{r.side === "alien" ? `收到 ${v.taken.filter(t => t === r.color).length} 件` : `${v.points[p]} 分，记对 ${learned(p)} 个词`}</span></li>; })}</ol>
       {lines.length > 0 && <><h3>真相字幕<button type="button" className="fc-link" onClick={all1}>从头放一遍</button></h3>
       <ul className="fc-truth">{lines.map((e, i) => { const y = gave(e); return <li key={i}><button type="button" aria-pressed={now?.i === i && at >= 0} onClick={() => play(i)}><small>第 {e.round} 轮，{alien(v, e.who)}{jokes.some(x => x.i === i) && <mark>好笑</mark>}</small>
