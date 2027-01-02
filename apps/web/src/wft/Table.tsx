@@ -41,7 +41,7 @@ export function Table({ view: v, me: seat, names, tints, act, rate = 1, tier = 2
   useEffect(() => {
     let dead = false; const s = new Stage(cv.current!); try { s.lite = localStorage.getItem("wft-lite") === "1"; } catch { /* 无痕模式 */ } s.tier = s.lite ? 0 : tier; s.own = watch ? -1 : tintOf(me); s.still = still; s.renderer.shadowMap.enabled = s.tier > 0; s.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     void s.load().then(() => {
-      if (dead) return; st.current = s; const size = () => { const r = box.current!.getBoundingClientRect(), big = r.width > r.height, pad = big ? r.height < 480 ? { top: 8, bottom: 112 } : { top: 16, bottom: 212 } : { top: 66, bottom: 234 }, q = (r.width - (big ? 250 : 0)) / (r.height - pad.top - pad.bottom); if (!s.spots.length) s.place(v.board.n, big ? q * 1.0 : q); s.size(r.width, r.height, pad); };
+      if (dead) return; st.current = s; const size = () => { const r = box.current!.getBoundingClientRect(), big = r.width > r.height, pad = big ? r.height < 480 ? { top: 34, bottom: 112 } : { top: 62, bottom: 180 } : { top: 66, bottom: 234 }, q = (r.width - (big ? 250 : 0)) / (r.height - pad.top - pad.bottom); if (!s.spots.length) s.place(v.board.n, big ? q * 1.0 : q); s.size(r.width, r.height, pad); };
       size(); const sh = show.current = new Show(s, v, me, () => ctx.current.names, x => ctx.current.tints[x] ?? x, setHud, rate); s.run(); expose?.(s, sh); setReady(true); addEventListener("resize", size); off.push(() => removeEventListener("resize", size));
     }); const off: (() => void)[] = []; return () => { dead = true; for (const f of off) f(); s.stop(); st.current = show.current = null; };
   }, []);

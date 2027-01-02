@@ -143,8 +143,8 @@ export class Stage {
   /** 过一会儿没别的事再回全景，连着几步不来回拉 */
   relax(ms = 1100) { if (!this.wide) this.wide = this.clock.now + ms; }
   /** 凑近，直到这些点刚好都在顶栏、左栏和手牌围出来的空当里。已经看得清就不动 */
-  fit(ps: THREE.Vector3[], most = 1.6) {
-    this.wide = 0; if (this.still || this.user || !ps.length) return; const big = this.w > this.h, box = big && this.h < 480 ? { l: 170, r: this.w - 24, t: 14, b: this.h - this.pad.bottom + 4 } : big ? { l: 262, r: this.w - 96, t: 26, b: this.h - this.pad.bottom + 6 } : { l: 14, r: this.w - 14, t: this.pad.top + 16, b: this.h - this.pad.bottom + 34 }, cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
+  fit(ps: THREE.Vector3[], most = 1.6, room?: { t: number; r: number; b: number }) {
+    this.wide = 0; if (this.still || this.user || !ps.length) return; const big = this.w > this.h, box = big && this.h < 480 ? { l: 170, r: this.w - 24, t: 34, b: this.h - this.pad.bottom + 4 } : big ? { l: 262, r: this.w - 96, t: 74, b: this.h - this.pad.bottom + 6 } : { l: 14, r: this.w - 14, t: this.pad.top + 16, b: this.h - this.pad.bottom + 34 }; if (room) { box.t = room.t; box.r = this.w - room.r; box.b = this.h - room.b; } const cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
     const view = (at: THREE.Vector3, d: number) => { this.aim(at, d); let l = 1e9, r = -1e9, t = 1e9, b = -1e9; for (const p of ps) { const q = this.screen(p); l = Math.min(l, q.x); r = Math.max(r, q.x); t = Math.min(t, q.y); b = Math.max(b, q.y); } return { l, r, t, b, ok: l >= box.l && r <= box.r && t >= box.t && b <= box.b }; };
     const now = this.goal.d < this.base_.d * .97 && view(this.goal.at, this.goal.d).ok; const mid = ps.reduce((a, p) => a.add(p), V()).divideScalar(ps.length).setY(.6); let best: { at: THREE.Vector3; d: number } | null = null;
     for (let k = most; k >= 1 && !best; k -= .06) { const d = this.base_.d / k, at = mid.clone(), u = 2 * Math.tan(12 * Math.PI / 180) * d / this.h; for (let i = 0; i < 4; i++) { const q = view(at, d); at.x += ((q.l + q.r) / 2 - cx) * u; at.z += ((q.t + q.b) / 2 - cy) * u / Math.sin(this.up); } if (view(at, d).ok) best = { at, d }; }
@@ -160,6 +160,8 @@ export class Stage {
   shake(k: number) { if (this.calm) return; this.jolt = Math.max(this.jolt, k); } calm = false;
   /** 屏幕上的点落在地面哪里 */
   ground(x: number, y: number, h = .4) { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x / this.w * 2 - 1, 1 - y / this.h * 2), this.camera); return r.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), -h), V()); }
+  /** 屏幕上这个位置，往里到某个深度是哪里 */
+  deep(x: number, y: number, z: number) { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x / this.w * 2 - 1, 1 - y / this.h * 2), this.camera); return r.ray.intersectPlane(new THREE.Plane(V(0, 0, 1), -z), V()) ?? this.heart.clone().add(V(0, 3, 0)); }
   /** 某处在屏幕上的位置 */
   screen(p: THREE.Vector3) { const q = p.clone().project(this.camera); return { x: (q.x + 1) / 2 * this.w, y: (1 - q.y) / 2 * this.h }; }
 
