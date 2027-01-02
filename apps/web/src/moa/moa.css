@@ -138,3 +138,30 @@
 @keyframes moa-ring { from { opacity: 0; transform: scale(1); } 15% { opacity: .9; } to { opacity: 0; transform: scale(6); } }
 @keyframes moa-jolt { 0%, 100% { transform: none; } 15% { transform: translateY(5px) rotate(.5deg); } 35% { transform: translateY(-3px) rotate(-.4deg); } 60% { transform: translateY(1px) rotate(.2deg); } }
 @media (prefers-reduced-motion: reduce) { .moa-app *, .moa-app *::before, .moa-app *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition: none !important; } }
+
+/* 金额可点；数字键盘浮于当前游戏区域，不唤起系统软键盘或改变牌桌尺寸。 */
+.moa-act .st .moa-money-edit { flex: 1.7; max-width: calc(var(--p) * 96); min-width: 42px; align-content: center; gap: 0; box-shadow: inset 0 -1px 0 #d7d2c47a; touch-action: manipulation; color: #fff; }
+.moa-act .st .moa-money-edit .moa-n { min-width: 0; font-size: clamp(22px, calc(var(--p) * 30), 40px); white-space: nowrap; }
+.moa-act .st .moa-money-edit[data-wide] .moa-n { font-size: clamp(13px, calc(var(--p) * 19), 24px); }
+.moa-act .st .moa-money-edit small { color: #d7d2c4; font-size: 10px; line-height: 1.2; font-weight: 700; }
+.moa-act .st .moa-money-edit:hover:not(:disabled), .moa-act .st .moa-money-edit:active:not(:disabled) { background: #393632; }
+.moa-money-layer { position: absolute; inset: 0; z-index: 85; display: grid; place-items: center; background: #15151599; padding: 8px; }
+.moa-money-pad { width: min(100%, 325px); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; background: #f6f4f0; color: var(--ink); border-top: 4px solid var(--red); padding: 10px 12px 12px; box-shadow: 0 12px 36px #0006; outline: none; display: grid; gap: 6px; }
+.moa-money-pad header { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.moa-money-pad header b { flex: 1; }
+.moa-money-pad .moa-money-time { color: #6a645c; font: 800 14px/1 var(--num); }
+.moa-app .moa-money-pad .moa-money-x { min-width: 40px; min-height: 34px; text-align: center; font: 800 24px/1 var(--sans); }
+.moa-money-display { display: flex; align-items: baseline; gap: 6px; min-height: 42px; background: #151515; color: white; padding: 5px 10px; }
+.moa-money-display output { flex: 1; font-size: 28px; line-height: 1.1; overflow: hidden; }
+.moa-money-display small { color: #e0dcd7; }
+.moa-app .moa-money-display button { background: #ffffff20; padding: 6px 8px; align-self: center; min-height: 34px; font-size: 12px; font-weight: 700; }
+.moa-money-range { font-size: 12px; text-align: center; color: #6a645c; }
+.moa-money-range[data-invalid] { color: #b82119; font-weight: 700; }
+.moa-money-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.moa-app .moa-money-keys button { min-height: 38px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: 800 22px/1 var(--num); text-align: center; }
+.moa-app .moa-money-keys button:is(:first-child,:last-child) { touch-action: manipulation; }
+.moa-app .moa-money-keys button[aria-label="清空金额"] { font: 700 14px/1 var(--sans); }
+.moa-app .moa-money-keys button:active { background: #151515; color: #fff; }
+.moa-app .moa-money-ok { min-height: 44px; background: var(--red); color: white; font-size: 16px; font-weight: 900; text-align: center; }
+.moa-app .moa-money-ok:disabled { background: #a8a29a; }
+@container moa (max-height: 480px) { .moa-money-pad { gap: 3px; padding: 6px 10px; } .moa-app .moa-money-keys button { min-height: 32px; } .moa-money-display { min-height: 36px; } .moa-app .moa-money-ok { min-height: 38px; } }
