@@ -40,6 +40,13 @@ describe("吸爆松饼房间", () => {
   });
   it.each([[1, 1], [1, 4], [2, 6], [3, 0]])("%i 个真人加 %i 个电脑，从头打到底", { timeout: 40_000 }, (h, b) => { const f = offline(["甲", "乙", "丙"].slice(0, h), b); f.play(); const r = muffinParty(f.store).result!(f.room.code)!; expect(r.finished).toBe(true); expect(r.ranking[0]).toBe(f.state().win); expect([...r.ranking].sort((x, y) => x - y)).toEqual(f.state().hands.map((_, i) => i)); expect(f.room.phase).toBe("over"); });
   it("没人动：到点替他走，不会卡住", () => { const f = offline(["甲", "乙"], 2), r = f.state().round; f.wait(MT_LIMIT.turn * 1000 * 8, 1000); expect(f.state().round).toBeGreaterThan(r + 3); });
+  it("被逼着出行动牌的人没动：到点替他打一张，不会卡住", () => {
+    for (let c = 0; c < CARDS.length; c++) {
+      if (CARDS[c].kind !== "action") continue; const f = offline(["甲", "乙", "丙"]), s = f.state(), w = s.turn, k = s.hands.findIndex(h => h.includes(c));
+      if (k >= 0) s.hands[k].splice(s.hands[k].indexOf(c), 1); else if (s.deck.includes(c)) s.deck.splice(s.deck.indexOf(c), 1); else continue;
+      s.deck.push(...s.hands[w]); s.hands[w] = [c]; s.must[w] = true; f.wait(MT_LIMIT.turn * 1000 + 3000); expect(f.state().must[w] && f.state().turn === w && !f.state().did, CARDS[c].name).toBe(false);
+    }
+  });
   it("掉线满 45 秒才代打，回来就停；桌上没有真人就停表", () => { const f = offline(["甲", "乙", "丙"]); f.room.connections.delete(f.ids[1]); f.wait(6000); expect(f.room.snapshot().players[1].auto).toBeUndefined(); f.wait(MT_OFFLINE_MS); expect(f.room.snapshot().players[1].auto).toBe(true); f.room.connections.set(f.ids[1], 1); expect(f.room.snapshot().players[1].auto).toBeUndefined(); f.room.connections.clear(); f.wait(400); const v = f.room.file.version; f.wait(900_000, 5000); expect(f.room.file.version).toBe(v); f.room.connections.set(f.ids[0], 1); f.wait(2000); expect(f.room.file.version).toBe(v); });
   it("全桌离线时暂停无反击的出牌演出，回来后仍能看完再结算", () => {
     const f = offline(["甲", "乙", "丙"]), s = f.state();

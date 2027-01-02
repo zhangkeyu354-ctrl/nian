@@ -1,6 +1,7 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean; source?: { label: string; url: string } }> = [
+  { id: "2027-01-02-mt-must", date: "2027-01-02", game: "吸爆松饼", title: "修好偶尔卡住的回合", text: "有人被「出来玩」要求必须出牌、又一直没动时，时间到了会替他打一张，不会再卡在那里。" },
   { id: "2027-01-02-wft", date: "2027-01-02", game: "巫师飞塔", title: "新游戏：巫师飞塔", text: "· 1–6 人，一局 30 到 45 分钟，人不够能加电脑，一个人也能挑战\n· 立体的浮空小岛，塔会走路，一座叠一座，把巫师压在底下\n· 把自己的巫师送进乌鸦堡，再用塔盖住别人装满药水，还能施法捣乱\n· 能各玩各的、两人一队，也能一起过关\n· 一共 29 个法术，喷泉、蛛网、女巫、渡鸦、魔法塔都能在开房时加\n分类：策略烧脑、合作组队、两人也好玩" },
   { id: "2027-01-02-fc", date: "2027-01-02", game: "第一类接触", title: "新游戏：第一类接触", text: "· 2–7 人，一局 20 到 40 分钟，人不够能加电脑\n· 一边当外星人，只能用星文说话；一边当地球人，指着东西学字，再猜外星人想要什么\n· 星文下面的字幕照你自己的笔记翻，结束后会放出真正的意思\n· 4 人以上比谁先收齐，2 到 3 人一起跟红筹抢时间\n· 各国说明书不一样的地方，开房时可以自己定\n分类：派对聚会、文字猜词" },
   { id: "2027-01-02-wft-dev", dev: true, date: "2027-01-02", game: "巫师飞塔", title: "巫师飞塔首版（Claude）", text: "代号 wft。规则 packages/wandering-towers：data.ts 是牌表、法术和开关，board.ts 是走法，engine.ts 结算，pace.ts 是每一步演多久（服务器也照这个等），bot.ts 只看自己看得到的。房间 wft-rooms.ts，派对 party-adapters/wft.ts，画面 apps/web/src/wft（three.js 立体场景，show.ts 是演出）。模型、贴图、音效都由 scripts/wandering-towers 里的脚本生成。检查命令 verify:wft-browsers，说明见 docs/wandering-towers/交接.md" },
