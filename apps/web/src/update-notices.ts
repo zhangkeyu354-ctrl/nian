@@ -1,6 +1,8 @@
 /** 大厅更新公告：每次发布在顶部追加，使用玩家能看懂的简短说明。 */
 /** dev:true 的条目只给开发者看（只出现在网站状态页），大厅和游戏里的公告不显示 */
 export const UPDATE_NOTICES: Array<{ id: string; date: string; game: string; title: string; text: string; dev?: boolean; source?: { label: string; url: string } }> = [
+  { id: "2027-01-02-bw", date: "2027-01-02", game: "百万美金", title: "新游戏：百万美金", text: "· 3–9 人，一局 20 到 40 分钟，人不够能加电脑\n· 一伙人一起干一票，每人暗中选一个身份。撞了身份就一起出局\n· 谈判时出钱请人走，或者开个价收钱走人。自称是谁，可以说谎\n· 2016 旧版和 2024 新版都有，开房时选。旧版抢银行，新版抢宝物，身份和算钱都不一样\n· 说明书没写清的几条，开房时可以自己定\n分类：身份推理、派对聚会" },
+  { id: "2027-01-02-bw-dev", dev: true, date: "2027-01-02", game: "百万美金", title: "百万美金首版（Claude）", text: "代号 bw。规则 packages/millions：data.ts 是两版的人数、目标和开关，engine.ts 按步骤走，pace.ts 是每步停多久，bot.ts 只看自己座位收到的内容。房间 bw-rooms.ts，派对 party-adapters/bw.ts，画面 apps/web/src/bw。图是 Codex 画的剪纸版，用 scripts/bw-art/pack.py 裁，标题字用 scripts/bw-art/font.py 重做。检查命令 verify:bw-looks、verify:bw-stuck、verify:bw-browsers，说明见 docs/bw/交接.md" },
   { id: "2027-01-02-moa", date: "2027-01-02", game: "现代艺术", title: "新游戏：现代艺术", text: "· 2–5 人拍卖，一局 45 到 60 分钟，人不够可以加电脑\n· 你既卖画也买画，五种卖法：公开喊价、一轮、暗标、定价、两幅一起卖\n· 同一位画家挂满五幅就收场，最红的三位才值钱，别买错人\n· 70 幅画每幅都不一样，点一下能看大图\n· 说明书写法不同的地方，都能在开局前自己选" },
   { id: "2027-01-02-moa-dev", dev: true, date: "2027-01-02", game: "现代艺术", title: "现代艺术首版（Claude）", text: "代号 moa。规则 packages/modern-art：data.ts 是 70 张牌表和开关，engine.ts 结算，pace.ts 是每一步停多久，bot.ts 只看自己看得到的。房间 moa-rooms.ts，派对 party-adapters/moa.ts。画面在 apps/web/src/moa，样式由 scripts/modern-art/css.py 展开，画、槌子、音效的脚本也在那里。规则和本站定的见 docs/modern-art/规则.md。" },
   { id: "2027-01-01-rt-receipt", date: "2027-01-01", game: "大富翁", title: "大富翁：结算等你看完", text: "结算由每位玩家自己收起。即使同桌先返回或开始下一局，也能接着看自己的战报。可保存到本机「我的游戏档案」，也能把排名与资产明细存成图片；旧局无法补录。" },

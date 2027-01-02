@@ -1,0 +1,21 @@
+﻿版,编号,地点或战利品,基础面值M,单角色入场M,角色奖励,完整度,证据与备注
+1,1,First Bank,8,1,brute:1,完整,R1 p2与p4及P1
+1,2,Bank of the County,8,1,crook:1,完整,P1
+1,3,Bank of the City,8,1,snitch:1,完整,P1
+1,4,National Bank,9,1,crook:1,完整,P1 英文名局部/中文国家银行正面
+1,5,州际银行,9,1,brute:1,完整,P1 中文可读英文遮住/指规则字段完整
+1,6,Central Bank,9,1,driver:1,完整,P1
+1,7,Royal Casino,10,2,snitch:1,完整,P1
+1,8,Fort Knox,12,2,none,完整,P1 明确未印职业
+1,9,Las Vegas Casino,,,unknown,部分,P1 面值后位及底栏遮住
+1,10,未识别,,,unknown,未知,P1 第十张背面
+2,1,Stradivarius,10,2,driver:3|mentalist:3,完整,P2/P3与R3固定入场
+2,2,U.S. Bullion Depository,17,2,mentalist:5,完整,P4 正面仅蓝色一栏
+2,3,Russian Clock Egg,13,2,brute:3|mentalist:3,完整,P4 确认普通版图与基础值，P7 金箔版完整亮出两项加值
+2,4,Une Voiture Noire,13,2,driver:5,完整,P4 普通版露车图及数值；P7 金箔对照能读完整名和唯一紫栏
+2,5,The Crown Jewels,13,2,tech:5,完整,P5 发行图与日本代理 J1 的实物是独立照片；只见一项完整加值
+2,6,Stardust Casino,17,2,tech:3|driver:3,完整,P6 日本代理成品图，左侧斜放的战利品牌，双栏全可见
+2,7,未命名：黄红双角色栏,,2,brute:unknown|acrobat:unknown,部分,P6 另一场实物仅可辨两色栏；名称及面值不可随意猜
+2,8,未识别,,2,unknown,未知,R3固定入场金并不是卡面识别
+2,9,未识别,,2,unknown,未知,R3固定入场金并不是卡面识别
+2,10,未识别,,2,unknown,未知,R3固定入场金并不是卡面识别

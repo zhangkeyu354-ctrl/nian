@@ -53,6 +53,13 @@ export const catalog: Catalog = {
     { section: "house", name: "参考目标", kind: "site", note: "商量时点「参考」给出的六个数，是本站按概率算的，不是官方攻略，照着放也不保证过关。", sources: [] },
     { section: "house", name: "自动重发", kind: "site", note: "少数几关光看牌背就知道不可能完成，网上会直接重新发牌。", sources: [] },
   ],
+  bw: [
+    { section: "base", name: "2024 新版 · 3–9 人", kind: "official", note: "5 轮、先到 50M，照 Grail Games 英文规则书。十个目标的数值来自实物牌面照片，其中「威尼斯赌场」「玛丽·安托瓦内特怀表」照中文版牌面。", sources: [{ title: "Grail Games · Millions of Dollars 英文规则书", url: "https://www.grailgames.games/s/RulesRole-S_MoD_EN.pdf", locator: "全文" }] },
+    { section: "base", name: "2016 旧版 · 3–8 人", kind: "official", note: "8 轮、先到 20M，照 Matagot 英文规则书。十个地点里，「拉斯维加斯赌场」「乡村银行」的数值来自实战视频里念的牌面，没见到清晰照片。", sources: [{ title: "Matagot · Millions of Dollars 英文规则书", url: "https://ilo307.com/public/pdf/MT-MILLIONS-002_RULES_EN.pdf", locator: "全文" }, { title: "No Rolls Barred 实战视频", url: "https://www.youtube.com/watch?v=RWChk1oqBFU", locator: "20:53、31:52、49:59" }] },
+    { section: "variant", name: "不能连着用同一个身份", kind: "official", note: "旧版说明书印出的可选玩法，推荐 4–8 人。", sources: [{ title: "Matagot 英文规则书", url: "https://ilo307.com/public/pdf/MT-MILLIONS-002_RULES_EN.pdf", locator: "第 4 页" }] },
+    { section: "house", name: "说明书没写清的", kind: "site", note: "钱不够、并列最穷、没人留下等几条，没有找到官方答复。做成开房选项，默认值是本站定的。", sources: [] },
+    { section: "house", name: "网上谈判", kind: "site", note: "出价先记着，对方点收下才付钱，付完就退出；开了价，几个人凑够就成交。大家的钱数都公开。画面和声音是本站原创。", sources: [] },
+  ],
   mq: [
     { section: "base", name: "2021 年新版 · 4–12 人", kind: "official", note: "17 张面具、官方 A/B 配置、13 枚金币赢，照 Repos Production 英文规则书。", sources: [{ title: "Repos Production · Mascarade 英文规则书", url: "https://cdn.svc.asmodee.net/production-rprod/storage/games/mascarade-v2/mas-en02-rules-1626341519Kzvpd.pdf", locator: "全文" }] },
     { section: "variant", name: "玩家（Gamer）", kind: "official", note: "官方宣传卡，只在自选里出现。拿 3 枚，藏 1 到 3 枚让人猜，照出版社的单页规则。", sources: [{ title: "Repos Production · Gamer 宣传卡规则", url: "https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/mascarade-v2/mas-en02-goodie-gamer-rules-a4-1630998491lmOTj.pdf", locator: "全文" }] },

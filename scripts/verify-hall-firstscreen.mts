@@ -104,7 +104,7 @@ try{
       assert.equal(await statusRecent.locator("details").count(),UPDATE_NOTICES.slice(0,6).filter(n=>n.dev).length);
       await p.goto(base+"/");await ready(p);
       // Horizontal favorite shelf with many items must not eagerly download all.
-      await p.evaluate(()=>{localStorage.setItem("hall:favs",JSON.stringify(["camel","ds","mq","mz","hg","rose","dy","fn","tg","bb","pq","tt","wl","gc","ld","rt","az","ma","rr"]));localStorage.removeItem("hall:view");});
+      await p.evaluate(()=>{localStorage.setItem("hall:favs",JSON.stringify(["camel","ds","bw","mq","mz","hg","rose","dy","fn","tg","bb","pq","tt","wl","gc","ld","rt","az","ma","rr"]));localStorage.removeItem("hall:view");});
       await p.reload();await ready(p);await p.evaluate(()=>window.scrollTo(0,0));
       const shelf=p.locator(".hall-favs .hall2-recent"), first=shelf.locator(".cart").first(), last=shelf.locator(".cart").last();
       await loaded(p,'.hall-favs [data-testid="cart-camel"] .hall-cover-img');
