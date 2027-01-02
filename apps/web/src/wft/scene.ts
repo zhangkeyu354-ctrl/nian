@@ -132,13 +132,15 @@ export class Stage {
     this.w = w; this.h = h; this.pad = pad; this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.fx.scale.value = h * dpr / (2 * Math.tan(12 * Math.PI / 180)); const c = this.camera; c.aspect = w / h; c.updateProjectionMatrix();
     c.setViewOffset(w, h, 0, (pad.bottom - pad.top) / 2, w, h); this.cam = { at: this.base_.at.clone(), d: 30 }; this.base_ = this.whole(); if (!this.user) this.goal = { at: this.base_.at.clone(), d: this.base_.d }; this.cam = { at: this.goal.at.clone(), d: this.goal.d }; this.look();
   }
+  /** 右上角两个按钮占掉的地方：点落进去就往下让多少 */
+  private corner(q: { x: number; y: number }) { const big = this.w > this.h, [w, h] = !big ? [122, this.pad.top + 60] : this.h < 480 ? [176, 62] : [100, 150]; return q.x > this.w - w ? h : 0; }
   /** 刚好装下整圈的镜头：塔叠多高都算进去，塔顶的人和箭头不出屏 */
   private whole() {
     const big = this.w > this.h, box = { l: 4, r: this.w - 4, t: big ? 16 : this.pad.top + 8, b: this.h - this.pad.bottom }, towers = this.board?.towers, ps = this.spots.flatMap((p, s) => [V(p.x - 1, 0, p.z), V(p.x + 1, 0, p.z), V(p.x, Math.max(p.z < 0 ? 3.5 : 1.6, (towers?.[s]?.length ?? 0) * LAYER + 1.9), p.z), V(p.x, -.2, p.z + .9)]);
     let lo = 12, hi = 120, best = { at: this.base_.at.clone(), d: hi };
     for (let i = 0; i < 16; i++) {
       const d = (lo + hi) / 2, at = V(0, .7, .25), u = 2 * Math.tan(12 * Math.PI / 180) * d / this.h; let ok = false;
-      for (let n = 0; n < 5; n++) { this.aim(at, d); let l = 1e9, r = -1e9, t = 1e9, b = -1e9; for (const p of ps) { const q = this.screen(p); l = Math.min(l, q.x); r = Math.max(r, q.x); t = Math.min(t, q.y); b = Math.max(b, q.y); } ok = l >= box.l && r <= box.r && t >= box.t && b <= box.b; at.x += ((l + r) / 2 - (box.l + box.r) / 2) * u * .9; if (ok && n) break; at.z += ((t + b) / 2 - (box.t + box.b) / 2) * u / Math.sin(this.up) * .9; }
+      for (let n = 0; n < 5; n++) { this.aim(at, d); let l = 1e9, r = -1e9, t = 1e9, b = -1e9; for (const p of ps) { const q = this.screen(p); l = Math.min(l, q.x); r = Math.max(r, q.x); t = Math.min(t, q.y - Math.max(0, this.corner(q) - box.t)); b = Math.max(b, q.y); } ok = l >= box.l && r <= box.r && t >= box.t && b <= box.b; at.x += ((l + r) / 2 - (box.l + box.r) / 2) * u * .9; if (ok && n) break; at.z += ((t + b) / 2 - (box.t + box.b) / 2) * u / Math.sin(this.up) * .9; }
       if (ok) { hi = d; best = { at, d }; } else lo = d;
     }
     this.look(); return best;
@@ -160,7 +162,7 @@ export class Stage {
   /** 凑近，直到这些点刚好都在顶栏、左栏和手牌围出来的空当里。已经看得清就不动 */
   fit(ps: THREE.Vector3[], most = 1.6, room?: { t: number; r: number; b: number }) {
     this.wide = 0; if (this.still || this.user || !ps.length) return; const big = this.w > this.h, box = big && this.h < 480 ? { l: 170, r: this.w - 24, t: 34, b: this.h - this.pad.bottom + 4 } : big ? { l: 262, r: this.w - 96, t: 74, b: this.h - this.pad.bottom + 6 } : { l: 14, r: this.w - 14, t: this.pad.top + 16, b: this.h - this.pad.bottom + 34 }; if (room) { box.t = room.t; box.r = this.w - room.r; box.b = this.h - room.b; } const cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
-    const view = (at: THREE.Vector3, d: number) => { this.aim(at, d); let l = 1e9, r = -1e9, t = 1e9, b = -1e9; for (const p of ps) { const q = this.screen(p); l = Math.min(l, q.x); r = Math.max(r, q.x); t = Math.min(t, q.y); b = Math.max(b, q.y); } return { l, r, t, b, ok: l >= box.l && r <= box.r && t >= box.t && b <= box.b }; };
+    const view = (at: THREE.Vector3, d: number) => { this.aim(at, d); let l = 1e9, r = -1e9, t = 1e9, b = -1e9, free = true; for (const p of ps) { const q = this.screen(p); l = Math.min(l, q.x); r = Math.max(r, q.x); t = Math.min(t, q.y); b = Math.max(b, q.y); free &&= q.y >= this.corner(q); } return { l, r, t, b, ok: l >= box.l && r <= box.r && t >= box.t && b <= box.b && (!!room || free) }; };
     const now = this.goal.d < this.base_.d * .97 && view(this.goal.at, this.goal.d).ok; const mid = ps.reduce((a, p) => a.add(p), V()).divideScalar(ps.length).setY(.6); let best: { at: THREE.Vector3; d: number } | null = null;
     for (let k = most; k >= 1 && !best; k -= .06) { const d = this.base_.d / k, at = mid.clone(), u = 2 * Math.tan(12 * Math.PI / 180) * d / this.h; for (let i = 0; i < 4; i++) { const q = view(at, d); at.x += ((q.l + q.r) / 2 - cx) * u; at.z += ((q.t + q.b) / 2 - cy) * u / Math.sin(this.up); } if (view(at, d).ok) best = { at, d }; }
     this.look(); if (!best) return this.focus(); if (now && best.d > this.goal.d * .72) return; this.goal = best;
