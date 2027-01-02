@@ -28,6 +28,8 @@ for n in ('ground','paper'): seamless(L(n)).save(D+n+'.webp',quality=70,method=6
 for t in ('day','dusk','night'):
     L('back_'+t).convert('RGB').resize((1000,750),Image.LANCZOS).save(D+f'back_{t}.webp',quality=76,method=6)
     for l in('mid','front'): im=L(f'{l}_{t}').resize((1000,750),Image.LANCZOS); im=im.crop((0,350 if l=='mid' else 500,1000,750)); save(im,f'{l}_{t}',76)
-b=L('bench'); save(b.crop(b.getbbox()).resize((1000,200),Image.LANCZOS),'bench',80)
+# 台子：两头的圆角和底下的影子都裁掉，铺满舞台宽，下面接到底
+b=L('bench'); x0,y0,x1,y1=b.getbbox(); w,h=x1-x0,y1-y0; save(b.crop((x0+int(w*.11),y0,x0+int(w*.87),y0+int(h*.655))).resize((1000,172),Image.LANCZOS),'bench',82)
+for n in('sun','moon'): save(L(n+'_0').resize((240,240),Image.LANCZOS),n,82)
 o=Image.new('RGBA',(560,288*2)); [o.paste(L(f'ufo_{i}').resize((560,288),Image.LANCZOS),(0,288*i)) for i in(0,1)]; save(o,'ufo')
 print(sum(os.path.getsize(f) for f in glob.glob(D+'*'))//1024,'KB')

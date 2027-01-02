@@ -12,4 +12,4 @@ def build(folder, wt, name):
             if k in t: del t[k]
         t.flavor = None; n = f'/tmp/fcfont{i}.ttf'; t.save(n); parts.append((n, have))
     m = merge.Merger().merge([p[0] for p in parts]); m.flavor = 'woff2'; m.save(out / name); print(name, len(m.getBestCmap()), (out / name).stat().st_size // 1024, 'KB')
-build('noto-sans-sc', 700, 'sans.woff2'); build('zcool-kuaile', 400, 'title.woff2')
+build('zcool-kuaile', 400, 'title.woff2')

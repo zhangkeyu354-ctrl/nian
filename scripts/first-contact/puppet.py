@@ -17,22 +17,32 @@ def eye(at,r,p,W,iris=None,pup=.46,lid='R',k=0):
     if iris: ball(iris,c,(r*.60,r*.34,r*.60),0,W,shine=1)
     q=pup*(1-.35*p.get('wide',0)); ball('K',(c[0]+dx*.04,c[1]-r*(.16 if iris else -.02),c[2]),(r*q*.82,r*.30,r*q*.82),0,W,shine=1)
     ball('W',(c[0]-r*.20,c[1]-r*.38,c[2]+r*.24),r*.12,0,W,shine=1)
-    ld=p.get('lid',0); ang=p.get('ang',0)*(-1 if x<0 else 1)
-    if ld>0:
-        # 上眼皮：比眼球大一圈的半个壳，从上往下盖
-        V=[];F=[];n=26;m=9;R=r*1.09; top=-.25+ld*1.25
+    ang=p.get('ang',0)*(-1 if x<0 else 1)
+    def shell(top,up):
+        """比眼球大一圈的半个壳。up=1 上眼皮往下盖，-1 下眼皮往上托（笑眼）"""
+        V=[];F=[];n=26;m=9;R=r*1.09; ph=-(PI*.5)*top
         for i in range(m+1):
             for j in range(n):
-                a=2*PI*j/n; t=(PI*.5)*i/m; lx2,ly2,lz2=S(t)*math.cos(a),S(t)*S(a),math.cos(t); ph=-(PI*.5)*(top)  # 朝前翻
-                yy,zz=ly2*math.cos(ph)-lz2*S(ph)*-1,ly2*S(ph)*-1+lz2*math.cos(ph); yy=-abs(0)+yy
-                xx,zz2=lx2*math.cos(ang)-zz*S(ang),lx2*S(ang)+zz*math.cos(ang); V.append((x+xx*R,y-yy*R*1.0,z+zz2*R))
+                a=2*PI*j/n; t=(PI*.5)*i/m; lx2,ly2,lz2=S(t)*math.cos(a),S(t)*S(a),math.cos(t)
+                yy,zz=ly2*math.cos(ph)+lz2*S(ph),-ly2*S(ph)+lz2*math.cos(ph); zz*=up; A=ang if up>0 else 0
+                xx,zz2=lx2*math.cos(A)-zz*S(A),lx2*S(A)+zz*math.cos(A); V.append((x+xx*R,y-yy*R,z+zz2*R))
         for i in range(m):
             for j in range(n): F.append((i*n+j,(i+1)*n+j,(i+1)*n+(j+1)%n,i*n+(j+1)%n))
         obj(V,F,mat(lid,finger=.5),0,warp=W)
+    if p.get('lid',0)>0: shell(-.25+p['lid']*1.25,1)
+    if p.get('low',0)>0: shell(-.75+p['low'],-1)
 def mouth(at,w,p,W,teeth=False,lip='D'):
     """嘴：a 张开多少，c 嘴角上扬（负数是撇嘴），wav 波浪嘴"""
     a,c,wav=p.get('open',0),p.get('smile',.6),p.get('wav',0); x,y,z=at
-    if a>.08:
+    if a>.08 and c>=.8:
+        # 咧开嘴笑：上边平、嘴角翘，底下一个大弧
+        n=14; h=w*(.5+.75*a); q=w*1.12; cv=lambda u:y-(.09 if teeth else .05)+(.7 if teeth else 1.5)*(q*u)**2; U=[i/n*2-1 for i in range(n+1)]
+        top=[(x+q*u,cv(u),z+.30*w*u*u+.10*w) for u in U]; bot=[(x+q*.97*u,cv(u),z+.30*w*u*u+.10*w-h*(1-abs(u)**2.4)**.62) for u in U[::-1][1:-1]]
+        o=top+bot; N=len(o); V=o+[(a1,b1+.16,c1) for a1,b1,c1 in o]; F=[tuple(range(N))]+[(k,k+N,(k+1)%N+N,(k+1)%N) for k in range(N)]; obj(V,F,mat('K',finger=0),0,warp=W)
+        ball('R',(x,y-(.07 if teeth else .03),z+.10*w-h*.70),(w*.50,.05,h*.20),0,W,finger=0)
+        if teeth:
+            for s in(-1,1): ball('W',(x+s*w*.50,y-.08,z+.10*w-h*.10),(w*.13,.04,h*.18),0,W,shine=1)
+    elif a>.08:
         h=w*(.16+.62*a); ball('K',(x,y+.03,z-h*.15),(w*(1-.34*a*(c<.2)),.07,h),0,W,finger=0); ball('R',(x,y-.012,z-h*.62),(w*.56,.06,h*.42),0,W,finger=0)
         if teeth:
             for s in(-1,1): ball('W',(x+s*w*.42,y-.05,z+h*.52),(w*.13,.04,h*.34),0,W,shine=1)
@@ -87,11 +97,11 @@ def clips(k):
     g=dict(r=[('out','wave'),('wave','out'),('up','rest'),('out','out'),('rest','up'),('wave','wave')],b=[('stop','rest'),('wide','wide'),('rest','stop'),('stop','stop'),('wide','rest'),('out','out')],g=[('chin','rest'),('chin','rest'),('out','rest'),('out','chin'),('rest','chin'),('rest','out')])[k]
     c['talk']=[dict(open=[.75,.15,.9,.35,.6,.1][i],hr=g[i][0],hl=g[i][1],lean=.14*S(2*PI*i/6),sq=[.05,-.05,.04,-.06,.05,-.02][i],ant=.35*S(2*PI*i/6+1),look=(.25*S(2*PI*i/6),0),wide=.4,hop=[0,.05,0,.06,0,.03][i]) for i in range(6)]
     c['think']=[dict(hr='chin',lean=.16+.03*S(i*PI/2),look=(.5,-.55),lid=[.25,.25,.3,.3][i],smile=.05,ant=.25*S(i*PI/2),sq=.01*i) for i in range(4)]
-    c['yes']=[dict(sq=.20,wide=.9,look=(0,.2),smile=.9),dict(sq=.26,wide=1,smile=1),dict(sq=-.14,hop=.30,hr='up',hl='up',open=.9,wide=1,ant=-.5),dict(sq=-.08,hop=.46,hr='up',hl='up',open=1,wide=1,ant=-.7),dict(sq=-.05,hop=.22,hr='up',hl='up',open=1,wide=.8),dict(sq=.22,hr='hold',hl='hold',open=.8,lid=.3),dict(sq=-.07,hr='hold',hl='hold',open=.7,lid=.0,wide=.4,look=(0,.8)),dict(sq=.03,hr='hold',hl='hold',open=.5,look=(0,.8),wide=.3)]
-    c['love']=[dict(hr='hold',hl='hold',hrd=(.02*S(i*PI/2),.03*S(i*PI/2)),hld=(.02*S(i*PI/2),.03*S(i*PI/2)),sq=.05*S(i*PI/2),lean=.16*math.cos(i*PI/2),open=[.45,.3,.45,.3][i],smile=1,look=(0,.75),lid=.1,ant=.3*S(i*PI/2)) for i in range(4)]
+    c['yes']=[dict(sq=.20,wide=.9,look=(0,.2),smile=.9),dict(sq=.26,wide=1,smile=1),dict(sq=-.14,hop=.30,hr='up',hl='up',open=.9,smile=1,wide=1,ant=-.5),dict(sq=-.08,hop=.46,hr='up',hl='up',open=1,smile=1,wide=1,ant=-.7),dict(sq=-.05,hop=.22,hr='up',hl='up',open=1,smile=1,wide=.8),dict(sq=.22,hr='hold',hl='hold',open=.8,smile=1,low=.85),dict(sq=-.07,hr='hold',hl='hold',open=.7,smile=1,low=.95,wide=.4,look=(0,.6)),dict(sq=.03,hr='hold',hl='hold',open=.55,smile=1,low=.85,look=(0,.6),wide=.3)]
+    c['love']=[dict(hr='hold',hl='hold',hrd=(.02*S(i*PI/2),.03*S(i*PI/2)),hld=(.02*S(i*PI/2),.03*S(i*PI/2)),sq=.05*S(i*PI/2),lean=.16*math.cos(i*PI/2),open=[.6,.45,.6,.45][i],smile=1,look=(0,.6),low=.8,ant=.3*S(i*PI/2)) for i in range(4)]
     c['no']=[dict(wide=.8,smile=0,look=(0,-.5)),dict(sq=.08,lid=.45,smile=-.5,look=(.2,-.6),hr='stop'),dict(back=.30,lean=-.25,lid=.55,ang=.25,smile=-1,wav=.5,hr='stop',hl='out',look=(.7,-.4)),dict(back=.36,lean=-.34,lid=.62,ang=.3,smile=-1,wav=.7,hr='stop',hl='stop',look=(.8,-.3),ant=.4),dict(back=.34,lean=-.30,lid=.6,ang=.3,smile=-1,wav=-.7,hr='stop',hl='stop',hrd=(.12,.05),look=(.8,-.3)),dict(back=.36,lean=-.34,lid=.62,ang=.3,smile=-1,wav=.7,hr='stop',hl='stop',look=(-.6,.5),ant=.4)]
     c['eek']=[dict(sq=-.12,hop=.18,wide=1.6,open=1,smile=0,hr='wide',hl='wide',ant=.6),dict(sq=.24,wide=1.8,open=.7,smile=0,hr='face',hl='face'),dict(sq=.20,lean=.12,wide=1.8,open=.9,smile=0,hr='face',hl='face',ant=.3),dict(sq=.22,lean=-.12,wide=1.8,open=.8,smile=0,hr='face',hl='face',ant=-.3)]
-    c['win']=[dict(lean=.38*S(2*PI*i/8),hop=.16*abs(S(2*PI*i/8*1)),sq=-.1*abs(S(2*PI*i/8))+.08*(i%4==0),hr='up' if i<4 else 'wave',hl='wave' if i<4 else 'up',open=.5+.4*(i%2),lid=.15,wide=.2,smile=1,ant=-.5*S(2*PI*i/8)) for i in range(8)]
+    c['win']=[dict(lean=.38*S(2*PI*i/8),hop=.16*abs(S(2*PI*i/8*1)),sq=-.1*abs(S(2*PI*i/8))+.08*(i%4==0),hr='up' if i<4 else 'wave',hl='wave' if i<4 else 'up',open=.5+.4*(i%2),low=.8,wide=.2,smile=1,ant=-.5*S(2*PI*i/8)) for i in range(8)]
     return c
 W,H=400,480
 if __name__=='__main__':

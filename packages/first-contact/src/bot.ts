@@ -43,8 +43,8 @@ export function botMove(v: View, mind: Mind, rand: () => number): { mind: Mind; 
       const col = v.coop ? "g" : COLORS[v.turn], ok = free.filter(c => v.coop ? v.rules.coop === "five" ? v.goal![c] !== "K" : v.goal![c] === "G" : v.goal![c] === col.toUpperCase());
       // 先说教过的字
       const taught = new Set(v.log.flatMap(e => e.kind === "zero" ? [e.glyph] : e.kind === "teach" ? e.replies.map(r => r.sign.glyph) : [])), know = (w: number) => taught.has(v.tongue![w]);
-      const plans = ok.map(c => { let left = free.filter(x => x !== c); const say: number[] = []; for (let k = 0; k < 3 && left.length; k++) { const w = [...ITEMS[v.items[c]].words].filter(w => !say.includes(w)).map(w => ({ w, n: left.filter(x => has(v, x, w)).length + (know(w) ? 0 : 7) })).sort((a, b) => a.n - b.n)[0]; if (!w) break; say.push(w.w); left = left.filter(x => has(v, x, w.w)); } return { say, n: left.length + say.filter(w => !know(w)).length * 3 + rand() }; }).sort((a, b) => a.n - b.n);
-      return { mind, move: { type: "SAY", words: (plans[0]?.say.length ? plans[0].say : [0]).map(word => ({ word })) } };
+      const plans = ok.map(c => { let left = free.filter(x => x !== c); const say: number[] = []; for (let k = 0; k < 3 && left.length; k++) { const w = [...ITEMS[v.items[c]].words].filter(w => !say.includes(w)).map(w => ({ w, n: left.filter(x => has(v, x, w)).length + (know(w) ? 0 : 7) })).sort((a, b) => a.n - b.n)[0]; if (!w) break; say.push(w.w); left = left.filter(x => has(v, x, w.w)); } return { c, say, n: left.length + say.filter(w => !know(w)).length * 3 + rand() }; }).sort((a, b) => a.n - b.n);
+      return { mind, move: { type: "SAY", words: (plans[0]?.say.length ? plans[0].say : [0]).map(word => ({ word })), ...(plans[0] && { cell: plans[0].c }) } };
     }
     case "give": {
       const fit = (c: number, s: Sign) => { const w = wordOf(v, s.glyph); return !w.length ? 0 : (w.some(x => has(v, c, x)) ? 1 : -1) * (s.not ? -1 : 1); }, last = v.log.at(-1), bad = v.tries && last?.kind === "gift" ? last.gifts.map(g => g.cell) : [];

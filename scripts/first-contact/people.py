@@ -3,12 +3,19 @@ import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import clay; from clay import *
 def face(sk,m,eyes=.17,brow='K',gap=.25,z=1.55,lash=False,old=False):
     for s in(-1,1):
+        if m==1:
+            # 笑眯眼：一道往上拱的弯
+            tube('K',[(s*gap+eyes*.95*(k/5-1),-.66+.05*abs(k/5-1),z-.05+eyes*.85*(1-(k/5-1)**2)) for k in range(11)],.045,.04,wob=0); tube(brow,[(s*(gap-.15),-.68,z+.33),(s*gap,-.70,z+.40),(s*(gap+.17),-.60,z+.32)],.035,.025,wob=0); continue
         h=(1,1.05,.8)[m]; ball('W',(s*gap,-.60,z),(eyes*.95,.10,eyes*h),0,shine=1); dz=(0,.02,-.05)[m]; ball('K',(s*gap+.01,-.69,z+dz),(eyes*.50,.06,eyes*.56),0,shine=1); ball('W',(s*gap-.03,-.745,z+.05+dz),.025,0,shine=1)
         if lash: tube('K',[(s*(gap-eyes),-.66,z+.06),(s*gap,-.70,z+eyes*1.05),(s*(gap+eyes*1.05),-.62,z+.05),(s*(gap+eyes*1.9),-.50,z+.03)],.026,.018,wob=0)
         b=(.0,.09,.02)[m]; t=(0,.02,-.13)[m]; tube(brow,[(s*(gap-.14),-.68,z+.27+b-t),(s*gap,-.70,z+.32+b),(s*(gap+.16),-.60,z+.26+b+t*.6)],.035,.025,wob=0)
     ball(sk,(0,-.72,z-.20),(.085,.10,.09),.004)
     y=z-.42
-    if m==1: ball('K',(0,-.60,y-.02),(.21,.08,.13),0,finger=0); ball('W',(0,-.655,y+.055),(.16,.045,.04),0,shine=1); ball('R',(0,-.64,y-.09),(.11,.05,.05),0,finger=0)
+    if m==1:
+        # 咧嘴笑：上边平、嘴角翘
+        q,h,n=.25,.25,14; U=[k/n*2-1 for k in range(n+1)]; cv=lambda u:-.69+.14*u*u
+        o=[(q*u,cv(u),y+.07+.07*u*u) for u in U]+[(q*.97*u,cv(u),y+.07+.07*u*u-h*(1-abs(u)**2.4)**.62) for u in U[::-1][1:-1]]; N=len(o)
+        obj(o+[(a,b+.2,c) for a,b,c in o],[tuple(range(N))]+[(k,k+N,(k+1)%N+N,(k+1)%N) for k in range(N)],mat('K',finger=0),0); tube('W',[(q*.8*u,cv(u)-.012,y+.055+.06*u*u) for u in U],.028,wob=0); ball('R',(0,-.69,y-.11),(.11,.04,.05),0,finger=0)
     else: c=(.05,0,-.10)[m]; tube('D',[(-.17,-.60,y+c),(0,-.66,y-c*.4),(.17,-.60,y+c)],.03,wob=0)
 def bust(sk,cl,tr):
     lathe(sk,[(.01,.5),(.20,.5),(.19,1.05),(.01,1.1)],wob=.01); lathe(cl,[(.01,-.2),(.95,-.2),(.92,.25),(.62,.58),(.30,.70),(.01,.72)],flat=.62)
@@ -43,7 +50,7 @@ def kid(m):
     for s in(-1,1): ball('F',(s*.63,-.02,1.46),(.14,.09,.19),.006); ball('P',(s*.655,-.10,1.46),(.07,.03,.11),0)
     ball('K',(.30,.05,2.02),(.34,.40,.20),.015); tube('K',[(.46,-.05,2.02),(.80,-.15,1.84),(.84,-.18,1.40),(.74,-.2,1.06)],.13,.08,wob=.01); ball('G',(.80,-.19,1.30),(.13,.13,.06),.0); tube('G',[(-.66,-.08,1.26),(-.72,-.12,1.18),(-.66,-.14,1.10),(-.60,-.12,1.18),(-.655,-.08,1.26)],.025,wob=0)
     for x,z in((-.40,1.30),(-.32,1.24),(.34,1.25),(.42,1.31)): ball('D',(x,-.53,z),.022,0)
-    if m==1: ball('K',(.05,-.69,1.135),(.035,.02,.05),0,finger=0)
+    if m==1: ball('K',(.05,-.73,1.14),(.035,.02,.04),0,finger=0)
 P=[scribe,priest,farmer,kid]
 if __name__=='__main__':
     out=os.path.abspath(sys.argv[1]); a,n=int(sys.argv[2]),int(sys.argv[3]); os.makedirs(out,exist_ok=True); want=sys.argv[4].split(',') if len(sys.argv)>4 else None

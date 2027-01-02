@@ -19,6 +19,8 @@ if (q.has("at")) {
 let on = !film, timer: ReturnType<typeof setTimeout> | undefined, at = -1;
 const names = (q.get("names") ?? "站长,小林,阿北,大橘,木木,十一,老周").split(",");
 /** ff=over：电脑先把整局打完，直接看结尾；ff=数字：先打这么多步 */
+/** mix=1：给地球人先记错几个词，好看到误会 */
+if (q.has("mix")) S.humans.forEach((h, k) => [[2, 12], [4, 16], [9, 8], [0, 15]].forEach(([w, t], i) => { if ((i + k) % 2 === 0) S.notes[h][w] = [S.tongue[t]]; }));
 if (q.has("ff")) for (let i = 0; i < (+q.get("ff")! || 9999) && S.phase !== "over"; i++) { for (let p = 0; p < n; p++) for (;;) { const k = note(viewFor(S, p), minds[p], rand); minds[p] = k.mind; if (!k.move) break; S = advance(S, p, k.move, rand); } const w = actors(S)[0]; if (w === undefined) { S = advance(S, -1, null, rand); continue; } const r = botMove(viewFor(S, w), minds[w], rand); minds[w] = r.mind; S = advance(S, w, r.move, rand); }
 function put(next: State) { S = next; draw(); arm(); }
 function arm() {

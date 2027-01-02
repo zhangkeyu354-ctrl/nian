@@ -8,19 +8,27 @@ def back(t):
     # 一条条搓好压平的泥条，叠成天
     for i,c in enumerate([SKY[t][0]]+SKY[t]+[SKY[t][-1]]*2):
         z=.4+i*.86; tube(c,[(x,2+.0*i,z+.13*math.sin(x*.55+i*1.3)+r.uniform(-.05,.05)) for x in[-9+1.5*k for k in range(13)]],.56,wob=.05,finger=.8)
-    if t=='day':
-        ball('#ffd24a',(4.0,1.0,6.0),(.62,.3,.62),.03)
-        for k in range(12): a=k*math.pi/6; tube('#ffbf3a',[(4.0+.82*math.cos(a),1,6.0+.82*math.sin(a)),(4.0+1.12*math.cos(a),1,6.0+1.12*math.sin(a))],.075,.05)
-    if t=='dusk': ball('#ffe08a',(2.5,1.0,3.35),(.95,.3,.95),.04,emit=.35)
-    if t!='night':
-        for x,z,s in((-4.3,5.6,1.),(-.4,6.7,.75),(1.6,5.0,.6)) if t=='day' else((-4.2,5.9,1.),(-.6,6.8,.7)):
-            for dx,dz,q in((-.72,0,.36),(-.25,.20,.50),(.30,.12,.44),(.75,-.02,.32),(0,-.10,.42)): ball('#fdf5e6' if t=='day' else '#f6a58c',(x+dx*s,.9,z+dz*s),(q*s*1.2,.3,q*s*.82),.04)
-    else:
-        ball('#f7ecc4',(4.1,1.0,6.3),(.72,.3,.72),.03,emit=.55); ball('#171f59',(4.45,.78,6.48),(.60,.25,.60),.02)
+    # 云的位置三个时候都一样，只换颜色，天色就是一点点染过去的；太阳、月亮单独出图，在网页上升落
+    cl=dict(day='#fdf5e6',dusk='#f6a58c',night='#5a63ad')[t]
+    for x,z,s in((-4.3,5.6,1.),(-.4,6.7,.75),(1.6,5.0,.6)):
+        for dx,dz,q in((-.72,0,.36),(-.25,.20,.50),(.30,.12,.44),(.75,-.02,.32),(0,-.10,.42)): ball(cl,(x+dx*s,.9,z+dz*s),(q*s*1.2,.3,q*s*.82),.04)
+    if t=='night':
         for k in range(34):
             x,z=r.uniform(-5.9,5.9),r.uniform(3.0,8.1)
-            if abs(x-4.1)<1.2 and abs(z-6.3)<1.1: continue
+            if min(abs(x-a)/1.1+abs(z-b)/.6 for a,b in((-4.3,5.6),(-.4,6.7),(1.6,5.0),(4.1,6.3)))<1.3: continue
             s=r.uniform(.035,.085); ball('#ffe9a0',(x,1.0,z),(s,s,s),.004,emit=1.6,seg=12)
+def sun():
+    ball('#ffd24a',(0,0,0),(.62,.3,.62),.03)
+    for k in range(12): a=k*math.pi/6; tube('#ffbf3a',[(.82*math.cos(a),0,.82*math.sin(a)),(1.12*math.cos(a),0,1.12*math.sin(a))],.075,.05)
+def moon():
+    """弯月：一条两头细的泥捏的"""
+    n=26; V=[];F=[]; m=10
+    for i in range(n+1):
+        a=-1.95+3.9*i/n; w=.02+.30*math.cos(a/1.95*math.pi/2)**.8; c=(-.78*math.cos(a)*1.0+.30,.78*math.sin(a))
+        for j in range(m): b=2*math.pi*j/m; V.append((c[0]-math.cos(a)*w*math.cos(b)*-1,w*.8*math.sin(b),c[1]+math.sin(a)*w*math.cos(b)*-1))
+    for i in range(n):
+        for j in range(m): F.append((i*m+j,i*m+(j+1)%m,(i+1)*m+(j+1)%m,(i+1)*m+j))
+    obj(V,F,mat('#f7ecc4',emit=.5),.02)
 def pyramid(x,y,z,s,cs,n=7):
     for i in range(n):
         q=s*(1-i/n*.94); h=s*.92/n; V=[];F=[]; m=6
@@ -63,10 +71,12 @@ def lid():
     for s in(-1,1): ball('W',(s*.48,-.66,.60),(.11,.08,.11),.01)
 if __name__=='__main__':
     out=os.path.abspath(sys.argv[1]); a,n=int(sys.argv[2]),int(sys.argv[3]); os.makedirs(out,exist_ok=True); want=sys.argv[4].split(',') if len(sys.argv)>4 else None
-    J=[(l,t) for t in('day','dusk','night') for l in('back','mid','front')]+[('ufo','0'),('ufo','1'),('lid','0')]
+    J=[(l,t) for t in('day','dusk','night') for l in('back','mid','front')]+[('ufo','0'),('ufo','1'),('lid','0'),('sun','0'),('moon','0')]
     for q,(l,t) in enumerate([j for j in J if not want or '_'.join(j) in want]):
         if q%n!=a: continue
         if l=='ufo': reset(700,360,2.9,(0,0,.30),samples=20,elev=10); ufo(int(t))
+        elif l=='sun': reset(320,320,2.7,(0,0,0),samples=20,elev=4); sun()
+        elif l=='moon': reset(320,320,2.5,(0,0,0),samples=20,elev=4); moon()
         elif l=='lid': reset(300,260,1.95,(0,0,.80),samples=20,elev=10); lid()
         else: reset(W,H,9,(0,0,4.05),samples=20,tod=t,elev=6); dict(back=back,mid=mid,front=front)[l](t)
         shot(f'{out}/{l}_{t}.png')

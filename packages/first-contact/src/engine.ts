@@ -9,7 +9,7 @@ export type Gift = { who: number; cell: number; hit: boolean };
 export type Event =
   | { kind: "zero"; round: 0; who: number; word: number; glyph: number }
   | { kind: "teach"; round: number; who: number; cells: number[]; replies: { aliens: number[]; sign: Sign }[] }
-  | { kind: "gift"; round: number; who: number; signs: Sign[]; gifts: Gift[]; paid: number };
+  | { kind: "gift"; round: number; who: number; signs: Sign[]; gifts: Gift[]; paid: number; /** 这个外星人原本想要哪件，打完才给人看 */ aim?: number | null; /** 当时每个人把这几个字听成什么，按座位放，打完才给人看 */ heard?: number[][][] };
 /** 一个词下面记着哪几个星文。记了两个以上就是还没拿准 */
 export type Notes = number[][];
 export type Over = { why: "goal" | "chips" | "full"; winners: number[]; aliens: number[]; humans: number[]; score: number[] | null };
@@ -20,10 +20,11 @@ export type State = {
   chips: number; round: number; phase: Phase; step: number;
   /** 轮到第几个地球人提问、第几个外星人收礼 */ turn: number; cells: number[]; picks: (Sign | null)[]; signs: Sign[];
   votes: (number | null)[]; gifts: Gift[]; tries: number; blackSeen: number[]; blackPaid: boolean; paid: number; /** 该扣的红筹不够 */ broke: boolean; tied: number[]; ready: boolean[];
+  /** 正在要礼物的外星人想要哪件 */ aim?: number | null;
   log: Event[]; over: Over | null;
 };
 export type Move =
-  | { type: "ASK"; word: number } | { type: "TEACH"; cells: number[] } | { type: "REPLY"; word: number; not?: boolean } | { type: "SAY"; words: { word: number; not?: boolean }[] }
+  | { type: "ASK"; word: number } | { type: "TEACH"; cells: number[] } | { type: "REPLY"; word: number; not?: boolean } | { type: "SAY"; words: { word: number; not?: boolean }[]; /** 想要哪件，结束后揭晓用 */ cell?: number }
   | { type: "GIVE"; cell: number } | { type: "STOP" } | { type: "READY" }
   | { type: "NOTE"; word: number; glyph: number; on: boolean };
 const fail = (m: string): never => { throw Error(m); };
@@ -103,7 +104,7 @@ function reveal(s: State) {
     for (const c of black) { if (mode === "vote" || mode === "cell" && !s.blackSeen.includes(c) || mode === "once" && !s.blackPaid) owe++; s.blackPaid = true; if (!s.blackSeen.includes(c)) s.blackSeen.push(c); }
   }
   s.paid = Math.min(owe, s.chips); s.chips -= s.paid;
-  s.log.push({ kind: "gift", round: s.round, who: alien, signs: s.signs, gifts: s.gifts, paid: s.paid });
+  s.log.push({ kind: "gift", round: s.round, who: alien, signs: s.signs, gifts: s.gifts, paid: s.paid, aim: s.aim ?? null, heard: s.roles.map((r, i) => r.side === "human" ? s.signs.map(x => s.notes[i].flatMap((g, w) => g.includes(x.glyph) ? [w] : [])) : []) });
   s.broke = owe > s.paid; s.tries++; go(s, "reveal");
 }
 function afterReveal(s: State) {
@@ -155,7 +156,7 @@ export function advance(old: State, who: number, m: Move | null, _rand?: () => n
     case "REPLY": if (s.phase !== "reply") fail("现在不用回答"); if (!int(m.word, WORDS.length)) fail("选一个字"); if (m.not && !s.rules.teachNot) fail("回答提问时不能说“不是”"); s.picks[who] = sign(s, m.word, m.not); if (!actors(s).length) reply(s); break;
     case "SAY": {
       if (s.phase !== "say") fail("现在不能说话"); const w = Array.isArray(m.words) ? m.words : [];
-      if (!w.length || w.length > 6 || !w.every(x => x && int(x.word, WORDS.length)) || new Set(w.map(x => x.word)).size !== w.length) fail("选 1 到 6 个字"); s.signs = w.map(x => sign(s, x.word, x.not)); go(s, "give"); break;
+      if (!w.length || w.length > 6 || !w.every(x => x && int(x.word, WORDS.length)) || new Set(w.map(x => x.word)).size !== w.length) fail("选 1 到 6 个字"); if (m.cell !== undefined && (!int(m.cell, CELLS) || !wanted(s, who, m.cell) || s.taken[m.cell])) fail("挑一件自己想要的"); s.aim = m.cell ?? null; s.signs = w.map(x => sign(s, x.word, x.not)); go(s, "give"); break;
     }
     case "GIVE": if (s.phase !== "give") fail("现在不能送礼物"); if (!int(m.cell, CELLS)) fail("选一件东西"); if (s.taken[m.cell]) fail("这件已经送出去了"); s.votes[who] = m.cell; if (!actors(s).length) reveal(s); break;
     case "STOP": if (s.phase !== "give" || s.tries < 1) fail("现在不能跳过"); afterSay(s); break;
@@ -182,7 +183,7 @@ function timeout(s: State) {
 }
 function next(s: State) { s.turn++; if (s.turn < s.humans.length) go(s, "zero"); else startRound(s); }
 
-export type View = Omit<State, "goal" | "tongue" | "notes" | "picks" | "votes" | "blackSeen" | "blackPaid"> & {
+export type View = Omit<State, "goal" | "tongue" | "notes" | "picks" | "votes" | "blackSeen" | "blackPaid" | "aim"> & {
   me: number; side: "alien" | "human" | null;
   /** 外星人和结束后的所有人才有 */ goal: string | null; tongue: number[] | null;
   /** 自己的笔记；结束后能看所有人的 */ mine: Notes | null; notes: Notes[] | null;
@@ -190,9 +191,9 @@ export type View = Omit<State, "goal" | "tongue" | "notes" | "picks" | "votes" |
 };
 /** 发给某个人看的。who 是 -1 表示旁观。没轮到他知道的东西一律不放进来 */
 export function viewFor(s: State, who: number): View {
-  const { goal, tongue, notes, picks, votes, blackSeen: _a, blackPaid: _b, over, ...rest } = s, side = s.roles[who]?.side ?? null, end = s.phase === "over", all = end || side === "alien";
+  const { goal, tongue, notes, picks, votes, blackSeen: _a, blackPaid: _b, aim: _c, over, ...rest } = s, side = s.roles[who]?.side ?? null, end = s.phase === "over", all = end || side === "alien";
   return structuredClone({
-    ...rest, over: end ? over : null, me: who, side, goal: all ? goal : null, tongue: all ? tongue : null,
+    ...rest, log: end ? s.log : s.log.map(e => e.kind === "gift" ? { ...e, aim: undefined, heard: undefined } : e), over: end ? over : null, me: who, side, goal: all ? goal : null, tongue: all ? tongue : null,
     mine: side === "human" ? notes[who] : null, notes: end ? notes : null,
     picks: side === "alien" ? picks : null, replied: s.roles.map((r, i) => r.side === "alien" && !!picks[i]), voted: votes.map(v => v !== null), vote: side === "human" ? votes[who] : null,
   });

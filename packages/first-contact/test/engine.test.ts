@@ -68,3 +68,15 @@ it("保密：地球人和旁观的收不到需求图、语言表、别人的笔�
 describe("电脑打完整局", () => {
   for (const n of [2, 3, 4, 5, 6, 7]) it(`${n} 人，各种选项`, () => { for (let seed = 1; seed <= 8; seed++) { const s = play(n, { hard: seed % 2 === 0, coop: seed % 3 ? "eight" : "five", span: seed % 4 ? "1-5" : "2-4", black: (["cell", "once", "vote"] as const)[seed % 3], pay: seed % 2 ? "start" : "end", tidy: seed % 2 ? "erase" : "edit", zero: seed % 5 > 0, reuse: seed % 3 > 0 }, seed * 7 + n); expect(s.phase).toBe("over"); expect(s.chips).toBeGreaterThanOrEqual(0); if (n > 3) { expect(s.over!.aliens.length).toBe(1); expect(s.over!.humans.length).toBeGreaterThan(0); expect(s.round).toBeLessThan(60); } } });
 });
+describe("真相字幕", () => {
+  it("打完才看得到外星人原本想要什么、每个人当时听成什么，记的是说话那时候的笔记", () => {
+    let s = setup({ ...DEFAULT, zero: false }, 4, rng(5)), minds = s.roles.map(newMind); const rand = rng(9); let checked = 0;
+    for (let i = 0; i < 4000 && s.phase !== "over"; i++) {
+      for (const p of s.humans) for (;;) { const k = note(viewFor(s, p), minds[p], rand); minds[p] = k.mind; if (!k.move) break; s = advance(s, p, k.move, rand); }
+      for (let p = -1; p < 4; p++) { const v = viewFor(s, p); expect("aim" in v).toBe(false); for (const e of v.log) if (e.kind === "gift") { checked++; expect(e.aim).toBe(undefined); expect(e.heard).toBe(undefined); } }
+      const w = actors(s)[0]; if (w === undefined) { s = advance(s, -1, null, rand); continue; } const r = botMove(viewFor(s, w), minds[w], rand); minds[w] = r.mind; s = advance(s, w, r.move, rand);
+    }
+    expect(s.phase).toBe("over"); expect(checked).toBeGreaterThan(10); const gifts = viewFor(s, s.humans[0]).log.flatMap(e => e.kind === "gift" ? [e] : []);
+    for (const e of gifts) { expect(typeof e.aim).toBe("number"); for (const h of s.humans) expect(e.heard![h].length).toBe(e.signs.length); }
+  });
+});

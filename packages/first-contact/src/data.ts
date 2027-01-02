@@ -54,9 +54,9 @@ export const UNCLEAR: readonly Ask[] = [
   { key: "tidy", on: "all", ask: "比笔记前的一分钟能做什么", options: [["erase", "只能划掉"], ["edit", "也能新写"]] },
   { key: "second", on: "coop", ask: "两人局：第一次送对了，还能再送吗", options: [["miss", "不能，送错才能再送"], ["always", "能"]] },
   { key: "lock", on: "coop", ask: "两人局：两次之间外星人能改口吗", options: [[true, "不能"], [false, "能"]] },
-  { key: "black", on: "coop", ask: "送了没人要的东西，多扣几枚红筹", options: [["cell", "每件不同的扣 1 枚"], ["once", "一轮最多扣 1 枚"], ["vote", "每送一次扣 1 枚"]] },
-  { key: "pay", on: "coop", ask: "每轮的红筹什么时候交", options: [["start", "外星人开口前"], ["end", "一轮结束时"]] },
-  { key: "clash", on: "coop", ask: "刚好集齐，红筹却不够扣", options: [["fail", "算失败"], ["win", "算成功"]] },
+  { key: "black", on: "coop", ask: "送了没人要的东西，多扣几次机会", options: [["cell", "每件不同的扣 1 次"], ["once", "一轮最多扣 1 次"], ["vote", "送一次扣 1 次"]] },
+  { key: "pay", on: "coop", ask: "每轮的那次机会什么时候扣", options: [["start", "外星人开口前"], ["end", "一轮结束时"]] },
+  { key: "clash", on: "coop", ask: "刚好集齐，机会却不够扣", options: [["fail", "算失败"], ["win", "算成功"]] },
 ];
 export function settings(raw: unknown, old: Settings): Settings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>, s = { ...old } as Record<string, unknown>;

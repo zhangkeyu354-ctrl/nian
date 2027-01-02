@@ -55,7 +55,7 @@ export const catalog: Catalog = {
   ],
   fc: [
     { section: "base", name: "4–7 人", kind: "official", note: "照 Cosmodrome Games 2018 年的英文规则书。词、需求图和语言表照实物照片核对过，物品、星文和画面都是本站重画的。", sources: [{ title: "Cosmodrome Games · First Contact 英文规则书", url: "https://cs.uwaterloo.ca/~dtompkin/archive/dtlib/base/First%20Contact.pdf", locator: "全文" }] },
-    { section: "base", name: "2–3 人", kind: "official", note: "默认照后来的 9 枚红筹找 8 件；早期的 10 枚红筹找 5 件也能选。", sources: [{ title: "First Contact 德文规则书", url: "https://berndwinkler.de/pdfs/FirstContact-Spielanleitung.pdf", locator: "第 6 页起" }] },
+    { section: "base", name: "2–3 人", kind: "official", note: "默认照后来的 9 次机会找 8 件；早期的 10 次机会找 5 件也能选。", sources: [{ title: "First Contact 德文规则书", url: "https://berndwinkler.de/pdfs/FirstContact-Spielanleitung.pdf", locator: "第 6 页起" }] },
     { section: "house", name: "说明书没写清的", kind: "site", note: "各国说明书有出入的几条做成开房选项，默认值是本站定的。", sources: [] },
     { section: "house", name: "网上怎么记、怎么看", kind: "site", note: "当面问来的字自动记好。一个词最多记三个字。字幕照自己的笔记翻，结束后放真正的意思。画面和声音是本站原创。", sources: [] },
   ],
